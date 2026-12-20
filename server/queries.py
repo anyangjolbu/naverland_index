@@ -474,17 +474,23 @@ def _level(value: float | None) -> float | None:
 # ── mobile dashboard (single fast payload for Proposal C v3) ────────────────
 
 
-def _normalize_floor(ft: str | None) -> str | None:
+def _parse_floor(ft: str | None) -> tuple[str | None, str | None]:
+    """Return (tier: '저층'|'중층'|'고층', display_label: e.g. '1층' or '고층')."""
     if not ft:
-        return None
+        return None, None
     s = ft.strip()
     if s in ("저", "저층"):
-        return "저층"
+        return "저층", "저층"
     if s in ("중", "중층"):
-        return "중층"
+        return "중층", "중층"
     if s in ("고", "고층"):
-        return "고층"
-    return s
+        return "고층", "고층"
+    digits = s[:-1] if s.endswith("층") else s
+    if digits.isdigit():
+        n = int(digits)
+        tier = "저층" if n <= 4 else ("중층" if n <= 12 else "고층")
+        return tier, f"{n}층"
+    return s, s
 
 
 def _trend_buckets(today: date) -> list[tuple[date, date, str]]:
@@ -614,7 +620,7 @@ def mobile_dashboard(
 
         ev = latest_event_by_cx.get(cx_no)
         mode_price = _mode_price(c.now) or price
-        floor_type = _normalize_floor(_floor_type_for_min(c.now, price))
+        floor_type, floor_label = _parse_floor(_floor_type_for_min(c.now, price))
 
         cx_deals = deals_by_cx.get(cx_no, [])
         last_deal = cx_deals[0] if cx_deals else None
@@ -742,6 +748,7 @@ def mobile_dashboard(
                 "pyeong_type": pyeong_type,
                 "pyeong_label": f"{pyeong_type}평 ({area_min:.1f}㎡)",
                 "floor_type": floor_type,
+                "floor_label": floor_label,
                 "price": price,
                 "prev_price": prev_price,
                 "mode_price": mode_price,

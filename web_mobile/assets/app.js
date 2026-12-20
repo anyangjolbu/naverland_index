@@ -129,10 +129,12 @@ function latLngToMapPx(lat, lng) {
 
 function floorBadgeHTML(item) {
   const ft = item.floor_type;
+  const fl = item.floor_label;
   if (!ft) return "";
-  if (ft === "저층") return `<span class="badge badge-floor-low">▼ 저층</span>`;
-  if (ft === "고층") return `<span class="badge badge-floor-high">▲ 고층</span>`;
-  return `<span class="badge badge-floor-mid">${esc(ft)}</span>`;
+  const exact = fl && fl !== ft ? `${fl} · ` : "";
+  if (ft === "저층") return `<span class="badge badge-floor-low">▼ ${esc(exact)}저층</span>`;
+  if (ft === "고층") return `<span class="badge badge-floor-high">▲ ${esc(exact)}고층</span>`;
+  return `<span class="badge badge-floor-mid">${esc(exact)}${esc(ft)}</span>`;
 }
 
 // ---- Map Pan/Zoom Engine ----

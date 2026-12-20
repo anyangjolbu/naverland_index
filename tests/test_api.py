@@ -54,7 +54,7 @@ def populated_db(tmp_path: Path) -> Path:
 
         repo.save_snapshot(conn, Snapshot(ut1, AT1, 3, 240000, 245000, {240000: 1, 245000: 2}, floor_type="중"))
         repo.save_snapshot(conn, Snapshot(ut1, AT2, 4, 232000, 240000, {232000: 1, 240000: 2, 245000: 1}, floor_type="고"))
-        repo.save_snapshot(conn, Snapshot(ut2, AT2, 2, 315000, 320000, {315000: 1, 320000: 1}, floor_type="저"))
+        repo.save_snapshot(conn, Snapshot(ut2, AT2, 2, 315000, 320000, {315000: 1, 320000: 1}, floor_type="1"))
 
         repo.save_deals(
             conn,
@@ -131,6 +131,7 @@ def test_mobile_dashboard_shape_and_fields(client: TestClient):
 
     banpo = next(x for x in data["listings"] if x["complex_no"] == "109")
     assert banpo["floor_type"] == "저층"
+    assert banpo["floor_label"] == "1층"
 
 
 def test_watch_toggle_persists(client: TestClient):
