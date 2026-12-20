@@ -969,9 +969,42 @@ function renderSheetStockChart(l) {
   });
 }
 
+let sheetDismissTimer = null;
+const sheetDrag = {
+  active: false,
+  pendingBody: false,
+  pointerId: null,
+  startY: 0,
+  startX: 0,
+  lastY: 0,
+  lastTime: 0,
+  dy: 0,
+  velocity: 0,
+};
+
+function resetSheetStyles() {
+  const panel = document.getElementById("sheet-panel");
+  const backdrop = document.getElementById("sheet-backdrop");
+  const header = panel?.querySelector(".sheet-header");
+  if (panel) {
+    panel.style.transform = "";
+    panel.style.transition = "";
+    panel.style.animation = "";
+  }
+  if (backdrop) {
+    backdrop.style.background = "";
+    backdrop.style.transition = "";
+  }
+  header?.classList.remove("dragging");
+}
+
 function openSheet(complexNo) {
+  if (sheetDrag.active) return;
   const l = getAllListings().find((x) => x.complex_no === complexNo);
   if (!l) return;
+  clearTimeout(sheetDismissTimer);
+  const backdrop = document.getElementById("sheet-backdrop");
+  const wasHidden = backdrop.classList.contains("hidden");
   state.sheetNo = complexNo;
   const diff = l.price - (l.prev_price ?? l.price);
   const g = l.gap_pct;
@@ -1085,12 +1118,172 @@ function openSheet(complexNo) {
     <a href="https://fin.land.naver.com/complexes/${esc(l.complex_no)}" target="_blank" rel="noopener noreferrer" class="sheet-link-pri">네이버 부동산 매물 확인 ↗</a>
   `;
   document.getElementById("sheet-star-btn").onclick = () => toggleWatch(l.complex_no);
-  document.getElementById("sheet-backdrop").classList.remove("hidden");
+  if (wasHidden) {
+    resetSheetStyles();
+    backdrop.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+  }
 }
 
 function closeSheet() {
+  clearTimeout(sheetDismissTimer);
+  sheetDrag.active = false;
+  sheetDrag.pendingBody = false;
   state.sheetNo = null;
   document.getElementById("sheet-backdrop").classList.add("hidden");
+  document.body.style.overflow = "";
+  resetSheetStyles();
+}
+
+function dismissSheetAnimated() {
+  const panel = document.getElementById("sheet-panel");
+  const backdrop = document.getElementById("sheet-backdrop");
+  const header = panel?.querySelector(".sheet-header");
+  header?.classList.remove("dragging");
+  sheetDrag.active = false;
+  sheetDrag.pendingBody = false;
+  if (!panel || !backdrop) {
+    closeSheet();
+    return;
+  }
+  panel.style.animation = "none";
+  panel.style.transition = "transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)";
+  panel.style.transform = "translateY(100%)";
+  backdrop.style.transition = "background-color 0.2s ease";
+  backdrop.style.background = "rgba(15, 23, 42, 0)";
+  clearTimeout(sheetDismissTimer);
+  sheetDismissTimer = setTimeout(closeSheet, 205);
+}
+
+function snapSheetBack() {
+  const panel = document.getElementById("sheet-panel");
+  const backdrop = document.getElementById("sheet-backdrop");
+  const header = panel?.querySelector(".sheet-header");
+  header?.classList.remove("dragging");
+  sheetDrag.active = false;
+  sheetDrag.pendingBody = false;
+  if (!panel || !backdrop) return;
+  panel.style.animation = "none";
+  panel.style.transition = "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)";
+  panel.style.transform = "translateY(0)";
+  backdrop.style.transition = "background-color 0.24s ease";
+  backdrop.style.background = "";
+  setTimeout(() => {
+    if (!sheetDrag.active && state.sheetNo) {
+      panel.style.transition = "";
+      panel.style.transform = "";
+    }
+  }, 250);
+}
+
+function initSheetDrag() {
+  const backdrop = document.getElementById("sheet-backdrop");
+  const panel = document.getElementById("sheet-panel");
+  const header = panel?.querySelector(".sheet-header");
+  const body = document.getElementById("sheet-body");
+  if (!backdrop || !panel || !header || !body) return;
+
+  function beginDrag(clientY) {
+    clearTimeout(sheetDismissTimer);
+    sheetDrag.active = true;
+    sheetDrag.startY = clientY;
+    sheetDrag.lastY = clientY;
+    sheetDrag.lastTime = performance.now();
+    sheetDrag.dy = 0;
+    sheetDrag.velocity = 0;
+    panel.style.animation = "none";
+    panel.style.transition = "none";
+    backdrop.style.transition = "none";
+    header.classList.add("dragging");
+  }
+
+  function moveDrag(clientY) {
+    const now = performance.now();
+    const dt = Math.max(1, now - sheetDrag.lastTime);
+    const dy = Math.max(0, clientY - sheetDrag.startY);
+    sheetDrag.velocity = (clientY - sheetDrag.lastY) / dt;
+    sheetDrag.lastY = clientY;
+    sheetDrag.lastTime = now;
+    sheetDrag.dy = dy;
+
+    panel.style.transform = `translateY(${dy.toFixed(1)}px)`;
+    const ratio = Math.min(1, dy / Math.max(panel.offsetHeight || 360, 260));
+    backdrop.style.background = `rgba(15, 23, 42, ${(0.44 * (1 - ratio * 0.85)).toFixed(3)})`;
+  }
+
+  function endDrag() {
+    if (!sheetDrag.active) return;
+    const h = panel.offsetHeight || 400;
+    const threshold = Math.min(115, Math.max(70, h * 0.2));
+    const shouldDismiss = sheetDrag.dy >= threshold || (sheetDrag.dy >= 28 && sheetDrag.velocity >= 0.42);
+    if (shouldDismiss) dismissSheetAnimated();
+    else snapSheetBack();
+  }
+
+  // 1) Grab top handle / header bar (touch + mouse via Pointer Events)
+  header.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("#sheet-close") || e.button > 0) return;
+    sheetDrag.pointerId = e.pointerId;
+    header.setPointerCapture(e.pointerId);
+    beginDrag(e.clientY);
+  });
+  header.addEventListener("pointermove", (e) => {
+    if (!sheetDrag.active || sheetDrag.pointerId !== e.pointerId) return;
+    moveDrag(e.clientY);
+  });
+  header.addEventListener("pointerup", (e) => {
+    if (sheetDrag.pointerId !== e.pointerId) return;
+    sheetDrag.pointerId = null;
+    endDrag();
+  });
+  header.addEventListener("pointercancel", (e) => {
+    if (sheetDrag.pointerId !== e.pointerId) return;
+    sheetDrag.pointerId = null;
+    snapSheetBack();
+  });
+
+  // 2) Pull down smoothly from scrolled-to-top body on mobile touch (skip chart scrub area)
+  body.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || body.scrollTop > 0) return;
+    if (e.target.closest("#sheet-chart")) return;
+    const t = e.touches[0];
+    sheetDrag.pendingBody = true;
+    sheetDrag.startX = t.clientX;
+    sheetDrag.startY = t.clientY;
+  }, { passive: true });
+
+  body.addEventListener("touchmove", (e) => {
+    if (!sheetDrag.pendingBody && !sheetDrag.active) return;
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (sheetDrag.pendingBody && !sheetDrag.active) {
+      const dx = t.clientX - sheetDrag.startX;
+      const dy = t.clientY - sheetDrag.startY;
+      if (dy < -4 || Math.abs(dx) > Math.abs(dy)) {
+        sheetDrag.pendingBody = false;
+        return;
+      }
+      if (dy > 8 && body.scrollTop <= 0) {
+        sheetDrag.pendingBody = false;
+        beginDrag(t.clientY);
+      } else {
+        return;
+      }
+    }
+    if (sheetDrag.active) {
+      e.preventDefault();
+      moveDrag(t.clientY);
+    }
+  }, { passive: false });
+
+  body.addEventListener("touchend", () => {
+    sheetDrag.pendingBody = false;
+    if (sheetDrag.active) endDrag();
+  });
+  body.addEventListener("touchcancel", () => {
+    sheetDrag.pendingBody = false;
+    if (sheetDrag.active) snapSheetBack();
+  });
 }
 
 // ---- Header & Progress Status ----
@@ -1312,10 +1505,14 @@ document.getElementById("btn-below-deal").addEventListener("click", (e) => {
 });
 
 document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-document.getElementById("sheet-close").addEventListener("click", closeSheet);
+document.getElementById("sheet-close").addEventListener("click", dismissSheetAnimated);
 document.getElementById("sheet-backdrop").addEventListener("click", (e) => {
-  if (e.target.id === "sheet-backdrop") closeSheet();
+  if (e.target.id === "sheet-backdrop") dismissSheetAnimated();
 });
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.sheetNo) dismissSheetAnimated();
+});
+initSheetDrag();
 document.getElementById("toast-close").addEventListener("click", () => document.getElementById("live-toast").classList.add("hidden"));
 
 // Desktop mobile/wide switcher
