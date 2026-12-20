@@ -1,115 +1,56 @@
-# 서울 아파트 59㎡ Index
+# 서울 59㎡ 호가
 
-서울 핵심 8개 자치구 (강남·서초·용산·송파·마포·성동·동작·강동) 의
-**전용 59㎡ 보유 + 세대수 상위 100개 단지** 의 가격을 시간 단위로 추적해
-평균/중위값을 봉차트(OHLC)로 시각화한다.
+서울 8개 구(강남, 서초, 송파, 용산, 성동, 마포, 동작, 강동)에서 세대수가 많은 100개 단지의
+전용 59㎡ 매매 호가를 내 PC에서 지켜보고, 새 매물이 나오면 알려주는 프로그램.
 
-**Live**: https://naverlandindex-production.up.railway.app/
+## 쓰는 법
 
-## 데이터 소스
-
-원래 Naver 부동산을 직접 크롤링했으나 **Naver 가 모든 클라우드 IP 의
-부동산 도메인 (`new.land.naver.com`, `m.land.naver.com`, `api.land.naver.com`)
-접근을 silent drop** 하여 Railway 배포 후 수집 불능.
-
-→ **Richgo** (`api-m.richgo.ai`) 의 공개 API 로 가격만 fetch 하는 구조로 전환.
-인증 불필요, IP 차단 없음, 24평(=59㎡ 전용) 가격 + 시세 모두 제공.
-
-```
-canonical 100 단지 (Naver 에서 수집한 복귀 불가 데이터)
-       │
-       ▼
-richgo_mapping.json  (Naver complex_no → Richgo danjiId, 94/100)
-       │
-       ▼
-매시간 02분 KST: Richgo /api/data/danji/onepage 호출 (단지별)
-       │
-       ▼
-24평 가격 추출 (OFFER 호가 → 없으면 RICHGO_SISE 시세 → KB 시세)
-       │
-       ▼
-DB hourly_prices → hourly_ohlc → daily_ohlc → Flask API → 차트
-```
-
-## Index 정의
-
-- 단지 i, 시각 t의 24평(=59㎡) 가격: `P_i(t)` (만원)
-- **Mean**:   `Avg(t)  = mean(P_i(t))`
-- **Median**: `Med(t)  = median(P_i(t))`
-- 표시 단위: **억** (`P / 10000`)
-- Index base = 가격값 자체 (1000 정규화 안 함)
-- 결측 단지 (가격 없음) = 집계에서 제외
-
-## 가격 소스 우선순위 (per-danji)
-
-Richgo `/api/data/danji/onepage` 응답의 `pyeongInfos[24].danjiPriceInfo.memePriceDict` 에서:
-
-1. **OFFER.minPrice** — 현재 매물 최저호가 (가장 정확, 자주 NULL)
-2. **RICHGO_SISE.price** — Richgo 산출 시세 (호가 없을 때 fallback, 거의 항상 존재)
-3. **KB.price** — KB 시세 (마지막 fallback)
-
-매시간 ~94 호출 (~25초), 매핑된 모든 단지 100% 가격 수집.
-
-## 폴더 구조
-
-```
-.
-├── README.md                # 이 파일
-├── ARCHITECTURE.md          # 모듈/데이터흐름/DB/엔드포인트
-├── HISTORY.md               # 변경 기록
-├── ROADMAP.md               # 미해결 / 향후 아이디어
-│
-├── Dockerfile               # python:3.11-slim (Playwright 제거)
-├── railway.toml             # Railway 배포 설정 + 헬스체크
-├── requirements.txt
-│
-├── app.py                   # Flask + APScheduler
-├── config.py                # 자치구 sggBjdCode + TARGET_PYEONG_TYPE
-├── database.py              # SQLite 스키마 + CRUD + 마이그레이션
-├── richgo_api.py            # Richgo API 클라이언트 (replaces naver_api.py)
-├── complex_selector.py      # 정적 부트스트랩 (canonical 100 → DB)
-├── price_collector.py       # per-danji onepage 가격 수집기
-├── index_calculator.py      # 시간봉/일봉 OHLC
-│
-├── complexes.json           # canonical Top 100 (Naver 에서 미리 수집)
-├── richgo_mapping.json      # Naver complex_no → Richgo danjiId (94 매핑)
-├── build_mapping.py         # 1회성 매핑 빌더 (snowball + fuzzy match)
-│
-├── data/                    # SQLite DB + 캐시 (Railway Volume 마운트)
-├── logs/
-├── templates/index.html     # 대시보드
-└── static/                  # CSS + Lightweight Charts
-```
-
-## 기술 스택
-
-| 컴포넌트 | 선택 |
+| 하고 싶은 일 | 방법 |
 |---|---|
-| 언어/프레임워크 | Python 3.11 + Flask + APScheduler |
-| DB | SQLite (Railway Volume 영구 저장) |
-| 차트 | TradingView Lightweight Charts |
-| 데이터 소스 | Richgo (`api-m.richgo.ai`) |
-| 호스팅 | Railway Hobby ($5/월, 항상 가동, 영구 디스크) |
-| 컨테이너 | `python:3.11-slim` (Chromium 불필요) |
+| 켜기 | `start.bat` 더블클릭. 브라우저에 http://127.0.0.1:5959 가 열린다 |
+| 끄기 | `stop.bat` |
+| 로그인할 때 자동으로 켜기 | `scripts\autostart-on.bat` (되돌리기: `scripts\autostart-off.bat`) |
 
-## API 엔드포인트
+PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다. 꺼져 있던 동안의 변화는 다시 켰을 때
+마지막 기록과 비교해서 한꺼번에 알려준다.
 
-| Path | 설명 |
-|---|---|
-| `GET /` | 대시보드 (HTML) |
-| `GET /api/hourly?limit=720` | 시간봉 OHLC |
-| `GET /api/daily?limit=365` | 일봉 OHLC |
-| `GET /api/complexes` | 단지 목록 + 최신 가격 |
-| `GET /api/district/hourly?limit=168` | 자치구별 시간봉 평균 |
-| `GET /api/status` | 스케줄러/수집 상태 |
-| `POST /api/run` | 수동 가격 수집만 (~25초) |
-| `POST /api/refresh` | 수동 부트스트랩 + 가격 수집 (~30초) |
+## 화면
 
-## 스케줄
+- **시장**: 중위 최저호가와 추세, 자치구 비교, 이번 주 많이 움직인 단지, 방금 들어온 소식
+- **단지**: 100개 단지 목록과 상세. 가격대별 매물 수(호가창), 최저가 추이, 실거래, 매물 수 추이
+- **알림**: 신규 매물, 최저가 하락, 실거래 소식 모음
+- **설정**: 알림 받을 단지(세대수 상위 N개 + 관심 단지), 종류, 조용한 시간, 받는 곳(윈도우, 텔레그램, 디스코드)
 
-| 시각 (KST) | 작업 | 소요 |
-|---|---|---|
-| 매시간 :02 | 가격 수집만 | ~25초 |
-| 매일 03:30 | 부트스트랩 + 가격 수집 | ~30초 |
+## 데이터
 
-자세한 설계: [ARCHITECTURE.md](ARCHITECTURE.md) · 변경사: [HISTORY.md](HISTORY.md) · 향후 아이디어: [ROADMAP.md](ROADMAP.md) · Naver 직접 크롤링 노트 (로컬용 백업): [NAVER_DIRECT.md](NAVER_DIRECT.md)
+[리치고](https://m.richgo.ai)의 공개 API를 쓴다. 평형별로 **가격대마다 매물이 몇 건인지**를 저장해 두고
+직전 기록과 비교해서 변화를 찾는다.
+
+- 리치고는 보통 하루 한 번, 낮 12~14시에 값이 바뀐다. 알림도 그 무렵에 몰린다.
+- 동, 층 같은 개별 매물 정보는 없다. 줄어든 가격대와 늘어난 가격대가 함께 있으면 새 매물인지 기존 매물의
+  가격 조정인지 구분할 수 없어서 "신규 또는 가격조정"이라고 표시한다.
+- 응답이 이상하거나 비어 있으면 저장하지 않는다. 소스 장애가 시장 변화처럼 보이지 않게 하기 위해서다.
+- 2026-05-02 ~ 2026-12-20 의 지수는 예전 웹사이트(v1)가 모은 기록이다. 산정 방식이 달라서 그래프에 경계를 표시한다.
+
+네이버, KB부동산, 직방을 쓰지 않는 이유는 [HISTORY.md](HISTORY.md)에 있다.
+
+## 구조
+
+```
+run.py            시작점
+server/           수집, 지수, 알림, API (FastAPI + SQLite)
+web/              화면 (빌드 없는 ES 모듈)
+tests/            pytest, 화면 개발용 모의 서버(mock_api.py)
+scripts/          켜기, 끄기, 자동 실행
+data/app.db       기록 (git 제외)
+logs/server.log   실행 기록 (git 제외)
+```
+
+설계와 API 약속은 [docs/CONTRACT.md](docs/CONTRACT.md)에 있다.
+
+```powershell
+.venv\Scripts\python -m pytest -q            # 테스트 (네트워크 사용 안 함)
+python tests\mock_api.py 8100                # 가짜 데이터로 화면만 띄우기
+```
+
+기본 설정은 이 PC에서만 접속할 수 있다. 로그인 기능이 없으므로 외부에 공개하지 않는다.

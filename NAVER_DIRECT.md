@@ -1,5 +1,8 @@
 # Naver Land 직접 크롤링 노트
 
+> **2026-12-20 확인: 이 방법은 더는 동작하지 않는다.** `new.land.naver.com` 은 폐지되어 404 로 넘어가고, 새 주소 `fin.land.naver.com` 은
+> 집 PC에서도 자동화된 요청에 429 를 돌려준다. 아래 내용은 기록으로만 남긴다.
+
 이 프로젝트는 현재 [Richgo API](README.md#데이터-소스) 를 데이터 소스로 사용하지만,
 원래 Naver Land (`new.land.naver.com`) 를 직접 크롤링했었다. Naver 가 클라우드 IP 를
 **silent drop** 으로 차단해서 Railway 같은 호스팅 환경에선 못 쓰지만, **본인 집 IP

@@ -1,0 +1,28 @@
+"""Paths and constants. Every value that differs between machines comes from the environment."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("NAVERLAND_DATA_DIR") or BASE_DIR / "data")
+LOG_DIR = Path(os.environ.get("NAVERLAND_LOG_DIR") or BASE_DIR / "logs")
+DB_PATH = DATA_DIR / "app.db"
+WEB_DIR = BASE_DIR / "web"
+WEB_MOBILE_DIR = BASE_DIR / "web_mobile"
+
+COMPLEXES_SEED = BASE_DIR / "complexes.json"
+MAPPING_SEED = BASE_DIR / "richgo_mapping.json"
+
+HOST = os.environ.get("HOST", "127.0.0.1")
+PORT = int(os.environ.get("PORT", "5959"))
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",") if h.strip()]
+RAILWAY_PUBLIC_DOMAIN = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+IS_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT") or RAILWAY_PUBLIC_DOMAIN or os.environ.get("RAILWAY_PROJECT_ID"))
+
+# 전용 59㎡ 로 보는 범위
+AREA_MIN = 56.0
+AREA_MAX = 62.0
+
+DISTRICTS = ["강남구", "서초구", "송파구", "용산구", "성동구", "마포구", "동작구", "강동구"]

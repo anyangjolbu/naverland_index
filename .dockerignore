@@ -1,0 +1,10 @@
+.git
+.venv
+.pytest_cache
+.claude
+__pycache__
+*.pyc
+data/
+logs/
+genspark*
+.env*

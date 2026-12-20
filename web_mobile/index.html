@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>서울 59㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css" />
+</head>
+<body>
+  <!-- Desktop Viewport Switcher -->
+  <div class="desktop-bar">
+    <span class="desktop-bar-title">서울 59㎡ 최저매물 모니터</span>
+    <span class="desktop-bar-sep">|</span>
+    <button id="btn-width-mobile" class="desktop-bar-btn active">모바일 (430px)</button>
+    <button id="btn-width-wide" class="desktop-bar-btn">넓게 보기</button>
+    <span class="desktop-bar-sep">|</span>
+    <a href="/desktop" class="desktop-bar-link">클래식 뷰 ↗</a>
+  </div>
+
+  <!-- Mobile App Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Floating Live SSE Notification Toast -->
+    <div id="live-toast" class="live-toast hidden" role="status" aria-live="polite">
+      <span class="toast-badge">NEW</span>
+      <div class="toast-body">
+        <p id="toast-title" class="toast-title"></p>
+        <p id="toast-sub" class="toast-sub"></p>
+      </div>
+      <button id="toast-close" class="toast-close" aria-label="닫기">✕</button>
+    </div>
+
+    <!-- 1. Compact Sticky Top Bar -->
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand">
+          <span id="live-dot" class="live-dot"></span>
+          <h1 class="brand-title truncate">서울 59㎡ 급매</h1>
+          <span id="header-time" class="brand-time num">불러오는 중</span>
+        </div>
+        <div class="header-actions">
+          <select id="budget-select" class="budget-select" aria-label="예산 필터">
+            <option value="0">예산 전체</option>
+            <option value="180000">18억 이하</option>
+            <option value="220000">22억 이하</option>
+            <option value="260000">26억 이하</option>
+            <option value="320000">32억 이하</option>
+          </select>
+          <button id="btn-sweep" class="sweep-btn" title="지금 리치고 호가를 새로 확인합니다">수집 ↻</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Bootstrap / Sweep Progress Banner -->
+    <div id="progress-banner" class="progress-banner hidden">
+      <div class="progress-head">
+        <span id="progress-text">초기 데이터 수집 중...</span>
+        <span id="progress-pct" class="num">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill" style="width: 4%;"></div>
+      </div>
+    </div>
+
+    <!-- Main Dynamic Views -->
+    <main style="flex: 1;">
+      <!-- HOME TAB -->
+      <div id="view-home">
+        <!-- 2. Compact Real Interactive Seoul Map Card -->
+        <section class="section-pad">
+          <div class="card-soft map-card">
+            <div id="map-viewport" class="map-viewport">
+              <div id="map-world" class="map-world">
+                <img id="map-img" src="/mobile/assets/seoul_map.webp" alt="서울 핵심 8구 실제 지도" draggable="false" class="map-img" />
+                <div id="map-labels"></div>
+                <div id="map-pins"></div>
+              </div>
+
+              <div class="map-top-left">
+                <div class="glass-ctrl map-badge num">
+                  <span class="map-badge-dot"></span>
+                  <span id="map-badge-text">서울 8구</span>
+                </div>
+                <button id="map-reset-dist" class="glass-ctrl map-reset-btn hidden">전체 ✕</button>
+              </div>
+
+              <div class="map-top-right">
+                <button id="btn-map-expand" class="glass-ctrl map-ctrl-btn" title="지도 크게/작게">⤢</button>
+                <button id="btn-zoom-in" class="glass-ctrl map-ctrl-btn" title="확대">+</button>
+                <button id="btn-zoom-out" class="glass-ctrl map-ctrl-btn" title="축소">−</button>
+                <button id="btn-zoom-reset" class="glass-ctrl map-ctrl-btn" title="서울 전체 보기">⟳</button>
+              </div>
+            </div>
+
+            <!-- Docked Active-Pin Mini Preview Bar -->
+            <div id="map-mini-card" class="map-mini-bar hidden"></div>
+
+            <!-- District Quick Jump Strip -->
+            <div class="district-strip-wrap">
+              <div id="district-strip" class="district-strip no-scrollbar"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Horizontal Swipeable TOP 3 Spotlight Briefing -->
+        <section class="section-block">
+          <div class="section-head">
+            <div class="section-title-group">
+              <h2 class="section-title">오늘의 주목 급매 TOP 3</h2>
+              <span class="section-pill">30초 브리핑</span>
+            </div>
+            <div id="top3-dots" class="top3-dots">
+              <span class="top3-dot active"></span>
+              <span class="top3-dot"></span>
+              <span class="top3-dot"></span>
+            </div>
+          </div>
+          <div id="top3-carousel" class="top3-carousel no-scrollbar"></div>
+        </section>
+
+        <!-- 4. Vertical Lowest-Listing Stock-Trend Feed -->
+        <section class="section-block">
+          <div class="feed-toolbar">
+            <div class="feed-top-row">
+              <div class="section-title-group">
+                <h2 id="feed-title" class="section-title">최저매물 트랜드</h2>
+                <span id="feed-count" class="section-cnt num">0단지</span>
+              </div>
+              <div class="sort-group">
+                <button data-sort="smart" class="sort-pill active">급매순</button>
+                <button data-sort="discount" class="sort-pill">할인율순</button>
+                <button data-sort="price" class="sort-pill">가격순</button>
+              </div>
+            </div>
+            <div class="search-row">
+              <input id="search-input" type="search" class="search-input" placeholder="단지명·동 검색 (예: 헬리오, 잠실, 반포)" />
+              <button id="btn-no-lowfloor" class="filter-toggle" title="저층 최저매물을 목록에서 숨깁니다">저층 제외</button>
+              <button id="btn-below-deal" class="filter-toggle" title="최근 실거래가 이하 급매만 표시">실거래↓</button>
+            </div>
+          </div>
+
+          <div id="listing-feed" class="feed-list">
+            <div class="card-soft empty-box">서울 59㎡ 시세 데이터를 불러오는 중입니다...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- WATCHLIST TAB -->
+      <div id="view-watch" class="hidden section-pad" style="padding-bottom: 16px;">
+        <div class="card-soft" style="padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+          <div>
+            <h2 class="section-title">내 관심단지 최저매물</h2>
+            <p class="cx-sub">별표(★)한 단지는 서버에 저장되어 최우선 추적됩니다</p>
+          </div>
+          <span id="watch-badge-big" class="section-pill num">0단지</span>
+        </div>
+        <div id="watch-list" class="feed-list" style="padding: 0;"></div>
+      </div>
+
+      <!-- MARKET INDEX TAB -->
+      <div id="view-index" class="hidden section-pad" style="padding-bottom: 16px;">
+        <div class="card-soft" style="padding: 16px; margin-bottom: 10px;">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+            <div>
+              <span class="section-pill">서울 59㎡ Top 100</span>
+              <h2 class="section-title" style="margin-top: 6px; font-size: 16px;">최저호가 지수 추이</h2>
+              <p id="index-range-sub" class="cx-sub">실시간 누적 기준</p>
+            </div>
+            <div class="price-col num">
+              <div id="index-mean-val" class="price-now normal" style="font-size: 20px;">—</div>
+              <div id="index-sub-val" class="price-diff">—</div>
+            </div>
+          </div>
+          <div id="index-svg-wrap"></div>
+        </div>
+
+        <div class="card-soft" style="padding: 16px;">
+          <h3 class="section-title" style="margin-bottom: 8px;">8개 자치구별 최저가 요약</h3>
+          <div id="district-stats-list"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Fixed Mobile Bottom Navigation -->
+    <nav id="bottom-nav" class="bottom-nav">
+      <button data-tab="home" class="nav-btn active">
+        <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+        <span>홈 브리핑</span>
+      </button>
+      <button data-tab="mapbig" class="nav-btn">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l5.447 2.724A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+        <span>지도 크게</span>
+      </button>
+      <button data-tab="watch" class="nav-btn">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+        <span id="nav-watch-dot" class="nav-badge num">0</span>
+        <span>관심단지</span>
+      </button>
+      <button data-tab="index" class="nav-btn">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M5 15l4-4 4 2.5L19 7"/></svg>
+        <span>시장지수</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Sheet Detail Drawer -->
+    <div id="sheet-backdrop" class="sheet-backdrop hidden">
+      <div id="sheet-panel" class="sheet-panel">
+        <div class="sheet-header">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header-row">
+            <span id="sheet-kicker" class="sheet-kicker">최저매물 상세 분석</span>
+            <button id="sheet-close" class="sheet-close">닫기 ✕</button>
+          </div>
+        </div>
+        <div id="sheet-body" class="sheet-body"></div>
+        <div id="sheet-footer" class="sheet-footer"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/mobile/assets/app.js"></script>
+</body>
+</html>

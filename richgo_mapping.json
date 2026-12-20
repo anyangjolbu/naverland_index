@@ -235,9 +235,9 @@
       "score": 1.0
     },
     "1286": {
-      "danjiId": "a6RcjMb",
-      "richgo_name": "사근벽산",
-      "match_type": "search-api",
+      "danjiId": "a7GupeW",
+      "richgo_name": "벽산",
+      "match_type": "naver-id",
       "score": 1.0
     },
     "107240": {
@@ -367,9 +367,9 @@
       "score": 1.0
     },
     "547": {
-      "danjiId": "a7zIQUZ",
+      "danjiId": "a7PbtMJ",
       "richgo_name": "두산",
-      "match_type": "search-api",
+      "match_type": "naver-id",
       "score": 1.0
     },
     "166537": {
@@ -577,9 +577,9 @@
       "score": 1.0
     },
     "3009": {
-      "danjiId": "a7vBWOi",
-      "richgo_name": "서초동아타워",
-      "match_type": "search-api",
+      "danjiId": "a9cvzgJ",
+      "richgo_name": "동아",
+      "match_type": "naver-id",
       "score": 1.0
     },
     "27474": {

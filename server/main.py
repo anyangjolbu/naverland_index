@@ -1,0 +1,313 @@
+"""FastAPI application: CONTRACT.md APIs + mobile dashboard + SSE + Railway ready."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from . import alerts, config, db, queries, settings
+from .alerts import AlertError
+from .scheduler import EventBus, MonitorScheduler
+from .settings import SettingsError
+from .sources.richgo import RichgoSource
+
+log = logging.getLogger("naverland.api")
+
+CSP_HEADER = (
+    "default-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+def _allowed_host(host_header: str) -> bool:
+    host = host_header.split(":", 1)[0].strip().lower()
+    if host_header.startswith("[::1]"):
+        host = "[::1]"
+    base_allowed = {"localhost", "127.0.0.1", "[::1]", "testserver"} | {h.lower() for h in config.ALLOWED_HOSTS}
+    if host in base_allowed:
+        return True
+    if config.IS_RAILWAY or config.HOST == "0.0.0.0":
+        if host.endswith(".railway.app") or host.endswith(".railway.internal"):
+            return True
+        if config.RAILWAY_PUBLIC_DOMAIN and host == config.RAILWAY_PUBLIC_DOMAIN.lower():
+            return True
+    return False
+
+
+def _norm_netloc(netloc: str) -> str:
+    n = netloc.strip().lower()
+    if n.endswith(":443"):
+        return n[:-4]
+    if n.endswith(":80"):
+        return n[:-3]
+    return n
+
+
+class SecurityMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):  # type: ignore[override]
+        host_header = request.headers.get("host", "")
+        if host_header and not _allowed_host(host_header):
+            return JSONResponse({"detail": f"허용되지 않은 Host: {host_header}"}, status_code=403)
+
+        if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+            ct = request.headers.get("content-type", "")
+            if not ct.lower().startswith("application/json"):
+                return JSONResponse({"detail": "Content-Type: application/json 이 필요합니다"}, status_code=415)
+            origin = request.headers.get("origin")
+            if origin:
+                origin_host = _norm_netloc(urlparse(origin).netloc)
+                if origin_host and host_header and origin_host != _norm_netloc(host_header):
+                    return JSONResponse({"detail": "Origin 이 Host 와 일치하지 않습니다"}, status_code=403)
+
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP_HEADER
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+def create_app(
+    db_path: Path | str | None = None,
+    source: RichgoSource | None = None,
+    start_scheduler: bool = True,
+) -> FastAPI:
+    db.init_db(db_path)
+    bus = EventBus()
+    sched = MonitorScheduler(db_path=db_path, source=source, bus=bus)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if start_scheduler:
+            sched.start()
+        try:
+            yield
+        finally:
+            sched.stop()
+
+    app = FastAPI(title="서울 59㎡ 최저매물 모니터", lifespan=lifespan)
+    app.add_middleware(SecurityMiddleware)
+    app.state.scheduler = sched
+    app.state.bus = bus
+
+    # ── Health & Summary ────────────────────────────────────────────────────
+
+    @app.get("/api/health")
+    def api_health() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            res = queries.health(conn)
+        res["bootstrap"] = sched.bootstrap_state()
+        return res
+
+    @app.get("/api/status")
+    def api_status() -> dict[str, Any]:
+        """Compatibility endpoint for Railway healthcheck & quick status check."""
+        with db.session(db_path) as conn:
+            h = queries.health(conn)
+            s = queries.summary(conn, sched.sweep_state(), sched.next_check_at())
+        return {
+            "ok": h["ok"],
+            "scheduler_running": start_scheduler,
+            "bootstrap": sched.bootstrap_state(),
+            "last_sweep_at": h["last_sweep_at"],
+            "last_error": h["last_error"],
+            "next_check_at": s["next_check_at"],
+            "index": s["index"],
+            "today": s["today"],
+        }
+
+    @app.get("/api/summary")
+    def api_summary() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.summary(conn, sched.sweep_state(), sched.next_check_at())
+
+    @app.get("/api/mobile/dashboard")
+    def api_mobile_dashboard() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.mobile_dashboard(
+                conn,
+                sched.sweep_state(),
+                sched.next_check_at(),
+                sched.bootstrap_state(),
+            )
+
+    # ── Market & Complexes ──────────────────────────────────────────────────
+
+    @app.get("/api/index")
+    def api_index(range: str = Query("all", pattern="^(3m|6m|1y|all)$")) -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.index_series(conn, range)
+
+    @app.get("/api/districts")
+    def api_districts() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.districts(conn)
+
+    @app.get("/api/complexes")
+    def api_complexes() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.complexes(conn)
+
+    @app.get("/api/complexes/{complex_no}")
+    def api_complex_detail(complex_no: str) -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            data = queries.complex_detail(conn, complex_no)
+        if data is None:
+            raise HTTPException(status_code=404, detail=f"단지 {complex_no} 를 찾을 수 없습니다")
+        return data
+
+    # ── Events & Watch ──────────────────────────────────────────────────────
+
+    @app.get("/api/events")
+    def api_events(
+        limit: int = Query(50, ge=1, le=200),
+        before_id: int | None = Query(None),
+        kind: str | None = Query(None),
+        complex_no: str | None = Query(None),
+        important: bool = Query(False),
+    ) -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return queries.events(
+                conn,
+                limit=limit,
+                before_id=before_id,
+                kind=kind or None,
+                complex_no=complex_no or None,
+                important=important,
+            )
+
+    @app.post("/api/events/read")
+    def api_events_read(payload: dict[str, Any]) -> dict[str, int]:
+        up_to_id = payload.get("up_to_id")
+        if not isinstance(up_to_id, int):
+            raise HTTPException(status_code=422, detail="up_to_id 는 정수여야 합니다")
+        with db.session(db_path) as conn:
+            return queries.mark_read(conn, up_to_id)
+
+    @app.post("/api/watch/{complex_no}")
+    def api_toggle_watch(complex_no: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            cfg = settings.load(conn)
+            watch = list(cfg["alerts"]["watch"])
+            if complex_no in watch:
+                watch.remove(complex_no)
+                watched = False
+            else:
+                watch.append(complex_no)
+                watched = True
+            settings.save(conn, {"alerts": {"watch": watch}})
+        return {"complex_no": complex_no, "watched": watched, "count": len(watch)}
+
+    # ── Settings, Alerts & Manual Sweep ─────────────────────────────────────
+
+    @app.get("/api/settings")
+    def api_get_settings() -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return settings.public(settings.load(conn))
+
+    @app.put("/api/settings")
+    def api_put_settings(payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            with db.session(db_path) as conn:
+                saved = settings.save(conn, payload)
+        except SettingsError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        return settings.public(saved)
+
+    @app.post("/api/alerts/test")
+    def api_test_alert(payload: dict[str, Any]) -> dict[str, bool]:
+        channel = payload.get("channel")
+        if not isinstance(channel, str):
+            raise HTTPException(status_code=400, detail="channel 이 필요합니다")
+        try:
+            alerts.send_test(channel, db_path)
+        except AlertError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        return {"ok": True}
+
+    @app.post("/api/sweep", status_code=202)
+    def api_sweep(payload: dict[str, Any] | None = None) -> dict[str, bool]:
+        if not sched.trigger_manual():
+            raise HTTPException(status_code=409, detail="이미 수집 중입니다")
+        return {"started": True}
+
+    # ── SSE Stream ──────────────────────────────────────────────────────────
+
+    @app.get("/api/stream")
+    async def api_stream(request: Request):
+        loop = asyncio.get_running_loop()
+        q = bus.subscribe(loop)
+
+        async def gen():
+            try:
+                yield f"event: sweep\ndata: {json.dumps(sched.sweep_state(), ensure_ascii=False)}\n\n"
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        name, data = await asyncio.wait_for(q.get(), timeout=20.0)
+                        yield f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+                    except asyncio.TimeoutError:
+                        yield ": ping\n\n"
+            finally:
+                bus.unsubscribe(q)
+
+        return StreamingResponse(
+            gen(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    # ── Static Assets & Frontend Routes ─────────────────────────────────────
+
+    if (config.WEB_MOBILE_DIR / "assets").exists():
+        app.mount("/mobile/assets", StaticFiles(directory=config.WEB_MOBILE_DIR / "assets"), name="mobile-assets")
+    if (config.WEB_DIR / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=config.WEB_DIR / "assets"), name="desktop-assets")
+
+    @app.get("/", include_in_schema=False)
+    def page_mobile():
+        mobile_index = config.WEB_MOBILE_DIR / "index.html"
+        if mobile_index.exists():
+            return FileResponse(mobile_index)
+        return FileResponse(config.WEB_DIR / "index.html")
+
+    @app.get("/desktop", include_in_schema=False)
+    def page_desktop():
+        return FileResponse(config.WEB_DIR / "index.html")
+
+    return app
+
+
+def run_server() -> None:
+    """Entrypoint for Railway container / direct uvicorn run."""
+    import uvicorn
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    for noisy in ("httpx", "httpcore", "apscheduler"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+    host = os.environ.get("HOST", "0.0.0.0" if config.IS_RAILWAY else config.HOST)
+    port = int(os.environ.get("PORT", str(config.PORT)))
+    log.info("서울 59㎡ 최저매물 모니터 시작: http://%s:%d (railway=%s)", host, port, config.IS_RAILWAY)
+    uvicorn.run(create_app(), host=host, port=port, access_log=False)
+
+
+if __name__ == "__main__":
+    run_server()
