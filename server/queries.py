@@ -69,25 +69,52 @@ class _Complex:
         return change
 
 
-def _load(conn: sqlite3.Connection, since: str = "", complex_no: str | None = None) -> list[_Complex]:
+def _load(
+    conn: sqlite3.Connection,
+    since: str = "",
+    complex_no: str | None = None,
+    *,
+    area_band: str = "59",
+    region: str | None = None,
+) -> list[_Complex]:
     """Complexes by rank, with the snapshots from the day ``since`` on and the one in force just before it."""
-    which = {"since": since, "no": complex_no}
+    which = {"since": since, "no": complex_no, "band": area_band, "region": region}
     history: dict[int, list[Row]] = defaultdict(list)
     for s in conn.execute(
         """
         SELECT s.* FROM unit_types u
+          JOIN complexes c USING (complex_no)
           JOIN snapshots s ON s.unit_type_id = u.id AND s.observed_at >= IFNULL(
                (SELECT MAX(observed_at) FROM snapshots WHERE unit_type_id = u.id AND observed_at < :since), '')
-         WHERE :no IS NULL OR u.complex_no = :no
+         WHERE u.area_band = :band
+           AND (:no IS NULL OR u.complex_no = :no)
+           AND (:region IS NULL OR c.region = :region)
          ORDER BY s.unit_type_id, s.observed_at, s.id
         """,
         which,
     ):
         history[s["unit_type_id"]].append(s)
     types: dict[str, list[_Type]] = defaultdict(list)
-    for t in conn.execute("SELECT * FROM unit_types WHERE :no IS NULL OR complex_no = :no ORDER BY pyeong_type", which):
+    for t in conn.execute(
+        """
+        SELECT u.* FROM unit_types u JOIN complexes c USING (complex_no)
+         WHERE u.area_band = :band
+           AND (:no IS NULL OR u.complex_no = :no)
+           AND (:region IS NULL OR c.region = :region)
+         ORDER BY u.pyeong_type
+        """,
+        which,
+    ):
         types[t["complex_no"]].append(_Type(t, history[t["id"]]))
-    rows = conn.execute("SELECT * FROM complexes WHERE :no IS NULL OR complex_no = :no ORDER BY rank", which)
+    rows = conn.execute(
+        """
+        SELECT * FROM complexes
+         WHERE (:no IS NULL OR complex_no = :no)
+           AND (:region IS NULL OR region = :region)
+         ORDER BY CASE pool WHEN 'seoul_top100' THEN 0 WHEN 'seoul_2008' THEN 1 ELSE 2 END, rank
+        """,
+        which,
+    )
     return [_Complex(r, types[r["complex_no"]]) for r in rows]
 
 
@@ -143,17 +170,18 @@ def _complex(c: _Complex, deal: Row | None, watched: bool) -> dict[str, Any]:
     }
 
 
-def _last_deals(conn: sqlite3.Connection, complex_no: str | None = None) -> dict[str, Row]:
+def _last_deals(conn: sqlite3.Connection, complex_no: str | None = None, area_band: str = "59") -> dict[str, Row]:
     """Newest deal per complex. A deal knows its own area, so those of mixed types count here as well."""
+    lo, hi = config.AREA_BANDS.get(area_band, (config.AREA_MIN, config.AREA_MAX))
     rows = conn.execute(
         """
         SELECT u.complex_no, d.* FROM unit_types u
           JOIN deals d ON d.id = (SELECT id FROM deals WHERE unit_type_id = u.id AND area BETWEEN :low AND :high
                                    ORDER BY deal_date DESC, id DESC LIMIT 1)
-         WHERE :no IS NULL OR u.complex_no = :no
+         WHERE u.area_band = :band AND (:no IS NULL OR u.complex_no = :no)
          ORDER BY d.deal_date, d.id
         """,
-        {"low": config.AREA_MIN, "high": config.AREA_MAX, "no": complex_no},
+        {"low": lo, "high": hi, "band": area_band, "no": complex_no},
     )
     return {r["complex_no"]: r for r in rows}
 
@@ -175,11 +203,12 @@ def complexes(conn: sqlite3.Connection) -> dict[str, Any]:
 # ── one complex ─────────────────────────────────────────────────────────────
 
 
-def complex_detail(conn: sqlite3.Connection, complex_no: str) -> dict[str, Any] | None:
-    found = _load(conn, complex_no=complex_no)
+def complex_detail(conn: sqlite3.Connection, complex_no: str, area_band: str = "59") -> dict[str, Any] | None:
+    found = _load(conn, complex_no=complex_no, area_band=area_band)
     if not found:
         return None
     c = found[0]
+    lo, hi = config.AREA_BANDS.get(area_band, (config.AREA_MIN, config.AREA_MAX))
     used = json.dumps([t.row["id"] for t in c.used])
     first = min((t.history[0]["observed_at"][:10] for t in c.used if t.history), default=None)
     known = _days((_today() - date.fromisoformat(first)).days + 1) if first else []
@@ -194,12 +223,12 @@ def complex_detail(conn: sqlite3.Connection, complex_no: str) -> dict[str, Any] 
         """
         SELECT d.deal_date AS date, d.price, d.floor, d.dong, d.area, d.deal_type AS type
           FROM deals d JOIN unit_types u ON u.id = d.unit_type_id
-         WHERE u.complex_no = ? AND d.area BETWEEN ? AND ? ORDER BY d.deal_date DESC, d.id DESC
+         WHERE u.complex_no = ? AND u.area_band = ? AND d.area BETWEEN ? AND ? ORDER BY d.deal_date DESC, d.id DESC
         """,
-        (complex_no, config.AREA_MIN, config.AREA_MAX),
+        (complex_no, area_band, lo, hi),
     )
     return {
-        "complex": _complex(c, _last_deals(conn, complex_no).get(complex_no), complex_no in _watch(conn)),
+        "complex": _complex(c, _last_deals(conn, complex_no, area_band).get(complex_no), complex_no in _watch(conn)),
         "unit_types": [_unit_type(t) for t in c.types],
         "prices": [{"date": day, "min_price": c.price_on(day)} for day in known],
         "counts": _counts(conn, used),
@@ -302,7 +331,7 @@ def index_series(conn: sqlite3.Connection, span: str = "all") -> dict[str, Any]:
 
 def districts(conn: sqlite3.Connection) -> dict[str, Any]:
     groups: dict[str, list[_Complex]] = defaultdict(list)
-    for c in _load(conn, _today().isoformat()):
+    for c in _load(conn, _today().isoformat(), area_band="59", region="seoul"):
         groups[c.row["district"]].append(c)
     daily: dict[str, list[Row]] = defaultdict(list)  # newest first
     for r in conn.execute(
@@ -493,9 +522,8 @@ def _parse_floor(ft: str | None) -> tuple[str | None, str | None]:
     return s, s
 
 
-def _trend_buckets(today: date) -> list[tuple[date, date, str]]:
-    """12 bi-weekly buckets spanning ~6 months ending today, labeled MM/DD."""
-    points = 12
+def _trend_buckets(today: date, points: int = 26) -> list[tuple[date, date, str]]:
+    """26 bi-weekly buckets spanning ~13 months (375d) ending today, labeled MM/DD."""
     step = 15
     ends = [today - timedelta(days=step * (points - 1 - i)) for i in range(points)]
     out: list[tuple[date, date, str]] = []
@@ -505,40 +533,61 @@ def _trend_buckets(today: date) -> list[tuple[date, date, str]]:
     return out
 
 
+def _region_counts(conn: sqlite3.Connection) -> dict[str, dict[str, int]]:
+    out = {"seoul": {"59": 0, "84": 0}, "gyeonggi": {"59": 0, "84": 0}}
+    for r in conn.execute(
+        """
+        SELECT c.region, u.area_band, COUNT(DISTINCT c.complex_no) AS cnt
+          FROM complexes c
+          JOIN unit_types u USING (complex_no)
+          JOIN snapshots s ON s.id = (SELECT MAX(id) FROM snapshots WHERE unit_type_id = u.id)
+         WHERE s.min_price IS NOT NULL
+         GROUP BY c.region, u.area_band
+        """
+    ):
+        reg = r["region"]
+        band = r["area_band"]
+        if reg in out and band in out[reg]:
+            out[reg][band] = int(r["cnt"])
+    return out
+
+
 def mobile_dashboard(
     conn: sqlite3.Connection,
     sweep: dict[str, Any],
     next_check_at: str | None,
     bootstrap_state: dict[str, Any] | None = None,
+    *,
+    region: str = "seoul",
+    area: str = "59",
 ) -> dict[str, Any]:
-    """All data needed by the mobile-first map + dual stock trend UI in one fast query."""
+    """All data needed by the mobile-first map + 13M dual stock trend UI in one fast query."""
     today = _today()
-    buckets = _trend_buckets(today)
-    cutoff_180 = (today - timedelta(days=200)).isoformat()
+    area_band = area if area in config.AREA_BANDS else "59"
+    reg_filter = region if region in ("seoul", "gyeonggi") else None
+    lo, hi = config.AREA_BANDS[area_band]
+
+    buckets = _trend_buckets(today, points=26)
+    cutoff_400 = (today - timedelta(days=400)).isoformat()
     cutoff_7d = (today - timedelta(days=7)).isoformat()
 
-    loaded = _load(conn, cutoff_180)
+    loaded = _load(conn, cutoff_400, area_band=area_band, region=reg_filter)
     watch = _watch(conn)
 
-    # Map unit_type_id -> complex_no (only used 59㎡ unit types)
-    ut_to_cx: dict[int, str] = {}
-    used_ut_ids: set[int] = set()
-    for c in loaded:
-        for t in c.used:
-            ut_to_cx[t.row["id"]] = c.row["complex_no"]
-            used_ut_ids.add(t.row["id"])
-
-    # Recent deals (last 14 months for accurate carry-forward deal trend & recent deals list)
-    deal_cutoff = (today - timedelta(days=430)).isoformat()
+    # Recent deals (last ~15 months for accurate carry-forward deal trend & recent deals list)
+    deal_cutoff = (today - timedelta(days=450)).isoformat()
     deals_by_cx: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in conn.execute(
         """
         SELECT u.complex_no, d.deal_date, d.price, d.floor, d.dong, d.area, d.deal_type
-          FROM deals d JOIN unit_types u ON u.id = d.unit_type_id
-         WHERE d.area BETWEEN ? AND ? AND d.deal_date >= ?
+          FROM deals d
+          JOIN unit_types u ON u.id = d.unit_type_id
+          JOIN complexes c ON c.complex_no = u.complex_no
+         WHERE u.area_band = ? AND d.area BETWEEN ? AND ? AND d.deal_date >= ?
+           AND (? IS NULL OR c.region = ?)
          ORDER BY d.deal_date DESC, d.id DESC
         """,
-        (config.AREA_MIN, config.AREA_MAX, deal_cutoff),
+        (area_band, lo, hi, deal_cutoff, reg_filter, reg_filter),
     ):
         deals_by_cx[r["complex_no"]].append(
             {
@@ -551,44 +600,80 @@ def mobile_dashboard(
             }
         )
 
-    # Monthly offer_min + sise per complex
+    # Monthly offer_min + sise per complex (all stored months, 13M+)
     monthly_by_cx: dict[str, dict[str, tuple[int | None, int | None]]] = defaultdict(dict)
     for r in conn.execute(
         """
         SELECT u.complex_no, m.ym, MIN(m.offer_min) AS offer_min, MIN(m.sise) AS sise
-          FROM monthly_prices m JOIN unit_types u ON u.id = m.unit_type_id
-         WHERE u.mixed_area = 0 OR NOT EXISTS (
-               SELECT 1 FROM unit_types u2 WHERE u2.complex_no = u.complex_no AND u2.mixed_area = 0
-         )
+          FROM monthly_prices m
+          JOIN unit_types u ON u.id = m.unit_type_id
+          JOIN complexes c ON c.complex_no = u.complex_no
+         WHERE u.area_band = ?
+           AND (? IS NULL OR c.region = ?)
+           AND (u.mixed_area = 0 OR NOT EXISTS (
+                SELECT 1 FROM unit_types u2
+                 WHERE u2.complex_no = u.complex_no AND u2.area_band = u.area_band AND u2.mixed_area = 0
+           ))
          GROUP BY u.complex_no, m.ym
          ORDER BY m.ym
-        """
+        """,
+        (area_band, reg_filter, reg_filter),
     ):
         monthly_by_cx[r["complex_no"]][r["ym"]] = (r["offer_min"], r["sise"])
 
-    # Daily listing counts (last 200 days) aggregated per complex
+    # Historical v1 daily lowest asking prices (8 months backfilled from v1 index.db)
+    hist_daily_by_cx: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for r in conn.execute(
+        """
+        SELECT h.complex_no, h.date, h.min_price
+          FROM historical_daily_offers h
+          JOIN complexes c ON c.complex_no = h.complex_no
+         WHERE h.area_band = ?
+           AND (? IS NULL OR c.region = ?)
+         ORDER BY h.date
+        """,
+        (area_band, reg_filter, reg_filter),
+    ):
+        hist_daily_by_cx[r["complex_no"]].append((r["date"], int(r["min_price"])))
+
+    # Daily listing counts (last 400 days) aggregated per complex for selected area band
     counts_by_cx: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for r in conn.execute(
         """
         SELECT u.complex_no, lc.date, SUM(lc.sale) AS sale
-          FROM listing_counts lc JOIN unit_types u ON u.id = lc.unit_type_id
-         WHERE lc.date >= ?
+          FROM listing_counts lc
+          JOIN unit_types u ON u.id = lc.unit_type_id
+          JOIN complexes c ON c.complex_no = u.complex_no
+         WHERE u.area_band = ? AND lc.date >= ?
+           AND (? IS NULL OR c.region = ?)
            AND (u.mixed_area = 0 OR NOT EXISTS (
-                SELECT 1 FROM unit_types u2 WHERE u2.complex_no = u.complex_no AND u2.mixed_area = 0
+                SELECT 1 FROM unit_types u2
+                 WHERE u2.complex_no = u.complex_no AND u2.area_band = u.area_band AND u2.mixed_area = 0
            ))
          GROUP BY u.complex_no, lc.date
          ORDER BY lc.date
         """,
-        (cutoff_180,),
+        (area_band, cutoff_400, reg_filter, reg_filter),
     ):
         counts_by_cx[r["complex_no"]].append((r["date"], int(r["sale"] or 0)))
 
-    # Latest important event per complex (last 7 days)
+    # Latest important event per complex (last 7 days, matching area band)
     latest_event_by_cx: dict[str, dict[str, Any]] = {}
-    for ev in events(conn, limit=120)["items"]:
-        cx = ev["complex_no"]
-        if cx not in latest_event_by_cx and ev["created_at"][:10] >= cutoff_7d:
-            latest_event_by_cx[cx] = ev
+    for r in conn.execute(
+        """
+        SELECT e.*, u.complex_no, u.pyeong_type, c.name, c.district, c.dong, c.households, c.rank, c.richgo_id
+          FROM events e
+          JOIN unit_types u ON u.id = e.unit_type_id
+          JOIN complexes c ON c.complex_no = u.complex_no
+         WHERE u.area_band = ? AND e.created_at >= ?
+           AND (? IS NULL OR c.region = ?)
+         ORDER BY e.id DESC LIMIT 200
+        """,
+        (area_band, cutoff_7d, reg_filter, reg_filter),
+    ):
+        cx = r["complex_no"]
+        if cx not in latest_event_by_cx:
+            latest_event_by_cx[cx] = _event(r)
 
     listings: list[dict[str, Any]] = []
     for c in loaded:
@@ -626,14 +711,19 @@ def mobile_dashboard(
         last_deal = cx_deals[0] if cx_deals else None
         gap = _pct(price, last_deal["price"]) if last_deal else None
 
-        # Previous reference price: prefer event prev_price -> prev_snap.min_price -> previous month offer_min
+        m_map = monthly_by_cx.get(cx_no, {})
+        h_daily = hist_daily_by_cx.get(cx_no, [])
+        h_daily_dates = [d for d, _ in h_daily]
+
+        # Previous reference price: prefer event prev_price -> prev_snap -> recent v1 daily -> prev month offer_min
         prev_price = price
         if ev and ev["kind"] == "new_low" and ev.get("prev_price"):
             prev_price = ev["prev_price"]
         elif prev_snap and prev_snap["min_price"] and prev_snap["min_price"] != price:
             prev_price = prev_snap["min_price"]
+        elif h_daily and h_daily[-1][1] != price:
+            prev_price = h_daily[-1][1]
         else:
-            m_map = monthly_by_cx.get(cx_no, {})
             prev_yms = sorted(ym for ym, (om, _) in m_map.items() if om is not None and ym < today.strftime("%Y-%m"))
             if prev_yms:
                 prev_price = m_map[prev_yms[-1]][0] or price
@@ -660,8 +750,7 @@ def mobile_dashboard(
             exact = True
             event_time = max((s["observed_at"] for s in c.now), default=None)
 
-        # Build 12-point dual stock trend: offer (억), deal (억), supply (건), vol (건)
-        m_map = monthly_by_cx.get(cx_no, {})
+        # Build 26-point (~13M) dual stock trend merging v2 snapshots + v1 daily offers + 13M monthly offer_min
         c_counts = counts_by_cx.get(cx_no, [])
         c_count_dates = [d for d, _ in c_counts]
         deals_asc = list(reversed(cx_deals))
@@ -672,7 +761,6 @@ def mobile_dashboard(
         trend_supply: list[int] = []
         trend_vol: list[int] = []
 
-        # Seed initial offer / deal carry-forward from before first bucket
         first_day = buckets[0][0].isoformat()
         last_known_offer: int | None = None
         for ym in sorted(m_map):
@@ -690,29 +778,37 @@ def mobile_dashboard(
             ym = e_iso[:7]
             trend_dates.append(label)
 
-            # Offer price for bucket: snapshot if available at end_d, else monthly offer_min, else carry-forward
+            # Historical v1 daily price within or just before bucket
+            h_pos = bisect_right(h_daily_dates, e_iso)
+            v1_p: int | None = None
+            if h_pos > 0:
+                hd_date, hd_price = h_daily[h_pos - 1]
+                if hd_date >= s_iso or (end_d - date.fromisoformat(hd_date)).days <= 20:
+                    v1_p = hd_price
+
             snap_p = c.price_on(e_iso)
             if idx_b == len(buckets) - 1:
                 o_val = price
             elif snap_p is not None:
                 o_val = snap_p
+            elif v1_p is not None:
+                o_val = v1_p
             elif ym in m_map and m_map[ym][0]:
                 o_val = m_map[ym][0]
             elif last_known_offer is not None:
                 o_val = last_known_offer
             else:
-                o_val = price
-            last_known_offer = o_val
-            trend_offer.append(round(o_val / 10_000, 2))
+                o_val = None
+            if o_val is not None:
+                last_known_offer = o_val
+            trend_offer.append(round(o_val / 10_000, 2) if o_val is not None else None)  # type: ignore[arg-type]
 
-            # Deals inside bucket -> volume count + latest deal price carry-forward
             bucket_deals = [d for d in deals_asc if s_iso <= d["date"] <= e_iso]
             if bucket_deals:
                 last_known_deal = bucket_deals[-1]["price"]
             trend_deal.append(round(last_known_deal / 10_000, 2) if last_known_deal else None)
             trend_vol.append(len(bucket_deals))
 
-            # Supply count at end_d from listing_counts
             pos = bisect_right(c_count_dates, e_iso)
             if idx_b == len(buckets) - 1:
                 sup_val = total_count
@@ -722,29 +818,56 @@ def mobile_dashboard(
                 sup_val = total_count
             trend_supply.append(sup_val)
 
-        # Backfill leading None deals with first available deal price (or offer price if zero deals ever)
+        # Backfill leading None offers / deals cleanly
+        first_valid_offer = next((v for v in trend_offer if v is not None), round(price / 10_000, 2))
+        trend_offer = [first_valid_offer if v is None else v for v in trend_offer]
+
         first_valid_deal = next((v for v in trend_deal if v is not None), None)
         if first_valid_deal is not None:
             trend_deal = [first_valid_deal if v is None else v for v in trend_deal]
         else:
             trend_deal = list(trend_offer)
 
+        # Compute all-time held peak & trough from ALL available asking-price history
+        all_offer_pts: list[tuple[str, int]] = [(today.isoformat(), price)]
+        for ym, (om, _) in m_map.items():
+            if om and om > 0:
+                all_offer_pts.append((f"{ym}-15", int(om)))
+        for hd_date, hd_price in h_daily:
+            if hd_price > 0:
+                all_offer_pts.append((hd_date, hd_price))
+        for t in c.used:
+            for s in t.history:
+                if s["min_price"] and s["min_price"] > 0:
+                    all_offer_pts.append((s["observed_at"][:10], int(s["min_price"])))
+
+        peak_date, peak_price = max(all_offer_pts, key=lambda x: (x[1], x[0]))
+        trough_date, trough_price = min(all_offer_pts, key=lambda x: (x[1], x[0]))
+        from_peak_pct = _pct(price, peak_price) if peak_price else 0.0
+        from_trough_pct = _pct(price, trough_price) if trough_price else 0.0
+        history_months = len({d[:7] for d, _ in all_offer_pts})
+
         supply_delta = (trend_supply[-1] - trend_supply[-2]) if len(trend_supply) >= 2 else 0
         row_keys = c.row.keys()
-        pyeong_type = min_type.row["pyeong_type"] if min_type else 24
-        area_min = min_type.row["area_min"] if min_type else 59.0
+        pyeong_type = min_type.row["pyeong_type"] if min_type else (24 if area_band == "59" else 33)
+        area_min = min_type.row["area_min"] if min_type else (59.0 if area_band == "59" else 84.0)
 
         listings.append(
             {
                 "complex_no": cx_no,
                 "richgo_id": c.row["richgo_id"],
                 "name": c.row["name"],
+                "region": c.row["region"] if "region" in row_keys else "seoul",
+                "pool": c.row["pool"] if "pool" in row_keys else "seoul_top100",
                 "district": c.row["district"],
                 "dong": c.row["dong"] or "",
                 "lat": c.row["lat"] if "lat" in row_keys else None,
                 "lng": c.row["lng"] if "lng" in row_keys else None,
                 "households": c.row["households"],
+                "build_year": c.row["build_year"] if "build_year" in row_keys else None,
+                "market_cap_eok": c.row["market_cap_eok"] if "market_cap_eok" in row_keys else None,
                 "rank": c.row["rank"],
+                "area_band": area_band,
                 "pyeong_type": pyeong_type,
                 "pyeong_label": f"{pyeong_type}평 ({area_min:.1f}㎡)",
                 "floor_type": floor_type,
@@ -752,6 +875,14 @@ def mobile_dashboard(
                 "price": price,
                 "prev_price": prev_price,
                 "mode_price": mode_price,
+                "peak_price": peak_price,
+                "peak_date": peak_date[:7],
+                "from_peak_pct": from_peak_pct,
+                "trough_price": trough_price,
+                "trough_date": trough_date[:7],
+                "from_trough_pct": from_trough_pct,
+                "history_months": history_months,
+                "has_daily_history": bool(h_daily),
                 "floor_count": floor_count,
                 "total_count": total_count,
                 "supply_delta": supply_delta,
@@ -795,33 +926,58 @@ def mobile_dashboard(
                 spotlight.append({"complex_no": item["complex_no"], "badge": badge})
                 return
 
-    # 1) Biggest price drop (or lowest new_low in top complexes)
     by_drop = sorted(
         [x for x in listings if x["price"] < x["prev_price"]],
         key=lambda x: ((x["price"] - x["prev_price"]) / max(x["prev_price"], 1), x["rank"]),
     )
     _pick(by_drop or listings, "01 · 최저가 하락 주목")
 
-    # 2) Steepest discount below recent real deal
     by_gap = sorted(
         [x for x in listings if x["gap_pct"] is not None],
         key=lambda x: (x["gap_pct"], x["rank"]),
     )
     _pick(by_gap or listings, "02 · 실거래 대비 최대 할인")
 
-    # 3) Scarce bottom listing (1~3 listings at floor) with attractive price
-    by_scarce = sorted(
-        [x for x in listings if 1 <= x["floor_count"] <= 3],
-        key=lambda x: (x["gap_pct"] if x["gap_pct"] is not None else 99.0, x["rank"]),
+    by_peak = sorted(
+        [x for x in listings if x["from_peak_pct"] < 0],
+        key=lambda x: (x["from_peak_pct"], x["rank"]),
     )
-    _pick(by_scarce or listings, "03 · 희소 바닥 매물")
+    _pick(by_peak or listings, "03 · 고점 대비 최대 하락")
+
+    # Dynamic district summary matching selected (region, area)
+    if region == "seoul" and area_band == "59":
+        dist_list = districts(conn)["districts"]
+    else:
+        by_dist: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for x in listings:
+            by_dist[x["district"]].append(x)
+        dist_list = []
+        for d_name, items in sorted(by_dist.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            prices = sorted(i["price"] for i in items)
+            dist_list.append(
+                {
+                    "name": d_name,
+                    "complexes": len(items),
+                    "households": sum(i["households"] for i in items),
+                    "valid_count": len(items),
+                    "mean": round(sum(prices) / len(prices)),
+                    "median": prices[len(prices) // 2],
+                    "listing_count": sum(i["total_count"] for i in items),
+                    "change_7d": None,
+                    "change_30d": None,
+                    "spark": [],
+                }
+            )
 
     return {
+        "region": region,
+        "area": area_band,
+        "region_counts": _region_counts(conn),
         "summary": {
             **summary(conn, sweep, next_check_at),
-            "bootstrap": bootstrap_state or {"running": False, "done": len(loaded), "total": 100, "message": None},
+            "bootstrap": bootstrap_state or {"running": False, "done": len(loaded), "total": len(loaded), "message": None},
         },
-        "districts": districts(conn)["districts"],
+        "districts": dist_list,
         "index_series": index_series(conn, "all"),
         "spotlight": spotlight,
         "listings": listings,

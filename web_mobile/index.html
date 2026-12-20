@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#FFFFFF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>서울 59㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
+  <title>수도권 59·84㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/mobile/assets/styles.css" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
   <div class="desktop-bar">
-    <span class="desktop-bar-title">서울 59㎡ 최저매물 모니터</span>
+    <span class="desktop-bar-title">수도권 59·84㎡ 최저매물 모니터</span>
     <span class="desktop-bar-sep">|</span>
     <button id="btn-width-mobile" class="desktop-bar-btn active">모바일 (430px)</button>
     <button id="btn-width-wide" class="desktop-bar-btn">넓게 보기</button>
@@ -37,18 +37,32 @@
       <div class="header-row">
         <div class="brand">
           <span id="live-dot" class="live-dot"></span>
-          <h1 class="brand-title truncate">서울 59㎡ 급매</h1>
+          <h1 id="brand-title" class="brand-title truncate">서울 59㎡ 급매</h1>
           <span id="header-time" class="brand-time num">불러오는 중</span>
         </div>
         <div class="header-actions">
           <select id="budget-select" class="budget-select" aria-label="예산 필터">
             <option value="0">예산 전체</option>
-            <option value="180000">18억 이하</option>
-            <option value="220000">22억 이하</option>
-            <option value="260000">26억 이하</option>
-            <option value="320000">32억 이하</option>
+            <option value="150000">15억 이하</option>
+            <option value="200000">20억 이하</option>
+            <option value="250000">25억 이하</option>
+            <option value="300000">30억 이하</option>
+            <option value="400000">40억 이하</option>
           </select>
           <button id="btn-sweep" class="sweep-btn" title="지금 리치고 호가를 새로 확인합니다">수집 ↻</button>
+        </div>
+      </div>
+
+      <!-- Region (서울 default / 경기 / 전체) + Area (59㎡ / 84㎡) Switcher -->
+      <div class="scope-row">
+        <div class="seg-group" role="tablist" aria-label="지역 선택">
+          <button data-region="seoul" class="seg-btn active">서울 <span id="cnt-seoul" class="seg-cnt num"></span></button>
+          <button data-region="gyeonggi" class="seg-btn">경기 <span id="cnt-gyeonggi" class="seg-cnt num"></span></button>
+          <button data-region="all" class="seg-btn">전체</button>
+        </div>
+        <div class="seg-group" role="tablist" aria-label="전용면적 선택">
+          <button data-area="59" class="seg-btn active">59㎡</button>
+          <button data-area="84" class="seg-btn">84㎡</button>
         </div>
       </div>
     </header>
@@ -177,7 +191,7 @@
         </div>
 
         <div class="card-soft" style="padding: 16px;">
-          <h3 class="section-title" style="margin-bottom: 8px;">8개 자치구별 최저가 요약</h3>
+          <h3 id="dist-stats-title" class="section-title" style="margin-bottom: 8px;">지역별 최저가 요약</h3>
           <div id="district-stats-list"></div>
         </div>
       </div>

@@ -28,18 +28,31 @@ def seed_complexes(conn: sqlite3.Connection, rows: Iterable[dict[str, Any]]) -> 
             "richgo_id": r["richgo_id"],
             "lat": r.get("lat"),
             "lng": r.get("lng"),
+            "region": r.get("region") or "seoul",
+            "pool": r.get("pool") or "seoul_top100",
+            "build_year": r.get("build_year"),
+            "market_cap_eok": r.get("market_cap_eok"),
         }
         for r in rows
     ]
     conn.executemany(
         """
-        INSERT INTO complexes (complex_no, name, district, dong, households, rank, richgo_id, lat, lng)
-        VALUES (:complex_no, :name, :district, :dong, :households, :rank, :richgo_id, :lat, :lng)
+        INSERT INTO complexes (
+            complex_no, name, district, dong, households, rank, richgo_id,
+            lat, lng, region, pool, build_year, market_cap_eok
+        )
+        VALUES (
+            :complex_no, :name, :district, :dong, :households, :rank, :richgo_id,
+            :lat, :lng, :region, :pool, :build_year, :market_cap_eok
+        )
         ON CONFLICT (complex_no) DO UPDATE SET
             name = excluded.name, district = excluded.district,
             dong = COALESCE(excluded.dong, dong), households = excluded.households,
             rank = excluded.rank, richgo_id = excluded.richgo_id,
-            lat = COALESCE(excluded.lat, lat), lng = COALESCE(excluded.lng, lng)
+            lat = COALESCE(excluded.lat, lat), lng = COALESCE(excluded.lng, lng),
+            region = excluded.region, pool = excluded.pool,
+            build_year = COALESCE(excluded.build_year, build_year),
+            market_cap_eok = COALESCE(excluded.market_cap_eok, market_cap_eok)
         """,
         prepared,
     )
@@ -53,18 +66,21 @@ def upsert_unit_type(
     area_min: float,
     area_max: float,
     households: int,
+    area_band: str = "59",
 ) -> int:
-    mixed = area_min < config.AREA_MIN or area_max > config.AREA_MAX
+    lo, hi = config.AREA_BANDS.get(area_band, (config.AREA_MIN, config.AREA_MAX))
+    mixed = area_min < lo or area_max > hi
     row = conn.execute(
         """
-        INSERT INTO unit_types (complex_no, pyeong_type, area_min, area_max, households, mixed_area)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO unit_types (complex_no, pyeong_type, area_min, area_max, households, mixed_area, area_band)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (complex_no, pyeong_type) DO UPDATE SET
             area_min = excluded.area_min, area_max = excluded.area_max,
-            households = excluded.households, mixed_area = excluded.mixed_area
+            households = excluded.households, mixed_area = excluded.mixed_area,
+            area_band = excluded.area_band
         RETURNING id
         """,
-        (complex_no, pyeong_type, area_min, area_max, households, int(mixed)),
+        (complex_no, pyeong_type, area_min, area_max, households, int(mixed), area_band),
     ).fetchone()
     return row["id"]
 
@@ -74,7 +90,9 @@ def unit_types(conn: sqlite3.Connection) -> list[UnitType]:
         """
         SELECT u.*, c.richgo_id FROM unit_types u
           JOIN complexes c USING (complex_no)
-         ORDER BY c.rank, u.pyeong_type
+         ORDER BY CASE c.pool WHEN 'seoul_top100' THEN 0 WHEN 'seoul_2008' THEN 1 ELSE 2 END,
+                  CASE u.area_band WHEN '59' THEN 0 ELSE 1 END,
+                  c.rank, u.pyeong_type
         """
     )
     return [
@@ -87,6 +105,7 @@ def unit_types(conn: sqlite3.Connection) -> list[UnitType]:
             area_max=r["area_max"],
             households=r["households"],
             mixed_area=bool(r["mixed_area"]),
+            area_band=r["area_band"] if "area_band" in r.keys() else "59",
         )
         for r in rows
     ]

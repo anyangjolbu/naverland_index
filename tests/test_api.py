@@ -46,15 +46,45 @@ def populated_db(tmp_path: Path) -> Path:
                     richgo_id="b2xKlm",
                     lat=37.5072,
                     lng=127.0116,
+                    region="seoul",
+                    pool="seoul_top100",
+                    build_year=2009,
+                ),
+                dict(
+                    complex_no="3084",
+                    name="파크타운",
+                    district="성남시 분당구",
+                    dong="수내동",
+                    households=3028,
+                    rank=1,
+                    richgo_id="a2onybk",
+                    lat=37.3739,
+                    lng=127.1223,
+                    region="gyeonggi",
+                    pool="gyeonggi_top100",
+                    build_year=1993,
+                    market_cap_eok=73370,
                 ),
             ],
         )
-        ut1 = repo.upsert_unit_type(conn, complex_no="111515", pyeong_type=25, area_min=59.96, area_max=59.96, households=1000)
-        ut2 = repo.upsert_unit_type(conn, complex_no="109", pyeong_type=25, area_min=59.98, area_max=59.98, households=500)
+        ut1 = repo.upsert_unit_type(conn, complex_no="111515", pyeong_type=25, area_min=59.96, area_max=59.96, households=1000, area_band="59")
+        ut1_84 = repo.upsert_unit_type(conn, complex_no="111515", pyeong_type=33, area_min=84.95, area_max=84.99, households=3000, area_band="84")
+        ut2 = repo.upsert_unit_type(conn, complex_no="109", pyeong_type=25, area_min=59.98, area_max=59.98, households=500, area_band="59")
+        ut3 = repo.upsert_unit_type(conn, complex_no="3084", pyeong_type=33, area_min=84.9, area_max=84.9, households=900, area_band="84")
 
         repo.save_snapshot(conn, Snapshot(ut1, AT1, 3, 240000, 245000, {240000: 1, 245000: 2}, floor_type="중"))
         repo.save_snapshot(conn, Snapshot(ut1, AT2, 4, 232000, 240000, {232000: 1, 240000: 2, 245000: 1}, floor_type="고"))
+        repo.save_snapshot(conn, Snapshot(ut1_84, AT2, 5, 295000, 305000, {295000: 2, 305000: 3}, floor_type="중"))
         repo.save_snapshot(conn, Snapshot(ut2, AT2, 2, 315000, 320000, {315000: 1, 320000: 1}, floor_type="1"))
+        repo.save_snapshot(conn, Snapshot(ut3, AT2, 3, 210000, 215000, {210000: 1, 215000: 2}, floor_type="고"))
+
+        conn.executemany(
+            "INSERT OR REPLACE INTO historical_daily_offers (complex_no, area_band, date, min_price, listing_count) VALUES (?, ?, ?, ?, ?)",
+            [
+                ("111515", "59", "2026-06-15", 250000, 5),
+                ("111515", "59", "2026-09-15", 220000, 4),
+            ],
+        )
 
         repo.save_deals(
             conn,
@@ -109,29 +139,49 @@ def test_health_and_status(client: TestClient):
 
 
 def test_mobile_dashboard_shape_and_fields(client: TestClient):
+    # Default: Seoul 59㎡ only
     r = client.get("/api/mobile/dashboard")
     assert r.status_code == 200
     data = r.json()
+    assert data["region"] == "seoul"
+    assert data["area"] == "59"
     assert len(data["listings"]) == 2
     assert len(data["spotlight"]) >= 1
+    assert data["region_counts"] == {"seoul": {"59": 2, "84": 1}, "gyeonggi": {"59": 0, "84": 1}}
 
     helio = next(x for x in data["listings"] if x["complex_no"] == "111515")
     assert helio["floor_type"] == "고층"
     assert helio["lat"] == pytest.approx(37.4979)
     assert helio["lng"] == pytest.approx(127.1072)
     assert helio["price"] == 232000
-    assert helio["prev_price"] == 240000
-    assert len(helio["trend"]["dates"]) == 12
+    assert helio["peak_price"] == 250000
+    assert helio["trough_price"] == 220000
+    assert helio["from_peak_pct"] == pytest.approx(-7.2)
+    assert helio["from_trough_pct"] == pytest.approx(5.45)
+    assert helio["has_daily_history"] is True
+    assert len(helio["trend"]["dates"]) == 26
     assert all("/" in d and len(d) == 5 for d in helio["trend"]["dates"])
-    assert len(helio["trend"]["offer"]) == 12
-    assert len(helio["trend"]["deal"]) == 12
-    assert len(helio["trend"]["supply"]) == 12
-    assert len(helio["trend"]["vol"]) == 12
+    assert len(helio["trend"]["offer"]) == 26
+    assert len(helio["trend"]["deal"]) == 26
+    assert len(helio["trend"]["supply"]) == 26
+    assert len(helio["trend"]["vol"]) == 26
     assert helio["book"][0]["price"] == 232000
 
     banpo = next(x for x in data["listings"] if x["complex_no"] == "109")
     assert banpo["floor_type"] == "저층"
     assert banpo["floor_label"] == "1층"
+
+    # Gyeonggi 84㎡ filter
+    rg = client.get("/api/mobile/dashboard?region=gyeonggi&area=84")
+    assert rg.status_code == 200
+    dg = rg.json()
+    assert [x["complex_no"] for x in dg["listings"]] == ["3084"]
+    assert dg["listings"][0]["market_cap_eok"] == 73370
+
+    # All regions 84㎡ filter
+    ra = client.get("/api/mobile/dashboard?region=all&area=84")
+    assert ra.status_code == 200
+    assert {x["complex_no"] for x in ra.json()["listings"]} == {"111515", "3084"}
 
 
 def test_watch_toggle_persists(client: TestClient):
@@ -160,6 +210,10 @@ def test_frontend_routes_and_static_assets(client: TestClient):
     map_img = client.get("/mobile/assets/seoul_map.webp")
     assert map_img.status_code == 200
     assert len(map_img.content) > 10_000
+
+    metro_img = client.get("/mobile/assets/metro_map.webp")
+    assert metro_img.status_code == 200
+    assert len(metro_img.content) > 10_000
 
     font = client.get("/assets/fonts/PretendardVariable.woff2")
     assert font.status_code == 200
@@ -267,3 +321,9 @@ def test_import_v1_sqlite(tmp_path: Path):
         dist_rows = conn.execute("SELECT date, district, mean FROM district_daily").fetchall()
         assert len(dist_rows) == 1
         assert (dist_rows[0]["date"], dist_rows[0]["district"], dist_rows[0]["mean"]) == ("2026-05-01", "송파구", 220000)
+        hist_rows = conn.execute(
+            "SELECT complex_no, area_band, date, min_price FROM historical_daily_offers"
+        ).fetchall()
+        assert [(r["complex_no"], r["area_band"], r["date"], r["min_price"]) for r in hist_rows] == [
+            ("111515", "59", "2026-05-01", 220000)
+        ]

@@ -11,15 +11,19 @@ from . import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS complexes (
-    complex_no  TEXT PRIMARY KEY,               -- 네이버 단지번호
-    name        TEXT NOT NULL,
-    district    TEXT NOT NULL,
-    dong        TEXT,
-    households  INTEGER NOT NULL,
-    rank        INTEGER NOT NULL,               -- 세대수 순위 (1 = 최대)
-    richgo_id   TEXT NOT NULL,
-    lat         REAL,
-    lng         REAL
+    complex_no     TEXT PRIMARY KEY,               -- 네이버 단지번호
+    name           TEXT NOT NULL,
+    district       TEXT NOT NULL,
+    dong           TEXT,
+    households     INTEGER NOT NULL,
+    rank           INTEGER NOT NULL,               -- 세대수/시총 순위
+    richgo_id      TEXT NOT NULL,
+    lat            REAL,
+    lng            REAL,
+    region         TEXT NOT NULL DEFAULT 'seoul',  -- 'seoul' | 'gyeonggi'
+    pool           TEXT NOT NULL DEFAULT 'seoul_top100', -- 'seoul_top100' | 'seoul_2008' | 'gyeonggi_top100'
+    build_year     INTEGER,
+    market_cap_eok INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS unit_types (
@@ -30,8 +34,9 @@ CREATE TABLE IF NOT EXISTS unit_types (
     area_max    REAL NOT NULL,
     households  INTEGER NOT NULL DEFAULT 0,
     mixed_area  INTEGER NOT NULL DEFAULT 0,
-    checked_at  TEXT,                           -- 마지막으로 값을 확인한 시각
-    chart_at    TEXT,                           -- 마지막으로 호가창을 받은 시각
+    area_band   TEXT NOT NULL DEFAULT '59',        -- '59' | '84'
+    checked_at  TEXT,                              -- 마지막으로 값을 확인한 시각
+    chart_at    TEXT,                              -- 마지막으로 호가창을 받은 시각
     UNIQUE (complex_no, pyeong_type)
 );
 
@@ -77,6 +82,15 @@ CREATE TABLE IF NOT EXISTS monthly_prices (
     jeonse       INTEGER,
     offer_min    INTEGER,
     PRIMARY KEY (unit_type_id, ym)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS historical_daily_offers (
+    complex_no    TEXT NOT NULL,
+    area_band     TEXT NOT NULL DEFAULT '59',
+    date          TEXT NOT NULL,
+    min_price     INTEGER NOT NULL,
+    listing_count INTEGER,
+    PRIMARY KEY (complex_no, area_band, date)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS index_daily (
@@ -161,10 +175,19 @@ def init_db(path: Path | str | None = None) -> None:
     with session(path) as conn:
         conn.executescript(SCHEMA)
         cx_cols = {r["name"] for r in conn.execute("PRAGMA table_info(complexes)")}
-        if "lat" not in cx_cols:
-            conn.execute("ALTER TABLE complexes ADD COLUMN lat REAL")
-        if "lng" not in cx_cols:
-            conn.execute("ALTER TABLE complexes ADD COLUMN lng REAL")
+        for col, ddl in (
+            ("lat", "ALTER TABLE complexes ADD COLUMN lat REAL"),
+            ("lng", "ALTER TABLE complexes ADD COLUMN lng REAL"),
+            ("region", "ALTER TABLE complexes ADD COLUMN region TEXT NOT NULL DEFAULT 'seoul'"),
+            ("pool", "ALTER TABLE complexes ADD COLUMN pool TEXT NOT NULL DEFAULT 'seoul_top100'"),
+            ("build_year", "ALTER TABLE complexes ADD COLUMN build_year INTEGER"),
+            ("market_cap_eok", "ALTER TABLE complexes ADD COLUMN market_cap_eok INTEGER"),
+        ):
+            if col not in cx_cols:
+                conn.execute(ddl)
+        ut_cols = {r["name"] for r in conn.execute("PRAGMA table_info(unit_types)")}
+        if "area_band" not in ut_cols:
+            conn.execute("ALTER TABLE unit_types ADD COLUMN area_band TEXT NOT NULL DEFAULT '59'")
         sn_cols = {r["name"] for r in conn.execute("PRAGMA table_info(snapshots)")}
         if "floor_type" not in sn_cols:
             conn.execute("ALTER TABLE snapshots ADD COLUMN floor_type TEXT")

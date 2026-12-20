@@ -6,6 +6,7 @@ into market events, so an odd answer must never pass for "no listings".
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -44,14 +45,15 @@ class ComplexInfo:
     types: list[tuple[int, float, float, int]]  # (pyeong_type, area_min, area_max, households)
     lat: float | None = None
     lng: float | None = None
+    build_year: int | None = None
 
 
 @dataclass(frozen=True)
 class Chart:
     book: dict[int, int]  # price -> number of listings
-    deals: list[Deal]  # 전용 56~62㎡ only
+    deals: list[Deal]  # target area band (59㎡ or 84㎡) only
     monthly: list[tuple[str, int | None, int | None, int | None]]  # (ym, sise, jeonse, offer_min)
-    floor_type: str | None = None  # 저 / 중 / 고 (from lastMinOpengoods)
+    floor_type: str | None = None  # 저 / 중 / 고 / 숫자층 (from lastMinOpengoods)
 
 
 class RichgoSource:
@@ -186,7 +188,19 @@ def _complex_info(result: dict) -> ComplexInfo:
     loc = result.get("location") or bjd.get("location") or {}
     lat = _float_or_none(result.get("y") if result.get("y") is not None else loc.get("y"))
     lng = _float_or_none(result.get("x") if result.get("x") is not None else loc.get("x"))
-    return ComplexInfo(str(result["sId"]), result["name"], bjd.get("emd"), sorted(types), lat=lat, lng=lng)
+    ci = result.get("constructInfo") or {}
+    cd = ci.get("constructDate")
+    ym = re.search(r"(19|20)\d{2}", str(cd)) if cd else None
+    build_year = int(ym.group(0)) if ym else None
+    return ComplexInfo(
+        str(result["sId"]),
+        result["name"],
+        bjd.get("emd"),
+        sorted(types),
+        lat=lat,
+        lng=lng,
+        build_year=build_year,
+    )
 
 
 def _quote(result: dict | None, ut: UnitType) -> Quote:
@@ -229,8 +243,9 @@ def _chart(result: dict, ut: UnitType) -> Chart:
         raise ValueError("실거래 형식")
     last_min = result.get("lastMinOpengoods") or {}
     raw_floor = last_min.get("floorType")
-    floor_type = str(raw_floor).strip() if isinstance(raw_floor, str) and raw_floor.strip() else None
-    return Chart(book, [d for d in deals if config.AREA_MIN <= d.area <= config.AREA_MAX], monthly, floor_type=floor_type)
+    floor_type = str(raw_floor).strip() if raw_floor is not None and str(raw_floor).strip() else None
+    lo, hi = config.AREA_BANDS.get(ut.area_band, (config.AREA_MIN, config.AREA_MAX))
+    return Chart(book, [d for d in deals if lo <= d.area <= hi], monthly, floor_type=floor_type)
 
 
 def _deal(row: dict) -> Deal | None:

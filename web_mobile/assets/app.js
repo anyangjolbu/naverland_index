@@ -1,6 +1,7 @@
-// Seoul 59㎡ Mobile Lowest-Listing Radar — live API + SSE + real z=13 Seoul basemap
+// Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
-const MAP_META = {
+const SEOUL_MAP_META = {
+  src: "/mobile/assets/seoul_map.webp",
   z: 13,
   x0: 6983.63448889,
   y0: 3171.75341057,
@@ -10,7 +11,18 @@ const MAP_META = {
   h: 599,
 };
 
-const MAP_LABELS = [
+const METRO_MAP_META = {
+  src: "/mobile/assets/metro_map.webp",
+  z: 11,
+  x0: 1743.36000000,
+  y0: 791.84600379,
+  x1: 1749.61777778,
+  y1: 796.00225961,
+  w: 1080,
+  h: 717,
+};
+
+const SEOUL_MAP_LABELS = [
   { text: "한 강", lat: 37.5235, lng: 127.032, river: true },
   { text: "한 강", lat: 37.529, lng: 126.935, river: true },
   { text: "여의도", lat: 37.5255, lng: 126.9245 },
@@ -23,6 +35,22 @@ const MAP_LABELS = [
   { text: "송파구", lat: 37.507, lng: 127.116 },
   { text: "강동구", lat: 37.542, lng: 127.145 },
   { text: "올림픽공원", lat: 37.519, lng: 127.1225 },
+];
+
+const METRO_MAP_LABELS = [
+  { text: "한 강", lat: 37.532, lng: 126.96, river: true },
+  { text: "서울", lat: 37.54, lng: 127.01 },
+  { text: "분당·판교", lat: 37.382, lng: 127.12 },
+  { text: "과천", lat: 37.432, lng: 126.99 },
+  { text: "광명", lat: 37.472, lng: 126.865 },
+  { text: "평촌·안양", lat: 37.392, lng: 126.955 },
+  { text: "수원·광교", lat: 37.285, lng: 127.045 },
+  { text: "수지", lat: 37.322, lng: 127.095 },
+  { text: "하남", lat: 37.552, lng: 127.205 },
+  { text: "동탄", lat: 37.205, lng: 127.095 },
+  { text: "일산", lat: 37.668, lng: 126.775 },
+  { text: "파주", lat: 37.72, lng: 126.745 },
+  { text: "안산", lat: 37.308, lng: 126.835 },
 ];
 
 const DISTRICT_CENTERS = {
@@ -40,6 +68,8 @@ const DISTRICT_ORDER = ["송파구", "강동구", "성동구", "강남구", "서
 
 const state = {
   data: null,
+  region: "seoul", // default: Seoul only ('seoul' | 'gyeonggi' | 'all')
+  area: "59",      // '59' | '84'
   tab: "home",
   district: null,
   maxBudget: 0,
@@ -60,6 +90,33 @@ const state = {
   loading: true,
   pollTimer: null,
 };
+
+function getMapMeta() {
+  return state.region === "seoul" ? SEOUL_MAP_META : METRO_MAP_META;
+}
+
+function fmtShortDistrict(d) {
+  return String(d || "")
+    .replace("성남시 분당구", "분당")
+    .replace("성남시 수정구", "성남수정")
+    .replace("성남시 중원구", "성남중원")
+    .replace("안양시 동안구", "평촌·동안")
+    .replace("안양시 만안구", "안양만안")
+    .replace("수원시 영통구", "광교·영통")
+    .replace("수원시 장안구", "수원장안")
+    .replace("수원시 팔달구", "수원팔달")
+    .replace("수원시 권선구", "수원권선")
+    .replace("용인시 수지구", "수지")
+    .replace("용인시 기흥구", "기흥")
+    .replace("화성시 동탄구", "동탄")
+    .replace("화성시 병점구", "병점")
+    .replace("고양시 일산동구", "일산동")
+    .replace("고양시 일산서구", "일산서")
+    .replace("부천시 원미구", "부천원미")
+    .replace("부천시 소사구", "부천소사")
+    .replace("안산시 상록구", "안산상록")
+    .replace(/시$|구$/, "");
+}
 
 function esc(s) {
   return String(s ?? "")
@@ -93,6 +150,14 @@ function fmtShortName(name) {
     .replace("아크로리버하임", "아리하임")
     .replace("e편한세상옥수파크힐스", "옥수파크")
     .replace("잠실래미안아이파크", "잠래아")
+    .replace("방배롯데캐슬아르떼", "방배아르떼")
+    .replace("서초교대e편한세상", "교대e편한")
+    .replace("래미안서초스위트", "서초스위트")
+    .replace("철산자이더헤리티지", "철산자이")
+    .replace("산성역포레스티아", "포레스티아")
+    .replace("광교중흥에스클래스", "광교중흥")
+    .replace("성복역롯데캐슬골드타운", "성복롯데")
+    .replace("래미안안양메가트리아", "메가트리아")
     .replace(/\(주상복합\)/g, "")
     .slice(0, 6);
 }
@@ -117,14 +182,33 @@ function fmtClock(iso) {
 }
 
 function latLngToMapPx(lat, lng) {
-  const n = Math.pow(2, MAP_META.z);
+  const m = getMapMeta();
+  const n = Math.pow(2, m.z);
   const tx = ((lng + 180) / 360) * n;
   const rad = (lat * Math.PI) / 180;
   const ty = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n;
   return {
-    x: ((tx - MAP_META.x0) / (MAP_META.x1 - MAP_META.x0)) * MAP_META.w,
-    y: ((ty - MAP_META.y0) / (MAP_META.y1 - MAP_META.y0)) * MAP_META.h,
+    x: ((tx - m.x0) / (m.x1 - m.x0)) * m.w,
+    y: ((ty - m.y0) / (m.y1 - m.y0)) * m.h,
   };
+}
+
+function peakTroughChipHTML(l) {
+  const fp = l.from_peak_pct;
+  const ft = l.from_trough_pct;
+  if (fp != null && fp <= -0.5) {
+    return `<span class="peak-badge-down num" title="보유 ${l.history_months || 13}개월 최고점(${fmtEok(l.peak_price)}, ${l.peak_date}) 대비">고점 대비 ▼${Math.abs(fp).toFixed(1)}%</span>`;
+  }
+  if (ft != null && ft >= 0.5) {
+    return `<span class="peak-badge-up num" title="보유 ${l.history_months || 13}개월 최저점(${fmtEok(l.trough_price)}, ${l.trough_date}) 대비">저점 대비 ▲${ft.toFixed(1)}%</span>`;
+  }
+  return "";
+}
+
+function poolBadgeHTML(l) {
+  if (l.pool === "seoul_2008") return `<span class="badge badge-pool">신축 300+</span>`;
+  if (l.pool === "gyeonggi_top100") return `<span class="badge badge-pool">경기 시총 #${l.rank}</span>`;
+  return "";
 }
 
 function floorBadgeHTML(item) {
@@ -140,24 +224,35 @@ function floorBadgeHTML(item) {
 // ---- Map Pan/Zoom Engine ----
 const mapViewport = document.getElementById("map-viewport");
 const mapWorld = document.getElementById("map-world");
-mapWorld.style.width = MAP_META.w + "px";
-mapWorld.style.height = MAP_META.h + "px";
+const mapImg = document.getElementById("map-img");
+
+function syncMapBasemap() {
+  const m = getMapMeta();
+  mapWorld.style.width = m.w + "px";
+  mapWorld.style.height = m.h + "px";
+  if (!mapImg.getAttribute("src") || !mapImg.getAttribute("src").endsWith(m.src)) {
+    mapImg.src = m.src;
+  }
+  renderMapLabels();
+}
 
 function computeFitTransform() {
+  const m = getMapMeta();
   const vw = mapViewport.clientWidth || 396;
   const vh = mapViewport.clientHeight || 238;
-  const s = Math.max(vw / MAP_META.w, vh / MAP_META.h);
-  return { s, tx: (vw - MAP_META.w * s) / 2, ty: (vh - MAP_META.h * s) / 2 };
+  const s = Math.max(vw / m.w, vh / m.h);
+  return { s, tx: (vw - m.w * s) / 2, ty: (vh - m.h * s) / 2 };
 }
 
 function clampTransform(s, tx, ty) {
+  const m = getMapMeta();
   const vw = mapViewport.clientWidth || 396;
   const vh = mapViewport.clientHeight || 238;
-  const minS = Math.max(vw / MAP_META.w, vh / MAP_META.h);
-  const maxS = minS * 3.4;
+  const minS = Math.max(vw / m.w, vh / m.h);
+  const maxS = minS * (state.region === "seoul" ? 3.4 : 4.2);
   const cs = Math.max(minS, Math.min(maxS, s));
-  const minTx = vw - MAP_META.w * cs;
-  const minTy = vh - MAP_META.h * cs;
+  const minTx = vw - m.w * cs;
+  const minTy = vh - m.h * cs;
   return { s: cs, tx: Math.min(0, Math.max(minTx, tx)), ty: Math.min(0, Math.max(minTy, ty)) };
 }
 
@@ -242,7 +337,8 @@ mapViewport.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 function renderMapLabels() {
-  document.getElementById("map-labels").innerHTML = MAP_LABELS.map((lb) => {
+  const labels = state.region === "seoul" ? SEOUL_MAP_LABELS : METRO_MAP_LABELS;
+  document.getElementById("map-labels").innerHTML = labels.map((lb) => {
     const pt = latLngToMapPx(lb.lat, lb.lng);
     return `<div class="map-label ${lb.river ? "river" : ""}" style="left:${pt.x.toFixed(1)}px;top:${pt.y.toFixed(1)}px;">${esc(lb.text)}</div>`;
   }).join("");
@@ -280,16 +376,14 @@ function getFeedListings() {
   return arr;
 }
 
-// Spatial decluttering so compact 1x Seoul map never becomes an overlapping mess of 99 pills
+// Spatial decluttering so compact map never becomes an overlapping mess of pills
 function selectMapPins(items) {
   const withCoords = items.filter((l) => l.lat != null && l.lng != null);
-  if (state.district) {
-    return withCoords.filter((l) => l.district === state.district);
-  }
-  // Pick focused + spatially separated top-priority pins (at most 16 at 1x)
-  const minDistPx = 56;
+  const scoped = state.district ? withCoords.filter((l) => l.district === state.district) : withCoords;
+  const minDistPx = state.district ? 32 : 54;
+  const maxPins = state.district ? 28 : 18;
   const chosen = [];
-  const prioritized = [...withCoords].sort((a, b) => {
+  const prioritized = [...scoped].sort((a, b) => {
     if (a.complex_no === state.focusedNo) return -1;
     if (b.complex_no === state.focusedNo) return 1;
     const pa = a.kind === "new_low" ? 0 : a.kind === "floor_add" ? 1 : a.watched ? 2 : 3;
@@ -304,7 +398,7 @@ function selectMapPins(items) {
     });
     if (!tooClose || item.complex_no === state.focusedNo) {
       chosen.push(item);
-      if (chosen.length >= 16) break;
+      if (chosen.length >= maxPins) break;
     }
   }
   return chosen;
@@ -313,9 +407,10 @@ function selectMapPins(items) {
 function renderMapPinsAndMini() {
   const all = getBudgetListings();
   const distCount = state.district ? all.filter((l) => l.district === state.district).length : all.length;
+  const scopeLabel = state.region === "seoul" ? "서울 8구" : state.region === "gyeonggi" ? "경기 시총100" : "수도권 전체";
   document.getElementById("map-badge-text").textContent = state.district
-    ? `${state.district} · ${distCount}단지`
-    : `서울 8구 · ${distCount}단지`;
+    ? `${fmtShortDistrict(state.district)} · ${distCount}단지`
+    : `${scopeLabel} · ${distCount}단지`;
   document.getElementById("map-reset-dist").classList.toggle("hidden", !state.district);
 
   if (!state.focusedNo || !all.some((l) => l.complex_no === state.focusedNo)) {
@@ -384,12 +479,40 @@ function renderMapPinsAndMini() {
   mini.onclick = () => openSheet(foc.complex_no);
 }
 
+function flyToDistrict(distName) {
+  if (!distName) {
+    resetMapView(true);
+    return;
+  }
+  if (state.region === "seoul" && DISTRICT_CENTERS[distName]) {
+    const dc = DISTRICT_CENTERS[distName];
+    flyToLatLng(dc.lat, dc.lng, dc.zoom);
+    return;
+  }
+  const pts = getBudgetListings().filter((l) => l.district === distName && l.lat != null && l.lng != null);
+  if (pts.length) {
+    const avgLat = pts.reduce((a, b) => a + b.lat, 0) / pts.length;
+    const avgLng = pts.reduce((a, b) => a + b.lng, 0) / pts.length;
+    flyToLatLng(avgLat, avgLng, state.region === "seoul" ? 1.9 : 2.6);
+  } else {
+    resetMapView(true);
+  }
+}
+
 function renderDistrictStrip() {
   const all = getBudgetListings();
-  const pills = [
-    { name: null, label: "전체", count: all.length },
-    ...DISTRICT_ORDER.map((d) => ({ name: d, label: d.replace("구", ""), count: all.filter((l) => l.district === d).length })),
-  ];
+  let distPills;
+  if (state.region === "seoul") {
+    distPills = DISTRICT_ORDER.map((d) => ({ name: d, label: d.replace("구", ""), count: all.filter((l) => l.district === d).length }));
+  } else {
+    const counts = new Map();
+    for (const l of all) counts.set(l.district, (counts.get(l.district) || 0) + 1);
+    distPills = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 14)
+      .map(([d, c]) => ({ name: d, label: fmtShortDistrict(d), count: c }));
+  }
+  const pills = [{ name: null, label: "전체", count: all.length }, ...distPills];
   const el = document.getElementById("district-strip");
   el.innerHTML = pills.map((p) => {
     const active = state.district === p.name;
@@ -404,12 +527,7 @@ function renderDistrictStrip() {
       state.district = state.district === d ? null : d;
       state.visibleLimit = 24;
       renderAll();
-      if (state.district && DISTRICT_CENTERS[state.district]) {
-        const dc = DISTRICT_CENTERS[state.district];
-        flyToLatLng(dc.lat, dc.lng, dc.zoom);
-      } else {
-        resetMapView(true);
-      }
+      flyToDistrict(state.district);
     });
   });
 }
@@ -508,9 +626,15 @@ function renderTop3() {
   };
 }
 
-// Stock-style Dual Trend (최저호가 vs 실거래가) + Volume Sub-panel (매물량 + 거래량) + MM/DD axis
+// Stock-style Dual Trend (최저호가 vs 실거래가, last 6M slice on cards) + Volume Sub-panel + MM/DD axis + Peak/Trough
 function stockTrendCardHTML(l) {
-  const { dates, offer, deal, supply, vol } = l.trend;
+  const raw = l.trend;
+  const sliceStart = Math.max(0, raw.dates.length - 12);
+  const dates = raw.dates.slice(sliceStart);
+  const offer = raw.offer.slice(sliceStart);
+  const deal = raw.deal.slice(sliceStart);
+  const supply = raw.supply.slice(sliceStart);
+  const vol = raw.vol.slice(sliceStart);
   const N = offer.length;
   if (N < 2) return "";
   const W = 368, H = 142;
@@ -576,9 +700,12 @@ function stockTrendCardHTML(l) {
         <span class="lg-blue"><span class="lg-line-blue"></span>최저호가</span>
         <span class="lg-orange"><span class="lg-line-orange"></span>실거래가</span>
       </div>
-      <span class="num" style="font-weight:700;color:${chg6m <= 0 ? "#2563EB" : "#E11D48"};">
-        6개월 ${chg6m <= 0 ? "▼" : "▲"}${Math.abs(chg6m).toFixed(1)}%
-      </span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+        <span class="num" style="font-weight:700;color:${chg6m <= 0 ? "#2563EB" : "#E11D48"};">
+          6개월 ${chg6m <= 0 ? "▼" : "▲"}${Math.abs(chg6m).toFixed(1)}%
+        </span>
+        ${peakTroughChipHTML(l)}
+      </div>
     </div>
 
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:134px;display:block;user-select:none;">
@@ -625,12 +752,16 @@ function buildListingCardHTML(l) {
       ? `<span class="badge badge-low">▼ 최저가 하락</span>`
       : l.kind === "floor_add"
         ? `<span class="badge badge-add">+ 바닥가 신규 ${l.delta_count}건</span>`
-        : `<span class="badge badge-normal">Top #${l.rank}</span>`;
+        : l.pool === "seoul_top100"
+          ? `<span class="badge badge-normal">Top #${l.rank}</span>`
+          : "";
+  const yearTag = l.build_year ? ` · '${String(l.build_year).slice(-2)}년` : "";
 
   return `<article class="card-soft listing-card" data-card="${esc(l.complex_no)}">
     <div class="card-meta-row">
       <div class="badge-row">
         ${kindBadge}
+        ${poolBadgeHTML(l)}
         ${floorBadgeHTML(l)}
         ${!l.exact ? `<span class="badge badge-amber">가격조정</span>` : ""}
       </div>
@@ -643,7 +774,7 @@ function buildListingCardHTML(l) {
     <div class="card-head-row">
       <div style="min-width:0;">
         <h3 class="cx-name truncate">${esc(l.name)}</h3>
-        <p class="cx-sub num">${esc(l.district)} ${esc(l.dong)} · ${esc(l.pyeong_label)}</p>
+        <p class="cx-sub num">${esc(l.district)} ${esc(l.dong)} · ${esc(l.pyeong_label)}${esc(yearTag)}</p>
       </div>
       <div class="price-col num">
         <div class="price-line">
@@ -808,7 +939,11 @@ function renderIndexTab() {
 // ---- Interactive Bottom Sheet Detail Drawer ----
 function getRangeSlice(l, range) {
   const N = l.trend.dates.length;
-  const count = range === "1M" ? Math.min(4, N) : range === "3M" ? Math.min(7, N) : N;
+  const count =
+    range === "1M" ? Math.min(4, N)
+      : range === "3M" ? Math.min(7, N)
+      : range === "6M" ? Math.min(12, N)
+      : N;
   const start = N - count;
   return {
     dates: l.trend.dates.slice(start),
@@ -1016,8 +1151,9 @@ function openSheet(complexNo) {
       <div>
         <h2 style="margin:0;font-size:18px;font-weight:800;color:#0F172A;">${esc(l.name)}</h2>
         <div class="badge-row" style="margin-top:4px;">
+          ${poolBadgeHTML(l)}
           ${floorBadgeHTML(l)}
-          <span class="cx-sub num" style="margin:0;">${l.households.toLocaleString()}세대 · Top #${l.rank}</span>
+          <span class="cx-sub num" style="margin:0;">${l.households.toLocaleString()}세대${l.build_year ? ` · ${l.build_year}년` : ""}${l.market_cap_eok ? ` · 시총 ${(l.market_cap_eok / 10000).toFixed(1)}조` : ""}</span>
         </div>
       </div>
       <div class="price-col num">
@@ -1027,10 +1163,17 @@ function openSheet(complexNo) {
     </div>
 
     <div class="card-soft" style="padding:12px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <span style="font-size:12px;font-weight:800;color:#0F172A;">최저호가 · 실거래 이중 트랜드</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;font-weight:800;color:#0F172A;">최저호가 · 실거래 트랜드</span>
         <div id="sheet-range-tabs" class="range-tabs">
-          ${["1M", "3M", "6M"].map((r) => `<button data-range="${r}" class="range-btn ${state.sheetRange === r ? "active" : ""}">${r === "1M" ? "1개월" : r === "3M" ? "3개월" : "6개월"}</button>`).join("")}
+          ${["1M", "3M", "6M", "13M"].map((r) => `<button data-range="${r}" class="range-btn ${state.sheetRange === r ? "active" : ""}">${r === "1M" ? "1개월" : r === "3M" ? "3개월" : r === "6M" ? "6개월" : "13개월"}</button>`).join("")}
+        </div>
+      </div>
+      <div class="peak-strip num">
+        <span style="color:#475569;font-weight:700;">보유 ${l.history_months || 13}개월</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="color:#2563EB;font-weight:800;">고점(${esc(fmtEok(l.peak_price))}) 대비 ${l.from_peak_pct <= 0 ? "▼" : "▲"}${Math.abs(l.from_peak_pct || 0).toFixed(1)}%</span>
+          <span style="color:#E11D48;font-weight:800;">저점(${esc(fmtEok(l.trough_price))}) 대비 ▲${Math.abs(l.from_trough_pct || 0).toFixed(1)}%</span>
         </div>
       </div>
       <div id="sheet-stock-chart"></div>
@@ -1245,7 +1388,7 @@ function initSheetDrag() {
   // 2) Pull down smoothly from scrolled-to-top body on mobile touch (skip chart scrub area)
   body.addEventListener("touchstart", (e) => {
     if (e.touches.length !== 1 || body.scrollTop > 0) return;
-    if (e.target.closest("#sheet-chart")) return;
+    if (e.target.closest("#sheet-stock-chart") || e.target.closest("#sheet-svg")) return;
     const t = e.touches[0];
     sheetDrag.pendingBody = true;
     sheetDrag.startX = t.clientX;
@@ -1287,7 +1430,27 @@ function initSheetDrag() {
 }
 
 // ---- Header & Progress Status ----
+function renderScopeControls() {
+  const regLabel = state.region === "seoul" ? "서울" : state.region === "gyeonggi" ? "경기" : "수도권";
+  document.getElementById("brand-title").textContent = `${regLabel} ${state.area}㎡ 급매`;
+  document.getElementById("dist-stats-title").textContent =
+    state.region === "seoul" ? `서울 8구 ${state.area}㎡ 최저가 요약`
+      : state.region === "gyeonggi" ? `경기도 주요 시·구 ${state.area}㎡ 최저가 요약`
+      : `수도권 주요 지역 ${state.area}㎡ 최저가 요약`;
+
+  const rc = state.data?.region_counts;
+  if (rc) {
+    const sCnt = rc.seoul?.[state.area] ?? "";
+    const gCnt = rc.gyeonggi?.[state.area] ?? "";
+    document.getElementById("cnt-seoul").textContent = sCnt !== "" ? sCnt : "";
+    document.getElementById("cnt-gyeonggi").textContent = gCnt !== "" ? gCnt : "";
+  }
+  document.querySelectorAll("[data-region]").forEach((b) => b.classList.toggle("active", b.dataset.region === state.region));
+  document.querySelectorAll("[data-area]").forEach((b) => b.classList.toggle("active", b.dataset.area === state.area));
+}
+
 function renderStatus() {
+  renderScopeControls();
   const sum = state.data?.summary;
   if (!sum) return;
   const boot = sum.bootstrap || {};
@@ -1341,24 +1504,27 @@ function renderAll() {
 }
 
 // ---- API Calls & SSE ----
-async function loadDashboard() {
+async function loadDashboard(resetMap = false) {
   try {
-    const r = await fetch("/api/mobile/dashboard", { headers: { Accept: "application/json" } });
+    const qs = new URLSearchParams({ region: state.region, area: state.area }).toString();
+    const r = await fetch(`/api/mobile/dashboard?${qs}`, { headers: { Accept: "application/json" } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     state.data = await r.json();
     state.loading = false;
+    syncMapBasemap();
     renderAll();
+    if (resetMap) resetMapView(false);
 
     // Auto-poll every 4s while initial bootstrap or sweep is running
     const busy = Boolean(state.data?.summary?.bootstrap?.running || state.data?.summary?.sweep?.running);
     clearTimeout(state.pollTimer);
     if (busy) {
-      state.pollTimer = setTimeout(loadDashboard, 4000);
+      state.pollTimer = setTimeout(() => loadDashboard(false), 4000);
     }
   } catch (err) {
     document.getElementById("header-time").textContent = "연결 재시도";
     clearTimeout(state.pollTimer);
-    state.pollTimer = setTimeout(loadDashboard, 5000);
+    state.pollTimer = setTimeout(() => loadDashboard(false), 5000);
   }
 }
 
@@ -1447,16 +1613,38 @@ function updateMapHeight() {
   mapViewport.classList.toggle("expanded", state.mapExpanded);
   document.getElementById("btn-map-expand").textContent = state.mapExpanded ? "⤡" : "⤢";
   setTimeout(() => {
-    if (state.district && DISTRICT_CENTERS[state.district]) {
-      const dc = DISTRICT_CENTERS[state.district];
-      flyToLatLng(dc.lat, dc.lng, dc.zoom);
-    } else {
-      resetMapView(true);
-    }
+    flyToDistrict(state.district);
   }, 290);
 }
 
 // Event Listeners
+document.querySelectorAll("[data-region]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const reg = btn.dataset.region;
+    if (state.region === reg) return;
+    state.region = reg;
+    state.district = null;
+    state.focusedNo = null;
+    state.visibleLimit = 24;
+    renderScopeControls();
+    syncMapBasemap();
+    resetMapView(false);
+    loadDashboard(true);
+  });
+});
+
+document.querySelectorAll("[data-area]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const ar = btn.dataset.area;
+    if (state.area === ar) return;
+    state.area = ar;
+    state.focusedNo = null;
+    state.visibleLimit = 24;
+    renderScopeControls();
+    loadDashboard(false);
+  });
+});
+
 document.getElementById("budget-select").addEventListener("change", (e) => {
   state.maxBudget = Number(e.target.value);
   state.visibleLimit = 24;
@@ -1539,7 +1727,7 @@ document.getElementById("btn-width-wide")?.addEventListener("click", () => {
 window.addEventListener("resize", () => resetMapView(false));
 
 // Boot
-renderMapLabels();
+syncMapBasemap();
 resetMapView(false);
-loadDashboard();
+loadDashboard(true);
 connectSSE();

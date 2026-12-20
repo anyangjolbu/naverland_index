@@ -153,7 +153,50 @@ def import_v1_sqlite(conn: sqlite3.Connection, v1_db_path: Path) -> int:
             district_rows,
         )
     index_calc.rebuild(conn)
+    import_v1_daily_offers(conn, v1_db_path)
     return len(index_rows)
+
+
+def import_v1_daily_offers(conn: sqlite3.Connection, v1_db_path: Path) -> int:
+    """Import per-complex daily lowest asking prices (59㎡) from v1 ``index.db`` ``hourly_prices`` (read-only)."""
+    v1_db_path = Path(v1_db_path)
+    if not v1_db_path.exists():
+        return 0
+    src = sqlite3.connect(f"file:{v1_db_path.as_posix()}?mode=ro", uri=True)
+    src.row_factory = sqlite3.Row
+    try:
+        tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "hourly_prices" not in tables:
+            return 0
+        # Keep the last non-null observation per (complex_no, day) as that day's closing lowest asking price
+        by_key: dict[tuple[str, str], tuple[int, int | None]] = {}
+        for r in src.execute(
+            """
+            SELECT complex_no, substr(collected_at, 1, 10) AS day, min_price, article_count
+              FROM hourly_prices
+             WHERE min_price IS NOT NULL AND min_price > 0
+             ORDER BY collected_at ASC
+            """
+        ):
+            cno = str(r["complex_no"]).strip()
+            day = str(r["day"]).strip()
+            if not cno.isdigit() or len(day) != 10:
+                continue
+            by_key[(cno, day)] = (int(r["min_price"]), int(r["article_count"]) if r["article_count"] is not None else None)
+    finally:
+        src.close()
+
+    if not by_key:
+        return 0
+    rows = [(cno, "59", day, price, cnt) for (cno, day), (price, cnt) in by_key.items()]
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO historical_daily_offers (complex_no, area_band, date, min_price, listing_count)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        rows,
+    )
+    return len(rows)
 
 
 def _manwon(eok: float) -> int:

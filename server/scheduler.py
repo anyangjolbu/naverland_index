@@ -13,7 +13,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, queries
+from . import alerts, collector, config, db, importer, index_calc, queries, repo
 from .models import KST, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
@@ -173,32 +173,44 @@ class MonitorScheduler:
         self._running_mode = "bootstrap"
         self._started_at = now_iso()
         try:
-            # 1. Import historical v1 index if empty (from backup JSON or existing Railway index.db)
+            # 1. Import historical v1 index & per-complex 8-month daily lowest asking prices
             with db.session(self.db_path) as conn:
+                v1_db = config.DATA_DIR / "index.db"
                 has_index = conn.execute("SELECT 1 FROM index_daily LIMIT 1").fetchone() is not None
                 if not has_index:
                     imported = 0
                     for backup in sorted(config.DATA_DIR.glob("railway_backup_*"))[-1:]:
                         imported = importer.import_v1(conn, backup)
-                    if not imported:
-                        v1_db = config.DATA_DIR / "index.db"
-                        if v1_db.exists():
-                            imported = importer.import_v1_sqlite(conn, v1_db)
+                    if not imported and v1_db.exists():
+                        imported = importer.import_v1_sqlite(conn, v1_db)
                     if imported:
                         log.info("v1 과거 지수 %d일치 자동 이관 완료", imported)
 
-                # Check if bootstrap or coordinate backfill is needed
+                has_hist = conn.execute("SELECT 1 FROM historical_daily_offers LIMIT 1").fetchone() is not None
+                if not has_hist and v1_db.exists():
+                    daily_rows = importer.import_v1_daily_offers(conn, v1_db)
+                    if daily_rows:
+                        log.info("v1 과거 단지별 일별 최저가 %d행 자동 백필 완료", daily_rows)
+
+                # Check if bootstrap (including 84㎡ + extra pools) is needed
+                seeds_count = len(collector._seeds())
                 total_cx = conn.execute("SELECT COUNT(*) FROM complexes").fetchone()[0]
+                synced_84 = len(repo.get_setting(conn, collector.BANDS_SYNCED, []))
                 unloaded_ut = conn.execute("SELECT COUNT(*) FROM unit_types WHERE chart_at IS NULL").fetchone()[0]
-                needs_boot = total_cx < 90 or unloaded_ut > 0
+                needs_boot = total_cx < max(90, seeds_count - 5) or synced_84 < total_cx or unloaded_ut > 0
 
             source, owned = self._get_source()
             try:
                 if needs_boot:
-                    self._bootstrap = {"running": True, "done": 0, "total": 100, "message": "초기 데이터 수집 시작"}
+                    self._bootstrap = {"running": True, "done": 0, "total": seeds_count, "message": "초기 데이터 수집 시작"}
                     self.bus.publish("sweep", self.sweep_state())
                     try:
-                        collector.bootstrap(source, self.db_path, progress=self._on_bootstrap_progress)
+                        collector.bootstrap(
+                            source,
+                            self.db_path,
+                            progress=self._on_bootstrap_progress,
+                            include_84=True,
+                        )
                     except SourceError as e:
                         log.warning("초기 적재 일부 미완료 (다음 실행 시 이어서 진행): %s", e)
                     finally:

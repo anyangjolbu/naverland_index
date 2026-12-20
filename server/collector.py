@@ -35,6 +35,7 @@ CONFIRM_ZERO_FROM = 5  # a type with this many listings must be found empty in t
 # Collector state kept in the ``settings`` table
 COUNTED = "collector.counted"  # {unit_type_id: day its daily totals were last fetched}
 WAITING = "collector.waiting"  # [unit_type_id] found empty once, not believed yet
+BANDS_SYNCED = "collector.bands_synced"  # [complex_no] whose 59+84 unit types were synced from onepage
 
 DbPath = Path | str | None
 T = TypeVar("T")
@@ -419,22 +420,86 @@ def _refresh_counts(source: RichgoSource, run: _Run, db_path: DbPath, units: lis
 def _seeds() -> list[dict[str, Any]]:
     complexes = json.loads(config.COMPLEXES_SEED.read_text(encoding="utf-8"))
     mapping = json.loads(config.MAPPING_SEED.read_text(encoding="utf-8"))["mapping"]
-    return [
-        {
-            "complex_no": c["complex_no"],
-            "name": c["complex_name"],
-            "district": c["district"],
-            "dong": None,
-            "households": c["household_cnt"],
-            "rank": c["rank"],
-            "richgo_id": mapping.get(c["complex_no"], {}).get("danjiId", ""),
-        }
-        for c in sorted(complexes, key=lambda c: c["rank"])
-    ]
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for c in sorted(complexes, key=lambda c: c["rank"]):
+        cno = str(c["complex_no"])
+        seen.add(cno)
+        out.append(
+            {
+                "complex_no": cno,
+                "name": c["complex_name"],
+                "district": c["district"],
+                "dong": c.get("dong"),
+                "households": c["household_cnt"],
+                "rank": c["rank"],
+                "richgo_id": mapping.get(cno, {}).get("danjiId", ""),
+                "region": c.get("region") or "seoul",
+                "pool": c.get("pool") or "seoul_top100",
+                "build_year": c.get("build_year"),
+                "market_cap_eok": c.get("market_cap_eok"),
+                "lat": c.get("lat"),
+                "lng": c.get("lng"),
+            }
+        )
+
+    # Extra pools (Seoul 2008+ 300+ hh & Gyeonggi Top 100 by market cap) live alongside COMPLEXES_SEED
+    seed_dir = config.COMPLEXES_SEED.parent
+    for extra_name, default_region, default_pool in (
+        (config.SEOUL_2008_SEED.name, "seoul", "seoul_2008"),
+        (config.GYEONGGI_SEED.name, "gyeonggi", "gyeonggi_top100"),
+    ):
+        extra_path = seed_dir / extra_name
+        if not extra_path.exists():
+            continue
+        for c in json.loads(extra_path.read_text(encoding="utf-8")):
+            cno = str(c["complex_no"])
+            if cno in seen:
+                continue
+            seen.add(cno)
+            out.append(
+                {
+                    "complex_no": cno,
+                    "name": c["complex_name"],
+                    "district": c["district"],
+                    "dong": c.get("dong"),
+                    "households": c["household_cnt"],
+                    "rank": c["rank"],
+                    "richgo_id": c.get("richgo_id", ""),
+                    "region": c.get("region") or default_region,
+                    "pool": c.get("pool") or default_pool,
+                    "build_year": c.get("build_year"),
+                    "market_cap_eok": c.get("market_cap_eok"),
+                    "lat": c.get("lat"),
+                    "lng": c.get("lng"),
+                }
+            )
+    return out
 
 
-def bootstrap(source: RichgoSource, db_path: DbPath = None, progress: Callable[[str], None] | None = None) -> None:
-    """Register the complexes and their 59㎡ types, load the history and take the first snapshots.
+def _matching_types(
+    all_types: list[tuple[int, float, float, int]], *, include_84: bool
+) -> list[tuple[int, float, float, int, str]]:
+    """Select unit types matching 59㎡ (and optionally 84㎡), tagged with area_band."""
+    bands = ("59", "84") if include_84 else ("59",)
+    chosen: list[tuple[int, float, float, int, str]] = []
+    for pyeong, area_min, area_max, households in all_types:
+        for band in bands:
+            lo, hi = config.AREA_BANDS[band]
+            if area_max >= lo and area_min <= hi:
+                chosen.append((pyeong, area_min, area_max, households, band))
+                break
+    return chosen
+
+
+def bootstrap(
+    source: RichgoSource,
+    db_path: DbPath = None,
+    progress: Callable[[str], None] | None = None,
+    *,
+    include_84: bool = False,
+) -> None:
+    """Register the complexes and their 59㎡ (and optionally 84㎡) types, load history and take first snapshots.
 
     Creates no events. Running it again continues where it stopped and asks nothing twice.
     Raises ``SourceError`` when the source keeps failing; what was loaded stays.
@@ -443,8 +508,14 @@ def bootstrap(source: RichgoSource, db_path: DbPath = None, progress: Callable[[
     db.init_db(db_path)
     with db.session(db_path) as conn:
         registered = dict(conn.execute("SELECT complex_no, richgo_id FROM complexes").fetchall())
+        synced_84 = set(repo.get_setting(conn, BANDS_SYNCED, [])) if include_84 else set()
         seeds = _seeds()
-        new = [s for s in seeds if registered.get(s["complex_no"]) != s["richgo_id"]]
+        new = [
+            s
+            for s in seeds
+            if registered.get(s["complex_no"]) != s["richgo_id"]
+            or (include_84 and s["complex_no"] not in synced_84)
+        ]
         repo.seed_complexes(conn, [s for s in seeds if s not in new])  # picks up edited names and ranks
         if not new and not _unloaded(conn):
             say("이미 모두 적재되어 있습니다")
@@ -471,10 +542,21 @@ def bootstrap(source: RichgoSource, db_path: DbPath = None, progress: Callable[[
                 skipped.append(f"{seed['name']}({seed['complex_no']}): 리치고 {seed['richgo_id']} 는 다른 단지 ({found})")
                 say(f"{label}: 건너뜀")
                 continue
-            types = [t for t in info.types if t[2] >= config.AREA_MIN and t[1] <= config.AREA_MAX]
+            types = _matching_types(info.types, include_84=include_84)
             with db.session(db_path) as conn:
-                repo.seed_complexes(conn, [{**seed, "dong": info.dong, "lat": info.lat, "lng": info.lng}])
-                for pyeong, area_min, area_max, households in types:
+                repo.seed_complexes(
+                    conn,
+                    [
+                        {
+                            **seed,
+                            "dong": info.dong or seed.get("dong"),
+                            "lat": info.lat if info.lat is not None else seed.get("lat"),
+                            "lng": info.lng if info.lng is not None else seed.get("lng"),
+                            "build_year": info.build_year or seed.get("build_year"),
+                        }
+                    ],
+                )
+                for pyeong, area_min, area_max, households, band in types:
                     repo.upsert_unit_type(
                         conn,
                         complex_no=seed["complex_no"],
@@ -482,8 +564,12 @@ def bootstrap(source: RichgoSource, db_path: DbPath = None, progress: Callable[[
                         area_min=area_min,
                         area_max=area_max,
                         households=households,
+                        area_band=band,
                     )
-            say(f"{label}: 59㎡ 평형 {len(types)}개")
+                if include_84:
+                    synced_84.add(seed["complex_no"])
+                    repo.set_setting(conn, BANDS_SYNCED, sorted(synced_84))
+            say(f"{label}: 평형 {len(types)}개")
 
         with db.session(db_path) as conn:
             units = _unloaded(conn)

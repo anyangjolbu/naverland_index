@@ -14,6 +14,8 @@ WEB_MOBILE_DIR = BASE_DIR / "web_mobile"
 
 COMPLEXES_SEED = BASE_DIR / "complexes.json"
 MAPPING_SEED = BASE_DIR / "richgo_mapping.json"
+SEOUL_2008_SEED = BASE_DIR / "complexes_seoul_2008.json"
+GYEONGGI_SEED = BASE_DIR / "complexes_gyeonggi.json"
 
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "5959"))
@@ -21,8 +23,14 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",
 RAILWAY_PUBLIC_DOMAIN = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
 IS_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT") or RAILWAY_PUBLIC_DOMAIN or os.environ.get("RAILWAY_PROJECT_ID"))
 
-# 전용 59㎡ 로 보는 범위
+# 전용 59㎡ / 84㎡ 로 보는 범위
 AREA_MIN = 56.0
 AREA_MAX = 62.0
+AREA_84_MIN = 80.0
+AREA_84_MAX = 88.0
+AREA_BANDS: dict[str, tuple[float, float]] = {
+    "59": (AREA_MIN, AREA_MAX),
+    "84": (AREA_84_MIN, AREA_84_MAX),
+}
 
 DISTRICTS = ["강남구", "서초구", "송파구", "용산구", "성동구", "마포구", "동작구", "강동구"]

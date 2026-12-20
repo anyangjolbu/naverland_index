@@ -135,13 +135,18 @@ def create_app(
             return queries.summary(conn, sched.sweep_state(), sched.next_check_at())
 
     @app.get("/api/mobile/dashboard")
-    def api_mobile_dashboard() -> dict[str, Any]:
+    def api_mobile_dashboard(
+        region: str = Query("seoul", pattern="^(seoul|gyeonggi|all)$"),
+        area: str = Query("59", pattern="^(59|84)$"),
+    ) -> dict[str, Any]:
         with db.session(db_path) as conn:
             return queries.mobile_dashboard(
                 conn,
                 sched.sweep_state(),
                 sched.next_check_at(),
                 sched.bootstrap_state(),
+                region=region,
+                area=area,
             )
 
     # ── Market & Complexes ──────────────────────────────────────────────────
@@ -162,9 +167,12 @@ def create_app(
             return queries.complexes(conn)
 
     @app.get("/api/complexes/{complex_no}")
-    def api_complex_detail(complex_no: str) -> dict[str, Any]:
+    def api_complex_detail(
+        complex_no: str,
+        area: str = Query("59", pattern="^(59|84)$"),
+    ) -> dict[str, Any]:
         with db.session(db_path) as conn:
-            data = queries.complex_detail(conn, complex_no)
+            data = queries.complex_detail(conn, complex_no, area_band=area)
         if data is None:
             raise HTTPException(status_code=404, detail=f"단지 {complex_no} 를 찾을 수 없습니다")
         return data

@@ -23,7 +23,7 @@ def now_iso() -> str:
 
 @dataclass(frozen=True)
 class UnitType:
-    """One 59㎡ floor-plan group of a complex, the unit we poll and compare."""
+    """One 59㎡ or 84㎡ floor-plan group of a complex, the unit we poll and compare."""
 
     id: int
     complex_no: str
@@ -32,7 +32,8 @@ class UnitType:
     area_min: float
     area_max: float
     households: int
-    mixed_area: bool  # the group also contains units outside 56~62㎡
+    mixed_area: bool  # the group also contains units outside the target area band
+    area_band: str = "59"  # '59' | '84'
 
 
 @dataclass(frozen=True)

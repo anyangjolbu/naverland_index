@@ -84,7 +84,8 @@ def _prices(conn: sqlite3.Connection, day: str) -> dict[str, Prices]:
           JOIN snapshots s ON s.id = (SELECT id FROM snapshots
                                        WHERE unit_type_id = u.id AND observed_at < ?
                                        ORDER BY observed_at DESC, id DESC LIMIT 1)
-         WHERE u.mixed_area = 0 AND s.listing_count > 0 AND s.min_price IS NOT NULL
+         WHERE c.pool = 'seoul_top100' AND u.area_band = '59'
+           AND u.mixed_area = 0 AND s.listing_count > 0 AND s.min_price IS NOT NULL
          GROUP BY c.complex_no
         """,
         (next_day,),
