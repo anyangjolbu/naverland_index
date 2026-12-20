@@ -327,3 +327,28 @@ def test_import_v1_sqlite(tmp_path: Path):
         assert [(r["complex_no"], r["area_band"], r["date"], r["min_price"]) for r in hist_rows] == [
             ("111515", "59", "2026-05-01", 220000)
         ]
+
+
+def test_weekly_report_and_bottom_model(client: TestClient):
+    r = client.get("/api/weekly-report?refresh=true")
+    assert r.status_code == 200
+    body = r.json()
+    assert "models" in body and "s59" in body["models"]
+    assert "macro" in body and body["macro"]["bok_base_rate"] > 0
+
+    m = body["models"]["s59"]
+    assert 0 <= m["composite_score"] <= 100
+    assert len(m["factors"]) == 6
+    assert sum(f["weight"] for f in m["factors"]) == 100
+    assert len(m["path"]) == 19
+    assert len(m["buy_scores"]) == 18
+    assert "년" in m["best_month_ko"] and "월" in m["best_month_ko"]
+    assert "~" in m["window_ko"]
+
+    by_id = {sc["id"]: sc for sc in m["scenarios"]}
+    assert set(by_id) == {"base", "bull", "bear"}
+    # Bull trough should be shallower than Base, which should be shallower than Bear
+    assert by_id["bull"]["add_drop_pct"] >= by_id["base"]["add_drop_pct"] >= by_id["bear"]["add_drop_pct"]
+    assert "report.js" in client.get("/mobile/assets/app.js").text
+    assert client.get("/mobile/assets/report.js").status_code == 200
+

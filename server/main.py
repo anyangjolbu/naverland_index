@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, queries, settings
+from . import alerts, config, db, queries, settings, weekly_report
 from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
@@ -147,6 +147,20 @@ def create_app(
                 sched.bootstrap_state(),
                 region=region,
                 area=area,
+            )
+
+    @app.get("/api/weekly-report")
+    def api_weekly_report(refresh: bool = Query(False)) -> dict[str, Any]:
+        if refresh:
+            weekly_report.invalidate_cache()
+        with db.session(db_path) as conn:
+            return weekly_report.build_weekly_report(
+                conn,
+                sched.sweep_state(),
+                sched.next_check_at(),
+                sched.bootstrap_state(),
+                db_key=str(db_path or config.DB_PATH),
+                use_cache=not refresh,
             )
 
     # ── Market & Complexes ──────────────────────────────────────────────────

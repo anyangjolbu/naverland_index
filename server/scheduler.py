@@ -13,7 +13,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, queries, repo
+from . import alerts, collector, config, db, importer, index_calc, queries, repo, weekly_report
 from .models import KST, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
@@ -216,6 +216,7 @@ class MonitorScheduler:
                     finally:
                         with db.session(self.db_path) as conn:
                             index_calc.rebuild(conn)
+                        weekly_report.invalidate_cache()
                         self._bootstrap["running"] = False
 
                 # Backfill missing lat/lng coordinates for complexes loaded before coord support
@@ -286,6 +287,7 @@ class MonitorScheduler:
                 index_calc.rebuild(conn)
                 ev_ids = [e.id for e in result.events if e.id is not None]
                 event_payloads = queries.events_by_id(conn, ev_ids) if ev_ids else []
+            weekly_report.invalidate_cache()
             if event_payloads:
                 self.bus.publish("events", event_payloads)
             if result.events:

@@ -1,3 +1,5 @@
+import { invalidateReportCache, mountReportTab } from "./report.js";
+
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
 const SEOUL_MAP_META = {
@@ -1584,7 +1586,11 @@ function connectSSE() {
     } catch { /* noop */ }
   });
   es.addEventListener("sweep", () => {
+    invalidateReportCache();
     loadDashboard();
+    if (state.tab === "report") {
+      mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet, forceRefresh: true });
+    }
   });
 }
 
@@ -1597,16 +1603,22 @@ function switchTab(tabName) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     state.tab = tabName;
+    if (tabName === "report") window.scrollTo({ top: 0, behavior: "smooth" });
   }
   document.getElementById("view-home").classList.toggle("hidden", state.tab !== "home");
   document.getElementById("view-watch").classList.toggle("hidden", state.tab !== "watch");
   document.getElementById("view-index").classList.toggle("hidden", state.tab !== "index");
+  document.getElementById("view-report").classList.toggle("hidden", state.tab !== "report");
+  document.querySelector(".scope-row")?.classList.toggle("hidden", state.tab === "report");
 
   document.querySelectorAll(".nav-btn").forEach((b) => {
     const active = b.dataset.tab === state.tab || (b.dataset.tab === "mapbig" && state.tab === "home" && state.mapExpanded);
     b.classList.toggle("active", active);
   });
   if (state.tab === "home") requestAnimationFrame(() => applyMapTransform(false));
+  if (state.tab === "report") {
+    mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet });
+  }
 }
 
 function updateMapHeight() {
