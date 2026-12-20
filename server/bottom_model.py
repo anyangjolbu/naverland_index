@@ -448,10 +448,9 @@ def district_timing_clock(
         else:
             offset = 1
             tier = "후행 조정권"
-        if region == "gyeonggi" and offset < 0:
-            offset = 0  # Gyeonggi lags Seoul core slightly
-        y1, m1 = _add_months(base_d, max(0, offset) - 1 if offset < 0 else offset)
-        y2, m2 = _add_months(date(y1, m1, 1), 2)
+        # Center a 3-month window on (base_d + offset): [base+offset-1 .. base+offset+1]
+        y1, m1 = _add_months(base_d, offset - 1)
+        y2, m2 = _add_months(base_d, offset + 1)
         ranked.append(
             {
                 "district": r["d"],
