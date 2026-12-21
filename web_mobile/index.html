@@ -7,7 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>수도권 59·84㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
-  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261221c" />
+  <link rel="stylesheet" href="/mobile/assets/vendor/leaflet.css?v=194" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261221d" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
@@ -86,13 +87,7 @@
         <section class="section-pad">
           <div class="card-soft map-card">
             <div id="map-viewport" class="map-viewport">
-              <div id="map-world" class="map-world">
-                <img id="map-img" src="/mobile/assets/seoul_map.webp" alt="서울 핵심 8구 실제 지도" draggable="false" class="map-img" />
-              </div>
-              <div id="map-overlay" class="map-overlay">
-                <div id="map-labels"></div>
-                <div id="map-pins"></div>
-              </div>
+              <div id="leaflet-map" class="leaflet-host" aria-label="서울·수도권 최저매물 지도"></div>
 
               <div class="map-top-left">
                 <div class="glass-ctrl map-badge num">
@@ -244,6 +239,7 @@
     </div>
   </div>
 
-  <script type="module" src="/mobile/assets/app.js?v=20261221c"></script>
+  <script src="/mobile/assets/vendor/leaflet.js?v=194"></script>
+  <script type="module" src="/mobile/assets/app.js?v=20261221d"></script>
 </body>
 </html>

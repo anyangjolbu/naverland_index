@@ -18,6 +18,7 @@ html, body {
   font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   font-size: 14px;
   line-height: 1.45;
+  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -349,53 +350,42 @@ a {
 }
 .section-cnt { font-size: 12px; font-weight: 800; color: #2563EB; }
 
-/* Real Interactive Map */
+/* Real Interactive Map (Self-Hosted Leaflet 1.9.4) */
 .map-card { overflow: hidden; }
 .map-viewport {
   position: relative;
   width: 100%;
-  height: 238px;
+  height: 248px;
   overflow: hidden;
-  background: #DFEAFA;
+  background: #E5EBF2;
   touch-action: none;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
-  cursor: grab;
   transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.map-viewport:active { cursor: grabbing; }
-.map-viewport.expanded { height: 410px; }
-.map-world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  pointer-events: none;
-}
-.map-overlay {
+.map-viewport.expanded { height: 420px; }
+.leaflet-host {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 5;
-}
-.map-img {
-  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-drag: none;
+  background: #E5EBF2;
+  font-family: inherit;
+  z-index: 1;
+}
+.leaflet-container {
+  background: #E5EBF2;
+  font-family: inherit;
+}
+.lf-label-wrap {
+  background: transparent;
+  border: none;
+  pointer-events: none !important;
 }
 .map-label {
-  position: absolute;
-  left: 0;
-  top: 0;
-  will-change: transform;
+  display: inline-block;
+  transform: translate(-50%, -50%);
   pointer-events: none;
   font-size: 12px;
   font-weight: 700;
@@ -406,7 +396,7 @@ a {
 .map-label.river { color: #3B82F6; opacity: 0.72; font-weight: 800; letter-spacing: 0.12em; }
 
 .glass-ctrl {
-  background: rgba(255, 255, 255, 0.93);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(15, 23, 42, 0.08);
@@ -416,7 +406,7 @@ a {
   position: absolute;
   top: 10px;
   left: 10px;
-  z-index: 20;
+  z-index: 500;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -444,10 +434,10 @@ a {
   position: absolute;
   top: 10px;
   right: 10px;
-  z-index: 20;
+  z-index: 500;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .map-ctrl-btn {
   width: 34px;
@@ -462,19 +452,18 @@ a {
   cursor: pointer;
 }
 
-/* Map Pins — crisp 1:1 native screen-space overlay positioned via GPU translate3d */
-.map-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  will-change: transform;
-  cursor: pointer;
-  z-index: 10;
-  pointer-events: auto;
-  touch-action: none;
+/* Map Pins inside Leaflet DivIcon */
+.lf-pin-wrap {
+  background: transparent;
+  border: none;
+  overflow: visible !important;
 }
-.map-pin:hover { z-index: 25; }
-.map-pin.is-active { z-index: 30; }
+.map-pin {
+  position: relative;
+  display: inline-block;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+}
 .map-pin.is-active .pin-bubble { transform: scale(1.06); }
 .map-pin.is-dim { opacity: 0.34; z-index: 5; }
 .pin-bubble {
