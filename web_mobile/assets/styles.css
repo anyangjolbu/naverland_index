@@ -374,10 +374,14 @@ a {
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  --inv-s: 1;
+  pointer-events: none;
 }
-.map-world.animating {
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+.map-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
 }
 .map-img {
   display: block;
@@ -389,7 +393,8 @@ a {
 }
 .map-label {
   position: absolute;
-  transform: translate3d(-50%, -50%, 0) scale(var(--inv-s, 1));
+  left: 0;
+  top: 0;
   will-change: transform;
   pointer-events: none;
   font-size: 12px;
@@ -445,10 +450,10 @@ a {
   gap: 4px;
 }
 .map-ctrl-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 13px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 15px;
   font-weight: 700;
   color: #1E293B;
   display: flex;
@@ -457,20 +462,20 @@ a {
   cursor: pointer;
 }
 
-/* Map Pins — inverse scale driven by single GPU CSS custom property --inv-s (no per-frame JS loop) */
+/* Map Pins — crisp 1:1 native screen-space overlay positioned via GPU translate3d */
 .map-pin {
   position: absolute;
-  transform: translate3d(-50%, -100%, 0) scale(var(--inv-s, 1));
+  left: 0;
+  top: 0;
   will-change: transform;
   cursor: pointer;
   z-index: 10;
+  pointer-events: auto;
   touch-action: none;
 }
 .map-pin:hover { z-index: 25; }
-.map-pin.is-active {
-  transform: translate3d(-50%, -100%, 0) scale(calc(var(--inv-s, 1) * 1.08));
-  z-index: 30;
-}
+.map-pin.is-active { z-index: 30; }
+.map-pin.is-active .pin-bubble { transform: scale(1.06); }
 .map-pin.is-dim { opacity: 0.34; z-index: 5; }
 .pin-bubble {
   display: inline-flex;
