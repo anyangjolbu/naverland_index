@@ -8,6 +8,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("NAVERLAND_DATA_DIR") or BASE_DIR / "data")
 LOG_DIR = Path(os.environ.get("NAVERLAND_LOG_DIR") or BASE_DIR / "logs")
+REPORTS_DIR = Path(os.environ.get("NAVERLAND_REPORTS_DIR") or BASE_DIR / "reports")
 DB_PATH = DATA_DIR / "app.db"
 WEB_DIR = BASE_DIR / "web"
 WEB_MOBILE_DIR = BASE_DIR / "web_mobile"

@@ -329,17 +329,24 @@ def test_import_v1_sqlite(tmp_path: Path):
         ]
 
 
-def test_weekly_report_and_bottom_model(client: TestClient):
-    r = client.get("/api/weekly-report?refresh=true")
+def test_weekly_report_and_bottom_model(client: TestClient, tmp_path: Path):
+    # Live computation with ?live=true exercises the 8-factor v3 model on test DB
+    r = client.get("/api/weekly-report?live=true&refresh=true")
     assert r.status_code == 200
     body = r.json()
+    assert body["model_version"] == "v3-8factor"
     assert "models" in body and "s59" in body["models"]
     assert "macro" in body and body["macro"]["bok_base_rate"] > 0
+    assert "tax_analysis" in body and body["tax_analysis"]["jongbu_fair_ratio_2027_multi"] == 80
+    assert "rental_landlord" in body and body["rental_landlord"]["seoul_exp_2026"] == 22822
 
     m = body["models"]["s59"]
     assert 0 <= m["composite_score"] <= 100
-    assert len(m["factors"]) == 6
+    assert len(m["factors"]) == 8
     assert sum(f["weight"] for f in m["factors"]) == 100
+    factor_ids = {f["id"] for f in m["factors"]}
+    assert {"tax_policy", "rental_supply"}.issubset(factor_ids)
+    assert len(m["calendar_events"]) == 2
     assert len(m["path"]) == 19
     assert len(m["buy_scores"]) == 18
     assert "년" in m["best_month_ko"] and "월" in m["best_month_ko"]
@@ -351,4 +358,51 @@ def test_weekly_report_and_bottom_model(client: TestClient):
     assert by_id["bull"]["add_drop_pct"] >= by_id["base"]["add_drop_pct"] >= by_id["bear"]["add_drop_pct"]
     assert "report.js" in client.get("/mobile/assets/app.js").text
     assert client.get("/mobile/assets/report.js").status_code == 200
+
+
+def test_frozen_report_archive_immutability(tmp_path: Path):
+    from server import report_store
+
+    rdir = tmp_path / "reports"
+    sample = {
+        "week_label": "2026년 12월 4주차 (W52)",
+        "as_of": "2026-12-21",
+        "published_at": "2026-12-21T20:30:00+09:00",
+        "title": "세제·주임사 고정 테스트",
+        "model_version": "v3-8factor",
+        "headline": {"primary_window": "2027년 4월 ~ 2027년 6월"},
+    }
+    saved = report_store.save_issue("2026-W52", sample, reports_dir=rdir)
+    assert saved.exists()
+
+    # Refuses accidental overwrite of an already-published issue
+    with pytest.raises(FileExistsError):
+        report_store.save_issue("2026-W52", sample, reports_dir=rdir)
+
+    # Second newer issue sorts first
+    sample2 = dict(sample, week_label="2026년 12월 5주차 (W53)", as_of="2026-12-28")
+    report_store.save_issue("2026-W53", sample2, reports_dir=rdir)
+    issues = report_store.list_issues(reports_dir=rdir)
+    assert [it["issue_id"] for it in issues] == ["2026-W53", "2026-W52"]
+
+    # FastAPI endpoints serve the exact frozen archive without recomputing
+    app = create_app(db_path=tmp_path / "app.db", start_scheduler=False, reports_dir=rdir)
+    with TestClient(app) as tc:
+        lr = tc.get("/api/reports")
+        assert lr.status_code == 200
+        assert lr.json()["latest"] == "2026-W53"
+
+        old = tc.get("/api/reports/2026-W52")
+        assert old.status_code == 200
+        assert old.json()["frozen"] is True
+        assert old.json()["as_of"] == "2026-12-21"
+
+        default_rep = tc.get("/api/weekly-report")
+        assert default_rep.status_code == 200
+        assert default_rep.json()["issue_id"] == "2026-W53"
+        assert default_rep.json()["frozen"] is True
+
+        assert tc.get("/api/reports/invalid-id").status_code == 400
+        assert tc.get("/api/reports/2099-W01").status_code == 404
+
 

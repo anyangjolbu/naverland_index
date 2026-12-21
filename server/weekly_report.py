@@ -428,13 +428,48 @@ def build_weekly_report(
     s59_sup_jun = s59_pulse["supply"][len(s59_pulse["supply"]) // 2] if len(s59_pulse["supply"]) >= 4 else max(s59_sup_now, 1)
     s59_sup_6m_pct = round(((s59_sup_now / max(s59_sup_jun, 1)) - 1.0) * 100.0, 1) if s59_sup_now else 0.0
 
+    now_iso_str = datetime.now(KST).isoformat(timespec="seconds")
+    issue_id = f"{iso_year}-W{iso_week:02d}"
+
+    # Cross-check 강남3구 (송파·강남·서초) DB drawdown vs 주임사 33% concentration
+    gn3_stats = []
+    for drow in districts.get("s59", []):
+        if drow["full"] in ("송파구", "강남구", "서초구"):
+            gn3_stats.append(
+                {
+                    "district": drow["d"],
+                    "avg59": drow["avg"],
+                    "peak59": drow["peak"],
+                    "below59": drow["belowPct"],
+                    "sup59": drow["sup"],
+                }
+            )
+    gn3_84_map = {r["full"]: r for r in districts.get("s84", [])}
+    for row in gn3_stats:
+        r84 = gn3_84_map.get(row["district"])
+        if r84:
+            row["avg84"] = r84["avg"]
+            row["peak84"] = r84["peak"]
+            row["sup84"] = r84["sup"]
+
     payload = {
-        "generated_at": datetime.now(KST).isoformat(timespec="seconds"),
+        "issue_id": issue_id,
+        "frozen": False,
+        "model_version": bottom_model.MODEL_VERSION,
+        "published_at": now_iso_str,
+        "generated_at": now_iso_str,
         "as_of": today.isoformat(),
-        "week_label": f"{iso_year}년 {today.month}월 {(today.day - 1) // 7 + 1}주차 (W{iso_week:02d})",
+        "week_label": f"{iso_year}년 {today.month}월 {((today.day + date(today.year, today.month, 1).weekday()) // 7) + 1}주차 (W{iso_week:02d})",
+        "title": "세제 삼중 압박 + 주임사 2.28만 호 출회: 6/1 보유세 1차 바닥과 12/31 일몰 쌍바닥 변수",
         "region_counts": d_s59["region_counts"],
         "macro": macro,
+        "tax_analysis": macro.get("tax") or {},
+        "rental_landlord": {
+            **(macro.get("rental_landlord") or {}),
+            "gangnam3_db_match": gn3_stats,
+        },
         "headline": {
+            "title": "세제 삼중 압박 + 주임사 2.28만 호 출회: 6/1 보유세 1차 바닥과 12/31 일몰 쌍바닥 변수",
             "seoul_below_pct": seoul_below_pct,
             "seoul_below_cnt": seoul_below_cnt,
             "seoul_gap_total": len(seoul_gaps),
@@ -442,6 +477,7 @@ def build_weekly_report(
             "s59_supply_6m_pct": s59_sup_6m_pct,
             "primary_window": models["s59"]["window_ko"] if "s59" in models else "데이터 수집 중",
             "primary_best_month": models["s59"]["best_month_ko"] if "s59" in models else "—",
+            "secondary_window": models["s59"]["secondary_window_ko"] if "s59" in models else "2027년 9월 ~ 2027년 11월",
             "gyeonggi_window": models["g84"]["window_ko"] if "g84" in models else "데이터 수집 중",
         },
         "index_now": index_now,

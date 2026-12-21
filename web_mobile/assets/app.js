@@ -1,4 +1,4 @@
-import { invalidateReportCache, mountReportTab } from "./report.js";
+import { mountReportTab } from "./report.js?v=20261221b";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
@@ -258,26 +258,46 @@ function clampTransform(s, tx, ty) {
   return { s: cs, tx: Math.min(0, Math.max(minTx, tx)), ty: Math.min(0, Math.max(minTy, ty)) };
 }
 
-function applyMapTransform(animate = false) {
+let mapRafId = 0;
+let inertiaRafId = 0;
+
+function stopMapInertia() {
+  if (inertiaRafId) {
+    cancelAnimationFrame(inertiaRafId);
+    inertiaRafId = 0;
+  }
+}
+
+function flushMapTransform(animate = false) {
   const c = clampTransform(state.scale, state.tx, state.ty);
   state.scale = c.s;
   state.tx = c.tx;
   state.ty = c.ty;
   mapWorld.classList.toggle("animating", animate);
-  mapWorld.style.transform = `translate3d(${c.tx.toFixed(1)}px, ${c.ty.toFixed(1)}px, 0) scale(${c.s.toFixed(4)})`;
+  mapWorld.style.setProperty("--inv-s", (1 / c.s).toFixed(5));
+  mapWorld.style.transform = `translate3d(${c.tx.toFixed(2)}px, ${c.ty.toFixed(2)}px, 0) scale(${c.s.toFixed(5)})`;
+}
 
-  const inv = 1 / c.s;
-  document.querySelectorAll("#map-pins .map-pin").forEach((el) => {
-    const active = el.classList.contains("is-active");
-    el.style.transform = `translate(-50%, -100%) scale(${(inv * (active ? 1.08 : 1)).toFixed(4)})`;
-  });
-  document.querySelectorAll("#map-labels .map-label").forEach((el) => {
-    el.style.transform = `translate(-50%, -50%) scale(${inv.toFixed(4)})`;
-  });
+function applyMapTransform(animate = false) {
+  if (animate) {
+    if (mapRafId) {
+      cancelAnimationFrame(mapRafId);
+      mapRafId = 0;
+    }
+    flushMapTransform(true);
+    return;
+  }
+  if (!mapRafId) {
+    mapRafId = requestAnimationFrame(() => {
+      mapRafId = 0;
+      flushMapTransform(false);
+    });
+  }
 }
 
 function flyToLatLng(lat, lng, zoomMult = 1.9) {
   if (lat == null || lng == null) return;
+  stopMapInertia();
   const vw = mapViewport.clientWidth || 396;
   const vh = mapViewport.clientHeight || 238;
   const fit = computeFitTransform();
@@ -290,6 +310,7 @@ function flyToLatLng(lat, lng, zoomMult = 1.9) {
 }
 
 function resetMapView(animate = true) {
+  stopMapInertia();
   const fit = computeFitTransform();
   state.baseScale = fit.s;
   state.scale = fit.s;
@@ -298,44 +319,233 @@ function resetMapView(animate = true) {
   applyMapTransform(animate);
 }
 
-function zoomAroundCenter(factor) {
-  const vw = mapViewport.clientWidth || 396;
-  const vh = mapViewport.clientHeight || 238;
-  const oldS = state.scale;
-  const newS = clampTransform(oldS * factor, state.tx, state.ty).s;
-  state.tx = vw / 2 - ((vw / 2 - state.tx) / oldS) * newS;
-  state.ty = vh / 2 - ((vh / 2 - state.ty) / oldS) * newS;
-  state.scale = newS;
-  applyMapTransform(true);
-}
-
-let drag = { active: false, startX: 0, startY: 0, origTx: 0, origTy: 0 };
-mapViewport.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button") || e.target.closest(".map-pin")) return;
-  drag = { active: true, startX: e.clientX, startY: e.clientY, origTx: state.tx, origTy: state.ty };
-  mapViewport.setPointerCapture(e.pointerId);
-  mapWorld.classList.remove("animating");
-});
-mapViewport.addEventListener("pointermove", (e) => {
-  if (!drag.active) return;
-  state.tx = drag.origTx + (e.clientX - drag.startX);
-  state.ty = drag.origTy + (e.clientY - drag.startY);
-  applyMapTransform(false);
-});
-mapViewport.addEventListener("pointerup", () => { drag.active = false; });
-mapViewport.addEventListener("pointercancel", () => { drag.active = false; });
-mapViewport.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  const rect = mapViewport.getBoundingClientRect();
-  const px = e.clientX - rect.left;
-  const py = e.clientY - rect.top;
-  const factor = e.deltaY < 0 ? 1.18 : 0.85;
+function zoomAroundPoint(px, py, factor, animate = true) {
+  stopMapInertia();
   const oldS = state.scale;
   const newS = clampTransform(oldS * factor, state.tx, state.ty).s;
   state.tx = px - ((px - state.tx) / oldS) * newS;
   state.ty = py - ((py - state.ty) / oldS) * newS;
   state.scale = newS;
-  applyMapTransform(false);
+  applyMapTransform(animate);
+}
+
+function zoomAroundCenter(factor) {
+  const vw = mapViewport.clientWidth || 396;
+  const vh = mapViewport.clientHeight || 238;
+  zoomAroundPoint(vw / 2, vh / 2, factor, true);
+}
+
+// ---- Smooth 60fps Multi-Touch Map Engine (1-finger inertia pan + 2-finger focal pinch-zoom + double-tap) ----
+const activePts = new Map(); // pointerId -> { x, y }
+const gesture = {
+  mode: "none", // 'none' | 'pan' | 'pinch'
+  moved: false,
+  startX: 0,
+  startY: 0,
+  origTx: 0,
+  origTy: 0,
+  vx: 0,
+  vy: 0,
+  lastX: 0,
+  lastY: 0,
+  lastT: 0,
+  // Pinch anchor state
+  pinchStartDist: 1,
+  pinchStartScale: 1,
+  pinchWorldX: 0,
+  pinchWorldY: 0,
+  // Double-tap tracking
+  lastTapTime: 0,
+  lastTapX: 0,
+  lastTapY: 0,
+  suppressNextClick: false,
+};
+
+function getViewportLocal(clientX, clientY) {
+  const rect = mapViewport.getBoundingClientRect();
+  return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function startPanFromPoint(pt) {
+  gesture.mode = "pan";
+  gesture.startX = pt.x;
+  gesture.startY = pt.y;
+  gesture.origTx = state.tx;
+  gesture.origTy = state.ty;
+  gesture.lastX = pt.x;
+  gesture.lastY = pt.y;
+  gesture.lastT = performance.now();
+  gesture.vx = 0;
+  gesture.vy = 0;
+}
+
+function startPinchFromActive() {
+  const [p1, p2] = [...activePts.values()];
+  if (!p1 || !p2) return;
+  const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+  const midX = (p1.x + p2.x) / 2;
+  const midY = (p1.y + p2.y) / 2;
+  gesture.mode = "pinch";
+  gesture.moved = true;
+  gesture.pinchStartDist = dist;
+  gesture.pinchStartScale = state.scale;
+  gesture.pinchWorldX = (midX - state.tx) / state.scale;
+  gesture.pinchWorldY = (midY - state.ty) / state.scale;
+  gesture.vx = 0;
+  gesture.vy = 0;
+}
+
+function startInertiaGlide() {
+  let vx = gesture.vx;
+  let vy = gesture.vy;
+  if (Math.hypot(vx, vy) < 0.08) return;
+  // Cap velocity so fast flicks feel crisp, not uncontrollable
+  const maxV = 1.6;
+  const mag = Math.hypot(vx, vy);
+  if (mag > maxV) {
+    vx = (vx / mag) * maxV;
+    vy = (vy / mag) * maxV;
+  }
+  let lastT = performance.now();
+  function step(now) {
+    const dt = Math.min(32, Math.max(1, now - lastT));
+    lastT = now;
+    const decay = Math.pow(0.92, dt / 16.67);
+    vx *= decay;
+    vy *= decay;
+    const prevTx = state.tx;
+    const prevTy = state.ty;
+    state.tx += vx * dt;
+    state.ty += vy * dt;
+    flushMapTransform(false);
+    // Stop cleanly when speed decays or both axes hit boundary clamp
+    if (Math.hypot(vx, vy) < 0.03 || (Math.abs(state.tx - prevTx) < 0.05 && Math.abs(state.ty - prevTy) < 0.05)) {
+      inertiaRafId = 0;
+      return;
+    }
+    inertiaRafId = requestAnimationFrame(step);
+  }
+  inertiaRafId = requestAnimationFrame(step);
+}
+
+// Prevent Safari native page pinch-zoom inside the map container
+mapViewport.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+mapViewport.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+
+mapViewport.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button")) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  stopMapInertia();
+  mapWorld.classList.remove("animating");
+
+  const pt = getViewportLocal(e.clientX, e.clientY);
+  activePts.set(e.pointerId, pt);
+  try { mapViewport.setPointerCapture(e.pointerId); } catch { /* noop */ }
+
+  if (activePts.size === 1) {
+    gesture.moved = false;
+    startPanFromPoint(pt);
+  } else if (activePts.size === 2) {
+    startPinchFromActive();
+  }
+});
+
+mapViewport.addEventListener("pointermove", (e) => {
+  if (!activePts.has(e.pointerId)) return;
+  const pt = getViewportLocal(e.clientX, e.clientY);
+  activePts.set(e.pointerId, pt);
+
+  if (gesture.mode === "pinch" && activePts.size >= 2) {
+    const [p1, p2] = [...activePts.values()];
+    const curDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    const rawS = gesture.pinchStartScale * (curDist / gesture.pinchStartDist);
+    const clampedS = clampTransform(rawS, state.tx, state.ty).s;
+    state.scale = clampedS;
+    state.tx = midX - gesture.pinchWorldX * clampedS;
+    state.ty = midY - gesture.pinchWorldY * clampedS;
+    applyMapTransform(false);
+    return;
+  }
+
+  if (gesture.mode === "pan" && activePts.size === 1) {
+    const dx = pt.x - gesture.startX;
+    const dy = pt.y - gesture.startY;
+    if (!gesture.moved && Math.hypot(dx, dy) > 6) {
+      gesture.moved = true;
+    }
+    if (gesture.moved) {
+      const now = performance.now();
+      const dt = Math.max(1, now - gesture.lastT);
+      // Exponential moving average velocity for buttery release inertia
+      gesture.vx = gesture.vx * 0.45 + ((pt.x - gesture.lastX) / dt) * 0.55;
+      gesture.vy = gesture.vy * 0.45 + ((pt.y - gesture.lastY) / dt) * 0.55;
+      gesture.lastX = pt.x;
+      gesture.lastY = pt.y;
+      gesture.lastT = now;
+
+      state.tx = gesture.origTx + dx;
+      state.ty = gesture.origTy + dy;
+      applyMapTransform(false);
+    }
+  }
+});
+
+function handleMapPointerEnd(e) {
+  if (!activePts.has(e.pointerId)) return;
+  const pt = activePts.get(e.pointerId);
+  activePts.delete(e.pointerId);
+
+  if (activePts.size === 1) {
+    // Smoothly transition from 2-finger pinch back to 1-finger pan without jumping
+    const remaining = [...activePts.values()][0];
+    startPanFromPoint(remaining);
+    gesture.moved = true;
+    return;
+  }
+
+  if (activePts.size === 0) {
+    const wasMode = gesture.mode;
+    const hadMoved = gesture.moved;
+    gesture.mode = "none";
+    if (hadMoved) {
+      gesture.suppressNextClick = true;
+      setTimeout(() => { gesture.suppressNextClick = false; }, 120);
+      if (wasMode === "pan" && (performance.now() - gesture.lastT) < 90) {
+        startInertiaGlide();
+      }
+    } else if (pt && !e.target.closest(".map-pin")) {
+      // Double-tap on map canvas -> smooth 1.75x zoom into tapped point
+      const now = performance.now();
+      if (now - gesture.lastTapTime < 280 && Math.hypot(pt.x - gesture.lastTapX, pt.y - gesture.lastTapY) < 28) {
+        gesture.lastTapTime = 0;
+        zoomAroundPoint(pt.x, pt.y, 1.75, true);
+      } else {
+        gesture.lastTapTime = now;
+        gesture.lastTapX = pt.x;
+        gesture.lastTapY = pt.y;
+      }
+    }
+  }
+}
+
+mapViewport.addEventListener("pointerup", handleMapPointerEnd);
+mapViewport.addEventListener("pointercancel", handleMapPointerEnd);
+
+// Prevent accidental pin click immediately after dragging/pinching
+mapViewport.addEventListener("click", (e) => {
+  if (gesture.suppressNextClick) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+}, true);
+
+mapViewport.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const pt = getViewportLocal(e.clientX, e.clientY);
+  const factor = e.deltaY < 0 ? 1.18 : 0.85;
+  zoomAroundPoint(pt.x, pt.y, factor, false);
 }, { passive: false });
 
 function renderMapLabels() {
@@ -1586,11 +1796,7 @@ function connectSSE() {
     } catch { /* noop */ }
   });
   es.addEventListener("sweep", () => {
-    invalidateReportCache();
     loadDashboard();
-    if (state.tab === "report") {
-      mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet, forceRefresh: true });
-    }
   });
 }
 

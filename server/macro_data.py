@@ -1,4 +1,4 @@
-"""Macroeconomic & housing-cycle indicators for the weekly report and bottom-timing model.
+"""Macroeconomic, real-estate tax policy, and registered rental landlord (주임사) indicators.
 
 Default figures reflect published Korean & US releases as of late Dec 2026 and can be
 overridden via the ``settings`` table (``macro.overrides``) or refreshed via the Bank of
@@ -7,6 +7,7 @@ Korea ECOS API when ``ECOS_API_KEY`` is configured.
 
 from __future__ import annotations
 
+import copy
 import logging
 import os
 import sqlite3
@@ -23,7 +24,12 @@ MACRO_OVERRIDES_KEY = "macro.overrides"
 # Published baseline indicators (transparently dated & sourced)
 DEFAULT_MACRO: dict[str, Any] = {
     "as_of": "2026-12-21",
-    "sources": "한국은행(11/26 금통위 · 3Q 가계신용 · 통화/유동성) · 미 연준(12월 FOMC) · 5대 은행 주담대 공시 · KB부동산(12월 2주)",
+    "sources": (
+        "한국은행(11/26 금통위 · 3Q 가계신용 · 통화/유동성) · 미 연준(12월 FOMC) · "
+        "5대 은행 주담대 공시 · KB부동산(12월 2주) · 기재부/국토부(2026 공시가 · 2027 종부세 개편) · "
+        "대한주택임대인협회(주임사 만기 집계)"
+    ),
+    # ── Interest Rates, Macro & Liquidity ───────────────────────────────────
     "bok_base_rate": 3.25,            # 연 % (2026-11-26 +0.25%p, 7·8·11월 연내 3회 인상)
     "bok_hikes_2026": ["2026-07", "2026-08", "2026-11"],
     "last_hike_ym": "2026-11",
@@ -49,16 +55,114 @@ DEFAULT_MACRO: dict[str, Any] = {
     "jeonse_up_weeks": 90,            # 서울 전셋값 연속 상승 주수
     "seoul_supply_2027": 20000,       # 2027년 서울 입주 예정 물량 (1.8~2.2만 가구, 적정 4만 대비 -50%)
     "seoul_supply_norm": 40000,       # 서울 연평균 적정 입주 수요
+    # ── Real-Estate Tax Policy Shock (2026~2027) ────────────────────────────
+    "tax": {
+        "headline": "양도세 중과 부활 + 공시가 18~29% 급등 + 2027 종부세(비거주 70% · 다주택 80%) 삼중 압박",
+        "yangdo_surcharge_end": "2026-05-09",
+        "yangdo_2h_add_pp": 20,       # 조정대상지역 2주택 기본세율 +20%p (장특공제 배제)
+        "yangdo_3h_add_pp": 30,       # 조정대상지역 3주택+ 기본세율 +30%p (장특공제 배제)
+        "gongsi_seoul_pct": 18.2,     # 2026년 서울 공동주택 공시가격 평균 상승률 (%)
+        "gongsi_gangnam_range": "20~29%",  # 강남3구·마용성 주요 단지 상승 폭
+        "gongsi_realization_pct": 69.0,    # 공시가격 현실화율 동결 (%)
+        "jongbu_2027_owner_deduct_eok": 14,   # 실거주 1주택 기본공제 12억 -> 14억 상향
+        "jongbu_2027_nonres_deduct_eok": 12,  # 비거주 1주택 12억 동결
+        "jongbu_2027_multi_deduct_eok": 9,    # 다주택 9억 유지
+        "jongbu_fair_ratio_2026": 60,         # 기존 공정시장가액비율 (%)
+        "jongbu_fair_ratio_2027_owner": 60,   # 실거주 1주택 60% 유지
+        "jongbu_fair_ratio_2027_nonres": 70,  # 비거주 1주택 하한 60% -> 70% 상향
+        "jongbu_fair_ratio_2027_multi": 80,   # 다주택 60% -> 80% 상향
+        "tax_cap_pct": 150,                   # 전년 대비 세부담 상한 (%)
+        "holding_tax_cutoff": "2027-06-01",   # 재산세·종부세 과세기준일
+        "comparison": [
+            {
+                "group": "실거주 1주택",
+                "deduct": "12억 → 14억",
+                "fair_ratio": "60% 유지",
+                "impact": "완화·방어",
+                "tone": "safe",
+                "detail": "공시가 ~20억(시가 ~28억)선까지 종부세 부담 완화. 상급지 똘똘한 한 채 실거주 수요 유지.",
+            },
+            {
+                "group": "비거주 1주택 (갭투자)",
+                "deduct": "12억 동결",
+                "fair_ratio": "60% → 70%",
+                "impact": "세부담 ↑",
+                "tone": "warn",
+                "detail": "공시가 급등(+18~29%) + 공정비율 70% + 보유기간 공제 축소로 2027년 보유세 급증 → 6/1 전 매도·입주 전환 압박.",
+            },
+            {
+                "group": "조정지역 2주택+",
+                "deduct": "9억 유지",
+                "fair_ratio": "60% → 80%",
+                "impact": "직격탄",
+                "tone": "danger",
+                "detail": "양도세 중과(+20~30%p, 장특 배제) + 2027 종부세 80% 상향. 초고가 단지는 세부담 상한(150%)까지 급증.",
+            },
+        ],
+        "timeline": [
+            {"ym": "2026.05.09", "label": "다주택 양도세 중과 유예 종료", "effect": "장특공제 배제 · 매도 잠김과 급매 혼재", "tone": "past"},
+            {"ym": "2026.06~12", "label": "공시가 +18~29% · 2027 종부세법 통과", "effect": "비강남 84㎡ 포함 과세대상 대거 편입", "tone": "now"},
+            {"ym": "2027.03~05", "label": "보유세 6/1 기준일 직전 절세 매물 피크", "effect": "비거주 1주택·다주택 급매 집중 출회 (1차 저점 촉매)", "tone": "peak"},
+            {"ym": "2027.06.01", "label": "2027 재산세·종부세 과세기준일", "effect": "기준일 경과 직후 절세 매물 회수 → 매물 감소 전환점", "tone": "turn"},
+            {"ym": "2027.12.31", "label": "주임사 양도세 중과배제 일몰", "effect": "2027년 9~11월 막차 절세 매물 2차 출회 변수", "tone": "risk"},
+        ],
+    },
+    # ── Registered Rental Landlord (주택임대사업자 / 주임사) Supply ───────────
+    "rental_landlord": {
+        "headline": "2026년 서울 아파트 2.28만 호 말소(1년치 신축급) · 강남3구 33% 집중 + 27.12.31 중과배제 일몰",
+        "seoul_exp_2026": 22822,      # 2026년 서울 아파트 자동말소(만기) 물량
+        "seoul_exp_2027": 7800,       # 2027년 서울 아파트 추가 만기 물량
+        "seoul_exp_2028_plus": 15000, # 2028년 이후 잔여 만기 (보수적)
+        "seoul_exp_cum_range": "4.5~6.0만 호",
+        "gangnam3_share_pct": 33,     # 서울 등록임대 아파트 중 강남3구 비중 (~32~33%)
+        "gangnam3_order": ["송파구", "강남구", "서초구"],
+        "yangdo_exempt_sunset": "2027-12-31",
+        "supply_bars": [
+            {"label": "2026 주임사 만기", "val": 22822, "color": "#E11D48", "note": "서울 1년 신축입주와 맞먹는 역대급 출회"},
+            {"label": "2027 주임사 만기", "val": 7800, "color": "#F59E0B", "note": "신규 만기는 감소 · 단 26년 잔여물량 12/31 일몰 압박"},
+            {"label": "2027 서울 신축입주", "val": 20000, "color": "#2563EB", "note": "적정 수요(4만) 대비 -50% 입주절벽"},
+            {"label": "서울 연 적정수요", "val": 40000, "color": "#94A3B8", "note": "중기 수급 균형 기준선"},
+        ],
+        "regional_split": [
+            {"label": "강남 3구 (송파>강남>서초)", "pct": 33, "color": "#E11D48", "note": "우리 DB 최심 하락구(-10~14%)와 100% 일치"},
+            {"label": "마용성·강동·동작 등 주요지", "pct": 32, "color": "#2563EB", "note": "신축·준신축 중소형(59㎡) 매물 적체 집중"},
+            {"label": "기타 서울 자치구", "pct": 35, "color": "#94A3B8", "note": "비교적 저가·실수요 흡수 분산"},
+        ],
+        "channels": [
+            {
+                "title": "① 2026년 2.28만 호 매물 폭탄의 직격탄",
+                "body": "2018년 9·13 대책 직전 대거 등록된 8년 장기임대 아파트가 2026년 일제히 자동말소(22,822호)되며 서울 59㎡ 매물이 6개월 만에 +58~88% 폭증한 핵심 구조적 원인입니다.",
+            },
+            {
+                "title": "② 강남3구 33% 집중 (송파 > 강남 > 서초)",
+                "body": "서울 등록임대 아파트 3채 중 1채가 강남3구에 몰려 있어, 금리·보유세 충격에 주임사 만기 물량까지 겹친 강남(-13.5%)·서초(-12.8%)·송파(-10.2%)가 경기(-3~5%)보다 훨씬 깊게 선행 조정됐습니다.",
+            },
+            {
+                "title": "③ 2027.12.31 중과배제 일몰 → 2차 파동(쌍바닥 변수)",
+                "body": "기존엔 영구 유지되던 자동말소 매입임대 양도세 중과배제에 2027년 12월 31일 기한이 설정되면서, 임차인 계약갱신·토허제로 지연된 물량이 2027년 9~11월 막차 절세 매물로 재출회할 위험이 있습니다.",
+            },
+            {
+                "title": "④ 전세시장 역설: 주임사 전세 소멸 → 전세가율 바닥 상승",
+                "body": "연 5% 임대료 상한으로 저렴하게 공급되던 주임사 전세가 매매로 전환·소멸되면서, 2027년 신축 입주절벽(2만 호)과 겹쳐 전셋값 90주+ 상승과 실측 전세가율 급반등(+3%p)을 야기해 중기 매매가 하단을 받칩니다.",
+            },
+        ],
+    },
 }
 
 
 def load_macro(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
     """Return baseline macro data merged with any DB-stored overrides."""
-    data = dict(DEFAULT_MACRO)
+    data = copy.deepcopy(DEFAULT_MACRO)
     if conn is not None:
         overrides = repo.get_setting(conn, MACRO_OVERRIDES_KEY, {})
         if isinstance(overrides, dict):
-            data.update({k: v for k, v in overrides.items() if v is not None})
+            for k, v in overrides.items():
+                if v is None:
+                    continue
+                if isinstance(v, dict) and isinstance(data.get(k), dict):
+                    data[k].update(v)
+                else:
+                    data[k] = v
     return data
 
 
@@ -67,7 +171,6 @@ def refresh_from_ecos(conn: sqlite3.Connection, api_key: str | None = None) -> d
     key = (api_key or os.environ.get("ECOS_API_KEY", "")).strip()
     if not key:
         return {}
-    # ECOS KeyStatisticList returns 100 headline indicators in 1 call
     url = f"https://ecos.bok.or.kr/api/KeyStatisticList/{key}/json/kr/1/100"
     updates: dict[str, Any] = {}
     try:

@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, queries, settings, weekly_report
+from . import alerts, config, db, queries, report_store, settings, weekly_report
 from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
@@ -84,6 +84,7 @@ def create_app(
     db_path: Path | str | None = None,
     source: RichgoSource | None = None,
     start_scheduler: bool = True,
+    reports_dir: Path | str | None = None,
 ) -> FastAPI:
     db.init_db(db_path)
     bus = EventBus()
@@ -149,8 +150,38 @@ def create_app(
                 area=area,
             )
 
+    @app.get("/api/reports")
+    def api_reports_list() -> dict[str, Any]:
+        issues = report_store.list_issues(reports_dir)
+        return {"issues": issues, "latest": issues[0]["issue_id"] if issues else None}
+
+    @app.get("/api/reports/{issue_id}")
+    def api_report_issue(issue_id: str) -> dict[str, Any]:
+        if not report_store.is_valid_issue_id(issue_id):
+            raise HTTPException(status_code=400, detail="올바른 리포트 호수 형식이 아닙니다 (YYYY-WXX)")
+        doc = report_store.load_issue(issue_id, reports_dir)
+        if doc is None:
+            raise HTTPException(status_code=404, detail=f"발행된 리포트 {issue_id} 를 찾을 수 없습니다")
+        return doc
+
     @app.get("/api/weekly-report")
-    def api_weekly_report(refresh: bool = Query(False)) -> dict[str, Any]:
+    def api_weekly_report(
+        issue: str | None = Query(None),
+        live: bool = Query(False),
+        refresh: bool = Query(False),
+    ) -> dict[str, Any]:
+        """Return frozen published weekly report by default; compute live only when requested or no archive exists."""
+        if issue:
+            doc = report_store.load_issue(issue, reports_dir)
+            if doc is None:
+                raise HTTPException(status_code=404, detail=f"발행된 리포트 {issue} 를 찾을 수 없습니다")
+            return doc
+
+        if not live and not refresh:
+            frozen_latest = report_store.load_issue(None, reports_dir)
+            if frozen_latest is not None:
+                return frozen_latest
+
         if refresh:
             weekly_report.invalidate_cache()
         with db.session(db_path) as conn:
@@ -160,7 +191,7 @@ def create_app(
                 sched.next_check_at(),
                 sched.bootstrap_state(),
                 db_key=str(db_path or config.DB_PATH),
-                use_cache=not refresh,
+                use_cache=not (refresh or live),
             )
 
     # ── Market & Complexes ──────────────────────────────────────────────────
