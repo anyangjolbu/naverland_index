@@ -534,21 +534,29 @@ def _trend_buckets(today: date, points: int = 26) -> list[tuple[date, date, str]
 
 
 def _region_counts(conn: sqlite3.Connection) -> dict[str, dict[str, int]]:
-    out = {"seoul": {"59": 0, "84": 0}, "gyeonggi": {"59": 0, "84": 0}}
+    out = {
+        "seoul": {"59": 0, "84": 0},
+        "seoul_top100": {"59": 0, "84": 0},
+        "gyeonggi": {"59": 0, "84": 0},
+    }
     for r in conn.execute(
         """
-        SELECT c.region, u.area_band, COUNT(DISTINCT c.complex_no) AS cnt
+        SELECT c.region, c.pool, u.area_band, COUNT(DISTINCT c.complex_no) AS cnt
           FROM complexes c
           JOIN unit_types u USING (complex_no)
           JOIN snapshots s ON s.id = (SELECT MAX(id) FROM snapshots WHERE unit_type_id = u.id)
          WHERE s.min_price IS NOT NULL
-         GROUP BY c.region, u.area_band
+         GROUP BY c.region, c.pool, u.area_band
         """
     ):
         reg = r["region"]
+        pool = r["pool"]
         band = r["area_band"]
+        cnt = int(r["cnt"])
         if reg in out and band in out[reg]:
-            out[reg][band] = int(r["cnt"])
+            out[reg][band] += cnt
+        if pool == "seoul_top100" and band in out["seoul_top100"]:
+            out["seoul_top100"][band] += cnt
     return out
 
 
@@ -915,7 +923,7 @@ def mobile_dashboard(
 
     listings.sort(key=_rank_key)
 
-    # Auto-curate Top 3 spotlight cards (distinct complexes)
+    # Auto-curate Top 10 spotlight cards (distinct complexes)
     spotlight: list[dict[str, str]] = []
     used_spot: set[str] = set()
 
@@ -943,6 +951,33 @@ def mobile_dashboard(
         key=lambda x: (x["from_peak_pct"], x["rank"]),
     )
     _pick(by_peak or listings, "03 · 고점 대비 최대 하락")
+
+    by_composite = sorted(
+        listings,
+        key=lambda x: (
+            0 if x["kind"] == "new_low" else 1 if x["kind"] == "floor_add" else 2,
+            (x["gap_pct"] if x["gap_pct"] is not None else 0.0) * 0.6 + x["from_peak_pct"] * 0.4,
+            x["rank"],
+        ),
+    )
+    for item in by_composite:
+        if len(spotlight) >= 10:
+            break
+        if item["complex_no"] in used_spot:
+            continue
+        used_spot.add(item["complex_no"])
+        num = f"{len(spotlight) + 1:02d}"
+        if item["kind"] == "new_low":
+            tag = f"{num} · 최저가 하락"
+        elif item["kind"] == "floor_add":
+            tag = f"{num} · 바닥가 신규"
+        elif item["gap_pct"] is not None and item["gap_pct"] <= -5:
+            tag = f"{num} · 실거래↓ 급매"
+        elif item["from_peak_pct"] <= -10:
+            tag = f"{num} · 고점↓ 주목"
+        else:
+            tag = f"{num} · 주목 급매"
+        spotlight.append({"complex_no": item["complex_no"], "badge": tag})
 
     # Dynamic district summary matching selected (region, area)
     if region == "seoul" and area_band == "59":

@@ -136,14 +136,15 @@ a {
   border: none;
   background: transparent;
   color: #64748B;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  padding: 4px 10px;
+  padding: 4px 7px;
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .seg-btn.active {
@@ -235,7 +236,7 @@ a {
   gap: 6px;
   flex-shrink: 0;
 }
-.budget-select {
+.budget-pill {
   font-size: 12px;
   font-weight: 700;
   padding: 5px 10px;
@@ -244,6 +245,147 @@ a {
   color: #1E293B;
   border: 1px solid #E2E8F0;
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.budget-pill.active {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #93C5FD;
+}
+.budget-panel {
+  margin-top: 9px;
+  padding: 11px 12px 10px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+.budget-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.budget-panel-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+}
+.budget-range-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #2563EB;
+}
+.budget-mini-btn {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #475569;
+  cursor: pointer;
+}
+.budget-mini-btn.pri {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+}
+.dual-range-wrap {
+  position: relative;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.dual-range-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #DCE4F0;
+}
+.dual-range-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0%;
+  right: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3B82F6, #2563EB);
+}
+.dual-range-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.dual-range-input::-webkit-slider-thumb {
+  pointer-events: auto;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2.5px solid #2563EB;
+  box-shadow: 0 2px 7px rgba(37, 99, 235, 0.28);
+  cursor: grab;
+}
+.dual-range-input::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.1);
+  background: #EFF6FF;
+}
+.dual-range-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 2.5px solid #2563EB;
+  box-shadow: 0 2px 7px rgba(37, 99, 235, 0.28);
+  cursor: grab;
+}
+.budget-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #94A3B8;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.budget-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  margin-top: 9px;
+}
+.bpreset-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #DCE3EE;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bpreset-btn.active {
+  background: #111827;
+  border-color: #111827;
+  color: #FFFFFF;
 }
 .sweep-btn {
   font-size: 12px;
@@ -575,10 +717,30 @@ a {
 .dist-pill .cnt { color: #2563EB; font-weight: 800; }
 .dist-pill.active .cnt { color: #93C5FD; }
 
-/* TOP 3 Horizontal Carousel */
-.top3-dots { display: flex; align-items: center; gap: 4px; }
-.top3-dot { width: 6px; height: 6px; border-radius: 999px; background: #CBD5E1; transition: all 0.2s; }
-.top3-dot.active { width: 16px; background: #2563EB; }
+/* TOP 10 Horizontal Carousel */
+.top10-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.top10-counter {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2563EB;
+}
+.top10-bar {
+  width: 48px;
+  height: 5px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+}
+.top10-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #2563EB;
+  transition: width 0.16s ease;
+}
 .top3-carousel {
   display: flex;
   gap: 10px;
@@ -860,6 +1022,47 @@ a {
   background: #2563EB;
   color: #FFFFFF;
   line-height: 1.15;
+}
+
+/* Floating Scroll-to-Top Button */
+.scroll-top-btn {
+  position: fixed;
+  bottom: 76px;
+  right: max(16px, calc(50% - 215px + 14px));
+  z-index: 42;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #2563EB;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px) scale(0.92);
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.15s ease;
+}
+.scroll-top-btn.visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.scroll-top-btn:active {
+  background: #EFF6FF;
+  transform: scale(0.94);
+}
+.scroll-top-btn svg {
+  width: 21px;
+  height: 21px;
+}
+.app-shell.wide-mode .scroll-top-btn {
+  right: max(16px, calc(50% - 380px + 14px));
 }
 
 /* Bottom Sheet Detail Drawer */

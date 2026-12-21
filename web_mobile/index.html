@@ -8,7 +8,7 @@
   <title>수도권 59·84㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/mobile/assets/vendor/leaflet.css?v=194" />
-  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261221d" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261222a" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
@@ -42,28 +42,54 @@
           <span id="header-time" class="brand-time num">불러오는 중</span>
         </div>
         <div class="header-actions">
-          <select id="budget-select" class="budget-select" aria-label="예산 필터">
-            <option value="0">예산 전체</option>
-            <option value="150000">15억 이하</option>
-            <option value="200000">20억 이하</option>
-            <option value="250000">25억 이하</option>
-            <option value="300000">30억 이하</option>
-            <option value="400000">40억 이하</option>
-          </select>
+          <button id="btn-budget-toggle" class="budget-pill num" aria-expanded="false" title="가격 하한·상한 설정">예산 전체 ▾</button>
           <button id="btn-sweep" class="sweep-btn" title="지금 리치고 호가를 새로 확인합니다">수집 ↻</button>
         </div>
       </div>
 
-      <!-- Region (서울 default / 경기 / 전체) + Area (59㎡ / 84㎡) Switcher -->
+      <!-- Region (서울 default / 서울 TOP100 / 경기 / 전체) + Area (59㎡ / 84㎡) Switcher -->
       <div class="scope-row">
         <div class="seg-group" role="tablist" aria-label="지역 선택">
           <button data-region="seoul" class="seg-btn active">서울 <span id="cnt-seoul" class="seg-cnt num"></span></button>
+          <button data-region="seoul100" class="seg-btn" title="최초 서울 시총 TOP 100 단지">TOP100 <span id="cnt-top100" class="seg-cnt num"></span></button>
           <button data-region="gyeonggi" class="seg-btn">경기 <span id="cnt-gyeonggi" class="seg-cnt num"></span></button>
           <button data-region="all" class="seg-btn">전체</button>
         </div>
         <div class="seg-group" role="tablist" aria-label="전용면적 선택">
           <button data-area="59" class="seg-btn active">59㎡</button>
           <button data-area="84" class="seg-btn">84㎡</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Dual-Thumb Price Range Bar (하한 ~ 상한) -->
+      <div id="budget-panel" class="budget-panel hidden">
+        <div class="budget-panel-head">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="budget-panel-lbl">가격 범위</span>
+            <strong id="budget-range-label" class="budget-range-val num">전체 (제한 없음)</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btn-budget-reset" class="budget-mini-btn">초기화</button>
+            <button id="btn-budget-close" class="budget-mini-btn pri">완료</button>
+          </div>
+        </div>
+        <div class="dual-range-wrap">
+          <div class="dual-range-track">
+            <div id="budget-fill" class="dual-range-fill"></div>
+          </div>
+          <input id="budget-min-range" type="range" min="0" max="60" step="1" value="0" class="dual-range-input" aria-label="최소 가격(억)" />
+          <input id="budget-max-range" type="range" min="0" max="60" step="1" value="60" class="dual-range-input" aria-label="최대 가격(억)" />
+        </div>
+        <div class="budget-ticks num">
+          <span>0억</span><span>15억</span><span>30억</span><span>45억</span><span>60억+</span>
+        </div>
+        <div class="budget-presets no-scrollbar num">
+          <button data-bpreset="0,60" class="bpreset-btn active">전체</button>
+          <button data-bpreset="0,15" class="bpreset-btn">~15억</button>
+          <button data-bpreset="10,20" class="bpreset-btn">10~20억</button>
+          <button data-bpreset="15,25" class="bpreset-btn">15~25억</button>
+          <button data-bpreset="20,35" class="bpreset-btn">20~35억</button>
+          <button data-bpreset="30,60" class="bpreset-btn">30억+</button>
         </div>
       </div>
     </header>
@@ -115,17 +141,16 @@
           </div>
         </section>
 
-        <!-- 3. Horizontal Swipeable TOP 3 Spotlight Briefing -->
+        <!-- 3. Horizontal Swipeable TOP 10 Spotlight Briefing -->
         <section class="section-block">
           <div class="section-head">
             <div class="section-title-group">
-              <h2 class="section-title">오늘의 주목 급매 TOP 3</h2>
-              <span class="section-pill">30초 브리핑</span>
+              <h2 class="section-title">오늘의 주목 급매 TOP 10</h2>
+              <span class="section-pill">급매 브리핑</span>
             </div>
-            <div id="top3-dots" class="top3-dots">
-              <span class="top3-dot active"></span>
-              <span class="top3-dot"></span>
-              <span class="top3-dot"></span>
+            <div class="top10-indicator num">
+              <span id="top10-counter" class="top10-counter">1 / 10</span>
+              <div class="top10-bar"><div id="top10-progress-fill" class="top10-bar-fill" style="width: 10%;"></div></div>
             </div>
           </div>
           <div id="top3-carousel" class="top3-carousel no-scrollbar"></div>
@@ -197,6 +222,11 @@
       <div id="view-report" class="hidden section-pad" style="padding-bottom: 18px;"></div>
     </main>
 
+    <!-- Floating Scroll-to-Top Button -->
+    <button id="btn-scroll-top" class="scroll-top-btn" aria-label="맨 위로 이동" title="맨 위로">
+      <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+    </button>
+
     <!-- Fixed Mobile Bottom Navigation -->
     <nav id="bottom-nav" class="bottom-nav">
       <button data-tab="home" class="nav-btn active">
@@ -240,6 +270,6 @@
   </div>
 
   <script src="/mobile/assets/vendor/leaflet.js?v=194"></script>
-  <script type="module" src="/mobile/assets/app.js?v=20261221d"></script>
+  <script type="module" src="/mobile/assets/app.js?v=20261222a"></script>
 </body>
 </html>

@@ -147,7 +147,11 @@ def test_mobile_dashboard_shape_and_fields(client: TestClient):
     assert data["area"] == "59"
     assert len(data["listings"]) == 2
     assert len(data["spotlight"]) >= 1
-    assert data["region_counts"] == {"seoul": {"59": 2, "84": 1}, "gyeonggi": {"59": 0, "84": 1}}
+    assert data["region_counts"] == {
+        "seoul": {"59": 2, "84": 1},
+        "seoul_top100": {"59": 2, "84": 1},
+        "gyeonggi": {"59": 0, "84": 1},
+    }
 
     helio = next(x for x in data["listings"] if x["complex_no"] == "111515")
     assert helio["floor_type"] == "고층"

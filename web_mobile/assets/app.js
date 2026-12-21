@@ -1,4 +1,4 @@
-import { mountReportTab } from "./report.js?v=20261221d";
+import { mountReportTab } from "./report.js?v=20261222a";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
@@ -68,13 +68,17 @@ const DISTRICT_CENTERS = {
 
 const DISTRICT_ORDER = ["송파구", "강동구", "성동구", "강남구", "서초구", "마포구", "용산구", "동작구"];
 
+const BUDGET_SLIDER_MAX_EOK = 60;
+
 const state = {
   data: null,
-  region: "seoul", // default: Seoul only ('seoul' | 'gyeonggi' | 'all')
+  region: "seoul", // default: Seoul ('seoul' | 'seoul100' | 'gyeonggi' | 'all')
   area: "59",      // '59' | '84'
   tab: "home",
   district: null,
-  maxBudget: 0,
+  minBudget: 0,    // 만원 (0 = 하한 없음)
+  maxBudget: 0,    // 만원 (0 = 상한 없음 / 60억+)
+  budgetOpen: false,
   sort: "smart",
   search: "",
   noLowFloor: false,
@@ -93,8 +97,16 @@ const state = {
   pollTimer: null,
 };
 
+function isSeoulRegion(reg = state.region) {
+  return reg === "seoul" || reg === "seoul100";
+}
+
+function apiRegionParam(reg = state.region) {
+  return reg === "seoul100" ? "seoul" : reg;
+}
+
 function getMapMeta() {
-  return state.region === "seoul" ? SEOUL_MAP_META : METRO_MAP_META;
+  return isSeoulRegion() ? SEOUL_MAP_META : METRO_MAP_META;
 }
 
 function fmtShortDistrict(d) {
@@ -298,7 +310,7 @@ function applyMapTransform() {
 }
 
 function zoomMultToLeafletZoom(zoomMult = 1.9) {
-  const baseZ = state.region === "seoul" ? 11.2 : 9.6;
+  const baseZ = isSeoulRegion() ? 11.2 : 9.6;
   return Math.max(9.4, Math.min(14.5, baseZ + Math.log2(Math.max(1, zoomMult))));
 }
 
@@ -320,7 +332,7 @@ function panToLatLngKeepZoom(lat, lng) {
 function resetMapView(animate = true) {
   leafletMap.invalidateSize({ pan: false });
   const zMin = syncMinZoom();
-  if (state.region === "seoul") {
+  if (isSeoulRegion()) {
     const zSeoul = Math.max(zMin, leafletMap.getBoundsZoom(SEOUL_BOUNDS, true) + 0.15);
     leafletMap.setView([37.518, 127.035], zSeoul, { animate, duration: 0.3 });
   } else {
@@ -348,7 +360,7 @@ function handlePinSelect(no) {
 }
 
 function renderMapLabels() {
-  const labels = state.region === "seoul" ? SEOUL_MAP_LABELS : METRO_MAP_LABELS;
+  const labels = isSeoulRegion() ? SEOUL_MAP_LABELS : METRO_MAP_LABELS;
   mapLabelLayer.clearLayers();
   labels.forEach((lb) => {
     const icon = L.divIcon({
@@ -363,11 +375,16 @@ function renderMapLabels() {
 
 // ---- Filtering & Sorting ----
 function getAllListings() {
-  return state.data?.listings || [];
+  const all = state.data?.listings || [];
+  if (state.region === "seoul100") {
+    return all.filter((l) => l.pool === "seoul_top100");
+  }
+  return all;
 }
 
 function getBudgetListings() {
   return getAllListings().filter((l) => {
+    if (state.minBudget > 0 && l.price < state.minBudget) return false;
     if (state.maxBudget > 0 && l.price > state.maxBudget) return false;
     if (state.noLowFloor && l.floor_type === "저층") return false;
     return true;
@@ -459,7 +476,14 @@ function renderMapPinsOnly() {
 function renderMapPinsAndMini() {
   const all = getBudgetListings();
   const distCount = state.district ? all.filter((l) => l.district === state.district).length : all.length;
-  const scopeLabel = state.region === "seoul" ? "서울 8구" : state.region === "gyeonggi" ? "경기 시총100" : "수도권 전체";
+  const scopeLabel =
+    state.region === "seoul100"
+      ? "서울 TOP100"
+      : state.region === "seoul"
+        ? "서울 8구"
+        : state.region === "gyeonggi"
+          ? "경기 시총100"
+          : "수도권 전체";
   document.getElementById("map-badge-text").textContent = state.district
     ? `${fmtShortDistrict(state.district)} · ${distCount}단지`
     : `${scopeLabel} · ${distCount}단지`;
@@ -502,7 +526,7 @@ function flyToDistrict(distName) {
     resetMapView(true);
     return;
   }
-  if (state.region === "seoul" && DISTRICT_CENTERS[distName]) {
+  if (isSeoulRegion() && DISTRICT_CENTERS[distName]) {
     const dc = DISTRICT_CENTERS[distName];
     flyToLatLng(dc.lat, dc.lng, dc.zoom);
     return;
@@ -511,7 +535,7 @@ function flyToDistrict(distName) {
   if (pts.length) {
     const avgLat = pts.reduce((a, b) => a + b.lat, 0) / pts.length;
     const avgLng = pts.reduce((a, b) => a + b.lng, 0) / pts.length;
-    flyToLatLng(avgLat, avgLng, state.region === "seoul" ? 1.9 : 2.6);
+    flyToLatLng(avgLat, avgLng, isSeoulRegion() ? 1.9 : 2.6);
   } else {
     resetMapView(true);
   }
@@ -520,7 +544,7 @@ function flyToDistrict(distName) {
 function renderDistrictStrip() {
   const all = getBudgetListings();
   let distPills;
-  if (state.region === "seoul") {
+  if (isSeoulRegion()) {
     distPills = DISTRICT_ORDER.map((d) => ({ name: d, label: d.replace("구", ""), count: all.filter((l) => l.district === d).length }));
   } else {
     const counts = new Map();
@@ -578,15 +602,78 @@ function top3MiniChartSVG(l) {
   </svg>`;
 }
 
+function curateTop10(listings) {
+  const out = [];
+  const used = new Set();
+  const pickOne = (arr, badge) => {
+    for (const item of arr) {
+      if (!used.has(item.complex_no)) {
+        used.add(item.complex_no);
+        out.push({ badge, item });
+        return;
+      }
+    }
+  };
+  const byDrop = [...listings]
+    .filter((x) => x.price < (x.prev_price ?? x.price))
+    .sort((a, b) => (a.price - a.prev_price) / Math.max(a.prev_price, 1) - (b.price - b.prev_price) / Math.max(b.prev_price, 1) || a.rank - b.rank);
+  pickOne(byDrop.length ? byDrop : listings, "01 · 최저가 하락 주목");
+
+  const byGap = [...listings]
+    .filter((x) => x.gap_pct != null)
+    .sort((a, b) => a.gap_pct - b.gap_pct || a.rank - b.rank);
+  pickOne(byGap.length ? byGap : listings, "02 · 실거래 최대 할인");
+
+  const byPeak = [...listings]
+    .filter((x) => x.from_peak_pct < 0)
+    .sort((a, b) => a.from_peak_pct - b.from_peak_pct || a.rank - b.rank);
+  pickOne(byPeak.length ? byPeak : listings, "03 · 고점 최대 하락");
+
+  const byComp = [...listings].sort((a, b) => {
+    const pa = a.kind === "new_low" ? 0 : a.kind === "floor_add" ? 1 : 2;
+    const pb = b.kind === "new_low" ? 0 : b.kind === "floor_add" ? 1 : 2;
+    if (pa !== pb) return pa - pb;
+    const sa = (a.gap_pct ?? 0) * 0.6 + (a.from_peak_pct ?? 0) * 0.4;
+    const sb = (b.gap_pct ?? 0) * 0.6 + (b.from_peak_pct ?? 0) * 0.4;
+    return sa - sb || a.rank - b.rank;
+  });
+  for (const item of byComp) {
+    if (out.length >= 10) break;
+    if (used.has(item.complex_no)) continue;
+    used.add(item.complex_no);
+    const num = String(out.length + 1).padStart(2, "0");
+    let label = `${num} · 주목 급매`;
+    if (item.kind === "new_low") label = `${num} · 최저가 하락`;
+    else if (item.kind === "floor_add") label = `${num} · 바닥가 신규`;
+    else if (item.gap_pct != null && item.gap_pct <= -5) label = `${num} · 실거래↓ 급매`;
+    else if (item.from_peak_pct <= -10) label = `${num} · 고점↓ 주목`;
+    out.push({ badge: label, item });
+  }
+  return out;
+}
+
 function renderTop3() {
-  const spots = state.data?.spotlight || [];
-  const byNo = new Map(getAllListings().map((l) => [l.complex_no, l]));
-  const items = spots.map((s) => ({ badge: s.badge, item: byNo.get(s.complex_no) })).filter((x) => x.item);
+  const pool = getBudgetListings();
+  const items = curateTop10(pool);
+  const byNo = new Map(pool.map((l) => [l.complex_no, l]));
   const wrap = document.getElementById("top3-carousel");
+  const counterEl = document.getElementById("top10-counter");
+  const barEl = document.getElementById("top10-progress-fill");
+
   if (!items.length) {
-    wrap.innerHTML = `<div class="card-soft empty-box" style="width:100%;">초기 데이터 수집 완료 후 오늘의 주목 급매 TOP 3가 표시됩니다.</div>`;
+    if (counterEl) counterEl.textContent = "0 / 0";
+    if (barEl) barEl.style.width = "0%";
+    wrap.innerHTML = `<div class="card-soft empty-box" style="width:100%;">설정한 가격·필터 조건에 맞는 주목 급매가 없습니다.</div>`;
     return;
   }
+
+  const total = items.length;
+  const updateInd = (idx) => {
+    const clamped = Math.max(0, Math.min(total - 1, idx));
+    if (counterEl) counterEl.textContent = `${clamped + 1} / ${total}`;
+    if (barEl) barEl.style.width = `${(((clamped + 1) / total) * 100).toFixed(1)}%`;
+  };
+  updateInd(0);
 
   wrap.innerHTML = items.map(({ badge, item: l }) => {
     const diff = l.price - (l.prev_price ?? l.price);
@@ -625,6 +712,7 @@ function renderTop3() {
     </article>`;
   }).join("");
 
+  wrap.scrollLeft = 0;
   wrap.querySelectorAll("[data-top]").forEach((el) => {
     el.addEventListener("click", () => {
       const no = el.dataset.top;
@@ -639,8 +727,9 @@ function renderTop3() {
   });
 
   wrap.onscroll = () => {
-    const idx = Math.min(2, Math.round(wrap.scrollLeft / 298));
-    document.querySelectorAll("#top3-dots .top3-dot").forEach((d, i) => d.classList.toggle("active", i === idx));
+    const cardW = wrap.firstElementChild ? wrap.firstElementChild.offsetWidth + 10 : 298;
+    const idx = Math.round(wrap.scrollLeft / Math.max(cardW, 1));
+    updateInd(idx);
   };
 }
 
@@ -1159,6 +1248,7 @@ function openSheet(complexNo) {
   const backdrop = document.getElementById("sheet-backdrop");
   const wasHidden = backdrop.classList.contains("hidden");
   state.sheetNo = complexNo;
+  syncScrollTopBtn();
   const diff = l.price - (l.prev_price ?? l.price);
   const g = l.gap_pct;
   const maxC = Math.max(...(l.book || []).map((b) => b.count), 1);
@@ -1294,6 +1384,7 @@ function closeSheet() {
   document.getElementById("sheet-backdrop").classList.add("hidden");
   document.body.style.overflow = "";
   resetSheetStyles();
+  syncScrollTopBtn();
 }
 
 function dismissSheetAnimated() {
@@ -1448,23 +1539,98 @@ function initSheetDrag() {
 }
 
 // ---- Header & Progress Status ----
+function renderBudgetControls() {
+  const minE = Math.round(state.minBudget / 10000);
+  const maxE = state.maxBudget > 0 ? Math.round(state.maxBudget / 10000) : BUDGET_SLIDER_MAX_EOK;
+  const hasFilter = minE > 0 || maxE < BUDGET_SLIDER_MAX_EOK;
+
+  const minInput = document.getElementById("budget-min-range");
+  const maxInput = document.getElementById("budget-max-range");
+  const fill = document.getElementById("budget-fill");
+  const lbl = document.getElementById("budget-range-label");
+  const pill = document.getElementById("btn-budget-toggle");
+
+  if (minInput) {
+    minInput.value = String(minE);
+    minInput.style.zIndex = minE >= BUDGET_SLIDER_MAX_EOK - 4 ? "5" : "3";
+  }
+  if (maxInput) {
+    maxInput.value = String(maxE);
+    maxInput.style.zIndex = "4";
+  }
+  if (fill) {
+    fill.style.left = `${(minE / BUDGET_SLIDER_MAX_EOK) * 100}%`;
+    fill.style.right = `${((BUDGET_SLIDER_MAX_EOK - maxE) / BUDGET_SLIDER_MAX_EOK) * 100}%`;
+  }
+
+  let longTxt = "전체 (제한 없음)";
+  let shortTxt = "예산 전체";
+  if (minE > 0 && maxE < BUDGET_SLIDER_MAX_EOK) {
+    longTxt = `${minE}억 ~ ${maxE}억`;
+    shortTxt = `${minE}~${maxE}억`;
+  } else if (minE > 0) {
+    longTxt = `${minE}억 이상`;
+    shortTxt = `${minE}억~`;
+  } else if (maxE < BUDGET_SLIDER_MAX_EOK) {
+    longTxt = `${maxE}억 이하`;
+    shortTxt = `~${maxE}억`;
+  }
+  if (lbl) lbl.textContent = longTxt;
+  if (pill) {
+    pill.textContent = `${shortTxt} ${state.budgetOpen ? "▴" : "▾"}`;
+    pill.classList.toggle("active", hasFilter || state.budgetOpen);
+    pill.setAttribute("aria-expanded", String(state.budgetOpen));
+  }
+  document.getElementById("budget-panel")?.classList.toggle("hidden", !state.budgetOpen || state.tab === "report");
+
+  const curKey = `${minE},${maxE}`;
+  document.querySelectorAll("[data-bpreset]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.bpreset === curKey);
+  });
+}
+
+function setBudgetRangeEok(minE, maxE, { triggerRender = true } = {}) {
+  const cMin = Math.max(0, Math.min(BUDGET_SLIDER_MAX_EOK, Math.round(minE)));
+  const cMax = Math.max(cMin, Math.min(BUDGET_SLIDER_MAX_EOK, Math.round(maxE)));
+  state.minBudget = cMin * 10000;
+  state.maxBudget = cMax >= BUDGET_SLIDER_MAX_EOK ? 0 : cMax * 10000;
+  state.visibleLimit = 24;
+  renderBudgetControls();
+  if (triggerRender) renderAll();
+}
+
 function renderScopeControls() {
-  const regLabel = state.region === "seoul" ? "서울" : state.region === "gyeonggi" ? "경기" : "수도권";
+  const regLabel =
+    state.region === "seoul100"
+      ? "서울 TOP100"
+      : state.region === "seoul"
+        ? "서울"
+        : state.region === "gyeonggi"
+          ? "경기"
+          : "수도권";
   document.getElementById("brand-title").textContent = `${regLabel} ${state.area}㎡ 급매`;
   document.getElementById("dist-stats-title").textContent =
-    state.region === "seoul" ? `서울 8구 ${state.area}㎡ 최저가 요약`
-      : state.region === "gyeonggi" ? `경기도 주요 시·구 ${state.area}㎡ 최저가 요약`
-      : `수도권 주요 지역 ${state.area}㎡ 최저가 요약`;
+    state.region === "seoul100"
+      ? `서울 TOP100 ${state.area}㎡ 최저가 요약`
+      : state.region === "seoul"
+        ? `서울 8구 ${state.area}㎡ 최저가 요약`
+        : state.region === "gyeonggi"
+          ? `경기도 주요 시·구 ${state.area}㎡ 최저가 요약`
+          : `수도권 주요 지역 ${state.area}㎡ 최저가 요약`;
 
   const rc = state.data?.region_counts;
   if (rc) {
     const sCnt = rc.seoul?.[state.area] ?? "";
+    const tCnt = rc.seoul_top100?.[state.area] ?? "";
     const gCnt = rc.gyeonggi?.[state.area] ?? "";
     document.getElementById("cnt-seoul").textContent = sCnt !== "" ? sCnt : "";
+    const topEl = document.getElementById("cnt-top100");
+    if (topEl) topEl.textContent = tCnt !== "" ? tCnt : "";
     document.getElementById("cnt-gyeonggi").textContent = gCnt !== "" ? gCnt : "";
   }
   document.querySelectorAll("[data-region]").forEach((b) => b.classList.toggle("active", b.dataset.region === state.region));
   document.querySelectorAll("[data-area]").forEach((b) => b.classList.toggle("active", b.dataset.area === state.area));
+  renderBudgetControls();
 }
 
 function renderStatus() {
@@ -1524,7 +1690,7 @@ function renderAll() {
 // ---- API Calls & SSE ----
 async function loadDashboard(resetMap = false) {
   try {
-    const qs = new URLSearchParams({ region: state.region, area: state.area }).toString();
+    const qs = new URLSearchParams({ region: apiRegionParam(), area: state.area }).toString();
     const r = await fetch(`/api/mobile/dashboard?${qs}`, { headers: { Accept: "application/json" } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     state.data = await r.json();
@@ -1622,6 +1788,8 @@ function switchTab(tabName) {
   document.getElementById("view-index").classList.toggle("hidden", state.tab !== "index");
   document.getElementById("view-report").classList.toggle("hidden", state.tab !== "report");
   document.querySelector(".scope-row")?.classList.toggle("hidden", state.tab === "report");
+  document.getElementById("budget-panel")?.classList.toggle("hidden", !state.budgetOpen || state.tab === "report");
+  document.getElementById("btn-budget-toggle")?.classList.toggle("hidden", state.tab === "report");
 
   document.querySelectorAll(".nav-btn").forEach((b) => {
     const active = b.dataset.tab === state.tab || (b.dataset.tab === "mapbig" && state.tab === "home" && state.mapExpanded);
@@ -1648,12 +1816,19 @@ document.querySelectorAll("[data-region]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const reg = btn.dataset.region;
     if (state.region === reg) return;
+    const prevApiReg = apiRegionParam(state.region);
+    const nextApiReg = apiRegionParam(reg);
     state.region = reg;
     state.district = null;
     state.focusedNo = null;
     state.visibleLimit = 24;
     renderScopeControls();
     syncMapBasemap();
+    // Instant 0ms local filter when switching between 'seoul' and 'seoul100'!
+    if (prevApiReg === nextApiReg && state.data) {
+      renderAll();
+      return;
+    }
     resetMapView(false);
     loadDashboard(true);
   });
@@ -1671,10 +1846,47 @@ document.querySelectorAll("[data-area]").forEach((btn) => {
   });
 });
 
-document.getElementById("budget-select").addEventListener("change", (e) => {
-  state.maxBudget = Number(e.target.value);
-  state.visibleLimit = 24;
-  renderAll();
+// Dual-thumb budget slider bar
+document.getElementById("btn-budget-toggle")?.addEventListener("click", () => {
+  state.budgetOpen = !state.budgetOpen;
+  renderBudgetControls();
+});
+document.getElementById("btn-budget-close")?.addEventListener("click", () => {
+  state.budgetOpen = false;
+  renderBudgetControls();
+});
+document.getElementById("btn-budget-reset")?.addEventListener("click", () => {
+  setBudgetRangeEok(0, BUDGET_SLIDER_MAX_EOK);
+});
+document.getElementById("budget-min-range")?.addEventListener("input", (e) => {
+  let v = Number(e.target.value);
+  const curMax = state.maxBudget > 0 ? Math.round(state.maxBudget / 10000) : BUDGET_SLIDER_MAX_EOK;
+  if (v > curMax) v = curMax;
+  setBudgetRangeEok(v, curMax);
+});
+document.getElementById("budget-max-range")?.addEventListener("input", (e) => {
+  let v = Number(e.target.value);
+  const curMin = Math.round(state.minBudget / 10000);
+  if (v < curMin) v = curMin;
+  setBudgetRangeEok(curMin, v);
+});
+document.querySelectorAll("[data-bpreset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const [mn, mx] = btn.dataset.bpreset.split(",").map(Number);
+    setBudgetRangeEok(mn, mx);
+  });
+});
+
+// Floating Scroll-to-Top button
+const scrollTopBtn = document.getElementById("btn-scroll-top");
+function syncScrollTopBtn() {
+  if (!scrollTopBtn) return;
+  const show = window.scrollY > 360 && !state.sheetNo;
+  scrollTopBtn.classList.toggle("visible", show);
+}
+window.addEventListener("scroll", syncScrollTopBtn, { passive: true });
+scrollTopBtn?.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 document.getElementById("btn-sweep").addEventListener("click", triggerSweep);
 document.getElementById("btn-map-expand").addEventListener("click", () => {
