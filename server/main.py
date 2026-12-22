@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -135,12 +136,14 @@ def create_app(
         with db.session(db_path) as conn:
             return queries.summary(conn, sched.sweep_state(), sched.next_check_at())
 
+    dashboard_turn = threading.Lock()  # worked out by several threads at once, each one takes many times longer
+
     @app.get("/api/mobile/dashboard")
     def api_mobile_dashboard(
         region: str = Query("seoul", pattern="^(seoul|gyeonggi|all)$"),
         area: str = Query("59", pattern="^(59|84)$"),
     ) -> dict[str, Any]:
-        with db.session(db_path) as conn:
+        with dashboard_turn, db.session(db_path) as conn:
             return queries.mobile_dashboard(
                 conn,
                 sched.sweep_state(),

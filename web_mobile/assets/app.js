@@ -1991,8 +1991,11 @@ function connectSSE() {
       }
     } catch { /* noop */ }
   });
+  // 서버는 연결되자마자 지금 상태를 한 번 보낸다. 처음에는 화면이 이미 읽고 있으니 넘기고, 끊겼다 이어지면 새로 읽는다
+  let connected = false;
   es.addEventListener("sweep", () => {
-    loadDashboard();
+    if (connected) loadDashboard();
+    connected = true;
   });
 }
 

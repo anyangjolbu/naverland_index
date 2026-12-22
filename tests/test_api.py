@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from server import config, db, importer, index_calc, repo
+from server import config, db, importer, index_calc, queries, repo
 from server.main import create_app
 from server.models import Deal, Snapshot
 
@@ -228,6 +230,26 @@ def test_highest_deals_since_2020(client: TestClient, populated_db: Path):
     deals = client.get("/api/complexes/111515?area=59").json()["deals"]
     assert len(deals) == 9
     assert {"date": "2021-10-02", "price": 230000, "floor": 15}.items() <= next(d for d in deals if d["date"] == "2021-10-02").items()
+
+
+def test_dashboards_take_turns(client: TestClient, monkeypatch):
+    """Threads working on dashboards at the same time slow each other down, so there may only be one at a time."""
+    build, at_work, most = queries.mobile_dashboard, [], []
+
+    def watched(*args, **kwargs):
+        at_work.append(1)
+        most.append(len(at_work))
+        time.sleep(0.05)
+        try:
+            return build(*args, **kwargs)
+        finally:
+            at_work.pop()
+
+    monkeypatch.setattr(queries, "mobile_dashboard", watched)
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(lambda _: client.get("/api/mobile/dashboard"), range(4)))
+    assert [r.status_code for r in answers] == [200] * 4
+    assert max(most) == 1
 
 
 def test_watch_toggle_persists(client: TestClient):
