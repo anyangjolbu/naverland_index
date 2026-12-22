@@ -253,6 +253,7 @@ class MonitorScheduler:
             self._lock.release()
             self.bus.publish("sweep", self.sweep_state())
         self._prepare_market()
+        self._update_statistics()  # whatever came out while the server was off
 
     def _backfill_coords(self, source: RichgoSource) -> None:
         with db.session(self.db_path) as conn:
@@ -292,7 +293,10 @@ class MonitorScheduler:
             self._prepare_market()
 
     def _update_statistics(self) -> None:
-        market_data.refresh(self.db_path)
+        try:
+            market_data.refresh(self.db_path)
+        except Exception:
+            log.exception("통계 갱신 중 오류")
         self._prepare_market()
 
     def _prepare_market(self) -> None:

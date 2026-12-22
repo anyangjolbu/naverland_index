@@ -82,6 +82,12 @@ const chip = (zone, text = ZONES[zone] ?? "자료 부족") => `<em class="mk-zon
 /** 세 구간 막대와 지금 자리 */
 const scale = (position, zone, kind = "") => `<span class="mk-scale ${kind} ${zone ?? "none"}"><i></i><i></i><i></i>${position == null ? "" : `<u style="left:${position}%"></u>`}</span>`;
 
+/** 오른 것은 빨강, 내린 것은 파랑. 0%로 보이면 색을 칠하지 않는다 */
+function moved(change, digits) {
+  const text = gapText(change, digits);
+  return `<span class="${{ "▼": "gap-down", "▲": "gap-up" }[text[0]] ?? ""}">${text}</span>`;
+}
+
 const monthText = (ym) => `${ym.slice(0, 4)}년 ${Number(ym.slice(5))}월`;
 const periodText = (ym, quarterly) => (quarterly ? `${ym.slice(0, 4)}년 ${Math.ceil(Number(ym.slice(5)) / 3)}분기` : monthText(ym));
 
@@ -292,7 +298,7 @@ function districtsHTML(d, { listings, shortDistrict, eok, esc }) {
   for (const l of listings ?? []) asks.set(l.district, [...(asks.get(l.district) ?? []), l.price]);
   const lowest = (name) => (asks.has(name) ? eok(Math.round(mean(asks.get(name)) / 1000) * 1000) : listings ? "매물 없음" : "…");
   const mean = (prices) => prices.reduce((sum, p) => sum + p, 0) / prices.length;
-  const tone = (v) => (v == null ? "" : v < 0 ? "gap-down" : "gap-up"), pct = (v) => (v == null ? "—" : `${Math.round(v)}%`);
+  const pct = (v) => (v == null ? "—" : `${Math.round(v)}%`);
   return `<div class="mk-head"><h3 class="section-title">지역별 신호</h3><p>점수가 높을수록 사기 유리</p></div>
     <table class="mk-table mk-districts num">
       <thead><tr><th>지역<small>평균 최저호가</small></th><th>판정</th><th>전세가율</th><th>코로나<br>고점 대비</th><th>3개월<br>시세</th><th>실거래보다<br>싼 단지</th></tr></thead>
@@ -300,8 +306,8 @@ function districtsHTML(d, { listings, shortDistrict, eok, esc }) {
         <th>${esc(shortDistrict(g.name))}<small>${lowest(g.name)}</small></th>
         <td>${g.zone ? chip(g.zone, `${ZONES[g.zone]} ${g.score}`) : chip(null)}</td>
         <td>${pct(g.jeonse_ratio)}</td>
-        <td class="${tone(g.from_covid)}">${gapText(g.from_covid, 0)}</td>
-        <td class="${tone(g.price_move)}">${gapText(g.price_move)}</td>
+        <td>${moved(g.from_covid, 0)}</td>
+        <td>${moved(g.price_move)}</td>
         <td>${pct(g.below_deals)}</td></tr>`).join("")}</tbody>
     </table>
     ${d.districts.some((g) => !g.zone) ? `<p class="mk-note">단지가 셋보다 적거나 기록이 짧은 곳은 판정하지 않습니다.</p>` : ""}`;
@@ -312,7 +318,7 @@ function dailyHTML(points, eok) {
   const last = points[points.length - 1], week = points.find((p) => p.date >= new Date(Date.parse(last.date) - 7 * 86400000).toISOString().slice(0, 10));
   const move = (last.mean / week.mean - 1) * 100;
   return `<div class="mk-head"><h3 class="section-title">최저호가 지수</h3><p>서울 59㎡ TOP100, 매일</p></div>
-    <p class="mk-lead num">평균 <b>${eok(last.mean)}</b> <span class="${move < 0 ? "gap-down" : "gap-up"}">${gapText(move)}</span> (7일) · 중간값 ${eok(last.median)}</p>
+    <p class="mk-lead num">평균 <b>${eok(last.mean)}</b> ${moved(move)} (7일) · 중간값 ${eok(last.median)}</p>
     <div class="mk-chart"></div>
     <div class="mk-legend"><span><i></i>평균</span><span><i class="soft"></i>중간값</span></div>`;
 }

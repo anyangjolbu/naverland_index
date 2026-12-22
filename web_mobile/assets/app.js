@@ -3,7 +3,7 @@ import { createBasemap } from "./basemap.js?v=20261223b";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
 import { drawHistory } from "./history.js?v=20261222c";
-import { renderMarket } from "./market.js?v=20261223c";
+import { renderMarket } from "./market.js?v=20261223d";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
 

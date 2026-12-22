@@ -389,7 +389,7 @@ def newer(db_path):
 
 def test_nothing_is_asked_before_it_can_be_out(few, db_path):
     site = Site({})
-    assert market_data.refresh(db_path, site, date(2026, 12, 24)) == 0
+    assert market_data.refresh(db_path, site, date(2026, 12, 21)) == 0
     assert site.asked == []
 
 
@@ -451,6 +451,17 @@ def test_every_series_reaches_back_far_enough_to_be_compared():
         for _ in range(market_data.MAX_NEW):
             assert f"{int(period[:4]) - 5}{period[4:]}" in own, name
             period = market_data.following(period)
+
+
+def test_the_answers_are_prepared_even_if_the_statistics_fail(db_path, monkeypatch):
+    def fail(path):
+        raise RuntimeError(path)
+
+    prepared = []
+    monkeypatch.setattr(market_data, "refresh", fail)
+    monkeypatch.setattr(market, "prepare", prepared.append)
+    MonitorScheduler(db_path)._update_statistics()
+    assert prepared == [db_path]
 
 
 def test_the_next_check_is_a_look_at_the_listings(db_path):

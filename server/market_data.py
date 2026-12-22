@@ -55,7 +55,7 @@ class Source:
 
 SOURCES = {
     "base_rate": Source("BIS", wait=5),
-    "mortgage_rate": Source("T189923126972824", item=10011, wait=25),
+    "mortgage_rate": Source("T189923126972824", item=10011, wait=22),
     "rate_outlook": Source("T187643127087563", item=10001, row=50008, wait=-5),
     "loan_attitude": Source("T183293126992943", item=10006, wait=-80),  # what banks plan for the quarter that has begun
     "household_loans": Source("T186293126963450", item=10001, wait=35),
