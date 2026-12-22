@@ -36,6 +36,8 @@ HOUSTAT = "https://houstat.hf.go.kr/research/openapi/SttsApiTblData.do"
 BIS = "https://stats.bis.org/api/v1/data/WS_CBPOL/M.KR"
 MAX_NEW = 3  # periods per series and day
 PAUSE = 2.0  # seconds before each request
+# HOUSTAT leaves requests under the default name of a library (python-httpx) without an answer.
+NAME = {"User-Agent": "housing-statistics-reader/1.0"}
 
 Get = Callable[[str, dict[str, Any], dict[str, str]], httpx.Response]
 
@@ -134,7 +136,7 @@ def asked_at(conn: sqlite3.Connection) -> str | None:
 
 def _get(url: str, params: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
     time.sleep(PAUSE)
-    return httpx.get(url, params=params, headers=headers, timeout=20)
+    return httpx.get(url, params=params, headers=NAME | headers, timeout=20)
 
 
 def _ask(source: Source, period: str, get: Get) -> float | None:

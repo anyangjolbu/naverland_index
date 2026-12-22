@@ -431,6 +431,14 @@ def test_a_site_that_does_not_answer_is_left_alone(few, db_path):
     assert newer(db_path) == {"base_rate": {"2026-12": 3.5}, "mortgage_rate": {"2026-11": 5.02}}
 
 
+def test_a_request_says_what_it_comes_from(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(market_data.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(market_data.httpx, "get", lambda url, **options: sent.update(options))
+    market_data._get(market_data.BIS, {}, {"Accept": "text/csv"})
+    assert sent["headers"] == {"User-Agent": "housing-statistics-reader/1.0", "Accept": "text/csv"}
+
+
 @pytest.mark.parametrize("strange", [0, [796, 800], None, HTTPStatus.INTERNAL_SERVER_ERROR])
 def test_a_strange_answer_is_not_stored(few, db_path, strange):
     site = Site(OLD | {"unsold.seoul 202611": strange, "mortgage_rate 202611": 5.02})
