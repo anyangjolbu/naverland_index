@@ -1,4 +1,7 @@
 import { mountReportTab } from "./report.js?v=20261222a";
+import { createBasemap } from "./basemap.js?v=20261222b";
+import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222b";
+import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222b";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
@@ -9,8 +12,6 @@ const SEOUL_MAP_META = {
   y0: 3171.75341057,
   x1: 6990.46115556,
   y1: 3175.54065153,
-  w: 1080,
-  h: 599,
 };
 
 const METRO_MAP_META = {
@@ -20,13 +21,9 @@ const METRO_MAP_META = {
   y0: 791.84600379,
   x1: 1749.61777778,
   y1: 796.00225961,
-  w: 1080,
-  h: 717,
 };
 
-const SEOUL_MAP_LABELS = [
-  { text: "한 강", lat: 37.5235, lng: 127.032, river: true },
-  { text: "한 강", lat: 37.529, lng: 126.935, river: true },
+const SEOUL_AREAS = [
   { text: "여의도", lat: 37.5255, lng: 126.9245 },
   { text: "마포구", lat: 37.559, lng: 126.932 },
   { text: "용산구", lat: 37.5345, lng: 126.982 },
@@ -39,8 +36,7 @@ const SEOUL_MAP_LABELS = [
   { text: "올림픽공원", lat: 37.519, lng: 127.1225 },
 ];
 
-const METRO_MAP_LABELS = [
-  { text: "한 강", lat: 37.532, lng: 126.96, river: true },
+const METRO_AREAS = [
   { text: "서울", lat: 37.54, lng: 127.01 },
   { text: "분당·판교", lat: 37.382, lng: 127.12 },
   { text: "과천", lat: 37.432, lng: 126.99 },
@@ -53,6 +49,12 @@ const METRO_MAP_LABELS = [
   { text: "일산", lat: 37.668, lng: 126.775 },
   { text: "파주", lat: 37.72, lng: 126.745 },
   { text: "안산", lat: 37.308, lng: 126.835 },
+];
+
+// "한강" 글자를 놓을 수 있는, 강폭이 넓은 곳들
+const RIVER_SPOTS = [
+  [37.5107, 126.9755], [37.5284, 127.098], [37.5387, 126.9252], [37.5247, 127.0675], [37.5375, 127.024], [37.5165, 126.9982],
+  [37.5232, 126.9478], [37.5582, 126.8805], [37.5711, 127.1452], [37.5495, 127.115], [37.5841, 126.8348], [37.5672, 127.2198], [37.6131, 126.792],
 ];
 
 const DISTRICT_CENTERS = {
@@ -70,6 +72,12 @@ const DISTRICT_ORDER = ["송파구", "강동구", "성동구", "강남구", "서
 
 const BUDGET_SLIDER_MAX_EOK = 60;
 
+// 저장소를 막아 둔 브라우저에서도 화면은 떠야 한다
+const memory = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* 이번 방문에만 적용된다 */ } },
+};
+
 const state = {
   data: null,
   region: "seoul", // default: Seoul ('seoul' | 'seoul100' | 'gyeonggi' | 'all')
@@ -86,6 +94,8 @@ const state = {
   visibleLimit: 24,
   focusedNo: null,
   mapExpanded: false,
+  showSubway: memory.get("subway") !== "off",
+  scrollByTab: {},
   sheetNo: null,
   sheetRange: "6M",
   sheetLayers: { offer: true, deal: true, supply: true, vol: true },
@@ -103,10 +113,6 @@ function isSeoulRegion(reg = state.region) {
 
 function apiRegionParam(reg = state.region) {
   return reg === "seoul100" ? "seoul" : reg;
-}
-
-function getMapMeta() {
-  return isSeoulRegion() ? SEOUL_MAP_META : METRO_MAP_META;
 }
 
 function fmtShortDistrict(d) {
@@ -195,18 +201,6 @@ function fmtClock(iso) {
   return iso.slice(11, 16);
 }
 
-function latLngToMapPx(lat, lng) {
-  const m = getMapMeta();
-  const n = Math.pow(2, m.z);
-  const tx = ((lng + 180) / 360) * n;
-  const rad = (lat * Math.PI) / 180;
-  const ty = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n;
-  return {
-    x: ((tx - m.x0) / (m.x1 - m.x0)) * m.w,
-    y: ((ty - m.y0) / (m.y1 - m.y0)) * m.h,
-  };
-}
-
 function peakTroughChipHTML(l) {
   const fp = l.from_peak_pct;
   const ft = l.from_trough_pct;
@@ -233,6 +227,13 @@ function floorBadgeHTML(item) {
   if (ft === "저층") return `<span class="badge badge-floor-low">▼ ${esc(exact)}저층</span>`;
   if (ft === "고층") return `<span class="badge badge-floor-high">▲ ${esc(exact)}고층</span>`;
   return `<span class="badge badge-floor-mid">${esc(exact)}${esc(ft)}</span>`;
+}
+
+/** 가까운 역 한 줄: 노선 배지, 역 이름, 도보 시간 */
+function stationLineHTML(l, count = 1) {
+  if (!l.stations?.length) return "";
+  return `<div class="station-line num">${l.stations.slice(0, count).map((near) =>
+    `<span>${badgesHTML(near.station, 9)}<b>${esc(near.station.name)}</b>${walkText(near)}</span>`).join("")}</div>`;
 }
 
 // ---- Self-Hosted Leaflet 1.9.4 Map Engine (Native Mobile Touch Physics + Zero Edge Reset) ----
@@ -277,12 +278,42 @@ const leafletMap = L.map(leafletHost, {
   bounceAtZoomLimits: true,
 });
 
-// Unified seamless 2-layer local basemap: 수도권 wide base + hi-res 서울 overlay on top
-L.imageOverlay(METRO_MAP_META.src, METRO_BOUNDS, { interactive: false }).addTo(leafletMap);
-L.imageOverlay(SEOUL_MAP_META.src, SEOUL_BOUNDS, { interactive: false }).addTo(leafletMap);
+// 그림 지도 두 장은 선으로 그리는 바탕 지도가 올 때까지만 보인다. 그 자료를 못 읽으면 그대로 쓴다.
+const pictureBase = L.layerGroup([
+  L.imageOverlay(METRO_MAP_META.src, METRO_BOUNDS, { interactive: false }),
+  L.imageOverlay(SEOUL_MAP_META.src, SEOUL_BOUNDS, { interactive: false }),
+]).addTo(leafletMap);
+const basemap = createBasemap(leafletMap, {
+  base: "/mobile/assets/basemap.json?v=20261222",
+  near: "/mobile/assets/basemap-near.json?v=20261222",
+  onNear: () => renderMapPinsOnly(),
+});
+basemap.ready.then(() => pictureBase.remove(), () => {});
 
+leafletMap.createPane("focus-site").style.zIndex = 407;
+const focusSite = { pane: "focus-site", interactive: false, color: "#2563EB", weight: 1.6, opacity: 0.75, fillColor: "#2563EB", fillOpacity: 0.13 };
+const SITE_ZOOM = 12.4;
+
+leafletMap.createPane("area-labels").style.zIndex = 430;
+leafletMap.createPane("complex-dots").style.zIndex = 440;
+const complexDot = {
+  pane: "complex-dots", renderer: L.svg({ pane: "complex-dots", padding: 0.4 }), interactive: false,
+  weight: 1.2, color: "#FFFFFF", fillOpacity: 1,
+};
 const mapLabelLayer = L.layerGroup().addTo(leafletMap);
 const mapPinLayer = L.layerGroup().addTo(leafletMap);
+let subwayLayer = null; // 자료를 읽은 뒤에 생긴다
+let dotted = []; // 가격표를 놓을 자리가 없어 점으로만 그린 단지
+
+// 점은 작아서 바로 누르기 어렵다. 누른 곳에서 가장 가까운 점을 고른다.
+leafletMap.on("click", (e) => {
+  let best = null, bestDistance = 24;
+  for (const l of dotted) {
+    const d = leafletMap.latLngToContainerPoint([l.lat, l.lng]).distanceTo(e.containerPoint);
+    if (d < bestDistance) { best = l; bestDistance = d; }
+  }
+  if (best) handlePinSelect(best.complex_no);
+});
 
 let mapMoveTimer = null;
 leafletMap.on("moveend zoomend", () => {
@@ -300,14 +331,11 @@ function syncMinZoom() {
 }
 syncMinZoom();
 
-function syncMapBasemap() {
-  renderMapLabels();
-}
-
-function applyMapTransform() {
-  leafletMap.invalidateSize({ pan: false });
-  syncMinZoom();
-}
+// 지도 상자 크기가 바뀌면(펼치기, 화면 돌리기) 가운데를 지킨 채 다시 그린다
+leafletMap.on("resize", syncMinZoom);
+new ResizeObserver(() => {
+  if (state.tab === "home") leafletMap.invalidateSize({ animate: false });
+}).observe(mapViewport);
 
 function zoomMultToLeafletZoom(zoomMult = 1.9) {
   const baseZ = isSeoulRegion() ? 11.2 : 9.6;
@@ -325,18 +353,32 @@ function panToLatLngKeepZoom(lat, lng) {
   const pt = leafletMap.latLngToContainerPoint([lat, lng]);
   const sz = leafletMap.getSize();
   // Only pan gently if pin is close to the edge — NEVER alters zoom!
-  if (pt.x >= 56 && pt.x <= sz.x - 56 && pt.y >= 58 && pt.y <= sz.y - 32) return;
+  if (pt.x >= 70 && pt.x <= sz.x - 110 && pt.y >= 76 && pt.y <= sz.y - 48) return;
   leafletMap.panTo([lat, lng], { animate: true, duration: 0.25 });
 }
 
+// 단지가 모두 들어오는 범위
+const SEOUL_VIEW = L.latLngBounds([37.447, 126.877], [37.589, 127.183]);
+const METRO_VIEW = L.latLngBounds([37.195, 126.703], [37.717, 127.198]);
+const METRO_ZOOM = 9.8; // 작은 지도에 경기를 다 넣으면 너무 작다. 이보다 줄이지 않고 단지가 많은 곳을 비춘다
+const METRO_MIDDLE = [37.42, 127.02];
+
+let mapResetPending = false;
 function resetMapView(animate = true) {
+  if (state.tab !== "home") { // 숨은 지도는 크기가 0이라 배율을 정할 수 없다
+    mapResetPending = true;
+    return;
+  }
+  mapResetPending = false;
   leafletMap.invalidateSize({ pan: false });
   const zMin = syncMinZoom();
-  if (isSeoulRegion()) {
-    const zSeoul = Math.max(zMin, leafletMap.getBoundsZoom(SEOUL_BOUNDS, true) + 0.15);
-    leafletMap.setView([37.518, 127.035], zSeoul, { animate, duration: 0.3 });
+  const view = isSeoulRegion() ? SEOUL_VIEW : METRO_VIEW;
+  const top = state.mapExpanded ? 48 : 8; // 펼친 지도에서는 위쪽 단추 줄을 비워 둔다
+  const motion = { animate, duration: 0.3 };
+  if (leafletMap.getBoundsZoom(view, false, L.point(24, top + 12)) < METRO_ZOOM) {
+    leafletMap.setView(METRO_MIDDLE, Math.max(zMin, METRO_ZOOM), motion);
   } else {
-    leafletMap.setView([37.42, 127.02], Math.max(zMin, 9.8), { animate, duration: 0.3 });
+    leafletMap.fitBounds(view, { paddingTopLeft: [12, top], paddingBottomRight: [12, 12], ...motion });
   }
 }
 
@@ -359,20 +401,6 @@ function handlePinSelect(no) {
   panToLatLngKeepZoom(item.lat, item.lng);
 }
 
-function renderMapLabels() {
-  const labels = isSeoulRegion() ? SEOUL_MAP_LABELS : METRO_MAP_LABELS;
-  mapLabelLayer.clearLayers();
-  labels.forEach((lb) => {
-    const icon = L.divIcon({
-      className: "lf-label-wrap",
-      html: `<div class="map-label ${lb.river ? "river" : ""}">${esc(lb.text)}</div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
-    });
-    L.marker([lb.lat, lb.lng], { icon, interactive: false, keyboard: false }).addTo(mapLabelLayer);
-  });
-}
-
 // ---- Filtering & Sorting ----
 function getAllListings() {
   const all = state.data?.listings || [];
@@ -382,13 +410,12 @@ function getAllListings() {
   return all;
 }
 
+function inBudget(l) {
+  return !(state.minBudget > 0 && l.price < state.minBudget) && !(state.maxBudget > 0 && l.price > state.maxBudget);
+}
+
 function getBudgetListings() {
-  return getAllListings().filter((l) => {
-    if (state.minBudget > 0 && l.price < state.minBudget) return false;
-    if (state.maxBudget > 0 && l.price > state.maxBudget) return false;
-    if (state.noLowFloor && l.floor_type === "저층") return false;
-    return true;
-  });
+  return getAllListings().filter((l) => inBudget(l) && !(state.noLowFloor && l.floor_type === "저층"));
 }
 
 function getFeedListings() {
@@ -410,72 +437,140 @@ function getFeedListings() {
   return arr;
 }
 
-// Zoom-aware screen-space spatial decluttering using live Leaflet container points
-function selectMapPins(items) {
-  const withCoords = items.filter((l) => l.lat != null && l.lng != null);
-  const scoped = state.district ? withCoords.filter((l) => l.district === state.district) : withCoords;
-  const viewBounds = leafletMap.getBounds().pad(0.25);
-  const inView = scoped.filter((l) => l.complex_no === state.focusedNo || viewBounds.contains([l.lat, l.lng]));
-  const pool = inView.length ? inView : scoped;
+const PIN_COLORS = { new_low: "#2563EB", floor_add: "#059669" };
+const pinColor = (l) => PIN_COLORS[l.kind] || "#64748B";
+const MAX_BUBBLES = 26;
 
-  const minDistPx = state.district ? 52 : 62;
-  const maxPins = 26;
-  const chosen = [];
-  const chosenPts = [];
-  const prioritized = [...pool].sort((a, b) => {
-    if (a.complex_no === state.focusedNo) return -1;
-    if (b.complex_no === state.focusedNo) return 1;
-    const pa = a.kind === "new_low" ? 0 : a.kind === "floor_add" ? 1 : a.watched ? 2 : 3;
-    const pb = b.kind === "new_low" ? 0 : b.kind === "floor_add" ? 1 : b.watched ? 2 : 3;
-    return pa - pb || a.rank - b.rank;
-  });
-
-  for (const item of prioritized) {
-    const pt = leafletMap.latLngToContainerPoint([item.lat, item.lng]);
-    const tooClose = chosenPts.some((cpt) => Math.hypot(pt.x - cpt.x, pt.y - cpt.y) < minDistPx);
-    if (!tooClose || item.complex_no === state.focusedNo) {
-      chosen.push(item);
-      chosenPts.push(pt);
-      if (chosen.length >= maxPins) break;
-    }
-  }
-  return chosen;
+function byPinPriority(a, b) {
+  const weight = (l) => (l.kind === "new_low" ? 0 : l.kind === "floor_add" ? 1 : l.watched ? 2 : 3);
+  return weight(a) - weight(b) || a.rank - b.rank;
 }
 
-function renderMapPinsOnly() {
-  const all = getBudgetListings();
-  const pins = selectMapPins(all);
-  mapPinLayer.clearLayers();
-  pins.forEach((l) => {
-    const active = l.complex_no === state.focusedNo;
-    const kindCls = l.kind === "floor_add" ? "kind-add" : l.kind === "new_low" ? "" : "kind-normal";
-    const dotColor = active ? "#FFFFFF" : l.kind === "floor_add" ? "#059669" : l.kind === "new_low" ? "#2563EB" : "#64748B";
-    const icon = L.divIcon({
-      className: "lf-pin-wrap",
-      html: `<div class="map-pin ${active ? "is-active" : ""}" data-pin="${esc(l.complex_no)}">
-        ${active ? `<span class="pin-pulse"></span>` : ""}
-        <div class="pin-bubble ${kindCls} num">
-          <span class="pin-dot" style="background:${dotColor};"></span>
-          <span>${esc(fmtShortName(l.name))}</span>
-          <span class="pin-price">${esc(fmtEok(l.price))}</span>
-        </div>
-        <div class="pin-tail ${kindCls}"></div>
-      </div>`,
-      iconSize: [0, 0],
-      iconAnchor: [0, 0],
-    });
-    const marker = L.marker([l.lat, l.lng], {
-      icon,
-      zIndexOffset: active ? 1000 : l.kind === "new_low" ? 300 : l.kind === "floor_add" ? 200 : 100,
-    });
-    marker.on("click", () => handlePinSelect(l.complex_no));
-    marker.addTo(mapPinLayer);
+/** 가격표가 차지하는 자리. 꼬리 끝이 단지 위치이고, 보통 그 위에, below 면 아래에 놓인다. */
+function bubbleRect(l, scale = 1, below = false) {
+  const p = leafletMap.latLngToContainerPoint([l.lat, l.lng]);
+  const w = (textWidth(fmtShortName(l.name), "700 12px") + textWidth(fmtEok(l.price), "800 12px") + 36) * scale;
+  const top = below ? p.y : p.y - 29 * scale;
+  return { x0: p.x - w / 2, x1: p.x + w / 2, y0: top, y1: top + 29 * scale };
+}
+
+/** 역이 단지보다 북쪽이면 가격표를 아래로 내려, 역까지 가는 길을 가리지 않는다. */
+function stationIsAbove(l) {
+  if (!subwayLayer || !state.showSubway || !l.stations?.length) return false;
+  const home = leafletMap.latLngToContainerPoint([l.lat, l.lng]);
+  const exit = leafletMap.latLngToContainerPoint(l.stations[0].exit);
+  return home.distanceTo(exit) > 14 && exit.y < home.y - 6;
+}
+
+function mapControlRects() {
+  const box = mapViewport.getBoundingClientRect();
+  return [...mapViewport.querySelectorAll(".map-top-left > *, .map-top-right")]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0)
+    .map((r) => ({ x0: r.left - box.left, y0: r.top - box.top, x1: r.right - box.left, y1: r.bottom - box.top }));
+}
+
+/** 한강과 지역 이름. 다른 표시를 피해 둘레까지 자리를 찾아보고, 없으면 쓰지 않는다. */
+function drawAreaNames(taken, withAreas) {
+  mapLabelLayer.clearLayers();
+  const size = leafletMap.getSize();
+  const put = (text, spots, river = false) => {
+    const half = textWidth(text, "800 12px") / 2 + 2;
+    for (const p of spots) {
+      const r = { x0: p.x - half, x1: p.x + half, y0: p.y - 8, y1: p.y + 8 };
+      if (r.x0 < 2 || r.x1 > size.x - 2 || r.y0 < 2 || r.y1 > size.y - 2 || taken.some((t) => overlaps(t, r, 2))) continue;
+      taken.push(r);
+      const icon = L.divIcon({ className: "lf-label-wrap", html: `<div class="map-label ${river ? "river" : ""}">${text}</div>`, iconSize: [0, 0] });
+      L.marker(leafletMap.containerPointToLatLng(p), { icon, pane: "area-labels", interactive: false, keyboard: false }).addTo(mapLabelLayer);
+      return true;
+    }
+    return false;
+  };
+  if (withAreas) {
+    for (const area of isSeoulRegion() ? SEOUL_AREAS : METRO_AREAS) {
+      const p = leafletMap.latLngToContainerPoint([area.lat, area.lng]);
+      const side = textWidth(area.text, "800 12px") / 2 + 14;
+      put(area.text, [[0, 0], [0, -16], [0, 16], [side, 0], [-side, 0], [side + 14, 0], [-side - 14, 0], [0, -32], [0, 32]].map((d) => p.add(d)));
+    }
+  }
+  const placed = [];
+  for (const at of RIVER_SPOTS) {
+    const p = leafletMap.latLngToContainerPoint(at);
+    if (placed.every((q) => q.distanceTo(p) > 170) && put("한강", [p], true)) placed.push(p);
+  }
+}
+
+function drawBubble(l, active = false, below = false) {
+  const kindCls = l.kind === "floor_add" ? "kind-add" : l.kind === "new_low" ? "" : "kind-normal";
+  const icon = L.divIcon({
+    className: "lf-pin-wrap",
+    html: `<div class="map-pin ${active ? "is-active" : ""} ${below ? "is-below" : ""}" data-pin="${esc(l.complex_no)}">
+      ${active ? `<span class="pin-pulse"></span>` : ""}
+      <div class="pin-bubble ${kindCls} num">
+        <span class="pin-dot" style="background:${active ? "#FFFFFF" : pinColor(l)};"></span>
+        <span>${esc(fmtShortName(l.name))}</span>
+        <span class="pin-price">${esc(fmtEok(l.price))}</span>
+      </div>
+      <div class="pin-tail ${kindCls}"></div>
+    </div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
   });
+  L.marker([l.lat, l.lng], { icon, zIndexOffset: active ? 1000 : 0 })
+    .on("click", () => handlePinSelect(l.complex_no))
+    .addTo(mapPinLayer);
+}
+
+/** 가격표는 서로도, 지도 단추도 가리지 않게 놓는다. 자리가 없는 단지는 점으로 남긴다. */
+function renderMapPinsOnly() {
+  if (state.tab !== "home") return;
+  const items = getBudgetListings().filter((l) => l.lat != null && (!state.district || l.district === state.district)).sort(byPinPriority);
+  const focused = items.find((l) => l.complex_no === state.focusedNo);
+  const size = leafletMap.getSize();
+  const around = leafletMap.getBounds().pad(0.4); // 지도를 밀 때 빈 곳이 드러나지 않게
+  const taken = mapControlRects();
+  const radius = Math.min(5, Math.max(2.8, 2.8 + (leafletMap.getZoom() - 11.2) * 0.8));
+  let bubbles = 0;
+  dotted = [];
+  mapPinLayer.clearLayers();
+
+  if (focused) {
+    const below = stationIsAbove(focused);
+    drawBubble(focused, true, below);
+    taken.push(bubbleRect(focused, 1.06, below));
+    const site = leafletMap.getZoom() >= SITE_ZOOM && basemap.siteOf(focused);
+    if (site) L.polygon(site, focusSite).addTo(mapPinLayer);
+  }
+  const near = focused?.stations?.[0];
+  const stationRect = subwayLayer?.drawFocus(near ? { lat: focused.lat, lng: focused.lng, near } : null, taken);
+  if (stationRect) taken.push(stationRect);
+
+  for (const l of items) {
+    if (l === focused || !around.contains([l.lat, l.lng])) continue;
+    const r = bubbleRect(l);
+    const inside = r.x0 >= 2 && r.x1 <= size.x - 2 && r.y0 >= 2 && r.y1 <= size.y - 2;
+    if (inside && bubbles < MAX_BUBBLES && !taken.some((t) => overlaps(t, r, 3))) {
+      bubbles++;
+      taken.push(r);
+      drawBubble(l);
+    } else {
+      dotted.push(l);
+      L.circleMarker([l.lat, l.lng], { ...complexDot, radius, fillColor: pinColor(l) }).addTo(mapPinLayer);
+    }
+  }
+
+  for (const l of dotted) {
+    const p = leafletMap.latLngToContainerPoint([l.lat, l.lng]);
+    taken.push({ x0: p.x - 5, x1: p.x + 5, y0: p.y - 5, y1: p.y + 5 });
+  }
+  const stationNames = subwayLayer && state.showSubway && leafletMap.getZoom() >= HUBS_ZOOM;
+  drawAreaNames(taken, !stationNames); // 역 이름이 나오면 구 이름 대신 길잡이가 된다
+  subwayLayer?.drawNames(taken);
 }
 
 function renderMapPinsAndMini() {
   const all = getBudgetListings();
-  const distCount = state.district ? all.filter((l) => l.district === state.district).length : all.length;
+  const scoped = state.district ? all.filter((l) => l.district === state.district) : all;
   const scopeLabel =
     state.region === "seoul100"
       ? "서울 TOP100"
@@ -485,13 +580,11 @@ function renderMapPinsAndMini() {
           ? "경기 시총100"
           : "수도권 전체";
   document.getElementById("map-badge-text").textContent = state.district
-    ? `${fmtShortDistrict(state.district)} · ${distCount}단지`
-    : `${scopeLabel} · ${distCount}단지`;
+    ? `${fmtShortDistrict(state.district)} · ${scoped.length}단지`
+    : `${scopeLabel} · ${scoped.length}단지`;
   document.getElementById("map-reset-dist").classList.toggle("hidden", !state.district);
 
-  if (!state.focusedNo || !all.some((l) => l.complex_no === state.focusedNo)) {
-    state.focusedNo = (state.district ? all.find((l) => l.district === state.district) : all[0])?.complex_no || null;
-  }
+  if (!scoped.some((l) => l.complex_no === state.focusedNo)) state.focusedNo = scoped[0]?.complex_no || null;
 
   renderMapPinsOnly();
 
@@ -516,9 +609,31 @@ function renderMapPinsAndMini() {
       <span style="font-weight:700;color:#2563EB;">${esc(diffText)}</span>
       <span style="color:#64748B;">${esc(gText)}</span>
     </div>
+    ${stationLineHTML(foc, 2)}
   </div>
   <span class="mini-bar-cta">상세 ›</span>`;
   mini.onclick = () => openSheet(foc.complex_no);
+}
+
+/** 지도를 펼치고, 단지와 가장 가까운 역이 함께 보이게 맞춘다. */
+function showOnMap(no) {
+  const item = getAllListings().find((x) => x.complex_no === no);
+  if (item?.lat == null) return;
+  if (state.sheetNo) closeSheet();
+  state.focusedNo = no;
+  if (state.district && state.district !== item.district) state.district = null;
+  switchTab("mapbig");
+  renderDistrictStrip();
+  renderFeed();
+  renderMapPinsAndMini();
+  const near = item.stations?.[0];
+  if (!near || !state.showSubway || walkText(near, "").endsWith("km")) {
+    flyToLatLng(item.lat, item.lng, 2.6);
+    return;
+  }
+  leafletMap.fitBounds([[item.lat, item.lng], [near.station.lat, near.station.lng]], {
+    paddingTopLeft: [80, 84], paddingBottomRight: [110, 56], maxZoom: 13.8, animate: true, duration: 0.32,
+  });
 }
 
 function flyToDistrict(distName) {
@@ -655,7 +770,6 @@ function curateTop10(listings) {
 function renderTop3() {
   const pool = getBudgetListings();
   const items = curateTop10(pool);
-  const byNo = new Map(pool.map((l) => [l.complex_no, l]));
   const wrap = document.getElementById("top3-carousel");
   const counterEl = document.getElementById("top10-counter");
   const barEl = document.getElementById("top10-progress-fill");
@@ -696,6 +810,7 @@ function renderTop3() {
               <span class="cx-sub" style="margin:0;">${esc(l.district)} ${esc(l.dong)}</span>
               ${floorBadgeHTML(l)}
             </div>
+            ${stationLineHTML(l)}
           </div>
           <div class="price-col num">
             <div class="price-now">${esc(fmtEok(l.price))}</div>
@@ -714,16 +829,7 @@ function renderTop3() {
 
   wrap.scrollLeft = 0;
   wrap.querySelectorAll("[data-top]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const no = el.dataset.top;
-      const item = byNo.get(no);
-      if (!item) return;
-      state.focusedNo = no;
-      state.district = null;
-      renderAll();
-      if (item.lat != null && item.lng != null) flyToLatLng(item.lat, item.lng, 2.1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    el.addEventListener("click", () => showOnMap(el.dataset.top));
   });
 
   wrap.onscroll = () => {
@@ -882,6 +988,7 @@ function buildListingCardHTML(l) {
       <div style="min-width:0;">
         <h3 class="cx-name truncate">${esc(l.name)}</h3>
         <p class="cx-sub num">${esc(l.district)} ${esc(l.dong)} · ${esc(l.pyeong_label)}${esc(yearTag)}</p>
+        ${stationLineHTML(l)}
       </div>
       <div class="price-col num">
         <div class="price-line">
@@ -918,14 +1025,7 @@ function wireCardEvents(root) {
   root.querySelectorAll("[data-focus-map]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const no = btn.dataset.focusMap;
-      const item = getAllListings().find((x) => x.complex_no === no);
-      if (!item) return;
-      if (state.tab !== "home") switchTab("home");
-      state.focusedNo = no;
-      renderMapPinsAndMini();
-      flyToLatLng(item.lat, item.lng, 2.1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      showOnMap(btn.dataset.focusMap);
     });
   });
   root.querySelectorAll("[data-open-sheet]").forEach((btn) => {
@@ -1270,6 +1370,12 @@ function openSheet(complexNo) {
       </div>
     </div>
 
+    ${l.stations?.length ? `<div class="sheet-stations num">
+      <ul>${l.stations.map((near) => `<li>${badgesHTML(near.station)}<b>${esc(near.station.name)}</b>
+        <span>${near.min <= 25 ? `도보 약 ${near.min}분 · ${Math.round(near.m / 10) * 10}m` : walkText(near)}</span></li>`).join("")}</ul>
+      <button id="sheet-show-map" class="btn-blue-soft">지도에서 보기</button>
+    </div>` : ""}
+
     <div class="card-soft" style="padding:12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
         <span style="font-size:12px;font-weight:800;color:#0F172A;">최저호가 · 실거래 트랜드</span>
@@ -1348,6 +1454,7 @@ function openSheet(complexNo) {
   `;
 
   renderSheetStockChart(l);
+  document.getElementById("sheet-show-map")?.addEventListener("click", () => showOnMap(l.complex_no));
 
   document.querySelectorAll("#sheet-range-tabs [data-range]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1676,18 +1783,61 @@ function showToast(title, sub) {
   window.__toastT = setTimeout(() => el.classList.add("hidden"), 5500);
 }
 
+function renderTableTab() {
+  if (state.tab !== "table") return;
+  renderBargainTable(document.getElementById("view-table"), {
+    listings: getAllListings().filter(inBudget),
+    districts: DISTRICT_ORDER,
+    shortDistrict: fmtShortDistrict,
+    eok: fmtEok,
+    esc,
+    badges: badgesHTML,
+    walkText,
+    emptyText: state.data ? "설정한 가격 범위에 맞는 단지가 없습니다." : "시세 데이터를 불러오는 중입니다...",
+    onOpen: openSheet,
+  });
+}
+
 function renderAll() {
   renderStatus();
   renderDistrictStrip();
   renderTop3();
   renderFeed();
+  renderTableTab();
   renderWatchTab();
   renderIndexTab();
   renderMapPinsAndMini();
   if (state.sheetNo) openSheet(state.sheetNo);
 }
 
+function attachStations() {
+  for (const l of state.data?.listings || []) l.stations = l.lat != null ? nearestStations(l.lat, l.lng) : [];
+}
+
 // ---- API Calls & SSE ----
+/** 지하철은 덤이다. 못 읽으면 역 정보 없이 나머지가 그대로 돈다. */
+async function initSubway() {
+  try {
+    await loadSubway("/mobile/assets/subway.json?v=20261222");
+  } catch {
+    return;
+  }
+  subwayLayer = createSubwayLayer(leafletMap);
+  document.getElementById("btn-subway").classList.remove("hidden");
+  setSubwayVisible(state.showSubway);
+  attachStations();
+  if (state.data) renderAll();
+}
+
+function setSubwayVisible(on) {
+  state.showSubway = on;
+  memory.set("subway", on ? "on" : "off");
+  const btn = document.getElementById("btn-subway");
+  btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", String(on));
+  subwayLayer.setVisible(on);
+}
+
 async function loadDashboard(resetMap = false) {
   try {
     const qs = new URLSearchParams({ region: apiRegionParam(), area: state.area }).toString();
@@ -1695,7 +1845,7 @@ async function loadDashboard(resetMap = false) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     state.data = await r.json();
     state.loading = false;
-    syncMapBasemap();
+    attachStations();
     renderAll();
     if (resetMap) resetMapView(false);
 
@@ -1773,42 +1923,39 @@ function connectSSE() {
 }
 
 // ---- Tab & UI Controls ----
-function switchTab(tabName) {
-  if (tabName === "mapbig") {
-    state.tab = "home";
-    state.mapExpanded = !state.mapExpanded;
-    updateMapHeight();
+const currentTab = () => (state.tab === "home" && state.mapExpanded ? "mapbig" : state.tab);
+
+/** 탭마다 보던 위치를 기억한다. "지도"는 지도를 펼친 홈이고, 보고 있는 탭을 다시 누르면 맨 위로 간다. */
+function switchTab(name) {
+  const from = currentTab();
+  if (name === from) {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  } else {
-    state.tab = tabName;
-    if (tabName === "report") window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
   }
-  document.getElementById("view-home").classList.toggle("hidden", state.tab !== "home");
-  document.getElementById("view-watch").classList.toggle("hidden", state.tab !== "watch");
-  document.getElementById("view-index").classList.toggle("hidden", state.tab !== "index");
-  document.getElementById("view-report").classList.toggle("hidden", state.tab !== "report");
-  document.querySelector(".scope-row")?.classList.toggle("hidden", state.tab === "report");
-  document.getElementById("budget-panel")?.classList.toggle("hidden", !state.budgetOpen || state.tab === "report");
-  document.getElementById("btn-budget-toggle")?.classList.toggle("hidden", state.tab === "report");
+  const mapWasHidden = state.tab !== "home";
+  state.scrollByTab[from] = window.scrollY;
+  state.tab = name === "mapbig" ? "home" : name;
+  state.mapExpanded = name === "mapbig";
 
-  document.querySelectorAll(".nav-btn").forEach((b) => {
-    const active = b.dataset.tab === state.tab || (b.dataset.tab === "mapbig" && state.tab === "home" && state.mapExpanded);
-    b.classList.toggle("active", active);
-  });
-  if (state.tab === "home") requestAnimationFrame(() => applyMapTransform(false));
-  if (state.tab === "report") {
-    mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet });
+  for (const view of ["home", "table", "report", "watch", "index"]) {
+    document.getElementById(`view-${view}`).classList.toggle("hidden", view !== state.tab);
   }
-}
-
-function updateMapHeight() {
-  mapViewport.classList.toggle("expanded", state.mapExpanded);
+  const report = name === "report";
+  document.querySelector(".scope-row").classList.toggle("hidden", report);
+  document.getElementById("budget-panel").classList.toggle("hidden", !state.budgetOpen || report);
+  document.getElementById("btn-budget-toggle").classList.toggle("hidden", report);
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  mapViewport.parentElement.classList.toggle("expanded", state.mapExpanded);
   document.getElementById("btn-map-expand").textContent = state.mapExpanded ? "⤡" : "⤢";
-  setTimeout(() => {
-    leafletMap.invalidateSize({ animate: true, pan: false });
-    syncMinZoom();
-    renderMapPinsOnly();
-  }, 300);
+
+  if (report) mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet });
+  renderTableTab();
+  if (state.tab === "home") {
+    leafletMap.invalidateSize({ animate: false });
+    if (mapResetPending) resetMapView(false);
+    if (mapWasHidden) renderMapPinsAndMini();
+  }
+  window.scrollTo(0, name === "mapbig" ? 0 : state.scrollByTab[name] || 0);
 }
 
 // Event Listeners
@@ -1823,7 +1970,6 @@ document.querySelectorAll("[data-region]").forEach((btn) => {
     state.focusedNo = null;
     state.visibleLimit = 24;
     renderScopeControls();
-    syncMapBasemap();
     // Instant 0ms local filter when switching between 'seoul' and 'seoul100'!
     if (prevApiReg === nextApiReg && state.data) {
       renderAll();
@@ -1881,17 +2027,21 @@ document.querySelectorAll("[data-bpreset]").forEach((btn) => {
 const scrollTopBtn = document.getElementById("btn-scroll-top");
 function syncScrollTopBtn() {
   if (!scrollTopBtn) return;
-  const show = window.scrollY > 360 && !state.sheetNo;
+  const show = window.scrollY > 360 && !state.sheetNo && state.tab !== "table"; // 표에서는 할인율을 가린다
   scrollTopBtn.classList.toggle("visible", show);
 }
-window.addEventListener("scroll", syncScrollTopBtn, { passive: true });
+window.addEventListener("scroll", () => {
+  syncScrollTopBtn();
+  if (state.tab === "table") syncJumpChips(document.getElementById("view-table"));
+}, { passive: true });
 scrollTopBtn?.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 document.getElementById("btn-sweep").addEventListener("click", triggerSweep);
-document.getElementById("btn-map-expand").addEventListener("click", () => {
-  state.mapExpanded = !state.mapExpanded;
-  updateMapHeight();
+document.getElementById("btn-map-expand").addEventListener("click", () => switchTab(state.mapExpanded ? "home" : "mapbig"));
+document.getElementById("btn-subway").addEventListener("click", () => {
+  setSubwayVisible(!state.showSubway);
+  renderMapPinsOnly();
 });
 document.getElementById("btn-zoom-in").addEventListener("click", () => zoomAroundCenter(1.38));
 document.getElementById("btn-zoom-out").addEventListener("click", () => zoomAroundCenter(0.72));
@@ -1947,8 +2097,8 @@ const bNav = document.getElementById("bottom-nav");
 const sPanel = document.getElementById("sheet-panel");
 document.getElementById("btn-width-mobile")?.addEventListener("click", () => {
   shell.classList.remove("wide-mode");
-  bNav.style.maxWidth = "430px";
-  sPanel.style.maxWidth = "430px";
+  bNav.style.maxWidth = "440px";
+  sPanel.style.maxWidth = "440px";
   document.getElementById("btn-width-mobile").classList.add("active");
   document.getElementById("btn-width-wide").classList.remove("active");
   setTimeout(() => resetMapView(true), 260);
@@ -1962,13 +2112,15 @@ document.getElementById("btn-width-wide")?.addEventListener("click", () => {
   setTimeout(() => resetMapView(true), 260);
 });
 
-window.addEventListener("resize", () => {
-  leafletMap.invalidateSize({ pan: false });
-  syncMinZoom();
+// 위아래 막대의 실제 높이. 그 사이에 붙는 것들(구 이름줄, 펼친 지도)이 이 값을 쓴다.
+const bars = { "--header-h": document.querySelector(".top-header"), "--nav-h": bNav };
+const barSizes = new ResizeObserver(() => {
+  for (const [name, el] of Object.entries(bars)) document.documentElement.style.setProperty(name, `${el.offsetHeight}px`);
 });
+Object.values(bars).forEach((el) => barSizes.observe(el));
 
 // Boot
-syncMapBasemap();
 resetMapView(false);
 loadDashboard(true);
+initSubway();
 connectSSE();

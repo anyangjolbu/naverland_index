@@ -21,6 +21,12 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 - **알림**: 신규 매물, 최저가 하락, 실거래 소식 모음
 - **설정**: 알림 받을 단지(세대수 상위 N개 + 관심 단지), 종류, 조용한 시간, 받는 곳(윈도우, 텔레그램, 디스코드)
 
+폰에서는 `web_mobile/` 화면이 열린다. 탭은 홈(지도와 카드), 꿀매물(구별 표), 지도, 리포트, 관심, 지수다.
+
+- **지도**: 지하철 노선과 역이 함께 보이고, 단지를 고르면 가장 가까운 역까지의 도보 시간이 나온다. 도보 시간은 단지 중심에서
+  가장 가까운 출구까지의 직선거리에 1.3을 곱해 시속 4km로 걷는다고 어림한 값이다.
+- **꿀매물**: 저층이 아니면서, 최근 6개월 실거래(최대 4건) 중위값과 매물벽(가장 많이 나온 호가)보다 각각 3% 이상 싼 매물.
+
 ## 데이터
 
 [리치고](https://m.richgo.ai)의 공개 API를 쓴다. 평형별로 **가격대마다 매물이 몇 건인지**를 저장해 두고
@@ -34,14 +40,27 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 
 네이버, KB부동산, 직방을 쓰지 않는 이유는 [HISTORY.md](HISTORY.md)에 있다.
 
+### 지도 자료
+
+폰 화면의 지도는 [OpenStreetMap](https://www.openstreetmap.org/copyright) 자료(ODbL)를 미리 가공한 파일로 그린다. 서버나 폰이
+지도 서비스에 따로 접속하지 않는다. 노선이나 역이 새로 생기면 다시 만든다.
+
+| 파일 (`web_mobile/assets/`) | 내용 | 만들기 |
+|---|---|---|
+| `subway.json` | 노선, 역, 출구 | `python scripts\build_subway.py` |
+| `basemap.json`, `basemap-near.json` | 물, 녹지, 도로, 아파트 단지 경계 | `python scripts\build_basemap.py south-korea.osm.pbf` |
+
+파일을 바꾸면 `app.js`에서 그 파일을 읽는 주소의 `?v=` 값도 바꿔야 폰이 새 파일을 받는다.
+
 ## 구조
 
 ```
 run.py            시작점
 server/           수집, 지수, 알림, API (FastAPI + SQLite)
-web/              화면 (빌드 없는 ES 모듈)
+web/              PC 화면 (빌드 없는 ES 모듈)
+web_mobile/       폰 화면. 첫 주소(/)로 열리고, PC 화면은 /desktop
 tests/            pytest, 화면 개발용 모의 서버(mock_api.py)
-scripts/          켜기, 끄기, 자동 실행
+scripts/          켜기, 끄기, 자동 실행, 지도 자료 만들기
 data/app.db       기록 (git 제외)
 logs/server.log   실행 기록 (git 제외)
 ```
