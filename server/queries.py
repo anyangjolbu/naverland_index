@@ -24,6 +24,10 @@ SPARK_DAYS = 30
 DISTRICT_SPARK_DAYS = 90
 COMPLEX_EVENTS = 50
 
+DEALS_SINCE = "2020-01-01"
+COVID_UNTIL = "2022-12-31"  # prices peaked in the autumn of 2021 and had fallen by the end of 2022
+SIMILAR = 0.9  # a deal at 90% of the highest one or more backs it up
+
 
 # ── complexes and their snapshots ───────────────────────────────────────────
 
@@ -184,6 +188,45 @@ def _last_deals(conn: sqlite3.Connection, complex_no: str | None = None, area_ba
         {"low": lo, "high": hi, "band": area_band, "no": complex_no},
     )
     return {r["complex_no"]: r for r in rows}
+
+
+_top_cache: dict[tuple[str, str], tuple[int | None, dict[str, dict[str, Any]]]] = {}
+
+
+def _top_deals(conn: sqlite3.Connection, area_band: str) -> dict[str, dict[str, Any]]:
+    """Per complex the highest deal since 2020 (``top_deal``) and the highest one of 2020-2022 (``covid_deal``).
+
+    Going through all deals takes a while and the answer only changes when one is added, so it is kept until then.
+    """
+    key = (conn.execute("PRAGMA database_list").fetchone()["file"], area_band)
+    newest = conn.execute("SELECT MAX(id) FROM deals").fetchone()[0]
+    if key not in _top_cache or _top_cache[key][0] != newest:
+        found: dict[str, dict[str, Any]] = defaultdict(lambda: {"top_deal": None, "covid_deal": None})
+        for name, until in (("top_deal", "9999"), ("covid_deal", COVID_UNTIL)):
+            for complex_no, deal in _highest(conn, area_band, DEALS_SINCE, until):
+                found[complex_no][name] = deal
+        _top_cache[key] = (newest, dict(found))
+    return _top_cache[key][1]
+
+
+def _highest(conn: sqlite3.Connection, area_band: str, since: str, until: str) -> Iterable[tuple[str, dict[str, Any]]]:
+    """The highest deal of each complex in a period, the latest one in a tie.
+
+    ``similar`` counts the deals close to it, itself included: with 1 the peak rests on a single deal.
+    """
+    rows = conn.execute(
+        """
+        WITH d AS (
+            SELECT u.complex_no, d.price, d.deal_date, d.floor, MAX(d.price) OVER (PARTITION BY u.complex_no) AS top
+              FROM unit_types u JOIN deals d ON d.unit_type_id = u.id AND d.deal_date BETWEEN ? AND ?
+             WHERE u.area_band = ? AND d.area BETWEEN ? AND ?
+        )
+        SELECT complex_no, top AS price, MAX(CASE WHEN price = top THEN deal_date END) AS date, floor, COUNT(*) AS similar
+          FROM d WHERE price >= top * ? GROUP BY complex_no
+        """,
+        (since, until, area_band, *config.AREA_BANDS[area_band], SIMILAR),
+    )
+    return ((r["complex_no"], {k: r[k] for k in ("price", "date", "floor", "similar")}) for r in rows)
 
 
 def _watch(conn: sqlite3.Connection) -> set[str]:
@@ -581,6 +624,7 @@ def mobile_dashboard(
 
     loaded = _load(conn, cutoff_400, area_band=area_band, region=reg_filter)
     watch = _watch(conn)
+    top_deals = _top_deals(conn, area_band)
 
     # Recent deals (last ~15 months for accurate carry-forward deal trend & recent deals list)
     deal_cutoff = (today - timedelta(days=450)).isoformat()
@@ -902,6 +946,7 @@ def mobile_dashboard(
                 "event_body": ev["body"] if ev else None,
                 "last_deal": last_deal,
                 "gap_pct": gap,
+                **top_deals.get(cx_no, {"top_deal": None, "covid_deal": None}),
                 "deals": cx_deals[:4],
                 "book": book_levels,
                 "watched": cx_no in watch,

@@ -188,6 +188,48 @@ def test_mobile_dashboard_shape_and_fields(client: TestClient):
     assert {x["complex_no"] for x in ra.json()["listings"]} == {"111515", "3084"}
 
 
+def test_highest_deals_since_2020(client: TestClient, populated_db: Path):
+    def listing(no: str = "111515", area: str = "59") -> dict:
+        rows = client.get(f"/api/mobile/dashboard?area={area}").json()["listings"]
+        return next(x for x in rows if x["complex_no"] == no)
+
+    def add(*deals: Deal) -> None:
+        with db.session(populated_db) as conn:
+            unit = conn.execute("SELECT id FROM unit_types WHERE complex_no = '111515' AND area_band = '59'").fetchone()["id"]
+            repo.save_deals(conn, unit, deals, AT2)
+
+    # Only the two recent deals of the fixture: nothing from the covid years
+    assert listing()["top_deal"] == {"price": 236000, "date": "2026-11-15", "floor": 12, "similar": 2}
+    assert listing()["covid_deal"] is None
+
+    add(
+        Deal("2019-12-31", 300000, 59.96, 20, "101"),  # too early
+        Deal("2021-09-10", 230000, 59.96, 7, "101"),
+        Deal("2021-10-02", 230000, 59.96, 15, "102"),  # the same price, later
+        Deal("2021-11-01", 290000, 84.95, 9, "104"),  # another size
+        Deal("2022-03-01", 207000, 59.96, 3, "103"),  # 90% of the highest
+        Deal("2022-05-01", 206000, 59.96, 3, "103"),  # just below that
+        Deal("2023-01-01", 260000, 59.96, 9, "104"),  # after the covid years
+    )
+    # The answer is kept between requests, new deals have to replace it
+    assert listing()["top_deal"] == {"price": 260000, "date": "2023-01-01", "floor": 9, "similar": 3}
+    assert listing()["covid_deal"] == {"price": 230000, "date": "2021-10-02", "floor": 15, "similar": 3}
+
+    # The last day of the covid years. In those years nothing else comes near it, over the whole time one other deal does
+    add(Deal("2022-12-31", 270000, 59.96, 21, "105"))
+    assert listing()["covid_deal"] == {"price": 270000, "date": "2022-12-31", "floor": 21, "similar": 1}
+    assert listing()["top_deal"] == {"price": 270000, "date": "2022-12-31", "floor": 21, "similar": 2}
+
+    # No deals of this size at all
+    for other in (listing("109"), listing(area="84")):
+        assert other["top_deal"] is None and other["covid_deal"] is None
+
+    # The chart from 2020 takes every deal of the size from here
+    deals = client.get("/api/complexes/111515?area=59").json()["deals"]
+    assert len(deals) == 9
+    assert {"date": "2021-10-02", "price": 230000, "floor": 15}.items() <= next(d for d in deals if d["date"] == "2021-10-02").items()
+
+
 def test_watch_toggle_persists(client: TestClient):
     r1 = client.post("/api/watch/111515", json={})
     assert r1.status_code == 200

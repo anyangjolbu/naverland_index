@@ -7,7 +7,8 @@ const WALK_M_PER_MIN = 67; // 시속 4km
 const DETOUR = 1.3; // 직선거리에 곱해 실제로 걷는 거리를 어림한다
 const FAR_MIN = 25; // 이보다 오래 걸리면 분 대신 거리를 보여준다
 
-const STOPS_ZOOM = 10.4; // 역 점이 나오는 배율
+const TRANSFER_STOPS_ZOOM = 10.6; // 환승역 점이 나오는 배율
+const STOPS_ZOOM = 11.8; // 나머지 역 점
 export const HUBS_ZOOM = 10.7; // 큰 환승역 이름
 const TRANSFERS_ZOOM = 11.9; // 모든 환승역 이름
 const NAMES_ZOOM = 12.8; // 모든 역 이름
@@ -95,9 +96,16 @@ function tracksAround(s) {
 }
 
 const ruler = document.createElement("canvas").getContext("2d");
+const widths = new Map(); // 지도를 옮길 때마다 같은 글자를 다시 재지 않는다
+document.fonts?.addEventListener("loadingdone", () => widths.clear()); // 글꼴이 늦게 오면 너비가 달라진다
+
 export function textWidth(text, font) {
-  ruler.font = `${font} Pretendard, sans-serif`;
-  return ruler.measureText(text).width;
+  const key = `${font}|${text}`;
+  if (!widths.has(key)) {
+    ruler.font = `${font} Pretendard, sans-serif`;
+    widths.set(key, ruler.measureText(text).width);
+  }
+  return widths.get(key);
 }
 
 /** 지도에 노선·역·역 이름을 그린다. 자료를 읽은 뒤에 부른다. */
@@ -112,17 +120,15 @@ export function createSubwayLayer(map) {
   const onStops = pane("subway-stops", 420);
   const onNames = pane("subway-names", 590); // 가격표(600) 바로 아래
 
-  const casing = L.layerGroup(lines.map((l) => L.polyline(l.paths, { ...onLines, color: "#FFFFFF", opacity: 0.9 })));
-  const tracks = L.layerGroup(lines.map((l) => L.polyline(l.paths, { ...onLines, color: l.color, opacity: 0.92 })));
-  const stops = L.layerGroup(
-    // 환승역이 위에 오게 나중에 그린다
-    [...stations].sort((a, b) => a.lines.length - b.lines.length).map((s) => {
-      const transfer = s.lines.length > 1;
-      return L.circleMarker([s.lat, s.lng], {
-        ...onStops, transfer, color: transfer ? "#334155" : lines[s.lines[0]].color, fillColor: "#FFFFFF", fillOpacity: 1,
-      });
-    }),
-  );
+  const casing = L.layerGroup(lines.map((l) => L.polyline(l.paths, { ...onLines, color: "#FFFFFF", opacity: 0.7 })));
+  const tracks = L.layerGroup(lines.map((l) => L.polyline(l.paths, { ...onLines, color: l.color, opacity: 0.8 })));
+  const dots = (transfer) => L.layerGroup(stations.filter((s) => s.lines.length > 1 === transfer).map((s) => L.circleMarker([s.lat, s.lng], {
+    ...onStops, transfer, color: transfer ? "#475569" : lines[s.lines[0]].color, fillColor: "#FFFFFF", fillOpacity: 1,
+  })));
+  const stops = [ // 환승역이 위에 오게 나중에 그린다
+    { group: dots(false), from: STOPS_ZOOM },
+    { group: dots(true), from: TRANSFER_STOPS_ZOOM },
+  ];
   const names = L.layerGroup();
   const focusLink = L.layerGroup();
   const shown = new Map(); // 이미 놓인 이름. 지도를 밀 때 깜박이지 않게 그대로 둔다
@@ -133,19 +139,21 @@ export function createSubwayLayer(map) {
   let want = new Set(); // 이번에 그릴 이름들
 
   function stopRadius(z, transfer) {
-    return Math.min(6, 1.5 * 2 ** ((z - 11) / 2)) * (transfer ? 1.4 : 1);
+    return Math.min(4.2, 1.2 * 2 ** ((z - 11) / 2)) * (transfer ? 1.4 : 1);
   }
 
   function restyle() {
     const z = map.getZoom();
     if (z === styledZoom) return;
     styledZoom = z;
-    const weight = Math.min(6, Math.max(1.4, 1.5 * 2 ** ((z - 10) / 2.6)));
-    casing.eachLayer((l) => l.setStyle({ weight: weight + 2 }));
+    const weight = Math.min(2.8, 0.9 * 2 ** ((z - 11) / 2.4)); // 배율 11에서 0.9px, 14에서 2px
+    casing.eachLayer((l) => l.setStyle({ weight: weight + 1.2 }));
     tracks.eachLayer((l) => l.setStyle({ weight }));
-    stops.eachLayer((l) => l.setStyle({ radius: stopRadius(z, l.options.transfer), weight: Math.min(2.4, 0.9 + weight / 4) }));
-    if (z >= STOPS_ZOOM) stops.addTo(map);
-    else stops.remove();
+    for (const { group, from } of stops) {
+      group.eachLayer((l) => l.setStyle({ radius: stopRadius(z, l.options.transfer), weight: 0.7 + weight / 3 }));
+      if (z >= from) group.addTo(map);
+      else group.remove();
+    }
   }
 
   const toPixels = (segments) => segments.map((ends) => ends.map((at) => map.latLngToContainerPoint(at)));
@@ -248,7 +256,7 @@ export function createSubwayLayer(map) {
       visible = on;
       styledZoom = null;
       for (const group of [casing, tracks, names, focusLink]) on ? group.addTo(map) : group.remove();
-      if (!on) stops.remove();
+      if (!on) stops.forEach(({ group }) => group.remove());
     },
   };
 }

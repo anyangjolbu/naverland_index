@@ -2,16 +2,18 @@
 // 자료는 scripts/build_basemap.py 로 만든다. basemap.json 은 처음에, basemap-near.json(골목과 단지)은
 // 확대할 때 읽는다. Leaflet 은 전역 L 을 쓴다.
 
+import { MapCanvas } from "./canvas.js?v=20261222c";
 import { decode } from "./polyline.js?v=20261222b";
 
 const NEAR_ZOOM = 12;
 
 // 아래부터 그리는 순서. from 은 보이기 시작하는 배율, width 는 배율 13에서의 굵기(px).
+// calm 은 위에 얹는 색이 잘 보이게 바탕을 가라앉힐 때(히트맵) 쓰는 색이다.
 const AREAS = [
-  { kind: "wood", color: "#E4EFE4" },
-  { kind: "park", color: "#D9EBDA" },
-  { kind: "site", color: "#E0E6F0", from: 12.4 },
-  { kind: "water", color: "#BEDFFA" },
+  { kind: "wood", color: "#E4EFE4", calm: "#E9EDF1" },
+  { kind: "park", color: "#D9EBDA", calm: "#E5EAEE" },
+  { kind: "site", color: "#E0E6F0", calm: "#E3E8EF", from: 12.4 },
+  { kind: "water", color: "#BEDFFA", calm: "#BFD2E6" },
 ];
 const ROADS = [
   { kind: "street", width: 1.6, from: 12.9 },
@@ -56,8 +58,11 @@ function pack(paths) {
   return { xy, lines };
 }
 
-/** 화면에 걸치는 선만 골라 캔버스 경로로 만든다. */
-function trace({ xy, lines }, { k, dx, dy, width, height }, closed) {
+/**
+ * 화면에 걸치는 선만 골라 캔버스 경로로 만든다. 면을 칠할 때는 저절로 닫히니 closePath 를 부르지 않는다
+ * (부를 때마다 경로 전체의 범위를 다시 재서 그리는 시간의 대부분을 쓴다).
+ */
+function trace({ xy, lines }, { k, dx, dy, width, height }) {
   const path = new Path2D();
   for (const line of lines) {
     if (line.right * k + dx < -MARGIN || line.left * k + dx > width + MARGIN) continue;
@@ -72,19 +77,18 @@ function trace({ xy, lines }, { k, dx, dy, width, height }, closed) {
       x = nx;
       y = ny;
     }
-    if (closed) path.closePath();
   }
   return path;
 }
 
-function paint(ctx, shapes, view, zoom) {
-  for (const { kind, color, from = 0 } of AREAS) {
+function paint(ctx, shapes, view, zoom, isCalm) {
+  for (const { kind, color, calm, from = 0 } of AREAS) {
     if (!shapes[kind] || zoom < from) continue;
-    ctx.fillStyle = color;
-    ctx.fill(trace(shapes[kind], view, true), "nonzero"); // 구멍은 반대 방향으로 저장돼 있다
+    ctx.fillStyle = isCalm ? calm : color;
+    ctx.fill(trace(shapes[kind], view), "nonzero"); // 구멍은 반대 방향으로 저장돼 있다
   }
   const roads = ROADS.filter(({ kind, from = 0 }) => shapes[kind] && zoom >= from)
-    .map(({ kind, width }) => ({ path: trace(shapes[kind], view, false), width: Math.max(0.7, width * 2 ** ((zoom - 13) * 0.7)) }));
+    .map(({ kind, width }) => ({ path: trace(shapes[kind], view), width: Math.max(0.7, width * 2 ** ((zoom - 13) * 0.7)) }));
   ctx.lineCap = ctx.lineJoin = "round";
   for (const [color, extra] of [[EDGE_COLOR, 1.4], [ROAD_COLOR, 0]]) {
     if (extra && zoom < EDGE_ZOOM) continue;
@@ -95,34 +99,6 @@ function paint(ctx, shapes, view, zoom) {
     }
   }
 }
-
-/** 지도와 함께 움직이는 캔버스. 옮기거나 확대하는 동안은 그려 둔 것을 늘려 보이고, 멈추면 새로 그린다. */
-const BaseCanvas = L.Renderer.extend({
-  shapes: {},
-  _initContainer() {
-    this._container = L.DomUtil.create("canvas");
-  },
-  _destroyContainer() {
-    this._container.remove();
-    delete this._container;
-  },
-  _update() {
-    if (this._map._animatingZoom && this._bounds) return;
-    L.Renderer.prototype._update.call(this);
-    const { min } = this._bounds, size = this._bounds.getSize();
-    const sharp = Math.min(3, window.devicePixelRatio || 1);
-    const box = this._container;
-    L.DomUtil.setPosition(box, min);
-    box.width = Math.round(size.x * sharp); // 크기를 넣으면 지워지기도 한다
-    box.height = Math.round(size.y * sharp);
-    box.style.width = `${size.x}px`;
-    box.style.height = `${size.y}px`;
-    const ctx = box.getContext("2d");
-    ctx.scale(sharp, sharp);
-    const k = 2 ** this._zoom, corner = this._map.getPixelOrigin().add(min);
-    paint(ctx, this.shapes, { k, dx: X0 * k - corner.x, dy: Y0 * k - corner.y, width: size.x, height: size.y }, this._zoom);
-  },
-});
 
 async function load(url) {
   const r = await fetch(url);
@@ -150,16 +126,23 @@ export function createBasemap(map, { base, near, onNear }) {
   const pane = map.createPane("basemap");
   pane.style.zIndex = 405;
   pane.style.pointerEvents = "none";
-  const canvas = new BaseCanvas({ pane: "basemap", padding: 0.4 });
+  let shapes = {};
+  let calm = false;
+  const canvas = new MapCanvas({
+    pane: "basemap",
+    paint(ctx, { width, height, zoom, corner }) {
+      const k = 2 ** zoom;
+      paint(ctx, shapes, { k, dx: X0 * k - corner.x, dy: Y0 * k - corner.y, width, height }, zoom, calm);
+    },
+  }).addTo(map);
   let sites = [];
+  const siteAt = new Map(); // 한 번 찾은 단지 경계
   let nearState = "waiting";
 
   function add(raw) {
-    const shapes = { ...canvas.shapes };
     for (const { kind } of AREAS) if (raw[kind]) shapes[kind] = pack(raw[kind].flat().map(decode));
     for (const { kind } of ROADS) if (raw[kind]) shapes[kind] = pack(raw[kind].map(decode));
-    canvas.shapes = shapes;
-    canvas.remove().addTo(map);
+    canvas.repaint();
   }
 
   function loadNear() {
@@ -178,14 +161,22 @@ export function createBasemap(map, { base, near, onNear }) {
       map.on("zoomend", loadNear);
       loadNear();
     }),
+    setCalm(on) {
+      if (calm === on) return;
+      calm = on;
+      canvas.repaint();
+    },
     /** 단지의 경계. 세대수에 견주어 너무 작거나(여러 블록 가운데 하나) 크면(동네 전체) null. */
     siteOf({ lat, lng, households }) {
+      const key = `${lat},${lng}`;
+      if (siteAt.has(key) || !sites.length) return siteAt.get(key) ?? null;
       const found = sites
         .filter(([outer]) => contains(outer, lat, lng))
         .map((rings) => ({ rings, area: squareMetres(rings[0]) }))
         .sort((a, b) => a.area - b.area)[0];
       const each = found && households ? found.area / households : 0;
-      return each >= 15 && each <= 200 ? found.rings : null;
+      siteAt.set(key, each >= 15 && each <= 200 ? found.rings : null);
+      return siteAt.get(key);
     },
   };
 }
