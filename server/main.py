@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, queries, report_store, settings, weekly_report
+from . import alerts, config, db, market, market_data, queries, report_store, settings, weekly_report
 from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
@@ -120,12 +120,14 @@ def create_app(
         with db.session(db_path) as conn:
             h = queries.health(conn)
             s = queries.summary(conn, sched.sweep_state(), sched.next_check_at())
+            statistics_at = market_data.asked_at(conn)
         return {
             "ok": h["ok"],
             "scheduler_running": start_scheduler,
             "bootstrap": sched.bootstrap_state(),
             "last_sweep_at": h["last_sweep_at"],
             "last_error": h["last_error"],
+            "statistics_at": statistics_at,
             "next_check_at": s["next_check_at"],
             "index": s["index"],
             "today": s["today"],
@@ -198,6 +200,15 @@ def create_app(
             )
 
     # ── Market & Complexes ──────────────────────────────────────────────────
+
+    @app.get("/api/market")
+    def api_market(
+        region: str = Query("seoul", pattern="^(seoul|seoul100|gyeonggi|all)$"),
+        area: str = Query("59", pattern="^(59|84)$"),
+    ) -> dict[str, Any]:
+        """The indicators for the question whether to buy now, each with its zone, and how past verdicts turned out."""
+        with db.session(db_path) as conn:
+            return market.report(conn, region, area)
 
     @app.get("/api/index")
     def api_index(range: str = Query("all", pattern="^(3m|6m|1y|all)$")) -> dict[str, Any]:

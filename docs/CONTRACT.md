@@ -113,6 +113,16 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 // GET /api/index?range=3m|6m|1y|all
 {"points": [{"date", "mean", "median", "p25", "p75", "valid_count", "level", "source"}], "breaks": [{"date", "label"}]}
 
+// GET /api/market?region=seoul|seoul100|gyeonggi|all&area=59|84      폰 화면의 지수 탭. 계산은 server/market.py
+// 자리(position, score)는 0(가장 불리)~100(가장 유리), zone 은 "bad" | "fair" | "good". 자료가 모자라면 score 와 zone 이 null
+{"region", "area", "as_of": "2026-12-23", "complexes": 203, "score": 23, "zone": "bad", "limits": [40, 60],
+ "groups": [{"id": "price" | "rates" | "flow" | "stock" | "supply", "core": true, "score", "zone"}],       // core 셋의 평균이 score
+ "indicators": [{"id", "group", "core", "good": "high" | "low", "value", "position", "zone", "limits": [위험, 추천], "date": "2026-12", "old": false,
+                 "from": "2012-01", "values": [], "record": {"good" | "fair" | "bad": {"n", "after": [{"months": 12, "n", "mean", "up"}]}},
+                 "proof": "clear" | "mixed" | "none" | "short", "more": {}}],                              // values 는 from 부터 달마다, 빈 달은 null
+ "past": {"from": "2011-07", "scores": [], "prices": []}, "record": {…위와 같다},
+ "districts": [{"name", "complexes", "score", "zone", "jeonse_ratio", "from_covid", "price_move", "below_deals"}]}
+
 // GET /api/districts            spark = 최근 90일 지수(level). v1 기록에는 구별 중위값이 없고 평균은 전환일에 끊긴다
 {"districts": [{"name", "complexes", "households", "valid_count", "mean", "median", "listing_count", "change_7d", "change_30d", "spark": [{"date", "value"}]}]}
 

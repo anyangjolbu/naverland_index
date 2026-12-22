@@ -3,6 +3,7 @@ import { createBasemap } from "./basemap.js?v=20261223b";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
 import { drawHistory } from "./history.js?v=20261222c";
+import { renderMarket } from "./market.js?v=20261223c";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
 
@@ -1096,66 +1097,18 @@ function renderWatchTab() {
 }
 
 function renderIndexTab() {
-  const sum = state.data?.summary;
-  const idx = sum?.index;
-  const points = state.data?.index_series?.points || [];
-
-  document.getElementById("index-mean-val").textContent = idx?.mean ? fmtEok(idx.mean) : "—";
-  const c7 = idx?.change?.["7d"];
-  const med = idx?.median ? `중위 ${fmtEok(idx.median)}` : "";
-  const c7Text = c7 != null ? `${c7 <= 0 ? "▼" : "▲"}${Math.abs(c7).toFixed(1)}% (7일)` : "";
-  document.getElementById("index-sub-val").textContent = [c7Text, med].filter(Boolean).join(" · ") || "데이터 누적 중";
-
-  if (points.length >= 2) {
-    const first = points[0].date.slice(5).replace("-", "/");
-    const last = points[points.length - 1].date.slice(5).replace("-", "/");
-    document.getElementById("index-range-sub").textContent = `${points[0].date.slice(0, 4)}.${first} ~ ${last} (${points.length}일 누적)`;
-    // Sample up to 40 points cleanly
-    const step = Math.max(1, Math.floor(points.length / 40));
-    const sampled = points.filter((_, i) => i % step === 0 || i === points.length - 1);
-    const W = 360, H = 148, pL = 38, pR = 14, pT = 16, pB = 26;
-    const vals = sampled.flatMap((p) => [p.mean / 10000, p.median / 10000]).filter(Boolean);
-    const mn = Math.floor((Math.min(...vals) - 0.3) * 2) / 2;
-    const mx = Math.ceil((Math.max(...vals) + 0.3) * 2) / 2;
-    const sp = Math.max(mx - mn, 1);
-    const xS = (i) => pL + (i / (sampled.length - 1)) * (W - pL - pR);
-    const yS = (v) => pT + ((mx - v) / sp) * (H - pT - pB);
-    const aPath = sampled.map((p, i) => `${i === 0 ? "M" : "L"}${xS(i).toFixed(1)},${yS(p.mean / 10000).toFixed(1)}`).join(" ");
-    const mPath = sampled.map((p, i) => `${i === 0 ? "M" : "L"}${xS(i).toFixed(1)},${yS(p.median / 10000).toFixed(1)}`).join(" ");
-    const area = `${aPath} L${xS(sampled.length - 1).toFixed(1)},${H - pB} L${xS(0).toFixed(1)},${H - pB} Z`;
-    const yTicks = [mn, (mn + mx) / 2, mx];
-
-    document.getElementById("index-svg-wrap").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:148px;display:block;">
-      <defs><linearGradient id="idxG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563EB" stop-opacity="0.18"/><stop offset="100%" stop-color="#2563EB" stop-opacity="0.01"/></linearGradient></defs>
-      ${yTicks.map((v) => `<line x1="${pL}" y1="${yS(v).toFixed(1)}" x2="${W - pR}" y2="${yS(v).toFixed(1)}" stroke="#E2E8F0" stroke-dasharray="2 3" />
-        <text x="${pL - 6}" y="${(yS(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="#64748B" class="num">${v.toFixed(1)}억</text>`).join("")}
-      <path d="${area}" fill="url(#idxG)" />
-      <path d="${aPath}" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round" />
-      <path d="${mPath}" fill="none" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="4 3" />
-      <text x="${pL}" y="${H - 6}" text-anchor="start" font-size="12" fill="#64748B" class="num">${esc(first)}</text>
-      <text x="${W - pR}" y="${H - 6}" text-anchor="end" font-size="12" font-weight="700" fill="#334155" class="num">${esc(last)}</text>
-      <circle cx="${xS(sampled.length - 1).toFixed(1)}" cy="${yS(sampled[sampled.length - 1].mean / 10000).toFixed(1)}" r="4.2" fill="#2563EB" />
-    </svg>`;
-  } else {
-    document.getElementById("index-svg-wrap").innerHTML = `<div class="empty-box">지수 이력을 불러오는 중입니다.</div>`;
-  }
-
-  const dists = state.data?.districts || [];
-  document.getElementById("district-stats-list").innerHTML = dists.map((d) => {
-    const chg = d.change_7d;
-    const chgStr = chg == null ? "—" : `${chg <= 0 ? "▼" : "▲"}${Math.abs(chg).toFixed(1)}%`;
-    const chgCol = chg == null ? "#64748B" : chg <= 0 ? "#2563EB" : "#E11D48";
-    return `<div class="dist-stat-row num">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-weight:800;color:#0F172A;">${esc(d.name)}</span>
-        <span class="badge badge-low">매물 ${d.listing_count}건</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <span style="font-weight:700;color:#0F172A;">평균 ${esc(fmtEok(d.mean))}</span>
-        <span style="font-weight:800;color:${chgCol};min-width:48px;text-align:right;">${esc(chgStr)}</span>
-      </div>
-    </div>`;
-  }).join("");
+  if (state.tab !== "index") return;
+  const ready = state.data?.region === apiRegionParam() && state.data.area === state.area; // 범위를 막 바꿨으면 앞의 호가가 아직 남아 있다
+  renderMarket(document.getElementById("view-index"), {
+    region: state.region,
+    area: state.area,
+    scope: `${scopeLabel()} ${state.area}㎡`,
+    listings: ready ? getAllListings() : null,
+    daily: ready && isSeoulRegion() && state.area === "59" ? state.data.index_series?.points : null,
+    shortDistrict: fmtShortDistrict,
+    eok: fmtEok,
+    esc,
+  });
 }
 
 // ---- Interactive Bottom Sheet Detail Drawer ----
@@ -1721,13 +1674,16 @@ function renderBudgetControls() {
     pill.classList.toggle("active", hasFilter || state.budgetOpen);
     pill.setAttribute("aria-expanded", String(state.budgetOpen));
   }
-  document.getElementById("budget-panel")?.classList.toggle("hidden", !state.budgetOpen || state.tab === "report");
+  document.getElementById("budget-panel")?.classList.toggle("hidden", !state.budgetOpen || !usesBudget());
 
   const curKey = `${minE},${maxE}`;
   document.querySelectorAll("[data-bpreset]").forEach((b) => {
     b.classList.toggle("active", b.dataset.bpreset === curKey);
   });
 }
+
+/** 단지를 늘어놓는 탭에서만 가격 범위가 뜻이 있다 */
+const usesBudget = () => state.tab !== "report" && state.tab !== "index";
 
 function setBudgetRangeEok(minE, maxE, { triggerRender = true } = {}) {
   const cMin = Math.max(0, Math.min(BUDGET_SLIDER_MAX_EOK, Math.round(minE)));
@@ -1749,14 +1705,6 @@ function renderScopeControls() {
           ? "경기"
           : "수도권";
   document.getElementById("brand-title").textContent = `${regLabel} ${state.area}㎡ 급매`;
-  document.getElementById("dist-stats-title").textContent =
-    state.region === "seoul100"
-      ? `서울 TOP100 ${state.area}㎡ 최저가 요약`
-      : state.region === "seoul"
-        ? `서울 8구 ${state.area}㎡ 최저가 요약`
-        : state.region === "gyeonggi"
-          ? `경기도 주요 시·구 ${state.area}㎡ 최저가 요약`
-          : `수도권 주요 지역 ${state.area}㎡ 최저가 요약`;
 
   const rc = state.data?.region_counts;
   if (rc) {
@@ -1993,8 +1941,8 @@ function switchTab(name, expanded = false) {
   }
   const report = name === "report";
   document.querySelector(".scope-row").classList.toggle("hidden", report);
-  document.getElementById("budget-panel").classList.toggle("hidden", !state.budgetOpen || report);
-  document.getElementById("btn-budget-toggle").classList.toggle("hidden", report);
+  document.getElementById("budget-panel").classList.toggle("hidden", !state.budgetOpen || !usesBudget());
+  document.getElementById("btn-budget-toggle").classList.toggle("hidden", !usesBudget());
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   mapViewport.parentElement.classList.toggle("expanded", expanded);
   document.getElementById("btn-map-expand").textContent = expanded ? "⤡" : "⤢";
@@ -2002,6 +1950,7 @@ function switchTab(name, expanded = false) {
   if (report) mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet });
   renderTableTab();
   renderHeatTab();
+  renderIndexTab();
   if (name === "home" && from !== "home") {
     renderMapSummary(); // 요약 줄까지 채워야 지도 높이가 정해진다
     leafletMap.invalidateSize({ animate: false });
@@ -2029,6 +1978,7 @@ document.querySelectorAll("[data-region]").forEach((btn) => {
       renderAll();
       return;
     }
+    renderIndexTab();
     resetMapView(false);
     loadDashboard(true);
   });
@@ -2042,6 +1992,7 @@ document.querySelectorAll("[data-area]").forEach((btn) => {
     state.focusedNo = null;
     state.visibleLimit = 24;
     renderScopeControls();
+    renderIndexTab();
     loadDashboard(false);
   });
 });

@@ -8,7 +8,7 @@
   <title>수도권 59·84㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/mobile/assets/vendor/leaflet.css?v=194" />
-  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261223b" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261223c" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
@@ -207,28 +207,8 @@
         <div id="watch-list" class="feed-list" style="padding: 0;"></div>
       </div>
 
-      <!-- MARKET INDEX TAB -->
-      <div id="view-index" class="hidden section-pad" style="padding-bottom: 16px;">
-        <div class="card-soft" style="padding: 16px; margin-bottom: 10px;">
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
-            <div>
-              <span class="section-pill">서울 59㎡ Top 100</span>
-              <h2 class="section-title" style="margin-top: 6px; font-size: 16px;">최저호가 지수 추이</h2>
-              <p id="index-range-sub" class="cx-sub">실시간 누적 기준</p>
-            </div>
-            <div class="price-col num">
-              <div id="index-mean-val" class="price-now normal" style="font-size: 20px;">—</div>
-              <div id="index-sub-val" class="price-diff">—</div>
-            </div>
-          </div>
-          <div id="index-svg-wrap"></div>
-        </div>
-
-        <div class="card-soft" style="padding: 16px;">
-          <h3 id="dist-stats-title" class="section-title" style="margin-bottom: 8px;">지역별 최저가 요약</h3>
-          <div id="district-stats-list"></div>
-        </div>
-      </div>
+      <!-- MARKET INDEX TAB (매수 위험 · 중립 · 추천) -->
+      <div id="view-index" class="hidden market-view"></div>
 
       <!-- WEEKLY REPORT + BOTTOM-TIMING MODEL TAB -->
       <div id="view-report" class="hidden section-pad" style="padding-bottom: 18px;"></div>
@@ -286,6 +266,6 @@
   </div>
 
   <script src="/mobile/assets/vendor/leaflet.js?v=194"></script>
-  <script type="module" src="/mobile/assets/app.js?v=20261223b"></script>
+  <script type="module" src="/mobile/assets/app.js?v=20261223c"></script>
 </body>
 </html>

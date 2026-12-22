@@ -137,6 +137,7 @@ def test_health_and_status(client: TestClient):
     body = r2.json()
     assert body["ok"] is True
     assert "bootstrap" in body
+    assert body["statistics_at"] is None
     assert body["index"]["valid_count"] == 2
 
 
@@ -250,6 +251,24 @@ def test_dashboards_take_turns(client: TestClient, monkeypatch):
         answers = list(pool.map(lambda _: client.get("/api/mobile/dashboard"), range(4)))
     assert [r.status_code for r in answers] == [200] * 4
     assert max(most) == 1
+
+
+def test_market_answers_for_every_scope(client: TestClient):
+    for region, complexes in (("seoul", 2), ("seoul100", 2), ("gyeonggi", 1), ("all", 3)):
+        for area in ("59", "84"):
+            r = client.get("/api/market", params={"region": region, "area": area})
+            assert r.status_code == 200, (region, area)
+            body = r.json()
+            assert (body["region"], body["area"]) == (region, area)
+            assert [g["id"] for g in body["groups"]] == ["price", "rates", "flow", "stock", "supply"]
+            assert body["complexes"] <= complexes
+            assert body["score"] is None and body["zone"] is None  # four months of prices are too few for a verdict
+            assert {x["zone"] for x in body["indicators"]} <= {"good", "fair", "bad"}
+    seoul = client.get("/api/market").json()
+    assert (seoul["region"], seoul["area"], seoul["complexes"]) == ("seoul", "59", 1)
+    assert seoul["districts"][0]["name"] == "송파구" and seoul["districts"][0]["score"] is None
+    assert client.get("/api/market", params={"region": "busan"}).status_code == 422
+    assert client.get("/api/market", params={"area": "114"}).status_code == 422
 
 
 def test_watch_toggle_persists(client: TestClient):

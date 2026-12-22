@@ -13,7 +13,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, queries, repo
+from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo
 from .models import KST, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
@@ -105,6 +105,15 @@ class MonitorScheduler:
                 max_instances=1,
                 coalesce=True,
             )
+        # Each published statistic is asked for once a day at most, the later runs only make up for a missed one
+        self._scheduler.add_job(
+            self._update_statistics,
+            CronTrigger(hour="9-23", minute=50, timezone=KST),
+            id="statistics",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
         self._scheduler.start()
         log.info("스케줄러 시작 (카나리 08~23시 매 20분 · 전체 13:40 / 18:10 / 23:10 KST)")
 
@@ -119,7 +128,7 @@ class MonitorScheduler:
     def next_check_at(self) -> str | None:
         if not self._started:
             return None
-        times = [j.next_run_time for j in self._scheduler.get_jobs() if j.next_run_time]
+        times = [j.next_run_time for j in self._scheduler.get_jobs() if "sweep" in j.id and j.next_run_time]
         if not times:
             return None
         return min(times).astimezone(KST).isoformat(timespec="seconds")
@@ -243,6 +252,7 @@ class MonitorScheduler:
             self._started_at = None
             self._lock.release()
             self.bus.publish("sweep", self.sweep_state())
+        self._prepare_market()
 
     def _backfill_coords(self, source: RichgoSource) -> None:
         with db.session(self.db_path) as conn:
@@ -278,6 +288,18 @@ class MonitorScheduler:
             self._started_at = None
             self._lock.release()
             self.bus.publish("sweep", self.sweep_state())
+        if mode != "canary":
+            self._prepare_market()
+
+    def _update_statistics(self) -> None:
+        market_data.refresh(self.db_path)
+        self._prepare_market()
+
+    def _prepare_market(self) -> None:
+        try:
+            market.prepare(self.db_path)
+        except Exception:
+            log.exception("지수 탭 미리 계산 중 오류")
 
     def _execute_sweep(self, source: RichgoSource, mode: str) -> None:
         result = collector.sweep(source, mode, self.db_path)
