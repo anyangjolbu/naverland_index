@@ -1,9 +1,10 @@
-// 히트맵: 핵심 단지를 색 타일로 놓고, 그 둘레를 번지는 색으로 칠한다.
-// 파랑은 기준보다 싼 곳, 빨강은 비싼 곳이고 진할수록 차이가 크다. Leaflet 은 전역 L 을 쓴다.
+// 히트맵: 증시 히트맵처럼 핵심 단지를 구별로 묶어 칸으로 채운다. 위치가 아니라 크기와 색으로 읽는 그림이다.
+//   크기  단지 규모(세대수×호가). 작은 단지도 이름이 읽히도록 차이를 줄여서 그린다
+//   색    기준 가격과의 차이. 파랑은 기준보다 싸고 빨강은 비싸며, 진할수록 차이가 크다
+// 처음에는 구마다 큰 단지만 보이고, 구 이름을 누르면 그 구의 단지가 모두 나온다.
 
-import { MapCanvas } from "./canvas.js?v=20261222c";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
-import { overlaps, textWidth } from "./subway.js?v=20261222c";
+import { HEAD, layGroups, layTiles, waysToWrite } from "./treemap.js?v=20261223b";
 
 /** 가장 싼 호가가 한 달 사이 몇 % 움직였는지. 흐름 자료는 15일 간격이다. */
 function monthChange(l) {
@@ -13,16 +14,20 @@ function monthChange(l) {
 }
 
 // low 와 high 에서 색이 가장 진하다
-export const HEAT_METRICS = [
-  { id: "top", label: "최고가 대비", of: topGap, low: -20, high: 20, base: "2020년 이후 실거래 최고가", missing: "그동안 거래 없음" },
-  { id: "covid", label: "코로나 고점 대비", of: covidGap, low: -20, high: 60, base: "2020~2022년 실거래 최고가", missing: "그때 거래 없음(신축 등)" },
-  { id: "month", label: "한 달 변동", of: monthChange, low: -8, high: 8, base: "한 달 전 최저호가", missing: "한 달 전 기록 없음" },
-];
+const METRICS = {
+  top: { label: "최고가 대비", of: topGap, low: -20, high: 20, base: "2020년 이후 실거래 최고가" },
+  covid: { label: "코로나 고점 대비", of: covidGap, low: -20, high: 60, base: "2020~22년 실거래 최고가" },
+  month: { label: "한 달 변동", of: monthChange, low: -8, high: 8, base: "한 달 전 최저호가" },
+};
 
+const SQUASH = 0.6; // 규모의 이 거듭제곱이 칸의 넓이다
+const MAX_GROUPS = 12;
+const REST = "그 외";
+
+// ---- 색 ----
 const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-const COLD = ["#E8ECF2", "#BCD0F7", "#7FA6F2", "#3F74E6", "#1B46BE"].map(rgb);
-const HOT = ["#E8ECF2", "#F9C6CC", "#F08A98", "#DE3F58", "#AE0F32"].map(rgb);
-const UNKNOWN = "#94A3B8";
+const COLD = ["#E3E8F0", "#BCD0F7", "#7FA6F2", "#3F74E6", "#1B46BE"].map(rgb);
+const HOT = ["#E3E8F0", "#F9C6CC", "#F08A98", "#DE3F58", "#AE0F32"].map(rgb);
 
 function shade({ low, high }, value) {
   const ramp = value < 0 ? COLD : HOT;
@@ -31,137 +36,159 @@ function shade({ low, high }, value) {
   return ramp[i].map((c, k) => Math.round(c + (ramp[i + 1][k] - c) * (at - i)));
 }
 
-/** 값의 바탕색과 그 위에 쓸 글자색. 값이 없으면 회색 */
-export function heatStyle(metric, value) {
-  if (value == null) return "background:#CBD5E1;color:#0F172A";
-  const [r, g, b] = shade(metric, value);
-  return `background:rgb(${r},${g},${b});color:${r * 0.299 + g * 0.587 + b * 0.114 < 136 ? "#FFFFFF" : "#0F172A"}`;
+const brightness = ([r, g, b]) => 0.2126 * (r / 255) ** 2.2 + 0.7152 * (g / 255) ** 2.2 + 0.0722 * (b / 255) ** 2.2;
+
+/** 값의 바탕색과, 그 위에서 더 또렷한 글자색. 값이 없으면 회색 */
+function paint(metric, value) {
+  if (value == null) return "background:#CBD5E1;color:#334155";
+  const color = shade(metric, value);
+  return `background:rgb(${color});color:${brightness(color) < 0.25 ? "#FFFFFF" : "#0F172A"}`;
 }
 
-export function legendHTML(metric) {
+function scaleHTML(metric) {
   const { low, high } = metric;
-  const steps = Array.from({ length: 13 }, (_, i) => low + ((high - low) * i) / 12);
-  const zero = (-low / (high - low)) * 100;
-  return `<span>▼${-low}%</span><i style="background:linear-gradient(90deg,${steps.map((v) => `rgb(${shade(metric, v)})`).join(",")})"><em style="left:${zero.toFixed(1)}%">0</em></i><span>▲${high}%</span>`;
+  const steps = Array.from({ length: 13 }, (_, i) => `rgb(${shade(metric, low + ((high - low) * i) / 12)})`);
+  return `▼${-low}%<i style="background:linear-gradient(90deg,${steps.join(",")})"><em style="left:${((-low / (high - low)) * 100).toFixed(1)}%">0</em></i>▲${high}%`;
 }
 
-const short = (value) => gapText(value, Math.abs(value) < 9.95 ? 1 : 0);
-
-const SITE_ZOOM = 12.4; // 단지 땅 모양대로 칠하기 시작하는 배율
-const CROWD_ZOOM = 11.7; // 이보다 줄이면 작은 단지는 점도 찍지 않는다
-const KEY_COMPLEXES = 100;
-const MAX_TILES = 60;
-const CELL = 5; // 번지는 색은 이 크기(px)의 칸으로 계산해서 부드럽게 늘린다
-// 단지 자리에 못 놓으면 타일 크기의 이만큼 비켜 본다
-const NUDGES = [[0, 0], [0, -0.6], [0, 0.6], [0.5, 0], [-0.5, 0], [0.45, -0.6], [-0.45, -0.6], [0.45, 0.6], [-0.45, 0.6]];
-
-/** 색은 가까운 단지들의 평균값이고 큰 단지일수록 많이 친다. 단지에서 멀어지면 옅어진다. */
-function paintGlow(ctx, points, metric, { width, height, zoom, corner }, project) {
-  const spread = 22 + Math.max(0, zoom - 11) * 8;
-  const reach = Math.ceil((spread * 2.4) / CELL);
-  const cols = Math.ceil(width / CELL), rows = Math.ceil(height / CELL);
-  const near = new Float32Array(cols * rows), sum = new Float32Array(cols * rows);
-  for (const { at, value, weight } of points) {
-    const p = project(at, zoom).subtract(corner);
-    const cx = p.x / CELL - 0.5, cy = p.y / CELL - 0.5;
-    for (let y = Math.max(0, Math.ceil(cy - reach)); y <= Math.min(rows - 1, cy + reach); y++) {
-      for (let x = Math.max(0, Math.ceil(cx - reach)); x <= Math.min(cols - 1, cx + reach); x++) {
-        const g = weight * Math.exp((-((x - cx) ** 2 + (y - cy) ** 2) * CELL * CELL) / (2 * spread * spread));
-        near[y * cols + x] += g;
-        sum[y * cols + x] += g * value;
-      }
-    }
+// ---- 구 ----
+/** 규모로 무게를 둔 중간값. 칸 넓이의 절반은 이보다 높고 절반은 낮아서, 눈에 보이는 색과 맞는다. */
+function middleOf(items) {
+  const known = items.filter((i) => i.value != null).sort((a, b) => a.value - b.value);
+  const half = known.reduce((sum, i) => sum + i.weight, 0) / 2;
+  let sum = 0, low = null;
+  for (const { value, weight } of known) {
+    const at = sum + weight / 2; // 이 단지의 가운데가 놓이는 자리. 절반이 두 단지 사이면 그만큼 나눠 읽는다
+    if (at >= half) return low ? low.value + ((value - low.value) * (half - low.at)) / (at - low.at) : value;
+    low = { value, at };
+    sum += weight;
   }
-  const strength = 205 * Math.min(1, Math.max(0.3, 1 - (zoom - 12) * 0.45)); // 확대하면 단지 땅이 칠해지므로 옅게
-  const image = new ImageData(cols, rows);
-  for (let i = 0; i < near.length; i++) {
-    if (near[i] < 0.02) continue;
-    image.data.set(shade(metric, sum[i] / near[i]), i * 4);
-    image.data[i * 4 + 3] = strength * (1 - Math.exp(-1.5 * near[i]));
-  }
-  const small = document.createElement("canvas");
-  small.width = cols;
-  small.height = rows;
-  small.getContext("2d").putImageData(image, 0, 0);
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(small, 0, 0, cols * CELL, rows * CELL);
+  return null;
 }
 
-export function createHeatLayer(map) {
-  const glowPane = map.createPane("heat-glow");
-  glowPane.style.zIndex = 406; // 바탕 지도(405) 바로 위
-  glowPane.style.pointerEvents = "none";
-  let points = [], metric = HEAT_METRICS[0], painted = "";
-  const glow = new MapCanvas({
-    pane: "heat-glow", sharp: 1,
-    paint: (ctx, box) => paintGlow(ctx, points, metric, box, (at, zoom) => map.project(at, zoom)),
-  });
-  const sites = L.layerGroup(), tiles = L.layerGroup();
-  const dot = { pane: "complex-dots", interactive: false, radius: 4.5, weight: 1.2, color: "#FFFFFF", fillOpacity: 1 };
+/** 규모가 큰 구부터. 구가 너무 많으면(경기) 작은 구들을 한데 모아 맨 뒤에 둔다. */
+function groupUp(items, shortDistrict) {
+  const found = new Map();
+  for (const item of items) {
+    const { district } = item.l;
+    if (!found.has(district)) found.set(district, { name: district, label: shortDistrict(district), items: [], weight: 0 });
+    const g = found.get(district);
+    g.items.push(item);
+    g.weight += item.weight;
+  }
+  let groups = [...found.values()].sort((a, b) => b.weight - a.weight);
+  if (groups.length > MAX_GROUPS) {
+    const big = groups.filter((g) => g.items.length > 2).slice(0, MAX_GROUPS - 1);
+    groups = [...big, { name: REST, label: REST, items: groups.filter((g) => !big.includes(g)).flatMap((g) => g.items) }];
+  }
+  for (const g of groups) {
+    g.items.sort((a, b) => b.weight - a.weight);
+    g.count = g.items.length;
+    g.middle = middleOf(g.items);
+  }
+  return groups;
+}
 
-  /**
-   * 큰 단지부터 빈자리에 타일을 놓는다. 자리가 없는 단지는 점으로 그리고 그 목록을 돌려준다.
-   * taken 은 이미 찬 자리들이고, 놓은 타일을 여기에 더한다.
-   */
-  function draw({ items, metric: chosen, focused, taken, shortName, siteOf, dots, onSelect }) {
-    const zoom = map.getZoom(), size = map.getSize(), around = map.getBounds().pad(0.4);
-    const rated = items.map((l) => ({ l, value: chosen.of(l), cap: l.households * l.price })).sort((a, b) => b.cap - a.cap);
-    const largest = rated[0]?.cap || 1;
+// ---- 화면 ----
+const view = { metric: null, group: null };
+let shown = null; // 지금 그려 둔 것: { root, ctx, w, h }
+let places = new Map(); // 전체 화면에서 구마다의 자리. 확대할 때 그 자리에서 커진다
 
-    metric = chosen;
-    points = rated.filter((r) => r.value != null).map(({ l, value, cap }) => ({ at: [l.lat, l.lng], value, weight: 0.35 + Math.sqrt(cap / largest) }));
-    const now = `${chosen.id} ${rated.map((r) => `${r.l.complex_no}:${r.value?.toFixed(1)}`)}`;
-    if (now !== painted) {
-      painted = now;
-      glow.repaint();
-    }
-    sites.clearLayers();
-    tiles.clearLayers();
+const resized = new ResizeObserver(() => {
+  const board = shown.root.querySelector(".heat-board");
+  if (board?.clientWidth && (board.clientWidth !== shown.w || board.clientHeight !== shown.h)) renderHeat(shown.root, shown.ctx);
+});
 
-    const rest = [];
-    let placed = 0;
-    rated.sort((a, b) => (b.l === focused) - (a.l === focused)); // 고른 단지는 늘 보이게 가장 먼저
-    for (const [order, { l, value, cap }] of rated.entries()) {
-      if (!around.contains([l.lat, l.lng])) continue;
-      const site = value != null && zoom >= SITE_ZOOM && siteOf(l);
-      if (site) {
-        const color = `rgb(${shade(chosen, value)})`;
-        L.polygon(site, { pane: "focus-site", interactive: false, color: "#FFFFFF", weight: 1, fillColor: color, fillOpacity: 0.8 }).addTo(sites);
-      }
-      const p = map.latLngToContainerPoint([l.lat, l.lng]);
-      const spot = (l === focused || (value != null && placed < MAX_TILES)) && place(l, value, cap, p);
-      if (spot) {
-        placed++;
-        taken.push(spot.rect);
-        L.marker([l.lat, l.lng], { icon: spot.icon, zIndexOffset: l === focused ? 1000 : 0 }).on("click", () => onSelect(l.complex_no)).addTo(tiles);
-      } else if (order < KEY_COMPLEXES || zoom >= CROWD_ZOOM) {
-        rest.push(l);
-        const fillColor = value == null ? UNKNOWN : `rgb(${shade(chosen, value)})`;
-        L.circleMarker([l.lat, l.lng], { ...dot, renderer: dots, fillColor }).addTo(tiles);
-      }
-    }
-    return rest;
+// 글꼴이 늦게 오면 이름의 너비가 달라진다
+document.fonts?.addEventListener("loadingdone", () => { if (shown?.root.clientWidth) renderHeat(shown.root, shown.ctx); });
 
-    function place(l, value, cap, p) {
-      const scale = 0.9 + 0.3 * Math.sqrt(cap / largest);
-      const name = shortName(l.name), text = short(value);
-      const w = (Math.max(textWidth(name, "700 11px"), textWidth(text, "800 12.5px")) + 13) * scale, h = 34 * scale;
-      for (const [nx, ny] of l === focused ? NUDGES.slice(0, 1) : NUDGES) {
-        const x = p.x + nx * w, y = p.y + ny * h;
-        const rect = { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
-        const free = rect.x0 >= 2 && rect.x1 <= size.x - 2 && rect.y0 >= 2 && rect.y1 <= size.y - 2 && !taken.some((t) => overlaps(t, rect, 2));
-        if (!free && l !== focused) continue;
-        const html = `<div class="heat-tile num ${l === focused ? "is-active" : ""}" data-pin="${l.complex_no}" style="${heatStyle(chosen, value)};left:${(nx * w).toFixed(1)}px;top:${(ny * h).toFixed(1)}px;font-size:${(11 * scale).toFixed(1)}px">${name}<b>${text}</b></div>`;
-        return { rect, icon: L.divIcon({ className: "lf-pin-wrap", html, iconSize: [0, 0] }) };
-      }
-      return null;
-    }
+/** 칸과 구 이름에 쓰는 짧은 값. 10% 부터는 소수점을 뗀다. */
+const brief = (value) => gapText(value, Math.abs(value) < 9.95 ? 1 : 0);
+const tone = (value) => (value == null ? "" : value < 0 ? "gap-down" : "gap-up");
+const css = ({ x, y, w, h }) => `left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
+
+function tileHTML({ l, value, at, lines, size, price }, metric, { esc, eok }) {
+  return `<button data-heat-no="${esc(l.complex_no)}" class="heat-tile" aria-label="${esc(`${l.name} ${metric.label} ${gapText(value)}, 호가 ${eok(l.price)}`)}"
+    style="${paint(metric, value)};${css(at)};font-size:${size.toFixed(1)}px">${lines.map((t) => `<span>${esc(t)}</span>`).join("")}<b>${brief(value)}</b>${price ? `<small>${eok(l.price)}</small>` : ""}</button>`;
+}
+
+/** ctx: { listings, scope(범위 이름), shortDistrict, shortName, eok, esc, memory, emptyText, onOpen(complexNo) } */
+export function renderHeat(root, ctx) {
+  view.metric ??= METRICS[ctx.memory.get("heat-metric")] ? ctx.memory.get("heat-metric") : "top";
+  const metric = METRICS[view.metric], { esc } = ctx;
+  const items = ctx.listings.map((l) => ({
+    l, value: metric.of(l), weight: ((l.households || 300) * l.price) ** SQUASH, ways: waysToWrite(l, ctx.shortName(l.name)),
+  }));
+  const groups = groupUp(items, ctx.shortDistrict);
+  const open = groups.find((g) => g.name === view.group);
+  if (!open) view.group = null;
+  const middle = middleOf(items);
+
+  root.innerHTML = `
+    <div class="seg-group heat-metrics" role="group" aria-label="색으로 볼 값">
+      ${Object.entries(METRICS).map(([id, m]) => `<button data-heat="${id}" class="seg-btn ${m === metric ? "active" : ""}" aria-pressed="${m === metric}">${m.label}</button>`).join("")}
+    </div>
+    ${open
+      ? `<div class="heat-strip no-scrollbar" role="group" aria-label="구">
+          <button data-heat-group="" class="dist-pill">‹ 전체</button>
+          ${groups.map((g) => `<button data-heat-group="${esc(g.name)}" class="dist-pill ${g === open ? "active" : ""}" style="${paint(metric, g.middle)}">${esc(g.label)} ${brief(g.middle)}</button>`).join("")}
+        </div>`
+      : `<div class="heat-head">
+          <p><b>${esc(ctx.scope)} ${items.length}단지 <span class="${tone(middle)}">${gapText(middle)}</span></b><br>큰 단지에 무게를 둔 중간값</p>
+          <p>큰 칸 = 큰 단지<br>구 이름을 누르면 모든 단지</p>
+        </div>`}
+    <div class="heat-stage"><div class="heat-board"></div></div>
+    <div class="heat-foot"><p>0% = ${metric.base}</p>
+      <div class="heat-scale">${items.some((i) => i.value == null) ? `<i class="none"></i><span>기록 없음</span>` : ""}${scaleHTML(metric)}</div></div>`;
+
+  const board = root.querySelector(".heat-board");
+  const w = board.clientWidth, h = board.clientHeight;
+  if (!items.length) {
+    board.innerHTML = `<div class="card-soft empty-box">${esc(ctx.emptyText)}</div>`;
+  } else if (open) {
+    board.innerHTML = layTiles(open.items, w, h).map((t) => tileHTML(t, metric, ctx)).join("");
+    const strip = root.querySelector(".heat-strip"), pill = strip.querySelector(".active");
+    strip.scrollLeft = pill.offsetLeft - (strip.clientWidth - pill.offsetWidth) / 2;
+  } else {
+    const laid = layGroups(groups, w, h);
+    places = new Map(laid.map((g) => [g.name, g.at]));
+    board.innerHTML = laid.map((g) => `
+      <button data-heat-group="${esc(g.name)}" class="heat-group" style="${css({ ...g.at, h: HEAD })};font-size:${g.size.toFixed(1)}px" aria-label="${esc(g.label)} ${metric.label} 중간값 ${gapText(g.middle)}, ${g.count}단지 모두 보기">
+        <span>${esc(g.label)}</span><b class="${tone(g.middle)}">${brief(g.middle)}</b><i>${g.count}곳 ›</i></button>
+      ${g.tiles.map((t) => tileHTML(t, metric, ctx)).join("")}`).join("");
   }
 
-  return {
-    draw,
-    setVisible(on) {
-      for (const layer of [glow, sites, tiles]) on ? layer.addTo(map) : layer.remove();
-    },
-  };
+  if (!shown) {
+    root.addEventListener("click", onClick);
+    resized.observe(root);
+  }
+  shown = { root, ctx, w, h };
+}
+
+function onClick(e) {
+  const { root, ctx } = shown;
+  const { heat, heatGroup, heatNo } = e.target.closest("button")?.dataset ?? {};
+  if (heatNo) ctx.onOpen(heatNo);
+  else if (heat) {
+    view.metric = heat;
+    ctx.memory.set("heat-metric", heat);
+    renderHeat(root, ctx);
+  } else if (heatGroup != null) openGroup(heatGroup || null);
+}
+
+/** 한 구의 단지를 모두 펼친다. null 이면 전체로 돌아간다. */
+export function openGroup(name) {
+  const before = view.group;
+  if (!shown || name === before) return;
+  view.group = name;
+  renderHeat(shown.root, shown.ctx);
+
+  // 누른 구가 제자리에서 커지고, 돌아올 때는 제자리로 줄어든다
+  const place = places.get(name ?? before);
+  if (!place || (name && before) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const wide = shown.w / place.w, tall = shown.h / place.h;
+  const from = name
+    ? `translate(${place.x}px, ${place.y}px) scale(${1 / wide}, ${1 / tall})`
+    : `scale(${wide}, ${tall}) translate(${-place.x}px, ${-place.y}px)`;
+  shown.root.querySelector(".heat-board").animate([{ transform: from, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
 }

@@ -2,18 +2,16 @@
 // 자료는 scripts/build_basemap.py 로 만든다. basemap.json 은 처음에, basemap-near.json(골목과 단지)은
 // 확대할 때 읽는다. Leaflet 은 전역 L 을 쓴다.
 
-import { MapCanvas } from "./canvas.js?v=20261222c";
 import { decode } from "./polyline.js?v=20261222b";
 
 const NEAR_ZOOM = 12;
 
 // 아래부터 그리는 순서. from 은 보이기 시작하는 배율, width 는 배율 13에서의 굵기(px).
-// calm 은 위에 얹는 색이 잘 보이게 바탕을 가라앉힐 때(히트맵) 쓰는 색이다.
 const AREAS = [
-  { kind: "wood", color: "#E4EFE4", calm: "#E9EDF1" },
-  { kind: "park", color: "#D9EBDA", calm: "#E5EAEE" },
-  { kind: "site", color: "#E0E6F0", calm: "#E3E8EF", from: 12.4 },
-  { kind: "water", color: "#BEDFFA", calm: "#BFD2E6" },
+  { kind: "wood", color: "#E4EFE4" },
+  { kind: "park", color: "#D9EBDA" },
+  { kind: "site", color: "#E0E6F0", from: 12.4 },
+  { kind: "water", color: "#BEDFFA" },
 ];
 const ROADS = [
   { kind: "street", width: 1.6, from: 12.9 },
@@ -81,10 +79,10 @@ function trace({ xy, lines }, { k, dx, dy, width, height }) {
   return path;
 }
 
-function paint(ctx, shapes, view, zoom, isCalm) {
-  for (const { kind, color, calm, from = 0 } of AREAS) {
+function paint(ctx, shapes, view, zoom) {
+  for (const { kind, color, from = 0 } of AREAS) {
     if (!shapes[kind] || zoom < from) continue;
-    ctx.fillStyle = isCalm ? calm : color;
+    ctx.fillStyle = color;
     ctx.fill(trace(shapes[kind], view), "nonzero"); // 구멍은 반대 방향으로 저장돼 있다
   }
   const roads = ROADS.filter(({ kind, from = 0 }) => shapes[kind] && zoom >= from)
@@ -99,6 +97,46 @@ function paint(ctx, shapes, view, zoom, isCalm) {
     }
   }
 }
+
+/** 지도와 함께 움직이는 캔버스. 옮기거나 확대하는 동안은 그려 둔 것을 늘려 보이고, 멈추면 새로 그린다. */
+const BaseCanvas = L.Renderer.extend({
+  options: { pane: "basemap", padding: 0.4 },
+  _initContainer() {
+    this._container = L.DomUtil.create("canvas");
+  },
+  _destroyContainer() {
+    cancelAnimationFrame(this._frame);
+    this._frame = null;
+    this._container.remove();
+    delete this._container;
+  },
+  /** 크기, 자리, 배율이 한꺼번에 바뀌면 잇달아 불린다. 화면에 나가기 직전에 한 번만 그린다. */
+  _update() {
+    if (this._bounds) this._frame ??= requestAnimationFrame(() => this._draw());
+    else this._draw();
+  },
+  _reset() {
+    this._update();
+    this._updateTransform(this._map.getCenter(), this._map.getZoom()); // 그때까지는 먼저 그린 것을 맞는 자리에 둔다
+  },
+  _draw() {
+    this._frame = null;
+    if (this._map._animatingZoom && this._bounds) return; // 확대가 끝나면 다시 불린다
+    L.Renderer.prototype._update.call(this);
+    const { min } = this._bounds, size = this._bounds.getSize();
+    const sharp = Math.min(3, window.devicePixelRatio || 1);
+    const box = this._container;
+    L.DomUtil.setPosition(box, min);
+    box.width = Math.round(size.x * sharp); // 크기를 넣으면 지워지기도 한다
+    box.height = Math.round(size.y * sharp);
+    box.style.width = `${size.x}px`;
+    box.style.height = `${size.y}px`;
+    const ctx = box.getContext("2d");
+    ctx.scale(sharp, sharp);
+    const k = 2 ** this._zoom, corner = this._map.getPixelOrigin().add(min);
+    paint(ctx, this.options.shapes, { k, dx: X0 * k - corner.x, dy: Y0 * k - corner.y, width: size.x, height: size.y }, this._zoom);
+  },
+});
 
 async function load(url) {
   const r = await fetch(url);
@@ -126,23 +164,15 @@ export function createBasemap(map, { base, near, onNear }) {
   const pane = map.createPane("basemap");
   pane.style.zIndex = 405;
   pane.style.pointerEvents = "none";
-  let shapes = {};
-  let calm = false;
-  const canvas = new MapCanvas({
-    pane: "basemap",
-    paint(ctx, { width, height, zoom, corner }) {
-      const k = 2 ** zoom;
-      paint(ctx, shapes, { k, dx: X0 * k - corner.x, dy: Y0 * k - corner.y, width, height }, zoom, calm);
-    },
-  }).addTo(map);
+  const shapes = {};
+  const canvas = new BaseCanvas({ shapes }).addTo(map);
   let sites = [];
-  const siteAt = new Map(); // 한 번 찾은 단지 경계
   let nearState = "waiting";
 
   function add(raw) {
     for (const { kind } of AREAS) if (raw[kind]) shapes[kind] = pack(raw[kind].flat().map(decode));
     for (const { kind } of ROADS) if (raw[kind]) shapes[kind] = pack(raw[kind].map(decode));
-    canvas.repaint();
+    canvas._update();
   }
 
   function loadNear() {
@@ -161,22 +191,14 @@ export function createBasemap(map, { base, near, onNear }) {
       map.on("zoomend", loadNear);
       loadNear();
     }),
-    setCalm(on) {
-      if (calm === on) return;
-      calm = on;
-      canvas.repaint();
-    },
     /** 단지의 경계. 세대수에 견주어 너무 작거나(여러 블록 가운데 하나) 크면(동네 전체) null. */
     siteOf({ lat, lng, households }) {
-      const key = `${lat},${lng}`;
-      if (siteAt.has(key) || !sites.length) return siteAt.get(key) ?? null;
       const found = sites
         .filter(([outer]) => contains(outer, lat, lng))
         .map((rings) => ({ rings, area: squareMetres(rings[0]) }))
         .sort((a, b) => a.area - b.area)[0];
       const each = found && households ? found.area / households : 0;
-      siteAt.set(key, each >= 15 && each <= 200 ? found.rings : null);
-      return siteAt.get(key);
+      return each >= 15 && each <= 200 ? found.rings : null;
     },
   };
 }

@@ -8,7 +8,7 @@
   <title>수도권 59·84㎡ 급매 레이더 · 최저호가 & 실거래 트랜드</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/mobile/assets/vendor/leaflet.css?v=194" />
-  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261222c" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261223b" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
@@ -127,9 +127,6 @@
                 </button>
               </div>
 
-              <!-- 히트맵 탭에서만: 무엇을 색으로 볼지 -->
-              <div id="heat-metrics" class="heat-metrics seg-group" role="group" aria-label="색으로 볼 값"></div>
-
               <div class="map-top-right">
                 <button id="btn-map-expand" class="glass-ctrl map-ctrl-btn" title="지도 크게/작게">⤢</button>
                 <button id="btn-zoom-in" class="glass-ctrl map-ctrl-btn map-zoom-btn" title="확대">+</button>
@@ -139,9 +136,6 @@
 
               <a class="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
             </div>
-
-            <!-- 히트맵 탭에서만: 색의 뜻 -->
-            <div id="heat-legend" class="heat-legend num"></div>
 
             <!-- Docked Active-Pin Mini Preview Bar -->
             <div id="map-mini-card" class="map-mini-bar hidden"></div>
@@ -197,6 +191,9 @@
 
       <!-- BARGAIN TABLE TAB (꿀매물 표, 구별) -->
       <div id="view-table" class="hidden honey-view"></div>
+
+      <!-- HEAT MAP TAB (핵심 단지를 크기와 색으로 채운 그림) -->
+      <div id="view-heat" class="hidden heat-view"></div>
 
       <!-- WATCHLIST TAB -->
       <div id="view-watch" class="hidden section-pad" style="padding-bottom: 16px;">
@@ -289,6 +286,6 @@
   </div>
 
   <script src="/mobile/assets/vendor/leaflet.js?v=194"></script>
-  <script type="module" src="/mobile/assets/app.js?v=20261223a"></script>
+  <script type="module" src="/mobile/assets/app.js?v=20261223b"></script>
 </body>
 </html>
