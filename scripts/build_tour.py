@@ -196,6 +196,7 @@ class Prism:
     top: float
     levels: int = 0
     base: float = 0.0
+    bays: list[int] = field(default_factory=list)  # windows side by side on each wall
 
 
 def ring_of(polygon: Polygon, slack: float = 0.0) -> Ring:
@@ -339,29 +340,24 @@ class Bays:
     inside: np.ndarray  # height up to which another wing stands against the wall
 
 
-def bays_of(own: list[dict]) -> tuple[Bays, list]:
-    """The bays in the order the screen builds them: block, wing, wall, bay. Also the first bay of each wing."""
-    at, facing, floors, inside, firsts = [], [], [], [], []
+def bays_of(own: list[dict]) -> Bays:
+    """The bays in the order the screen builds them: block, wing, wall, bay. Each wing is told how many its walls have."""
+    at, facing, floors, inside = [], [], [], []
     everything = [(i, w, Polygon(w.ring)) for i, b in enumerate(own) for w in b["wings"]]
     for i, b in enumerate(own):
         for w in b["wings"]:
-            firsts.append(len(at))
             for (x0, y0), (x1, y1) in zip(w.ring, w.ring[1:] + w.ring[:1]):
                 length = math.hypot(x1 - x0, y1 - y0)
                 nx, ny = (y1 - y0) / length, -(x1 - x0) / length  # outwards, as the ring runs counterclockwise
-                for k in range(bays_on(length)):
-                    t = (k + 0.5) / bays_on(length)
+                w.bays.append(0 if length < 2.2 else max(1, math.floor(length / BAY + 0.5)))
+                for k in range(w.bays[-1]):
+                    t = (k + 0.5) / w.bays[-1]
                     p = x0 + (x1 - x0) * t + nx * 0.3, y0 + (y1 - y0) * t + ny * 0.3
                     at.append(p)
                     facing.append(math.atan2(nx, ny) % math.tau)
                     floors.append(w.levels)
                     inside.append(max([o.top for j, o, s in everything if j == i and o is not w and s.contains(Point(p))], default=0.0))
-    return Bays(np.array(at), np.array(facing), np.array(floors), np.array(inside)), firsts
-
-
-def bays_on(length: float) -> int:
-    """The screen counts the same way (tour-world.js)."""
-    return 0 if length < 2.2 else max(1, math.floor(length / BAY + 0.5))
+    return Bays(np.array(at), np.array(facing), np.array(floors), np.array(inside))
 
 
 def river_heights(bays: Bays, edges: np.ndarray, river: np.ndarray) -> np.ndarray:
@@ -412,9 +408,9 @@ def longest(lit: np.ndarray) -> np.ndarray:
     return best
 
 
-def cells(own: list[dict], around: list[dict], river, bank, place: Place) -> tuple[dict, list[int]]:
+def cells(own: list[dict], around: list[dict], river, bank, place: Place) -> dict[str, list[int]]:
     """For every bay and floor, bay by bay from the ground up. 255 stands for a wall inside the building."""
-    bays, firsts = bays_of(own)
+    bays = bays_of(own)
     solid = [p for b in own for p in b["wings"] + b["crown"]] + [Prism(b["ring"], b["height"]) for b in around if b["far"] < 1400]
     edges = walls(solid)
     rail = [(*a, *b, BANK + 1) for line in pieces_of_line(bank) for a, b in zip(line, line[1:])]  # the road along the bank
@@ -435,7 +431,7 @@ def cells(own: list[dict], around: list[dict], river, bank, place: Place) -> tup
         }
         for k, v in values.items():
             out[k] += np.where(hidden, 255, np.minimum(v, 254)).tolist()
-    return out, firsts
+    return out
 
 
 # ── the ground ──────────────────────────────────────────────────────────────
@@ -826,7 +822,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
     say(f"{len(own)} blocks with {sum(b['homes'] for b in own)} homes, {len(around)} buildings around")
     river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])  # the river goes on below them
     ground = Ground(found, place, frame, river, tile_heights(place, folder / "terrain"))
-    values, firsts = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place)
+    values = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place)
     say(f"{len(values['river'])} windows")
 
     grids = squares(ground)
@@ -841,15 +837,13 @@ def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
     trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) for x, y, _ in trees]]
     exits = {t["ref"]: at for t, at in found["points"] if t.get("railway") == "subway_entrance" and t.get("description", "").startswith(place.station + "역") and t.get("ref") in place.exits}
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
-    for w, first in zip([w for b in own for w in b["wings"]], firsts):
-        w.first = first
 
     return {
         "name": place.name, "lat": place.lat, "lng": place.lng, "floor": [PLINTH, FLOOR, EYE], "bay": BAY, "view": VIEW * 2, "step": STEP,
         "blocks": [
             {
                 "name": b["name"], "levels": b["levels"], "door": b["door"],
-                "wings": [{"ring": tenths(w.ring), "top": w.top, "levels": w.levels, "first": w.first} for w in b["wings"]],
+                "wings": [{"ring": tenths(w.ring), "top": w.top, "levels": w.levels, "bays": w.bays} for w in b["wings"]],
                 "crown": [{"ring": tenths(c.ring), "top": c.top} for c in b["crown"]],
             }
             for b in own

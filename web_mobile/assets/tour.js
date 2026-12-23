@@ -1,13 +1,13 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { ACESFilmicToneMapping, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188";
-import { Air, air } from "./tour-air.js?v=20261224a";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224a";
-import { buildStreet, Cars, Grass, People, season, Trees } from "./tour-life.js?v=20261224a";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224a";
-import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224a";
-import { Folk, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224a";
-import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTown, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224a";
+import { Air, air } from "./tour-air.js?v=20261224b";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224b";
+import { buildStreet, Cars, Grass, People, season, Trees } from "./tour-life.js?v=20261224b";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224b";
+import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224b";
+import { Folk, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224b";
+import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTown, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224b";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -51,7 +51,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
   history.pushState({ tour: no }, ""); // 뒤로 가기는 3D 화면만 닫는다
   window.addEventListener("popstate", shut);
   try {
-    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224a`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style()]);
+    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224b`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style()]);
     if (gone) return;
     tour = new Tour(root, data, { area, deals, leave });
     await tour.build(load, () => gone);
@@ -453,7 +453,7 @@ class Tour {
 
   // ── 창밖 보기 ─────────────────────────────────────────────
 
-  // 동마다 방향이 다른 집을 하나씩 고른다: 그 방향에서 강이 가장 잘 보이는 칸, 강이 없으면 가장 긴 벽의 가운데
+  // 동마다 방향이 다른 집을 하나씩 고른다: 그 방향에서 강이 층을 통틀어 가장 잘 보이는 칸, 강이 없으면 가장 긴 벽의 가운데
   spotsOf(block) {
     const { towers } = this, { river } = towers.values, found = new Map();
     const most = Math.max(...towers.walls.filter((w) => w.block === block).map((w) => w.levels));
@@ -463,7 +463,7 @@ class Tour {
       for (let bay = 0; bay < wall.bays; bay++) {
         const at = wall.cell + bay * wall.levels;
         if (river[at] === 255) continue;
-        const sees = river[at + wall.levels - 1] === 255 ? 0 : river[at + wall.levels - 1], score = sees * 3 + wall.long * 0.4 - Math.abs(bay - (wall.bays - 1) / 2) * 0.5;
+        const sees = river.slice(at, at + wall.levels).reduce((sum, v) => sum + (v === 255 ? 0 : v), 0) / wall.levels, score = sees * 3 + wall.long * 0.4 - Math.abs(bay - (wall.bays - 1) / 2) * 0.5;
         if (!found.has(name) || found.get(name).score < score) found.set(name, { wall, bay, heading, name, sees, score });
       }
     }

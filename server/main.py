@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import mimetypes
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -24,6 +25,7 @@ from .settings import SettingsError
 from .sources.richgo import RichgoSource
 
 log = logging.getLogger("naverland.api")
+mimetypes.add_type("image/webp", ".webp")  # Python 3.11 does not know it, and nosniff keeps browsers from guessing
 
 CSP_HEADER = (
     "default-src 'self'; "

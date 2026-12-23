@@ -4,8 +4,8 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector3, Vector4,
 } from "./vendor/three.js?v=188";
-import { dress } from "./tour-air.js?v=20261224a";
-import { paintGround } from "./tour-paint.js?v=20261224a";
+import { dress } from "./tour-air.js?v=20261224b";
+import { paintGround } from "./tour-paint.js?v=20261224b";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -463,13 +463,12 @@ diffuseColor.rgb = skin;`;
 
 export function buildTowers(data, shape) {
   const [plinth, story] = data.floor, main = new Pile(12000), walls = [], group = new Group();
-  const bays = (long) => (long < 2.2 ? 0 : Math.max(1, Math.floor(long / data.bay + 0.5))); // build_tour.py의 bays_on과 같아야 한다
   let bay = 0;
   shape.blocks.forEach((block, b) => {
     const relief = new Pile(6000);
-    block.wings.forEach(({ ring, top, levels }, w) => {
+    block.wings.forEach(({ ring, top, levels, bays }, w) => {
       ring.forEach((a, i) => {
-        const c = ring[(i + 1) % ring.length], long = Math.hypot(c[0] - a[0], c[1] - a[1]), n = bays(long);
+        const c = ring[(i + 1) % ring.length], long = Math.hypot(c[0] - a[0], c[1] - a[1]), n = bays[i]; // 벽마다의 창 수. 여기서 다시 세면 브라우저마다 반올림이 달라 아래의 값이 밀린다
         main.wall(a, c, 0, top, [bay, n, levels, n ? 0 : 1]);
         if (!n) return;
         const ux = (c[0] - a[0]) / long, uy = (c[1] - a[1]) / long, nx = uy, ny = -ux;
@@ -502,6 +501,7 @@ export function buildTowers(data, shape) {
     wall.cell = from;
     for (let k = 0; k < wall.bays; k++) for (let f = 0; f < wall.levels; f++, from++) cells.set([river[from], sun[from]], (f * bay + wall.first + k) * 4);
   }
+  if (from !== river.length) throw new Error("창의 수가 자료와 다르다");
   const sheet = (values) => {
     const texture = new DataTexture(values, bay, floors, RGBAFormat);
     texture.magFilter = texture.minFilter = NearestFilter;

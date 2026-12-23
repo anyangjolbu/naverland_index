@@ -67,9 +67,11 @@ def bays(park) -> list[dict]:
     for block in park["blocks"]:
         for wing in block["wings"]:
             ring = unpack(wing["ring"])
-            for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+            assert len(wing["bays"]) == len(ring)
+            for (ax, ay), (bx, by), many in zip(ring, ring[1:] + ring[:1], wing["bays"]):
                 long = math.hypot(bx - ax, by - ay)
-                for _ in range(0 if long < 2.2 else max(1, int(long / park["bay"] + 0.5))):
+                assert abs(many - long / park["bay"]) < 0.66  # rounded, and none on walls under 2.2 m
+                for _ in range(many):
                     span = slice(at, at + wing["levels"])
                     out.append({"block": block["name"], "out": ((by - ay) / long, -(bx - ax) / long), **{k: v[span] for k, v in values.items()}})
                     at += wing["levels"]
@@ -189,6 +191,7 @@ def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     for path in ("tour.js", "tour.css", "tour/107613.json", "tour/107613.webp", "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
+    assert client.get("/mobile/assets/tour/107613.webp").headers["content-type"] == "image/webp"
     app = client.get("/mobile/assets/app.js").text
     for number in re.findall(r'\{ no: "(\d+)"', app):
         assert (ASSETS / "tour" / f"{number}.json").exists() and (ASSETS / "tour" / f"{number}.webp").exists()

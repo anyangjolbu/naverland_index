@@ -5,8 +5,8 @@ import {
   InstancedBufferAttribute, InstancedMesh, KeepStencilOp, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, RGBAFormat,
   ShaderMaterial, ShadowMaterial, FloatType,
 } from "./vendor/three.js?v=188";
-import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224a";
-import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224a";
+import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224b";
+import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224b";
 
 function dice(seed) { // 늘 같은 순서가 나오는 주사위
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
