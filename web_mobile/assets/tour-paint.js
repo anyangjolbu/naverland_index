@@ -1,0 +1,169 @@
+// 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
+// 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
+
+export function unpack(flat) {
+  const out = [];
+  for (let i = 0, x = 0, y = 0; i < flat.length; i += 2) {
+    x += flat[i];
+    y += flat[i + 1];
+    out.push([x / 10, y / 10]);
+  }
+  return out;
+}
+
+const COLOR = {
+  city: "#BDB8AE", site: "#86A25A", home: "#87A05C", park: "#84A25A", wood: "#6E8C50", garden: "#83A457", school: "#CDB68E",
+  works: "#B59C7B", pitch: "#6E9F6C", playground: "#D3A06A", parking: "#7F8183", walk: "#CFC5B2", curb: "#A79E8E", asphalt: "#5E6166",
+  line: "#EDEBE4", center: "#E2B23C", cycle: "#A9705C", soil: "#93866F",
+};
+const SOFT = new Set(["site", "home", "park", "wood", "garden"]);
+const DRIVE = { trunk: 2, motorway: 2, primary: 2, secondary: 2, tertiary: 1, residential: 1, unclassified: 1, trunk_link: 0, motorway_link: 0, primary_link: 0 };
+
+function trace(ctx, rings) {
+  ctx.beginPath();
+  for (const ring of rings) {
+    ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+  }
+}
+
+function line(ctx, pts, width, color, dash) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash || []);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+function beside(pts, off) {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [p[0] + ((b[1] - a[1]) / l) * off, p[1] - ((b[0] - a[0]) / l) * off];
+  });
+}
+
+// 단지 안팎의 도형을 한 번만 풀어 둔다
+export function shapes(data) {
+  const rings = (list) => list.map((w) => ({ ...w, ring: unpack(w.ring) }));
+  const blocks = data.blocks.map((b) => ({ ...b, wings: rings(b.wings), crown: rings(b.crown) }));
+  let turn = [1, 0], most = 0; // 단지가 놓인 방향: 가장 긴 벽을 따른다
+  for (const { wings } of blocks) for (const { ring } of wings) ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (long > most) { most = long; turn = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]; }
+  });
+  return {
+    blocks, turn,
+    water: data.water.map((p) => p.map(unpack)),
+    areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map(unpack))]),
+    roads: data.roads.map(([kind, width, pts, level, oneway]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway })),
+    around: data.around.map(([ring, height, style, base]) => ({ ring: unpack(ring), height: height / 10, style, base: base / 10 })),
+    bridges: rings(data.bridges),
+    footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
+    tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line) })),
+    rails: data.rails.map(unpack),
+    floats: data.floats.map(({ name, ring, houses }) => ({ name, ring: unpack(ring), houses: houses.map(unpack) })),
+    fountain: unpack(data.fountain),
+    trees: Array.from(new Int16Array(Uint8Array.from(atob(data.trees), (c) => c.charCodeAt(0)).buffer), (v) => v / 10),
+  };
+}
+
+// box: [서쪽 끝, 남쪽 끝, 한 변의 길이]. 색 그림과, 물(빨강)·포장(초록)·풀(파랑)을 가르는 그림을 돌려준다
+export function paintGround(shape, box, size, kindSize) {
+  const color = document.createElement("canvas"), kind = document.createElement("canvas");
+  color.width = color.height = size;
+  kind.width = kind.height = kindSize;
+  const c = color.getContext("2d", { alpha: false }), k = kind.getContext("2d", { alpha: false });
+  const [x0, y0, span] = box;
+  const px = size / span; // 1m가 몇 화소인지
+  c.setTransform(px, 0, 0, -px, -x0 * px, size + y0 * px);
+  k.setTransform(kindSize / span, 0, 0, -kindSize / span, (-x0 * kindSize) / span, kindSize + (y0 * kindSize) / span);
+  for (const ctx of [c, k]) {
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.fillStyle = ctx === c ? COLOR.city : "rgb(0,255,0)";
+    ctx.fillRect(x0, y0, span, span);
+  }
+  const both = (draw, look, sort) => { draw(c, look); draw(k, sort); };
+  const seen = (pts, extra = 10) => pts.some(([x, y]) => x > x0 - extra && x < x0 + span + extra && y > y0 - extra && y < y0 + span + extra);
+  const fine = px > 3; // 걸어 다니는 곳만 자세히 그린다
+
+  for (const [name, polygons] of shape.areas) {
+    const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : "rgb(90,0,0)";
+    both((ctx, look) => { ctx.fillStyle = look; for (const p of polygons) { trace(ctx, p); ctx.fill("evenodd"); } }, COLOR[name], sort);
+  }
+
+  const near = shape.around.filter(({ ring }) => seen(ring, 0)).map(({ ring }) => ring);
+  const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
+  const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30));
+  const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service" && r.kind !== "crossing");
+  if (fine) for (const r of foot) line(c, r.pts, r.width + 0.5, COLOR.curb); // 보행로의 경계석. 뒤에 그리는 인도와 포장이 덮어 풀밭 쪽에만 남는다
+  if (fine) { // 건물 둘레의 포장
+    for (const ring of own) both((ctx, look) => { trace(ctx, [ring]); ctx.strokeStyle = look; ctx.lineWidth = 6.4; ctx.setLineDash([]); ctx.stroke(); }, COLOR.walk, "rgb(0,255,0)");
+    for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => line(ctx, [[x, y], [x + nx * 9, y + ny * 9]], 7, look), COLOR.walk, "rgb(0,255,0)");
+  }
+
+  for (const r of drive) if (DRIVE[r.kind]) both((ctx, look) => line(ctx, r.pts, r.width + (r.kind === "trunk" ? 2.5 : 6), look), COLOR.walk, "rgb(0,255,0)");
+  for (const r of foot) both((ctx, look) => line(ctx, r.pts, r.width, look), r.kind === "cycleway" ? COLOR.cycle : COLOR.walk, r.kind === "cycleway" ? "rgb(0,0,0)" : "rgb(0,255,0)");
+  if (fine) for (const r of drive) if (DRIVE[r.kind]) line(c, r.pts, r.width + 0.5, COLOR.curb);
+  for (const r of open) if (r.kind === "service" || r.kind in DRIVE) both((ctx, look) => line(ctx, r.pts, r.width, look), COLOR.asphalt, "rgb(0,0,0)");
+  if (px > 1) {
+    for (const r of drive) {
+      if (r.width < 6.5) continue;
+      if (r.oneway) for (let off = -r.width / 2 + 3.4; off < r.width / 2 - 2; off += 3.3) line(c, beside(r.pts, off), 0.14, COLOR.line, [3, 5]);
+      else line(c, r.pts, 0.16, COLOR.center);
+      if (r.oneway) for (const off of [-r.width / 2 + 0.4, r.width / 2 - 0.4]) line(c, beside(r.pts, off), 0.15, COLOR.line);
+    }
+    c.lineCap = "butt";
+    for (const r of open) if (r.kind === "crossing") { line(c, r.pts, 4.2, COLOR.asphalt); line(c, r.pts, 4, COLOR.line, [0.5, 0.5]); }
+    c.lineCap = "round";
+  }
+  if (fine) for (const t of shape.tunnels) if (t.car) for (const off of [-t.half, t.half]) line(c, beside(t.pts, off), 0.5, COLOR.curb);
+
+  // 건물이 땅에 닿는 곳의 그늘
+  c.save();
+  c.shadowColor = "rgba(38,34,28,.62)";
+  c.shadowBlur = Math.min(26, px * 3.2);
+  c.fillStyle = "#7D776C";
+  for (const ring of [...near, ...own]) { trace(c, [ring]); c.fill(); }
+  c.restore();
+  if (px > 1) { // 나무 밑의 그늘
+    for (let i = 0; i < shape.trees.length; i += 3) {
+      const x = shape.trees[i], y = shape.trees[i + 1], r = shape.trees[i + 2] * 0.3;
+      if (x < x0 - 9 || x > x0 + span + 9 || y < y0 - 9 || y > y0 + span + 9) continue;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, "rgba(34,40,22,.42)");
+      g.addColorStop(0.5, "rgba(34,40,22,.22)");
+      g.addColorStop(1, "rgba(34,40,22,0)");
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+
+  both((ctx, look) => { ctx.fillStyle = look; for (const p of shape.water) { trace(ctx, p); ctx.fill("evenodd"); } }, "#3E5A62", "rgb(255,0,0)");
+  if (px > 1) for (const p of shape.water) for (const ring of p) if (seen(ring, 0)) line(c, ring, 2.2, "#8E8C80");
+  return { color, kind };
+}
+
+// 길 찾기 지도: 어두운 바탕에 길과 물, 우리 단지만 또렷하게. 왼쪽 위 레이더와 이동 화면이 같이 쓴다
+export function paintPlan(shape, [x0, y0, span], size) {
+  const canvas = document.createElement("canvas"), px = size / span, c = canvas.getContext("2d", { alpha: false });
+  canvas.width = canvas.height = size;
+  c.setTransform(px, 0, 0, -px, -x0 * px, size + y0 * px);
+  c.lineJoin = c.lineCap = "round";
+  const fill = (rings, look) => { c.fillStyle = look; trace(c, rings); c.fill("evenodd"); };
+  c.fillStyle = "#39404A";
+  c.fillRect(x0, y0, span, span);
+  for (const [name, polygons] of shape.areas) for (const p of polygons) fill(p, name === "site" ? "#4A5B4C" : SOFT.has(name) ? "#40594A" : name === "works" ? "#554C40" : "#444B54");
+  for (const p of shape.water) fill(p, "#2C5F8C");
+  for (const { ring } of shape.floats) fill([ring], "#8C939C");
+  const open = shape.roads.filter((r) => r.level >= 0), foot = (r) => !(r.kind in DRIVE) && r.kind !== "service";
+  for (const r of open) if (foot(r)) line(c, r.pts, Math.max(2.4, r.width * 0.8), "#7C8791");
+  for (const r of open) if (!foot(r)) line(c, r.pts, r.width + 1, r.kind === "service" ? "#6B747F" : "#8C96A1");
+  for (const { half, pts } of shape.footbridges) line(c, pts, half * 2, "#8C96A1");
+  for (const { ring } of shape.bridges) fill([ring], "#A3ACB6");
+  for (const { ring } of shape.around) if (Math.hypot(ring[0][0], ring[0][1]) < span) fill([ring], "#565F6B");
+  for (const { ring } of shape.floats.flatMap((f) => f.houses.map((h) => ({ ring: h })))) fill([ring], "#C9D3DC");
+  for (const { wings } of shape.blocks) for (const { ring } of wings) fill([ring], "#F2E2BF");
+  return canvas;
+}

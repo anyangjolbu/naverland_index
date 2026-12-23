@@ -1,0 +1,989 @@
+// 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
+// 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
+import { ACESFilmicToneMapping, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188";
+import { Air, air } from "./tour-air.js?v=20261224a";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224a";
+import { buildStreet, Cars, Grass, People, season, Trees } from "./tour-life.js?v=20261224a";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224a";
+import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224a";
+import { Folk, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224a";
+import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTown, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224a";
+
+const RAD = Math.PI / 180;
+const mix = (a, b, t) => a + (b - a) * t;
+const hold = (v, a, b) => Math.min(b, Math.max(a, v));
+const ease = (t) => t * t * (3 - 2 * t);
+const drift = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)); // b로 부드럽게 다가간다
+const gap = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)); // 두 방향 사이의 짧은 쪽 각
+const pause = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });
+const middle = (ring) => ring.reduce(([a, b], [x, y]) => [a + x / ring.length, b + y / ring.length], [0, 0]);
+const SIDES = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+const sideOf = (angle) => SIDES[Math.round(((angle / RAD + 360) % 360) / 45) % 8];
+
+const DAYS = { spring: [2027, 5, 1], summer: [2027, 6, 21], fall: [2027, 10, 28], winter: [2027, 12, 22] };
+const LEAVES = [0, 0.95, 0.95, 0.7, 0.15, 0, 0, 0, 0, 0, 0, 0.75, 0.95]; // 달마다 잎이 진 정도
+const FALL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.75, 1, 0.6]; // 달마다 단풍이 든 정도
+const RIVER = "linear-gradient(90deg,#CFE0F2,#0F4FB4)", SUN = "linear-gradient(90deg,#F5E8CB,#E06A00)", DEAL = ["#F3D3E6", "#9C1F6B"];
+
+let now = null;
+
+// 단지 no의 3D 임장을 연다. deals(): 이 단지의 실거래를 돌려주는 함수
+export async function openTour(no, { name, place, area = "84", deals }) {
+  if (now) return;
+  const root = document.createElement("div");
+  root.className = "tour";
+  root.dataset.mode = "fly";
+  document.body.append(root);
+  document.body.classList.add("tour-on");
+  now = root;
+  const load = curtain(root, { name, place }), leave = () => { if (!left) history.back(); left = true; };
+  let tour = null, gone = false, left = false; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게
+  const shut = () => {
+    if (gone) return;
+    gone = true;
+    now = null;
+    window.removeEventListener("popstate", shut);
+    tour?.dispose();
+    root.remove();
+    document.body.classList.remove("tour-on");
+  };
+  root.addEventListener("click", (e) => { if (e.target.closest("[data-do=close]")) leave(); });
+  history.pushState({ tour: no }, ""); // 뒤로 가기는 3D 화면만 닫는다
+  window.addEventListener("popstate", shut);
+  try {
+    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224a`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style()]);
+    if (gone) return;
+    tour = new Tour(root, data, { area, deals, leave });
+    await tour.build(load, () => gone);
+    if (gone) { tour.dispose(); return; }
+    load.lift();
+    tour.start();
+  } catch (error) {
+    if (gone) return;
+    console.error(error);
+    load.fail(/webgl/i.test(error?.message) ? "이 브라우저에서는 3D 화면을 열 수 없어요. 최신 사파리나 크롬에서 열어 주세요." : "3D 자료를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.");
+  }
+}
+
+function style() { // 모양은 처음 열 때만 받는다
+  const href = new URL("./tour.css?v=20261224a", import.meta.url).href;
+  if (document.querySelector(`link[href="${href}"]`)) return null;
+  return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
+}
+
+class Tour {
+  constructor(root, data, { area, deals, leave }) {
+    Object.assign(this, { root, data, area, leave, dealsOf: deals, mode: "fly", time: 0, last: 0, walked: 0, first: false, running: false, auto: false, route: null, show: 0, day: "spring", minute: 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], level: 0 });
+    this.stop = new AbortController();
+    this.hud = new Hud(root, (name, value, target) => this.act(name, value, target));
+  }
+
+  // ── 세우기 ────────────────────────────────────────────────
+
+  async build(load, gone) {
+    const { data, hud } = this, steps = [];
+    const step = (say, run) => steps.push([say, run]);
+    const scene = this.scene = new Scene();
+    const renderer = this.renderer = new WebGLRenderer({ canvas: hud.view, antialias: true, stencil: true, alpha: false, powerPreference: "high-performance" });
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    this.camera = new PerspectiveCamera(70, 1, 0.2, 15000);
+    this.camera.rotation.order = "YXZ";
+    this.levels = [2, 1.7, 1.45, 1.2, 1].filter((r) => r <= devicePixelRatio + 0.01);
+    if (!this.levels.length) this.levels = [devicePixelRatio];
+    this.resize();
+    const phone = matchMedia("(pointer: coarse)").matches;
+
+    step("지도를 펴는 중", () => {
+      this.shape = shapes(data);
+      this.ground = groundOf(data);
+      this.planBox = [-650, -560, 1400];
+      this.plan = paintPlan(this.shape, this.planBox, 2048);
+      this.atlasBox = [-1000, -900, 2000];
+      this.atlas = paintPlan(this.shape, this.atlasBox, 1700);
+      load.plan(this.plan);
+      this.sky = new Air(scene, renderer, data, Math.min(phone ? 3072 : 4096, renderer.capabilities.maxTextureSize / 2));
+    });
+    step("땅과 한강을 그리는 중", () => scene.add((this.land = layLand(data, this.shape, this.ground, renderer))));
+    step("동네를 세우는 중", () => scene.add(...buildTown(data, this.shape, this.ground), buildFar(data, this.shape, this.ground), ...buildIslets(this.shape)));
+    step(`${data.name}를 세우는 중`, () => {
+      this.towers = buildTowers(data, this.shape);
+      const pile = new Pile(26000), boards = buildBoards(data, this.shape, this.ground, pile);
+      for (const make of [buildBridges, buildTunnels, buildDoors, buildRails]) make(pile, this.shape, this.ground);
+      const stuff = new Mesh(pile.geometry(), stuffMaterial());
+      stuff.castShadow = stuff.receiveShadow = true;
+      this.jets = new Jets(this.shape);
+      this.marks = new Marks(this.shape, this.ground);
+      scene.add(this.towers.group, stuff, boards.mesh, buildSigns(this.shape, this.towers), this.jets.mesh, ...this.marks.group);
+      this.footing = new Footing(this.shape, this.ground);
+      for (const [a, b] of boards.walls) this.footing.wall(a, b, -99, 3);
+      this.fronts = boards.fronts;
+    });
+    step("나무를 심는 중", () => {
+      const { footing, shape, ground } = this;
+      this.site = unpack(data.zones[0].find((z) => z[0] === data.name)[2][0][0]);
+      this.trees = new Trees(shape, ground);
+      this.trees.hedge(ground, (x, y) => inside(x, y, this.site));
+      this.street = buildStreet(shape, ground, (x, y, pad) => footing.blocked(x, y, pad));
+      for (const { x, y, tall } of this.street.lamps) footing.post(x, y, tall > 5 ? 0.14 : 0.1);
+      for (const { x, y, h, dir } of this.street.seats) footing.wall([x - dir[0] * 0.8, y - dir[1] * 0.8], [x + dir[0] * 0.8, y + dir[1] * 0.8], h - 1, h + 0.8, 0.2, true);
+      this.grass = new Grass();
+      scene.add(...this.trees.group, this.street.mesh, this.street.halo, this.grass.herd.mesh);
+    });
+    step("사람과 차를 부르는 중", () => {
+      this.folk = new Folk(this.shape, this.footing, phone ? 26 : 40);
+      this.self = new People(1, { fine: 0.0165 });
+      this.crowd = new People(this.folk.list.length, { fine: 0.03 });
+      this.cars = new Cars(this.shape, this.ground, phone ? 90 : 120);
+      scene.add(...this.self.group, ...this.crowd.group, ...this.cars.group);
+      this.paths = new Paths(data, this.footing, this.site);
+      this.nameAt = namer(data, this.shape, unpack);
+      this.ready();
+    });
+    step("빛을 맞추는 중", async () => {
+      this.setTime();
+      await renderer.compileAsync(scene, this.camera);
+      this.frame(performance.now(), true);
+    });
+    for (let i = 0; i < steps.length; i++) {
+      load.step((i + 0.3) / steps.length, steps[i][0]);
+      await pause();
+      if (gone()) return;
+      await steps[i][1]();
+      load.step((i + 1) / steps.length);
+    }
+    await pause();
+  }
+
+  ready() {
+    const { shape, data } = this, [x, y, side] = data.start, face = side * RAD;
+    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
+    this.view = { heading: face, pitch: 0.09, far: 3.9, back: 1 };
+    this.pivot = { ...this.me };
+    this.eye = { x: 0, y: 0, h: 900, heading: 0, pitch: -Math.PI / 2, fov: 60 };
+    this.orbit = { x: 0, y: 20, heading: -0.35, pitch: -0.62, far: 560 };
+    this.blocks = shape.blocks.map((b, i) => ({ i, name: `${b.name}동`, at: middle(b.wings.reduce((a, w) => (w.ring.length > a.ring.length ? w : a)).ring), top: Math.max(...b.wings.map((w) => w.top)), most: b.levels, door: this.marks.doors[i], out: Math.atan2(b.door[2], b.door[3]) }));
+    this.radarBlocks = this.blocks.map((b) => ({ name: b.name.slice(0, -1), x: b.at[0], y: b.at[1] }));
+    this.pad = new Pad(this.hud.view, this.hud.$(".tour-stick"), { onTap: (px, py) => this.tap(px, py), onKey: (code) => this.key(code) });
+    this.places = this.placeList();
+    this.sights = this.sightList();
+    const on = (target, type, run) => target.addEventListener(type, run, { signal: this.stop.signal });
+    on(window, "resize", () => this.resize());
+    on(document, "visibilitychange", () => { this.pad.letGo(); if (!document.hidden) this.last = 0; });
+    on(this.hud.view, "webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(this.loop); curtain(this.root, { name: data.name, place: "" }).fail("화면이 잠시 끊겼어요. 닫았다가 다시 열어 주세요."); });
+    Promise.resolve(this.dealsOf?.()).then((list) => { this.deals = list || []; }).catch(() => { this.deals = []; });
+  }
+
+  // 갈 수 있는 곳. 자리는 모두 지도에 있는 곳이고, 동은 현관 앞이다
+  placeList() {
+    const { data } = this, garden = data.zones[0].filter(([name, , polygons]) => /정원|마당|가든|초원/.test(name) && inside(...middle(unpack(polygons[0][0])), this.site));
+    const spot = (id, name, at, note = "", face) => ({ id, name, at, note, face });
+    const gate = this.shape.tunnels.find((t) => !t.car);
+    return [
+      { title: "동 현관", chips: true, list: this.blocks.map((b) => ({ id: `block${b.i}`, name: `${b.name} 현관`, short: b.name.slice(0, -1), at: [b.door.x, b.door.y], face: b.out + Math.PI, block: b.i })) },
+      { title: "지하철", list: Object.entries(this.fronts).map(([ref, { at, face }]) => spot(`exit${ref}`, `${data.station}역 ${ref}번 출구`, at, data.line[0], face)) },
+      { title: "한강", list: [
+        ...(gate ? [spot("gate", "한강 나들목", gate.pts[0], "단지 옆 지하보도로 바로 이어져요", Math.atan2(gate.pts[3][0] - gate.pts[0][0], gate.pts[3][1] - gate.pts[0][1]))] : []),
+        ...data.spots.map(([name, note, x, y, side], i) => spot(`river${i}`, name, [x, y], note, side * RAD)),
+      ] },
+      { title: "학교", list: data.schools.filter(([, x, y]) => Math.hypot(x, y) < 600).map(([name, x, y], i) => spot(`school${i}`, name, [x, y])) },
+      { title: "단지 정원", list: garden.map(([name, , polygons], i) => spot(`garden${i}`, name, middle(unpack(polygons[0][0])))) },
+    ].filter((g) => g.list.length);
+  }
+
+  // 창밖과 드론에서 이름을 붙여 줄 곳: [이름, x, y, 높이]
+  sightList() {
+    const { data, shape } = this, high = (x, y, r) => Math.max(8, ...shape.around.filter((b) => Math.hypot(b.ring[0][0] - x, b.ring[0][1] - y) < r).map((b) => b.base + b.height));
+    const homes = data.zones[0].filter(([name, size]) => size > 15000 && !/학교|공원|운동장|공사|섬|칼리지/.test(name) && name !== data.name).map(([name, , polygons]) => { const [x, y] = middle(unpack(polygons[0][0])); return [name, x, y, high(x, y, 130) + 4]; });
+    return [
+      ...data.landmarks.map(([name, x, y, foot, tall]) => [name, x, y, foot + (tall || 30)]),
+      ...data.sights, ...homes, ...data.schools.filter(([, x, y]) => Math.hypot(x, y) < 420).map(([name, x, y]) => [name, x, y, 20]),
+      [`${data.station}역`, ...data.exits[Object.keys(data.exits)[0]], 5],
+    ];
+  }
+
+  // ── 때와 빛 ───────────────────────────────────────────────
+
+  setTime(shade = true) {
+    const seoul = new Date(Date.now() + 9 * 36e5), date = this.day === "now" ? [seoul.getUTCFullYear(), seoul.getUTCMonth() + 1, seoul.getUTCDate()] : DAYS[this.day];
+    this.date = date;
+    this.sky.set(date, this.minute, shade);
+    season.uSeason.value = [1, FALL[date[1]], LEAVES[date[1]]];
+    this.jets.set(date, this.minute);
+    this.hud.clock(this.minute);
+  }
+
+  dayNote() {
+    const { altitude: high, azimuth } = this.sky;
+    if (high < -0.8) return this.minute < 720 ? "해 뜨기 전" : "해가 진 뒤";
+    return `해가 ${sideOf(azimuth * RAD)}쪽 ${Math.max(1, Math.round(high))}° 높이`;
+  }
+
+  openTime() { this.hud.sheet(timeHtml({ day: this.day, minute: this.minute, playing: this.playing, note: this.dayNote() }), "time"); }
+
+  tellTime() { // 끌고 있는 막대를 새로 만들지 않고 글자만 바꾼다
+    if (this.hud.sheetName !== "time") return;
+    this.hud.$(".tour-hour b").textContent = clock(this.minute);
+    this.hud.$(".tour-hour span").textContent = this.dayNote();
+    this.hud.$("[data-slide=hour]").value = this.minute;
+  }
+
+  // ── 시작과 멈춤 ───────────────────────────────────────────
+
+  start() {
+    // 인공위성에서 단계마다 내려와 사람 뒤에 선다
+    const { x, y } = this.me, down = (h, time, wait) => ({ pose: { x: x * (h < 300 ? 1 : 0.4), y: y * (h < 300 ? 1 : 0.4) + (h > 700 ? 90 : 0), h, heading: 0, pitch: -Math.PI / 2, fov: 60 }, time, wait });
+    this.eye = { ...down(1500).pose };
+    this.fly([down(980, 0.8, 0.55), down(430, 0.42, 0.4), down(150, 0.42, 0.35)], () => this.enter("walk", 1.5));
+    this.last = 0;
+    this.loop = requestAnimationFrame(this.frame);
+    this.hud.view.focus({ preventScroll: true });
+  }
+
+  frame = (at, once = false) => {
+    if (!once) this.loop = requestAnimationFrame(this.frame);
+    const idle = at - (this.pad?.touched || 0) > 20000 && this.mode !== "fly" && !this.auto && !this.playing;
+    if (idle && !once && at - this.last < 30) return; // 가만히 볼 때는 절반만 그린다
+    const spent = this.last ? at - this.last : 16, dt = Math.min(0.05, spent / 1000);
+    this.last = at;
+    this.time += dt;
+    this.live(dt);
+    this.paint();
+    if (!once && !idle && this.mode !== "fly") this.watch(spent);
+  };
+
+  live(dt) {
+    if (this.playing) this.play(dt);
+    const pose = this.mode === "walk" ? this.walk(dt) : this.mode === "home" ? this.stay(dt) : this.mode === "drone" ? this.hover(dt) : this.soar(dt);
+    if (this.blend) { // 앞 자리에서 새 자리로 미끄러진다
+      const b = this.blend, t = Math.min(1, (b.t += dt / b.time)), k = ease(t), rise = pose.h > b.from.h ? 1 - (1 - t) ** 2.4 : t ** 1.7;
+      this.eye = { x: mix(b.from.x, pose.x, k), y: mix(b.from.y, pose.y, k), h: mix(b.from.h, pose.h, mix(k, rise, 0.6)), heading: b.from.heading + gap(b.from.heading, pose.heading) * k, pitch: mix(b.from.pitch, pose.pitch, k), fov: mix(b.from.fov, pose.fov, k) };
+      if (t >= 1) this.blend = null;
+    } else this.eye = pose;
+    if (this.time - (this.weighed || -1) > 0.2) { this.weighed = this.time; this.aside = this.covered(); }
+    this.shift = this.shift.map((v, i) => drift(v, this.aside[i], 5, dt));
+    if (this.mode !== "walk" && this.me) { this.me.still += dt; this.me.speed = 0; }
+    this.folk.move(dt, this.mode === "walk" ? this.me : null);
+    const me = this.mode === "walk" ? this.me : null, road = (x, y, ux, uy) => this.footing.floor(x, y, this.carHigh(x, y, ux, uy)).h;
+    this.cars.move(dt, road, (x, y, ux, uy) => { if (!me) return false; const dx = me.x - x, dy = me.y - y, on = dx * ux + dy * uy; return on > 0 && on < 11 && Math.abs(dx * uy - dy * ux) < 1.9 && Math.abs(me.h) < 6; });
+    this.tell();
+  }
+
+  // 다리 위 차는 다리 높이, 지하차도 안은 바닥 높이에서 시작해 디딜 곳을 찾는다
+  carHigh(x, y, ux, uy) {
+    for (const d of this.footing.decks) if (d.top > -7 && x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) return d.top;
+    for (const t of this.footing.tunnels) if (t.clear > 4 && Math.abs(ux * t.ux + uy * t.uy) > 0.8) { const f = this.footing.under(t, x, y); if (f !== null) return f; } // 위로 가로지르는 길의 차는 땅 위로 간다
+    return this.ground.at(x, y);
+  }
+
+  look() { // 눈의 자리를 카메라에 옮긴다. 아래의 카드가 가리는 만큼 화면의 가운데를 올린다
+    const { camera, eye, shift } = this, { clientWidth: w, clientHeight: h } = this.root;
+    camera.fov = eye.fov;
+    camera.position.set(eye.x, eye.h, -eye.y);
+    camera.rotation.set(eye.pitch, -eye.heading, 0);
+    if (Math.abs(shift[0]) + Math.abs(shift[1]) > 1) camera.setViewOffset(w, h, shift[0], shift[1], w, h); else if (camera.view) camera.clearViewOffset(); else camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  covered() { // 카드와 단추가 가리는 가로와 세로의 절반(px)
+    const card = this.hud.$(".tour-card"), wide = card.hidden ? 0 : card.offsetWidth, tall = card.hidden ? 0 : card.offsetHeight, flat = this.root.clientHeight <= 560 && this.wide;
+    if (this.mode === "home") return flat ? [wide / 2, 0] : [0, tall / 2];
+    if (this.mode === "drone") return flat ? [wide / 2, 0] : [0, tall ? tall / 2 + 35 : 60];
+    return [0, 0];
+  }
+
+  paint() {
+    const { renderer, scene, camera, sky, eye, trees } = this, high = this.mode === "fly" || this.mode === "drone";
+    air.uTime.value = this.time;
+    this.look();
+    season.uNear.value = this.mode === "walk" && !this.first ? Math.min(6, this.view.far * this.view.back * 0.9) : 0.7;
+    const above = eye.h - this.ground.at(eye.x, eye.y), at = this.mode === "walk" ? this.me : eye;
+    sky.follow(at.x, -at.y);
+    if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); }
+    this.grass.follow(eye.x, eye.y, this.ground, above < 9, (x, y) => this.footing.sunk(x, y));
+    for (const [i, b] of this.blocks.entries()) this.shape.blocks[i].relief.visible = Math.hypot(b.at[0] - eye.x, b.at[1] - eye.y) < 270;
+    const self = this.mode === "walk" && !this.hidden || this.mode === "fly" || this.mode === "drone";
+    this.self.draw(self ? [this.me] : []);
+    this.self.shadow.visible = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
+    this.crowd.draw(this.folk.list.filter((p) => Math.hypot(p.x - eye.x, p.y - eye.y) < 320));
+    this.marks.pillars.visible = !high && this.mode !== "home";
+    if (sky.sun.shadow.needsUpdate) { const [box] = sky.sun.shadow.boxes; trees.castFrom(box.x, -box.z); }
+    renderer.render(scene, camera);
+  }
+
+  // 느린 기기에서는 해상도를 한 단계씩 낮춘다. 낮춰도 그대로면 화면 주기가 느린 것이므로 되돌린다
+  watch(spent) {
+    if (spent > 250 || this.steady) return;
+    this.slow.push(spent);
+    if (this.slow.length < 50) return;
+    const usual = [...this.slow].sort((a, b) => a - b)[25];
+    this.slow = [];
+    if (this.before && usual > this.before * 0.93) { this.level = Math.max(0, this.level - 1); this.steady = true; this.resize(); return; }
+    this.before = 0;
+    if (usual > 21 && this.level < this.levels.length - 1) { this.before = usual; this.level++; this.resize(); }
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.root;
+    if (!w || !h) return;
+    this.wide = w > h;
+    this.renderer.setPixelRatio(this.levels[this.level]);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ── 걷기 ──────────────────────────────────────────────────
+
+  walk(dt) {
+    const { me, view, pad, footing, pivot } = this, want = pad.want(), look = pad.take("moved"), at = performance.now();
+    view.heading += look.x * 0.0042;
+    view.pitch = hold(view.pitch - look.y * 0.0034, -1.15, 1.1);
+    view.far = hold(view.far * pad.take("pinch"), 1.9, 8);
+    pad.take("pan");
+    let dir = null, speed = 0;
+    if (want.power) {
+      if (this.auto) { this.auto = false; this.stuck = 0; }
+      const p = want.power;
+      dir = view.heading + Math.atan2(want.x, want.y);
+      speed = this.running || pad.sprint ? mix(4.4, 7.4, p) : p < 0.7 ? mix(0.8, 2, (p - 0.16) / 0.54) : mix(2, 3.7, (p - 0.7) / 0.3);
+    } else if (this.auto && this.route) {
+      const { pts, at: i } = this.route, to = [4, 3, 2].map((k) => pts[i + k]).find((p) => p && footing.clear(me.x, me.y, me.h + 0.6, p[0], p[1], p[2] + 0.6, true) === 1) || pts[Math.min(pts.length - 1, i + 1)];
+      dir = Math.atan2(to[0] - me.x, to[1] - me.y);
+      speed = this.running ? 6.8 : 3.3;
+      if (this.dodge) { dir += this.dodge.side * 1.3; if ((this.dodge.left -= dt) < 0) this.dodge = null; }
+    }
+    const grip = me.up ? 1.6 : dir === null ? 13 : 9, x0 = me.x, y0 = me.y;
+    me.vx = drift(me.vx, dir === null ? 0 : Math.sin(dir) * speed, grip, dt);
+    me.vy = drift(me.vy, dir === null ? 0 : Math.cos(dir) * speed, grip, dt);
+    if (Math.hypot(me.vx, me.vy) > 0.02 && footing.move(me, me.vx * dt, me.vy * dt) && at - (this.edged || 0) > 5000) { this.edged = at; this.hud.say("여기까지 둘러볼 수 있어요"); }
+    const went = Math.hypot(me.x - x0, me.y - y0);
+    this.walked += went;
+    me.speed = drift(me.speed, went / Math.max(dt, 1e-3), 12, dt);
+    if (Math.hypot(me.vx, me.vy) > 0.3) me.face += gap(me.face, Math.atan2(me.vx, me.vy)) * (1 - Math.exp(-11 * dt));
+    me.turn = Math.PI - me.face;
+    me.step += stride(me.speed) * dt;
+    me.still += dt;
+    // 위아래: 바닥을 따라가고, 바닥이 꺼지면 떨어진다
+    const under = footing.floor(me.x, me.y, me.h);
+    if (me.up || me.h - under.h > 0.6) {
+      me.vh -= 12 * dt;
+      me.h += me.vh * dt;
+      if (me.vh <= 0 && me.h <= under.h) { me.h = under.h; me.vh = 0; me.up = false; }
+    } else { me.h = drift(me.h, under.h, 18, dt); me.vh = 0; }
+    me.air = drift(me.air, me.up ? 1 : 0, 10, dt);
+    this.place = under.place;
+    me.roof = under.roof;
+    if (this.auto) {
+      this.stuck = me.speed < 0.6 ? (this.stuck || 0) + dt : 0;
+      if (this.route && this.route.at > (this.tried?.at ?? -9) + 6) this.tried = null;
+      if (this.stuck > 0.45 && !this.dodge) { // 나무나 사람에 걸리면 번갈아 옆으로 비켜 본다
+        const count = (this.tried?.count || 0) + 1;
+        this.tried = { count, at: this.route.at };
+        this.dodge = { side: count % 2 ? 1 : -1, left: 0.35 + count * 0.15 };
+        this.stuck = 0;
+        if (count > 6) { this.tried = this.dodge = null; this.auto = false; this.hud.say("길이 막혀 멈췄어요. 스틱으로 비켜 주세요."); }
+      }
+    }
+    // 손을 떼고 걸으면 눈이 천천히 등 뒤로 돌아온다
+    if (!this.first && at - pad.looking > (this.auto ? 1400 : 800) && me.speed > 0.5) {
+      view.heading += Math.sin(gap(view.heading, me.face)) * (this.auto ? 1.9 : 1.15) * Math.min(1, me.speed / 3) * dt;
+      view.pitch = drift(view.pitch, 0.02, 0.6, dt);
+    } else if (this.first && this.auto && at - pad.looking > 1400) view.heading += gap(view.heading, me.face) * (1 - Math.exp(-2.2 * dt));
+
+    if (Math.hypot(pivot.x - me.x, pivot.y - me.y) > 6) Object.assign(pivot, { x: me.x, y: me.y, h: me.h });
+    pivot.x = drift(pivot.x, me.x, 20, dt);
+    pivot.y = drift(pivot.y, me.y, 20, dt);
+    pivot.h = drift(pivot.h, me.h, 11, dt);
+    const H = view.heading, P = view.pitch, sin = Math.sin(H), cos = Math.cos(H), flat = Math.cos(P);
+    if (this.first) {
+      this.hidden = true;
+      const bob = Math.abs(Math.sin(me.step)) * 0.028 * Math.min(1, me.speed / 1.4);
+      return { x: me.x + Math.sin(me.face) * 0.1, y: me.y + Math.cos(me.face) * 0.1, h: pivot.h + 1.6 + bob, heading: H, pitch: P, fov: this.wide ? 58 : 76 };
+    }
+    // 어깨 너머에서 본다. 벽이 가로막으면 그만큼 다가선다
+    const side = this.wide ? 0.55 : 0.24, up = pivot.h + 1.6, s = footing.clear(pivot.x, pivot.y, up, pivot.x + cos * side, pivot.y - sin * side, up) < 1 ? 0 : side;
+    const px = pivot.x + cos * s, py = pivot.y - sin * s, far = view.far, tx = px - sin * flat * far, ty = py - cos * flat * far, th = up - Math.sin(P) * far;
+    const free = footing.clear(px, py, up, tx, ty, th), back = free < 1 ? Math.max(0.1, free - 0.28 / far) : 1;
+    view.back = back < view.back ? back : drift(view.back, back, 4, dt);
+    const b = view.back, x = mix(px, tx, b), y = mix(py, ty, b), low = footing.floor(x, y, me.h);
+    this.hidden = far * b < 0.85;
+    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.3), low.roof - 0.22), heading: H, pitch: P, fov: this.wide ? 52 : 70 };
+  }
+
+  // ── 길 안내 ───────────────────────────────────────────────
+
+  guide(place, auto = false) {
+    const { me, footing } = this, found = place && this.paths.find([me.x, me.y], place.at, me.h);
+    this.auto = false;
+    this.dodge = null;
+    if (!found) { this.route = null; this.marks.route(null); if (place) this.hud.say("걸어서 가는 길을 찾지 못했어요"); return; }
+    // 1m마다 점을 찍고 디딜 높이를 잰다
+    const pts = [];
+    let h = me.h;
+    found.pts.slice(1).forEach((b, i) => {
+      const a = found.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l));
+      for (let k = i ? 1 : 0; k <= n; k++) { const x = mix(a[0], b[0], k / n), y = mix(a[1], b[1], k / n); h = footing.floor(x, y, h).h; pts.push([x, y, h]); }
+    });
+    const along = [0];
+    pts.slice(1).forEach((p, i) => along.push(along[i] + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])));
+    this.route = { place, pts, along, long: found.long, at: 0, from: this.walked };
+    this.marks.route(pts);
+    this.auto = auto;
+  }
+
+  follow() { // 길 위 어디쯤인지 짚고, 벗어나면 다시 찾는다
+    const { route, me } = this;
+    if (!route) return;
+    const first = Math.max(0, route.at - 12), away = route.pts.slice(first, route.at + 45).map(([x, y]) => Math.hypot(x - me.x, y - me.y)), best = Math.min(...away);
+    let to = away.length - 1;
+    while (away[to] > best + 0.35) to--; // 같은 자리를 두 번 지나는 길에서는 더 나아간 쪽
+    to += first;
+    route.at = to;
+    this.marks.past.value = route.along[to];
+    const left = route.along[route.along.length - 1] - route.along[to];
+    if (left < 2.5 && best < 5) {
+      const walked = this.walked - route.from;
+      this.hud.say(walked > 30 ? `${route.place.name}에 도착했어요. ${metres(walked)}를 걸었어요.` : `${route.place.name}에 도착했어요.`, 3600);
+      this.guide(null);
+    } else if (best > 16 && performance.now() - (this.sought || 0) > 2500) { this.sought = performance.now(); this.guide(route.place, this.auto); }
+    if (this.route) this.route.left = left;
+  }
+
+  // ── 창밖 보기 ─────────────────────────────────────────────
+
+  // 동마다 방향이 다른 집을 하나씩 고른다: 그 방향에서 강이 가장 잘 보이는 칸, 강이 없으면 가장 긴 벽의 가운데
+  spotsOf(block) {
+    const { towers } = this, { river } = towers.values, found = new Map();
+    const most = Math.max(...towers.walls.filter((w) => w.block === block).map((w) => w.levels));
+    for (const wall of towers.walls) {
+      if (wall.block !== block || wall.levels < most - 6 || wall.long < 5) continue;
+      const heading = Math.atan2(wall.nx, wall.ny), name = sideOf(heading);
+      for (let bay = 0; bay < wall.bays; bay++) {
+        const at = wall.cell + bay * wall.levels;
+        if (river[at] === 255) continue;
+        const sees = river[at + wall.levels - 1] === 255 ? 0 : river[at + wall.levels - 1], score = sees * 3 + wall.long * 0.4 - Math.abs(bay - (wall.bays - 1) / 2) * 0.5;
+        if (!found.has(name) || found.get(name).score < score) found.set(name, { wall, bay, heading, name, sees, score });
+      }
+    }
+    return [...found.values()].sort((a, b) => b.sees - a.sees || b.score - a.score).slice(0, 6);
+  }
+
+  windowAt({ wall, bay }) { // 그 창의 가운데
+    const t = (bay + 0.5) / wall.bays;
+    return [mix(wall.a[0], wall.c[0], t), mix(wall.a[1], wall.c[1], t)];
+  }
+
+  facing(spot, floor) { // 창에서 한강이 가장 넓게 트인 쪽. 안 보이면 창이 난 쪽
+    const [x, y] = this.windowAt(spot), eye = { x: x + spot.wall.nx * 0.2, y: y + spot.wall.ny * 0.2, h: this.data.floor[0] + (floor - 1) * this.data.floor[1] + this.data.floor[2] }, seen = [];
+    for (let k = -9; k <= 9; k++) {
+      const a = spot.heading + k * 5 * RAD, wet = [];
+      for (let far = 60; far < 2400; far += 30) { const at = [x + Math.sin(a) * far, y + Math.cos(a) * far]; if (this.ground.farKind(...at) === 3) wet.push(at); }
+      if ([0.15, 0.5, 0.85].some((t) => wet.length > 5 && this.sees(eye, ...wet[Math.floor(wet.length * t)], -10))) seen.push(k);
+    }
+    let best = [], run = [];
+    for (const k of seen) { if (run.length && k !== run[run.length - 1] + 1) run = []; run.push(k); if (run.length > best.length) best = [...run]; }
+    return spot.heading + (best.length > 1 ? hold((best[0] + best[best.length - 1]) / 2, -8, 8) * 5 * RAD : 0);
+  }
+
+  cell({ wall, bay }, floor) { // 그 집 그 층의 한강 각도와 햇빛(분)
+    const { river, sun, run } = this.towers.values, i = wall.cell + bay * wall.levels + hold(floor, 1, wall.levels) - 1, v = (list) => (list[i] === 255 ? 0 : list[i]);
+    return { river: v(river), sun: v(sun) * this.data.step, run: v(run) * this.data.step };
+  }
+
+  // 집으로 들어간다. ride면 1층에서 엘리베이터를 타고 올라간다
+  goHome(block, { floor, spot, ride = false } = {}) {
+    const spots = this.spotsOf(block);
+    let i = 0;
+    if (spot) { i = spots.findIndex((s) => s.wall === spot.wall && s.bay === spot.bay); if (i < 0) { spots.unshift({ ...spot, heading: Math.atan2(spot.wall.nx, spot.wall.ny), name: sideOf(Math.atan2(spot.wall.nx, spot.wall.ny)) }); i = 0; } }
+    const most = spots[i].wall.levels, to = hold(floor || Math.round(most * 0.7), 1, most);
+    this.home = { block, spots, spot: i, floor: to, at: ride ? 1 : to, ride, heading: this.facing(spots[i], to), pitch: -0.05, zoom: 1 };
+    this.setRoom();
+    this.hud.sheet(null);
+    this.pick(null);
+    this.enter("home", ride ? 0 : 1.5);
+    this.homeCard();
+  }
+
+  setRoom() {
+    const { wall } = this.home.spots[this.home.spot], wide = Math.max(2.4, wall.long / wall.bays);
+    if (this.room) { this.scene.remove(this.room); this.room.geometry.dispose(); this.room.material.dispose(); }
+    this.room = buildRoom(wide);
+    this.room.rotation.y = Math.atan2(-wall.nx, wall.ny); // 방의 y < 0 쪽이 건물 안으로 향하게
+    this.scene.add(this.room);
+  }
+
+  stay(dt) {
+    const { home, pad, data } = this, { wall } = home.spots[home.spot], look = pad.take("moved"), k = 0.0042 / home.zoom, [plinth, story, eye] = data.floor;
+    home.heading += look.x * k;
+    home.pitch = hold(home.pitch - look.y * k * 0.85, -1.1, 1);
+    home.zoom = hold(home.zoom / pad.take("pinch"), 1, 5);
+    pad.take("pan");
+    const want = pad.want();
+    if (want.power && pad.keys.size) { home.heading += want.x * 1.4 * dt; this.lift(want.y * dt * 5, true); }
+    home.at = Math.abs(home.floor - home.at) < 0.004 ? home.floor : home.at + hold((home.floor - home.at) * 2.2, -9, 9) * dt; // 가까워지면 느려지는 엘리베이터
+    if (home.ride) { // 1층에서 올라오는 동안에는 지나는 층을 보여 준다
+      const now = Math.round(home.at);
+      this.hud.$(".tour-card header b").textContent = `${this.blocks[home.block].name} ${now}층`;
+      home.ride = now !== home.floor;
+    }
+    const [x, y] = this.windowAt(home.spots[home.spot]), foot = plinth + (home.at - 1) * story;
+    this.room.position.set(x, foot, -y);
+    this.room.visible = this.mode === "home" && !this.blend;
+    return { x: x - wall.nx * 1.25, y: y - wall.ny * 1.25, h: foot + eye, heading: home.heading, pitch: home.pitch, fov: (this.wide ? 58 : 76) / home.zoom };
+  }
+
+  lift(by, smooth = false) {
+    const { home } = this, most = home.spots[home.spot].wall.levels;
+    home.part = smooth ? (home.part || 0) + by : by;
+    if (Math.abs(home.part) < 1) return;
+    home.floor = hold(home.floor + Math.trunc(home.part), 1, most);
+    home.part = 0;
+    this.homeCard(true);
+  }
+
+  homeCard(light = false) {
+    const { home, hud } = this, s = home.spots[home.spot], { river, sun, run } = this.cell(s, home.floor), block = this.blocks[home.block], card = hud.$(".tour-card");
+    const html = homeHtml({ title: `${block.name} ${home.floor}층`, floor: home.floor, most: s.wall.levels, spots: home.spots.map((o) => `${o.name}향${this.cell(o, home.floor).river >= 10 ? " · 한강" : ""}`), spot: home.spot, river, view: this.data.view, sun, run, deals: this.dealLine(home.block, home.floor) });
+    if (!light || card.hidden) { hud.card(html); return; }
+    const next = document.createElement("div"); // 층 막대를 끄는 동안에는 막대와 단추를 그대로 둔다
+    next.innerHTML = html;
+    for (const q of ["header b", "dl"]) card.querySelector(q).replaceWith(next.querySelector(q));
+    const [was, is] = [card.querySelector(".tour-deals"), next.querySelector(".tour-deals")];
+    if (was && is) was.replaceWith(is); else if (was) was.remove(); else if (is) card.querySelector("dl").after(is);
+    card.querySelector("[data-slide=floor]").value = home.floor;
+    card.querySelectorAll("[data-spot]").forEach((b, i) => { b.textContent = next.querySelectorAll("[data-spot]")[i].textContent; });
+    this.seen = null;
+  }
+
+  dealLine(block, floor) { // 이 동의 실거래 가운데 층이 가장 가까운 최근 것
+    const mine = (this.deals || []).filter((d) => d.dong === this.blocks[block].name && d.floor);
+    if (!mine.length) return "";
+    const best = mine.sort((a, b) => Math.abs(a.floor - floor) - Math.abs(b.floor - floor) || (a.date < b.date ? 1 : -1)).slice(0, 2);
+    return `${best.map((d) => `${Math.floor(d.area)}㎡ ${d.floor}층 <b>${won(d.price)}</b> <span>${d.date.slice(2, 7).replace("-", ".")}</span>`).join("<br>")}`;
+  }
+
+  // ── 드론 ──────────────────────────────────────────────────
+
+  hover(dt) {
+    const { orbit: o, pad } = this, look = pad.take("moved"), pan = pad.take("pan"), pinch = pad.take("pinch"), want = pad.want(), fov = this.wide ? 45 : 58;
+    if (look.x || look.y || pan.x || pan.y || pinch !== 1 || want.power) this.spun = true;
+    if (!this.spun) o.heading += 0.05 * dt; // 손대기 전에는 천천히 돈다
+    o.heading += look.x * 0.005;
+    o.pitch = hold(o.pitch - look.y * 0.004, -1.5, -0.1);
+    o.far = hold(o.far * pinch, 70, 2200);
+    const k = (2 * Math.tan((fov * RAD) / 2) * o.far) / this.root.clientHeight, sin = Math.sin(o.heading), cos = Math.cos(o.heading), dx = pan.x * k - want.x * o.far * 0.9 * dt, dy = pan.y * k + want.y * o.far * 0.9 * dt;
+    const dist = Math.hypot(o.x += -dx * cos + dy * sin, o.y += dx * sin + dy * cos);
+    if (dist > 1500) { o.x *= 1500 / dist; o.y *= 1500 / dist; }
+    const x = o.x - sin * Math.cos(o.pitch) * o.far, y = o.y - cos * Math.cos(o.pitch) * o.far;
+    return { x, y, h: Math.max(this.ground.at(x, y) + 4, 22 - Math.sin(o.pitch) * o.far), heading: o.heading, pitch: o.pitch, fov };
+  }
+
+  paintDeals() { // 동과 층이 알려진 실거래를 그 층에 칠한다. 같은 층에 여러 번이면 가장 최근 것
+    const { towers, deals = [] } = this, list = deals.filter((d) => d.band === this.area && d.dong && d.floor).sort((a, b) => (a.date < b.date ? -1 : 1)), { data } = towers.marks.image;
+    data.fill(0);
+    const prices = list.map((d) => d.price), low = Math.min(...prices), high = Math.max(...prices), rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), linear = (v) => Math.round(255 * (v / 255) ** 2.2), [a, b] = DEAL.map(rgb);
+    this.lastDeal = new Map();
+    for (const d of list) {
+      const block = this.blocks.findIndex((o) => o.name === d.dong), t = high > low ? (d.price - low) / (high - low) : 0.5;
+      if (block < 0) continue;
+      this.lastDeal.set(block, d);
+      for (const w of towers.walls) if (w.block === block && d.floor <= w.levels) for (let k = 0; k < w.bays; k++) data.set([...a.map((v, i) => linear(mix(v, b[i], t))), 255], ((d.floor - 1) * towers.bays + w.first + k) * 4);
+    }
+    towers.marks.needsUpdate = true;
+    return list.length ? { low: won(low), high: won(high) } : null;
+  }
+
+  setShow(show) {
+    this.show = show;
+    this.towers.uniforms.uShow.value = show;
+    const view = this.data.view;
+    let legend = null;
+    if (show === 1) legend = { text: `창에서 한강이 보이는 폭 (좌우 ${view}° 가운데)`, low: "조금", high: `${view}°`, ramp: RIVER, none: "안 보임", noneColor: "#B9B1A4" };
+    if (show === 2) legend = { text: "동짓날 8시부터 16시 사이 햇빛", low: "30분", high: "8시간", ramp: SUN, none: "없음", noneColor: "#8792A0" };
+    if (show === 3) { const range = this.paintDeals(); legend = range ? { text: `${this.area}㎡ 실거래. 동과 층이 공개된 2023년 이후 거래예요`, ...range, ramp: `linear-gradient(90deg,${DEAL.join(",")})` } : { text: `${this.area}㎡는 동과 층이 공개된 거래가 없어요`, low: "", high: "", ramp: "none" }; }
+    this.hud.show(show, legend);
+    if (show === 3) this.hud.$(".tour-legend p").insertAdjacentHTML("beforeend", ` <button data-do="area">${this.area === "84" ? "59" : "84"}㎡로 보기</button>`);
+  }
+
+  // ── 모드 바꾸기와 날아가기 ────────────────────────────────
+
+  enter(mode, time = 1.2) {
+    this.blend = time ? { from: { ...this.eye }, t: 0, time } : null;
+    this.mode = mode;
+    this.pad.letGo();
+    this.pad.free = mode !== "walk";
+    for (const name of ["moved", "pan", "pinch"]) this.pad.take(name);
+    this.hud.mode(mode);
+    this.hud.act(null);
+    this.hud.$('[data-do="drone"]').lastElementChild.textContent = mode === "drone" ? "걷기" : "드론";
+    if (mode !== "home") { this.hud.card(null); if (this.room) this.room.visible = false; }
+    if (mode !== "drone") { this.pick(null); this.towers.uniforms.uShow.value = 0; } else this.setShow(this.show);
+    this.seen = null;
+    this.tagged = 0;
+  }
+
+  // shots: [{pose, time, wait}]를 차례로 지나간 뒤 after를 부른다
+  fly(shots, after) {
+    this.enter("fly", 0);
+    this.shots = shots;
+    this.shot = { i: 0, t: 0, from: { ...this.eye } };
+    this.landed = after;
+  }
+
+  soar(dt) {
+    const { shots, shot } = this, s = shots[shot.i];
+    if (!s) return this.eye;
+    shot.t += dt;
+    const t = Math.min(1, shot.t / s.time), k = 1 - (1 - t) ** 3, { from } = shot, p = s.pose;
+    const pose = { x: mix(from.x, p.x, k), y: mix(from.y, p.y, k), h: mix(from.h, p.h, k), heading: from.heading + gap(from.heading, p.heading) * k, pitch: mix(from.pitch, p.pitch, k), fov: mix(from.fov, p.fov, k) };
+    if (shot.t >= s.time + (s.wait || 0)) {
+      shot.i++;
+      shot.t = 0;
+      shot.from = pose;
+      if (shot.i >= shots.length) { this.eye = pose; this.arrive(); }
+    }
+    return pose;
+  }
+
+  arrive() { // 다 날았거나, 날아가는 동안 화면을 눌러 건너뛸 때
+    const next = this.landed;
+    this.landed = null;
+    next?.();
+  }
+
+  stand(x, y, face) { // 그 자리에 세운다. 막힌 곳이면 가장 가까운 길 위로
+    const { me, view, footing } = this, over = (a, b) => footing.floor(a, b, this.ground.at(a, b));
+    let spot = [x, y];
+    if (footing.blocked(x, y, 0.5) || over(x, y).h < -8) spot = this.paths.at[this.paths.nearest(x, y)];
+    const from = this.standHigh(...spot);
+    Object.assign(me, { x: spot[0], y: spot[1], h: from, vx: 0, vy: 0, vh: 0, up: false, speed: 0 });
+    footing.move(me, 0.01, 0);
+    if (face !== undefined) me.face = face;
+    me.turn = Math.PI - me.face;
+    Object.assign(view, { heading: me.face, pitch: 0.03, back: 1 });
+    Object.assign(this.pivot, { x: me.x, y: me.y, h: me.h });
+  }
+
+  standHigh(x, y) { // 지하보도나 다리 위면 그 바닥, 아니면 땅
+    for (const t of this.footing.tunnels) { const f = this.footing.under(t, x, y); if (f !== null && f < this.ground.at(x, y)) return f; }
+    for (const d of this.footing.decks) if (d.top < 0 && d.on(x, y)) return d.top;
+    return this.ground.at(x, y);
+  }
+
+  travel(place) { // 인공위성 높이로 올랐다가 그 자리로 내려온다
+    const { x, y } = this.me, [tx, ty] = place.at, far = Math.hypot(tx - x, ty - y), top = hold(far * 1.5, 230, 760), look = (a, b, h) => ({ x: a, y: b, h, heading: 0, pitch: -Math.PI / 2, fov: 60 });
+    this.guide(null);
+    this.hud.sheet(null);
+    this.fly([{ pose: look(this.mode === "walk" ? x : this.eye.x, this.mode === "walk" ? y : this.eye.y, 150), time: 0.75, wait: 0.12 }, { pose: look((x + tx) / 2, (y + ty) / 2, top), time: 0.5, wait: 0.12 }, { pose: look(tx, ty, 150), time: 0.6, wait: 0.2 }], () => { move(); this.enter("walk", 1.35); });
+    let moved = false;
+    const move = () => { if (!moved && this.scene) this.stand(tx, ty, place.face); moved = true; };
+    setTimeout(move, 900); // 높이 떠 있을 때 옮겨 세운다
+  }
+
+  leaveHome() { // 1층 현관 앞으로
+    const b = this.blocks[this.home.block];
+    this.hud.fade(true);
+    setTimeout(() => { if (!this.scene) return; this.stand(b.door.x, b.door.y, b.out); this.enter("walk", 0); this.hud.fade(false); }, 320);
+  }
+
+  // ── 누르기 ────────────────────────────────────────────────
+
+  // 화면의 한 점이 가리키는 창이나 땅
+  aim(px, py) {
+    const { camera, towers, data } = this, { clientWidth: w, clientHeight: h } = this.root, to = new Vector3((px / w) * 2 - 1, 1 - (py / h) * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+    const ox = this.eye.x, oy = this.eye.y, oh = this.eye.h, dx = to.x, dy = -to.z, dh = to.y, [plinth, story] = data.floor;
+    let best = 1e9, hit = null;
+    for (const wall of towers.walls) {
+      const down = dx * wall.nx + dy * wall.ny;
+      if (down > -1e-4) continue;
+      const t = ((wall.a[0] - ox) * wall.nx + (wall.a[1] - oy) * wall.ny) / down;
+      if (t < 0.5 || t > best) continue;
+      const s = ((ox + dx * t - wall.a[0]) * (wall.c[0] - wall.a[0]) + (oy + dy * t - wall.a[1]) * (wall.c[1] - wall.a[1])) / wall.long, high = oh + dh * t;
+      if (s < 0 || s > wall.long || high < -1 || high > wall.top) continue;
+      best = t;
+      const bay = Math.min(wall.bays - 1, Math.floor((s / wall.long) * wall.bays)), level = Math.floor((high - plinth) / story);
+      hit = level >= 0 && level < wall.levels ? { wall, bay, floor: level + 1 } : { wall };
+    }
+    if (hit) return hit;
+    if (dh > -0.02) return null;
+    const t = -oh / dh;
+    return { land: [ox + dx * t, oy + dy * t] };
+  }
+
+  tap(px, py) {
+    if (this.mode === "fly") { this.arrive(); return; }
+    if (this.mode === "home") return;
+    const hit = this.aim(px, py);
+    if (hit?.floor) this.pick(hit);
+    else if (this.mode === "drone" && hit?.land && Math.hypot(...hit.land) < 900) this.pick(null, hit.land);
+    else this.pick(null);
+  }
+
+  // 창을 고르면 그 집의 값을, 드론에서 땅을 고르면 내려설 자리를 보여 준다
+  pick(hit, land) {
+    const { uPick } = this.towers.uniforms, { hud } = this;
+    this.picked = hit;
+    uPick.value.set(0, 0, 0, 0);
+    if (hit) {
+      const b = this.blocks[hit.wall.block], spot = { wall: hit.wall, bay: hit.bay };
+      uPick.value.set(hit.wall.first + hit.bay, hit.floor - 1, 1, 0);
+      hud.card(homeHtml({ title: `${b.name} ${hit.floor}층 ${sideOf(Math.atan2(hit.wall.nx, hit.wall.ny))}향`, view: this.data.view, ...this.cell(spot, hit.floor), deals: this.dealLine(hit.wall.block, hit.floor), open: true }));
+    } else if (land) {
+      if ([0, 3].includes(this.ground.kindAt(...land)) || this.footing.blocked(...land, 0.5)) land = this.paths.at[this.paths.nearest(...land)]; // 찻길, 물, 건물 위면 가까운 길로
+      this.land0 = land;
+      const { spot, area } = this.nameAt(...land, "land");
+      hud.card(`<header><b>${spot}${area && area !== spot ? ` · ${area}` : ""}</b><button data-do="drop" aria-label="닫기">✕</button></header><footer><button data-do="land" class="pri">여기로 내려가서 걷기</button></footer>`);
+    } else if (this.mode !== "home") hud.card(null);
+  }
+
+  key(code) {
+    if (this.mode === "fly") { const skip = /^(Escape|Space|Enter)$/.test(code); if (skip) this.arrive(); return skip; }
+    if (code === "Escape") { if (this.hud.sheetName) this.act("shut"); else if (this.mode === "home") this.act("leave"); else if (this.mode === "drone") this.act("drone"); else if (this.mode === "walk") this.leave(); return true; }
+    const name = { Space: "jump", KeyE: "act", KeyV: "eye", KeyF: "drone", KeyT: "time", KeyM: "places", KeyR: "run" }[code];
+    if (!name) return false;
+    if (name === "places" && this.hud.sheetName) this.act("shut"); else this.act(name);
+    return true;
+  }
+
+  act(name, value) {
+    const { me, hud, mode, home } = this;
+    if (!me || (mode === "fly" && name !== "close")) return;
+    this.pad.touched = performance.now();
+    if (name === "jump" && mode === "walk" && !me.up) { me.up = true; me.vh = 4.3; }
+    if (name === "eye" && mode === "walk") { this.first = !this.first; hud.first(this.first); this.blend = { from: { ...this.eye }, t: 0, time: 0.35 }; }
+    if (name === "run") { this.running = !this.running; hud.pressed("run", this.running); }
+    if (name === "act" && mode === "walk" && this.doorAt !== undefined) { // 엘리베이터를 탄다
+      const block = this.doorAt;
+      hud.fade(true);
+      setTimeout(() => { if (!this.scene) return; this.goHome(block, { ride: true }); hud.fade(false); }, 340);
+    }
+    if (name === "drone") {
+      if (mode === "drone") { this.enter("walk", 1.4); return; }
+      const from = mode === "home" ? this.blocks[home.block].at : [me.x, me.y];
+      Object.assign(this.orbit, { x: from[0] * 0.5, y: from[1] * 0.5 + 15, heading: mode === "home" ? home.heading + Math.PI : this.view.heading, pitch: -0.62, far: this.wide ? 470 : 600 });
+      if (mode === "home") this.stand(this.blocks[home.block].door.x, this.blocks[home.block].door.y, this.blocks[home.block].out);
+      this.spun = false;
+      this.enter("drone", 1.6);
+    }
+    if (name === "show") { this.pick(null); this.setShow(+value); }
+    if (name === "area") { this.area = this.area === "84" ? "59" : "84"; this.setShow(3); }
+    if (name === "drop") this.pick(null);
+    if (name === "lookout" && this.picked) this.goHome(this.picked.wall.block, { floor: this.picked.floor, spot: { wall: this.picked.wall, bay: this.picked.bay } });
+    if (name === "land" && this.land0) { this.stand(...this.land0, this.orbit.heading); this.enter("walk", 1.6); }
+    if (name === "leave" && mode === "home") this.leaveHome();
+    if (name === "higher" && home) this.lift(1);
+    if (name === "lower" && home) this.lift(-1);
+    if (name === "floor" && home) { home.floor = value; this.homeCard(true); }
+    if (name === "spot" && home) {
+      home.spot = +value;
+      const s = home.spots[home.spot];
+      home.floor = Math.min(home.floor, s.wall.levels);
+      home.heading = this.facing(s, home.floor);
+      this.blend = { from: { ...this.eye }, t: 0, time: 0.9 };
+      this.setRoom();
+      this.homeCard();
+    }
+    if (name === "time") this.openTime();
+    if (name === "day") { this.day = value; if (value === "now") { const seoul = new Date(Date.now() + 9 * 36e5); this.minute = seoul.getUTCHours() * 60 + seoul.getUTCMinutes(); } this.setTime(); this.openTime(); }
+    if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
+    if (name === "play") { this.playing = !this.playing; if (this.playing && (this.minute > 1260 || this.minute < 300)) this.minute = 330; this.openTime(); }
+    if (name === "places") this.openPlaces();
+    if (name === "place") { this.placed = value; this.openPlaces(true); }
+    if (name === "guide") { const p = this.placeOf(this.placed); hud.sheet(null); if (p) { if (mode !== "walk") this.enter("walk", 1.2); this.guide(p); } }
+    if (name === "jumpto") { const p = this.placeOf(this.placed); if (p) this.travel(p); }
+    if (name === "auto" && this.route) { this.auto = !this.auto; this.stuck = 0; }
+    if (name === "unroute") this.guide(null);
+    if (name === "shut") { hud.sheet(null); if (mode !== "walk") this.playing = false; }
+  }
+
+  play(dt) { // 하루를 40초쯤에 보여 준다
+    this.minute += dt * 27;
+    if (this.minute >= 1420) { this.minute = 1420; this.playing = false; if (this.hud.sheetName === "time") this.openTime(); }
+    const shade = Math.abs(this.minute - (this.shaded || 0)) > 9;
+    if (shade) this.shaded = this.minute;
+    this.setTime(shade);
+    this.tellTime();
+  }
+
+  placeOf(id) { return this.places.flatMap((g) => g.list).find((p) => p.id === id); }
+
+  openPlaces(keep = false) {
+    const { hud, places } = this, all = places.flatMap((g) => g.list), from = keep && hud.$(".tour-scroll")?.scrollTop;
+    if (!keep) { this.placed = null; const far = this.paths.reach([this.me.x, this.me.y], all.map((p) => p.at), this.me.h); all.forEach((p, i) => { p.long = far[i]; }); }
+    const box = hud.sheet(placesHtml(places, this.placed), "places");
+    if (from) box.querySelector(".tour-scroll").scrollTop = from;
+    this.drawPlan(box.querySelector(".tour-plan"), all);
+  }
+
+  // 이동 창 위의 지도. 핀을 누르면 고른다
+  drawPlan(canvas, all) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(3, devicePixelRatio), c = canvas.getContext("2d"), [x0, y0, span] = this.atlasBox;
+    const pts = [...all.map((p) => p.at), [this.me.x, this.me.y]], box = [Math.min(...pts.map((p) => p[0])) - 60, Math.min(...pts.map((p) => p[1])) - 60, Math.max(...pts.map((p) => p[0])) + 60, Math.max(...pts.map((p) => p[1])) + 60];
+    const k = Math.min(w / (box[2] - box[0]), h / (box[3] - box[1])), mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, at = ([x, y]) => [w / 2 + (x - mx) * k, h / 2 - (y - my) * k];
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    c.scale(dpr, dpr);
+    c.fillStyle = "#39404A";
+    c.fillRect(0, 0, w, h);
+    c.imageSmoothingQuality = "high";
+    c.drawImage(this.atlas, ...at([x0, y0 + span]), span * k, span * k);
+    c.font = '700 11.5px Pretendard, "Apple SD Gothic Neo", sans-serif';
+    c.textBaseline = "middle";
+    const goal = all.find((p) => p.id === this.placed);
+    for (const p of all) {
+      if (p.block !== undefined || p === goal) continue;
+      const [x, y] = at(p.at);
+      c.beginPath();
+      c.arc(x, y, 4, 0, 7);
+      c.fillStyle = p.id.startsWith("garden") ? "#9CC08A" : "#FFFFFF";
+      c.fill();
+    }
+    if (goal) {
+      const found = this.paths.find([this.me.x, this.me.y], goal.at, this.me.h);
+      if (found) { c.beginPath(); found.pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](...at(p))); c.lineWidth = 3.2; c.lineJoin = "round"; c.strokeStyle = "#FFC247"; c.stroke(); }
+      const [x, y] = at(goal.at), text = goal.short ? `${goal.short}동` : goal.name, wide = c.measureText(text).width + 14, left = hold(x - wide / 2, 4, w - wide - 4), top = y - 30 < 4 ? y + 10 : y - 30;
+      c.fillStyle = "#FFC247";
+      c.beginPath();
+      c.arc(x, y, 5.5, 0, 7);
+      c.roundRect(left, top, wide, 21, 7);
+      c.fill();
+      c.fillStyle = "#201703";
+      c.fillText(text, left + 7, top + 11);
+    }
+    const [x, y] = at([this.me.x, this.me.y]); // 나
+    c.save();
+    c.translate(x, y);
+    c.rotate(this.me.face);
+    c.beginPath();
+    c.moveTo(0, -9);
+    c.lineTo(6.5, 7);
+    c.lineTo(0, 3.4);
+    c.lineTo(-6.5, 7);
+    c.closePath();
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#10141A";
+    c.stroke();
+    c.fillStyle = "#FFFFFF";
+    c.fill();
+    c.restore();
+    canvas.onclick = (e) => {
+      const r = canvas.getBoundingClientRect(), [best, d] = all.map((p) => { const [a, b] = at(p.at); return [p, Math.hypot(a - (e.clientX - r.left), b - (e.clientY - r.top))]; }).sort((a, b) => a[1] - b[1])[0];
+      if (d < 34) this.act("place", best.id);
+    };
+  }
+
+  // ── 화면 위의 글 ──────────────────────────────────────────
+
+  tell() {
+    const at = this.time, { me, hud, mode } = this;
+    if (mode === "walk") {
+      this.follow();
+      let door;
+      this.marks.doors.forEach((d, i) => { if (Math.hypot(d.x - me.x, d.y - me.y) < 2.6) door = i; });
+      this.doorAt = door;
+      if (at - (this.named || -1) > 0.35) { this.named = at; hud.where(door === undefined ? this.nameAt(me.x, me.y, this.place) : { spot: `${this.blocks[door].name} 현관`, area: this.data.name }); }
+      hud.act(door === undefined ? null : `${this.blocks[door].name} 엘리베이터 타기`);
+      hud.route(this.route ? { name: this.route.place.name, left: this.route.left ?? this.route.long, auto: this.auto } : null);
+    }
+    if (mode !== "drone" && mode !== "fly" && at - (this.radared || -1) > 0.045) {
+      this.radared = at;
+      const from = mode === "home" ? { x: this.eye.x, y: this.eye.y, face: this.eye.heading } : me, last = this.route?.pts[this.route.pts.length - 1];
+      this.reach = drift(this.reach || 90, mode === "home" ? 210 : me.speed > 4.5 ? 150 : 95, 3, 0.05);
+      hud.radar({ plan: this.plan, box: this.planBox, me: from, heading: mode === "home" ? this.eye.heading : this.view.heading, route: mode === "walk" && this.route?.pts.slice(this.route.at), goal: mode === "walk" && last, blocks: this.radarBlocks, range: this.reach });
+    }
+    this.tag();
+  }
+
+  // 이름표를 붙일 곳을 고르고 화면 위 자리를 셈한다
+  tag() {
+    const { mode, eye, camera } = this, { clientWidth: w, clientHeight: h } = this.root, spot = new Vector3(), out = [];
+    if (mode === "fly" || this.blend) { this.hud.tags([]); return; }
+    this.look();
+    const put = (key, x, y, high, text, note, look, rank = 0) => {
+      spot.set(x, high, -y).project(camera);
+      if (spot.z > 1 || Math.abs(spot.x) > 1.05 || Math.abs(spot.y) > 1.02) return;
+      out.push({ key, left: ((spot.x + 1) / 2) * w, top: ((1 - spot.y) / 2) * h, text, note, look, rank });
+    };
+    if (mode === "walk") {
+      const { me, route } = this;
+      this.blocks.forEach((b, i) => { const far = Math.hypot(b.door.x - eye.x, b.door.y - eye.y); if (far < 75 && this.footing.clear(eye.x, eye.y, eye.h, b.door.x, b.door.y, 2.3) === 1) put(`d${i}`, b.door.x, b.door.y, this.ground.at(b.door.x, b.door.y) + 2.35, b.name, "", "", far); });
+      if (route) { const [x, y, high] = route.pts[route.pts.length - 1]; if (Math.hypot(x - me.x, y - me.y) > 6) put("goal", x, y, high + 5, route.place.name, metres(route.left ?? route.long), "goal", -1); }
+    } else {
+      if (!this.seen || (mode === "drone" && this.time - this.looked > 0.5)) { this.looked = this.time; this.seen = this.sights.map((s, i) => [s, i]).filter(([[, x, y, high]]) => this.sees(eye, x, y, high)); }
+      for (const [[name, x, y, high], i] of this.seen) put(`s${i}`, x, y, high, name, "", "sight", 5 + Math.hypot(x - eye.x, y - eye.y) / 1000);
+      if (mode === "drone") for (const b of this.blocks) put(`b${b.i}`, ...b.at, b.top + 6, b.name, this.blockNote(b.i), "", Math.hypot(b.at[0] - eye.x, b.at[1] - eye.y) / 1e4);
+    }
+    // 겹치는 이름표는 앞의 것만 남기고, 화면 끝에서는 안으로 들인다
+    const kept = [], floor = mode === "walk" ? 0 : this.aside[1] * 2 + (mode === "drone" ? 20 : 0);
+    for (const t of out.sort((a, b) => a.rank - b.rank)) {
+      const wide = Math.max(t.text.length * 12.5, (t.note?.length || 0) * 9) + 20, tall = t.note ? 40 : 26;
+      if (t.look !== "sight") t.left = hold(t.left, wide / 2 + 4, w - wide / 2 - 4);
+      if (t.top < 40 || t.top > h - floor || (t.left + wide / 2 > w - 80 && t.top < (this.wide ? 90 : 280)) || kept.some((o) => Math.abs(o.left - t.left) < (o.wide + wide) / 2 && Math.abs(o.top - t.top) < (o.tall + tall) / 2)) continue;
+      kept.push({ ...t, wide, tall });
+    }
+    this.hud.tags(kept);
+  }
+
+  blockNote(i) { // 드론의 색칠에 맞춘 동마다의 한 줄
+    const { show, towers } = this;
+    if (!show) return "";
+    if (show === 3) { const d = this.lastDeal?.get(i); return d ? `${won(d.price)} · ${d.floor}층` : ""; }
+    this.best ||= {};
+    const key = `${show}.${i}`;
+    if (!(key in this.best)) {
+      const list = show === 1 ? towers.values.river : towers.values.sun;
+      let most = 0;
+      for (const w of towers.walls) if (w.block === i) for (let k = 0; k < w.bays * w.levels; k++) if (list[w.cell + k] !== 255) most = Math.max(most, list[w.cell + k]);
+      this.best[key] = most;
+    }
+    const v = this.best[key];
+    return show === 1 ? (v ? `최대 ${v}°` : "안 보임") : `최대 ${+((v * this.data.step) / 60).toFixed(1)}시간`;
+  }
+
+  // 눈에서 그곳까지 건물이나 산에 가리지 않는지
+  sees(eye, x, y, high) {
+    if (!this.edges) {
+      const out = [];
+      for (const { ring, base, height } of this.shape.around) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; out.push(...a, ...b, base + height); });
+      for (const { wings } of this.shape.blocks) for (const { ring, top } of wings) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; out.push(...a, ...b, top); });
+      this.edges = new Float32Array(out);
+    }
+    const e = this.edges, dx = x - eye.x, dy = y - eye.y, dh = high - eye.h, long = Math.hypot(dx, dy), first = Math.min(0.5, 3 / long), last = 1 - Math.min(0.5, 60 / long);
+    for (let i = 0; i < e.length; i += 5) {
+      const ex = e[i + 2] - e[i], ey = e[i + 3] - e[i + 1], cross = dx * ey - dy * ex;
+      if (cross > -1e-9 && cross < 1e-9) continue;
+      const ax = e[i] - eye.x, ay = e[i + 1] - eye.y, t = (ax * ey - ay * ex) / cross;
+      if (t < first || t > last || eye.h + dh * t > e[i + 4]) continue;
+      const u = (ax * dy - ay * dx) / cross;
+      if (u >= 0 && u <= 1) return false;
+    }
+    for (let k = 1; k < 30; k++) { const t = k / 30; if (long * t > 600 && t < last && this.ground.at(eye.x + dx * t, eye.y + dy * t) > eye.h + dh * t + 2) return false; }
+    return true;
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.loop);
+    this.stop.abort();
+    this.pad?.dispose();
+    this.hud.dispose();
+    const used = new Set();
+    this.scene?.traverse((o) => {
+      o.geometry?.dispose();
+      for (const m of [o.material, o.customDepthMaterial]) if (m) { used.add(m); if (m.map) used.add(m.map); }
+      for (const t of o.userData.textures || []) used.add(t);
+      o.dispose?.();
+    });
+    if (this.towers) used.add(this.towers.marks).add(this.towers.uniforms.uCells.value);
+    for (const p of [this.self, this.crowd]) if (p) used.add(p.bones);
+    for (const u of used) u.dispose();
+    this.trees?.dispose();
+    this.sky?.dispose();
+    this.renderer?.dispose();
+    if (this.renderer && !this.lost) { this.lost = true; this.renderer.forceContextLoss(); } // 불러오는 중에 닫으면 여기를 두 번 지난다
+    this.scene = null;
+  }
+}
+
+const won = (price) => `${(price / 10000).toFixed(price % 10000 ? 1 : 0)}억`;

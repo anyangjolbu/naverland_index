@@ -1,0 +1,421 @@
+// 3D 임장의 조작부: 스틱과 시선, 레이더, 단추, 아래에서 올라오는 창, 건물 위의 이름표.
+// 세상은 tour.js가 그리고, 여기서는 화면 위에 얹는 것만 다룬다.
+const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'),
+  pin: svg('<path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  drone: svg('<circle cx="5.6" cy="6.6" r="2.6"/><circle cx="18.4" cy="6.6" r="2.6"/><circle cx="5.6" cy="17.4" r="2.6"/><circle cx="18.4" cy="17.4" r="2.6"/><path d="M7.6 8.5l2.6 2M16.4 8.5l-2.6 2M7.6 15.5l2.6-2M16.4 15.5l-2.6-2"/><rect x="10" y="10" width="4" height="4" rx="1"/>'),
+  run: svg('<circle cx="14.6" cy="4.6" r="1.7"/><path d="M5 12l3.4-3.4 4 1.4-2.4 4.6 3.4 2.2.6 4M12.4 10l2.6 2.4 3.4-.6M9.6 14.8L7 18.6l-3-.4"/>'),
+  jump: svg('<path d="M12 17V5M7 10l5-5 5 5M6 20.5h12"/>'),
+  eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
+  lift: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.4 10L12 7.2l2.6 2.8M9.4 14l2.6 2.8 2.6-2.8"/>'),
+  up: svg('<path d="M6 15l6-6 6 6"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
+  stop: svg('<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>'),
+};
+
+export const minutes = (long) => Math.max(1, Math.round(long / 67)); // 사이트의 다른 화면과 같은 걸음: 1분에 67m
+export const metres = (long) => (long < 1000 ? `${Math.round(long / 10) * 10}m` : `${(long / 1000).toFixed(1)}km`);
+export const clock = (minute) => `${Math.floor(minute / 60)}:${String(Math.floor(minute % 60)).padStart(2, "0")}`;
+const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// ── 손가락, 마우스, 자판 ────────────────────────────────────
+
+const REACH = 54; // 스틱을 끝까지 민 거리(px)
+
+export class Pad {
+  constructor(view, base, { onTap, onKey }) {
+    this.view = view;
+    this.base = base;
+    this.onTap = onTap;
+    this.free = false; // 드론: 스틱 없이 두 손가락으로 옮기고 벌린다
+    this.stick = { x: 0, y: 0, power: 0 };
+    this.moved = { x: 0, y: 0 }; // 아직 쓰지 않은 시선 움직임(px)
+    this.pinch = 1;
+    this.pan = { x: 0, y: 0 };
+    this.looking = this.touched = 0; // 마지막으로 시선을 돌린 때, 마지막으로 만진 때
+    this.fingers = new Map();
+    this.keys = new Set();
+    this.stop = new AbortController();
+    const on = (target, type, run, options = {}) => target.addEventListener(type, run, { signal: this.stop.signal, ...options });
+    on(view, "pointerdown", (e) => this.down(e));
+    on(view, "pointermove", (e) => this.move(e));
+    for (const type of ["pointerup", "pointercancel"]) on(view, type, (e) => this.up(e, type === "pointerup"));
+    on(view, "wheel", (e) => { e.preventDefault(); this.pinch *= Math.exp(e.deltaY * 0.0011); this.touched = performance.now(); }, { passive: false });
+    on(view, "contextmenu", (e) => e.preventDefault());
+    for (const type of ["gesturestart", "gesturechange"]) on(document, type, (e) => e.preventDefault(), { passive: false });
+    const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+    on(window, "keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== "Escape") return;
+      this.touched = performance.now();
+      if (MOVE.includes(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (!e.repeat && onKey(e.code)) e.preventDefault();
+    });
+    on(window, "keyup", (e) => this.keys.delete(e.code));
+    on(window, "blur", () => this.letGo());
+  }
+
+  letGo() {
+    this.keys.clear();
+    this.fingers.clear();
+    this.rest();
+  }
+
+  rest() {
+    this.held = null;
+    Object.assign(this.stick, { x: 0, y: 0, power: 0 });
+    this.base.classList.remove("on");
+    this.base.style.cssText = "";
+    this.base.firstElementChild.style.transform = "";
+  }
+
+  down(e) {
+    if (e.pointerType === "mouse" && e.button > 1) return;
+    try { this.view.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 손가락 */ }
+    this.touched = performance.now();
+    const { clientWidth: w, clientHeight: h } = this.view, left = !this.free && !this.held && e.pointerType !== "mouse" && e.clientX < w * (w > h ? 0.42 : 0.5) && e.clientY > h * (w > h ? 0.35 : 0.52);
+    const f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: this.touched, far: 0, stick: left, side: e.button === 1 || e.shiftKey };
+    this.fingers.set(e.pointerId, f);
+    if (!left) return;
+    this.held = f;
+    f.cx = Math.max(90, Math.min(w * 0.5, e.clientX)); // 왼쪽 끝에서는 뒤로 가기 손짓과 겹치므로 가운데를 안쪽에 둔다
+    f.cy = Math.min(h - 78, e.clientY);
+    this.base.classList.add("on");
+    this.base.style.left = `${f.cx}px`;
+    this.base.style.top = `${f.cy}px`;
+    this.push(f);
+  }
+
+  push(f) {
+    let dx = f.x - f.cx, dy = f.y - f.cy;
+    const l = Math.hypot(dx, dy);
+    if (l > REACH * 1.35) { f.cx += dx * (1 - (REACH * 1.35) / l); f.cy += dy * (1 - (REACH * 1.35) / l); this.base.style.left = `${f.cx}px`; this.base.style.top = `${f.cy}px`; dx = f.x - f.cx; dy = f.y - f.cy; } // 멀리 밀면 받침이 따라온다
+    const power = Math.min(1, l / REACH), n = l || 1;
+    Object.assign(this.stick, { x: (dx / n) * power, y: (-dy / n) * power, power: power < 0.16 ? 0 : power });
+    this.base.firstElementChild.style.transform = `translate(${(dx / n) * power * REACH}px, ${(dy / n) * power * REACH}px)`;
+  }
+
+  move(e) {
+    const f = this.fingers.get(e.pointerId);
+    if (!f) return;
+    const dx = e.clientX - f.x, dy = e.clientY - f.y, others = [...this.fingers.values()].filter((o) => o !== f && !o.stick);
+    this.touched = performance.now();
+    if (!f.stick && others.length) { // 두 손가락: 벌리면 멀어지고 밀면 옮긴다
+      const [o] = others, was = Math.hypot(f.x - o.x, f.y - o.y), now = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+      if (was > 20 && now > 20) this.pinch *= was / now;
+      this.pan.x += dx / 2;
+      this.pan.y += dy / 2;
+    } else if (!f.stick) {
+      if (f.side) { this.pan.x += dx; this.pan.y += dy; } else { this.moved.x += dx; this.moved.y += dy; }
+      if (Math.hypot(dx, dy) > 0.5) this.looking = this.touched;
+    }
+    f.x = e.clientX;
+    f.y = e.clientY;
+    f.far = Math.max(f.far, Math.hypot(f.x - f.x0, f.y - f.y0));
+    if (f.stick) this.push(f);
+  }
+
+  up(e, real) {
+    const f = this.fingers.get(e.pointerId);
+    this.fingers.delete(e.pointerId);
+    if (!f) return;
+    if (f === this.held) this.rest();
+    if (real && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && this.fingers.size)) this.onTap(f.x, f.y);
+  }
+
+  // 스틱과 자판을 합친 걷는 방향
+  want() {
+    const k = (...codes) => codes.some((c) => this.keys.has(c)), x = k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"), y = k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown");
+    if (!x && !y) return this.stick;
+    const l = Math.hypot(x, y);
+    return { x: x / l, y: y / l, power: 0.62 };
+  }
+
+  get sprint() { return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"); }
+
+  take(name) { // 쌓인 움직임을 가져가고 비운다
+    const v = this[name];
+    this[name] = name === "pinch" ? 1 : { x: 0, y: 0 };
+    return v;
+  }
+
+  dispose() { this.stop.abort(); }
+}
+
+// ── 화면 ────────────────────────────────────────────────────
+
+const PAGE = `
+<canvas class="tour-view" tabindex="0" aria-label="3D로 걷는 화면"></canvas>
+<div class="tour-tags" aria-hidden="true"></div>
+<div class="tour-hud">
+  <button class="tour-radar" data-do="places" aria-label="지도 열기"><canvas></canvas></button>
+  <div class="tour-where" aria-live="polite"><b></b><span></span></div>
+  <div class="tour-tools">
+    <button data-do="close">${ICON.close}<span>나가기</span></button>
+    <button data-do="time">${ICON.sun}<span class="num" data-clock></span></button>
+    <button data-do="places">${ICON.pin}<span>이동</span></button>
+    <button data-do="drone">${ICON.drone}<span>드론</span></button>
+  </div>
+  <div class="tour-route" hidden><div><b></b><span class="num"></span></div><button data-do="auto"></button><button data-do="unroute" aria-label="길 안내 끝내기">${ICON.close}</button></div>
+  <button class="tour-act" data-do="act" hidden></button>
+  <div class="tour-stick" aria-hidden="true"><i></i></div>
+  <div class="tour-pad">
+    <button data-do="jump">${ICON.jump}<span>점프</span></button>
+    <button data-do="eye"></button>
+    <button data-do="run" aria-pressed="false">${ICON.run}<span>달리기</span></button>
+  </div>
+  <div class="tour-show" role="tablist" aria-label="건물 색칠"><button data-show="0">기본</button><button data-show="1">한강 조망</button><button data-show="2">겨울 햇빛</button><button data-show="3">실거래</button></div>
+  <div class="tour-legend" hidden></div>
+  <div class="tour-card" hidden></div>
+  <p class="tour-say" role="status"></p>
+  <a class="tour-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+</div>
+<div class="tour-sheet" hidden><div class="tour-sheet-back" data-do="shut"></div><section role="dialog" aria-modal="true"></section></div>
+<div class="tour-fade"></div>`;
+
+export class Hud {
+  constructor(root, act) {
+    this.root = root;
+    root.insertAdjacentHTML("afterbegin", PAGE);
+    this.$ = (q) => root.querySelector(q);
+    this.view = this.$(".tour-view");
+    this.stop = new AbortController();
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-do], [data-show], [data-place], [data-day], [data-spot]");
+      if (!b || !root.contains(b)) return;
+      const { do: name, show, place, day, spot } = b.dataset;
+      act(name || (show ? "show" : place ? "place" : day ? "day" : "spot"), show ?? place ?? day ?? spot, b);
+    }, { signal: this.stop.signal });
+    root.addEventListener("input", (e) => { if (e.target.dataset.slide) act(e.target.dataset.slide, +e.target.value, e.target); }, { signal: this.stop.signal });
+    this.radarCanvas = this.$(".tour-radar canvas");
+    this.tagPool = new Map();
+    this.first(false);
+  }
+
+  mode(name) { this.root.dataset.mode = name; }
+
+  where({ spot, area }) {
+    const key = `${spot}|${area}`;
+    if (key === this.spot) return;
+    this.spot = key;
+    const box = this.$(".tour-where");
+    box.firstElementChild.textContent = spot;
+    box.lastElementChild.textContent = area;
+    box.classList.remove("new");
+    void box.offsetWidth; // 움직임을 처음부터 다시 보인다
+    box.classList.add("new");
+  }
+
+  clock(minute) { this.$("[data-clock]").textContent = clock(minute); }
+
+  pressed(name, on) { const b = this.$(`.tour-pad [data-do="${name}"]`); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+
+  first(on) { this.$('[data-do="eye"]').innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
+
+  act(text) {
+    if (text === this.acting) return;
+    this.acting = text;
+    const b = this.$(".tour-act");
+    b.hidden = !text;
+    if (text) b.innerHTML = `${ICON.lift}<span>${safe(text)}</span>`;
+  }
+
+  route(info) {
+    const box = this.$(".tour-route"), key = info ? `${info.name}|${metres(info.left)}|${info.auto}` : "";
+    if (key === this.routing) return;
+    this.routing = key;
+    box.hidden = !info;
+    if (!info) return;
+    box.querySelector("b").textContent = info.name;
+    box.querySelector("span").textContent = `${metres(info.left)} · 걸어서 ${minutes(info.left)}분`;
+    const b = box.querySelector('[data-do="auto"]');
+    b.textContent = info.auto ? "멈추기" : "자동 걷기";
+    b.classList.toggle("on", info.auto);
+  }
+
+  say(text, time = 2600) {
+    const p = this.$(".tour-say");
+    p.textContent = text;
+    p.classList.add("on");
+    clearTimeout(this.saying);
+    this.saying = setTimeout(() => p.classList.remove("on"), time);
+  }
+
+  fade(on) { this.$(".tour-fade").classList.toggle("on", on); }
+
+  // 왼쪽 위 레이더. 보는 쪽이 늘 위다
+  radar({ plan, box: [x0, y0, span], me, heading, route, goal, blocks, range }) {
+    const canvas = this.radarCanvas, S = canvas.clientWidth, dpr = Math.min(3, devicePixelRatio);
+    if (!S) return;
+    if (canvas.height !== Math.round(S * dpr)) canvas.width = canvas.height = Math.round(S * dpr);
+    const c = canvas.getContext("2d"), k = S / 2 / range, cos = Math.cos(heading), sin = Math.sin(heading), m = S / 2;
+    const at = (x, y) => { const e = (x - me.x) * k, n = (y - me.y) * k; return [m + e * cos - n * sin, m - (e * sin + n * cos)]; };
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.save();
+    c.beginPath();
+    c.arc(m, m, m, 0, 7);
+    c.clip();
+    c.fillStyle = "#39404A";
+    c.fillRect(0, 0, S, S);
+    c.translate(m, m);
+    c.rotate(-heading);
+    c.drawImage(plan, (x0 - me.x) * k, -(y0 + span - me.y) * k, span * k, span * k);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (route) {
+      c.lineJoin = c.lineCap = "round";
+      for (const [wide, look] of [[6, "rgba(20,16,6,.55)"], [3.6, "#FFC247"]]) {
+        c.beginPath();
+        route.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"](...at(x, y)));
+        c.lineWidth = wide;
+        c.strokeStyle = look;
+        c.stroke();
+      }
+    }
+    c.font = '800 10.5px Pretendard, "Apple SD Gothic Neo", sans-serif';
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const put = [];
+    for (const [x, y, b] of blocks.map((b) => [...at(b.x, b.y), b]).sort((p, q) => Math.hypot(p[0] - m, p[1] - m) - Math.hypot(q[0] - m, q[1] - m))) {
+      if (Math.hypot(x - m, y - m) > m - 8 || put.some(([a, b]) => Math.abs(a - x) < 23 && Math.abs(b - y) < 13)) continue; // 겹치는 동 번호는 가까운 것만
+      put.push([x, y]);
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(255,248,232,.9)";
+      c.strokeText(b.name, x, y);
+      c.fillStyle = "#2A2118";
+      c.fillText(b.name, x, y);
+    }
+    if (goal) { // 도착점. 멀면 테두리에 붙는다
+      let [x, y] = at(goal[0], goal[1]);
+      const far = Math.hypot(x - m, y - m), most = m - 8;
+      if (far > most) { x = m + ((x - m) * most) / far; y = m + ((y - m) * most) / far; }
+      c.beginPath();
+      c.arc(x, y, 5.5, 0, 7);
+      c.fillStyle = "#FFC247";
+      c.fill();
+      c.lineWidth = 2;
+      c.strokeStyle = "#1B1406";
+      c.stroke();
+    }
+    c.restore();
+    const n = [m - sin * (m - 11), m - cos * (m - 11)]; // 북쪽
+    c.beginPath();
+    c.arc(...n, 8, 0, 7);
+    c.fillStyle = "#10141A";
+    c.fill();
+    c.fillStyle = "#FFFFFF";
+    c.fillText("N", n[0], n[1] + 0.5);
+    c.save(); // 나
+    c.translate(m, m);
+    c.rotate(me.face - heading);
+    c.beginPath();
+    c.moveTo(0, -8.5);
+    c.lineTo(6.4, 6.6);
+    c.lineTo(0, 3.2);
+    c.lineTo(-6.4, 6.6);
+    c.closePath();
+    c.lineWidth = 2.4;
+    c.strokeStyle = "#10141A";
+    c.stroke();
+    c.fillStyle = "#FFFFFF";
+    c.fill();
+    c.restore();
+  }
+
+  // 세상 속 자리에 붙는 이름표. list: [{key, left, top, text, note, look}]
+  tags(list) {
+    const host = this.$(".tour-tags"), seen = new Set();
+    for (const { key, left, top, text, note = "", look = "" } of list) {
+      seen.add(key);
+      let tag = this.tagPool.get(key);
+      if (!tag) { tag = document.createElement("div"); host.append(tag); this.tagPool.set(key, tag); }
+      const now = `${text}|${note}|${look}`;
+      if (tag.now !== now) { tag.now = now; tag.className = `tour-tag ${look}`; tag.innerHTML = `<b>${safe(text)}</b>${note ? `<span class="num">${safe(note)}</span>` : ""}`; }
+      tag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const [key, tag] of this.tagPool) if (!seen.has(key)) { tag.remove(); this.tagPool.delete(key); }
+  }
+
+  show(now, legend) {
+    for (const b of this.root.querySelectorAll("[data-show]")) { b.classList.toggle("on", +b.dataset.show === now); b.setAttribute("aria-selected", +b.dataset.show === now); }
+    const box = this.$(".tour-legend");
+    box.hidden = !legend;
+    if (legend) box.innerHTML = `<p>${safe(legend.text)}</p><div class="num"><span>${safe(legend.low)}</span><i style="background:${legend.ramp}"></i><span>${safe(legend.high)}</span>${legend.none ? `<em><i style="background:${legend.noneColor}"></i>${safe(legend.none)}</em>` : ""}</div>`;
+  }
+
+  card(html) {
+    const box = this.$(".tour-card");
+    box.hidden = !html;
+    if (html) box.innerHTML = html;
+    return box;
+  }
+
+  sheet(html, name = "") {
+    const box = this.$(".tour-sheet");
+    box.hidden = !html;
+    box.dataset.name = name;
+    if (html) { box.lastElementChild.innerHTML = html; box.lastElementChild.scrollTop = 0; }
+    return box.lastElementChild;
+  }
+
+  get sheetName() { const box = this.$(".tour-sheet"); return box.hidden ? "" : box.dataset.name; }
+
+  dispose() { clearTimeout(this.saying); this.stop.abort(); }
+}
+
+// ── 창의 내용 ───────────────────────────────────────────────
+
+const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${long === undefined ? "" : `${metres(long)} · ${minutes(long)}분`}</span></button>`;
+
+export function placesHtml(groups, picked) {
+  const all = groups.flatMap((g) => g.list), now = all.find((p) => p.id === picked);
+  return `<header><h2>어디로 갈까요</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
+  <canvas class="tour-plan"></canvas>
+  <div class="tour-scroll">${groups.map(({ title, list, chips }) => `<h3>${safe(title)}</h3>${chips
+    ? `<div class="tour-chips num">${list.map((p) => `<button data-place="${p.id}" class="${p.id === picked ? "on" : ""}">${safe(p.short || p.name)}</button>`).join("")}</div>`
+    : list.map((p) => row(p, picked)).join("")}`).join("")}</div>
+  <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${metres(now.long)} · 걸어서 ${minutes(now.long)}분</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
+}
+
+export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"], ["fall", "가을"], ["winter", "겨울"]];
+
+export function timeHtml({ day, minute, playing, note }) {
+  return `<header><h2>날짜와 시간</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
+  <div class="tour-chips">${DAYS.map(([key, name]) => `<button data-day="${key}" class="${key === day ? "on" : ""}">${name}</button>`).join("")}</div>
+  <p class="tour-hour num"><b>${clock(minute)}</b><span>${safe(note)}</span></p>
+  <input type="range" data-slide="hour" min="300" max="1430" step="5" value="${minute}" aria-label="시각" />
+  <div class="tour-ticks num"><span>5시</span><span>9시</span><span>13시</span><span>17시</span><span>21시</span></div>
+  <button class="tour-play" data-do="play">${playing ? `${ICON.stop}<span>멈추기</span>` : `${ICON.play}<span>하루 빠르게 보기</span>`}</button>`;
+}
+
+// 창밖을 볼 때와 드론에서 창을 골랐을 때 아래에 놓이는 카드
+export function homeHtml({ title, floor, most, spots, spot, river, view, sun, run, deals, open }) {
+  const wide = Math.round((river / view) * 100), long = (m) => (m < 5 ? "없음" : `${Math.floor(m / 60) ? `${Math.floor(m / 60)}시간 ` : ""}${m % 60 ? `${m % 60}분` : ""}`.trim());
+  return `<header><b>${safe(title)}</b>${open ? `<button data-do="drop" aria-label="닫기">${ICON.close}</button>` : `<div class="tour-lift"><button data-do="leave" class="out">1층으로</button><button data-do="lower" aria-label="한 층 아래">${ICON.down}</button><button data-do="higher" aria-label="한 층 위">${ICON.up}</button></div>`}</header>
+  ${open ? "" : `<div class="tour-floor num"><span>1층</span><input type="range" data-slide="floor" min="1" max="${most}" value="${floor}" aria-label="층" /><span>${most}층</span></div>
+  <div class="tour-chips slim">${spots.map((s, i) => `<button data-spot="${i}" class="${i === spot ? "on" : ""}">${safe(s)}</button>`).join("")}</div>`}
+  <dl>
+    <div><dt>한강이 보이는 폭</dt><dd class="num"><b class="river">${river ? `${river}°` : "안 보임"}</b><i><u style="width:${wide}%"></u></i></dd></div>
+    <div><dt>동짓날 햇빛</dt><dd class="num"><b class="sun">${long(sun)}</b><small>${run >= 5 ? `이어서 ${long(run)}` : ""}</small></dd></div>
+  </dl>
+  ${deals ? `<p class="tour-deals num"><span>가까운 층 실거래</span><span>${deals}</span></p>` : ""}
+  ${open ? '<footer><button data-do="lookout" class="pri">여기서 내다보기</button></footer>' : ""}`;
+}
+
+// ── 불러오는 화면 ───────────────────────────────────────────
+
+export function curtain(root, { name, place }) {
+  root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
+    <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
+    <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
+    <ul><li>왼쪽 아래를 누른 채 밀면 걸어요</li><li>화면을 문지르면 둘러봐요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
+    <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
+  const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
+  return {
+    step(part, say) { bar.style.transform = `scaleX(${part})`; if (say) text.textContent = say; },
+    plan(canvas) { box.querySelector(".tour-load-map").append(canvas); },
+    fail(say, button = "닫기") { box.classList.add("bad"); text.textContent = say; const b = document.createElement("button"); b.dataset.do = "close"; b.className = "tour-load-out"; b.textContent = button; text.after(b); },
+    lift() { box.classList.add("off"); setTimeout(() => box.remove(), 700); },
+  };
+}

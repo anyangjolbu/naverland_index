@@ -9,6 +9,11 @@ import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
+// 3D 임장이 준비된 단지. 자료(assets/tour/)는 scripts/build_tour.py 로 만들고, 메뉴의 "임장"은 맨 앞 단지를 연다
+const VISITS = [
+  { no: "107613", name: "아크로리버파크", place: "서초구 반포동 · 1,612세대 · 2016년" },
+];
+
 const SEOUL_MAP_META = {
   src: "/mobile/assets/seoul_map.webp",
   z: 13,
@@ -1361,6 +1366,11 @@ function openSheet(complexNo) {
       <button id="sheet-show-map" class="btn-blue-soft">지도에서 보기</button>
     </div>` : ""}
 
+    ${VISITS.some((v) => v.no === l.complex_no) ? `<button id="sheet-visit" class="sheet-visit" aria-haspopup="dialog">
+      <img src="/mobile/assets/tour/${l.complex_no}.webp?v=20261224a" alt="">
+      <b>3D 임장</b><span>단지를 직접 걸어 보고<br>층마다 창밖을 내다봅니다</span>
+    </button>` : ""}
+
     <div class="card-soft" style="padding:12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
         <span style="font-size:12px;font-weight:800;color:#0F172A;">최저호가 · 실거래 트랜드</span>
@@ -1441,6 +1451,7 @@ function openSheet(complexNo) {
   if (longChart) drawHistory(document.getElementById("sheet-stock-chart"), l, { area: state.area, eok: fmtEok });
   else renderSheetStockChart(l);
   document.getElementById("sheet-show-map")?.addEventListener("click", () => showOnMap(l.complex_no));
+  document.getElementById("sheet-visit")?.addEventListener("click", (e) => openVisit(l.complex_no, e.currentTarget));
 
   document.querySelectorAll("#sheet-range-tabs [data-range]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1923,6 +1934,24 @@ function connectSSE() {
   });
 }
 
+/** 3D 임장을 전체 화면으로 연다. 코드와 자료가 커서 이때 처음 받는다. */
+async function openVisit(no, button) {
+  if (button.classList.contains("busy")) return;
+  const { name, place } = VISITS.find((v) => v.no === no);
+  const deals = async () => (await Promise.all(["59", "84"].map(async (band) => {
+    const r = await fetch(`/api/complexes/${no}?area=${band}`);
+    return r.ok ? (await r.json()).deals.map((d) => ({ ...d, band })) : [];
+  }))).flat();
+  button.classList.add("busy");
+  try {
+    const { openTour } = await import("./tour.js?v=20261224a");
+    openTour(no, { name, place, area: state.area, deals });
+  } catch {
+    showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");
+  }
+  button.classList.remove("busy");
+}
+
 // ---- Tab & UI Controls ----
 /** 탭마다 보던 위치를 기억하고, 보고 있는 탭을 다시 누르면 처음으로 간다. expanded 는 홈의 지도를 펼친 상태다. */
 function switchTab(name, expanded = false) {
@@ -2077,13 +2106,14 @@ document.getElementById("btn-below-deal").addEventListener("click", (e) => {
   renderFeed();
 });
 
-document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.getElementById("nav-visit").addEventListener("click", (e) => openVisit(VISITS[0].no, e.currentTarget));
 document.getElementById("sheet-close").addEventListener("click", dismissSheetAnimated);
 document.getElementById("sheet-backdrop").addEventListener("click", (e) => {
   if (e.target.id === "sheet-backdrop") dismissSheetAnimated();
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.sheetNo) dismissSheetAnimated();
+  if (e.key === "Escape" && state.sheetNo && !document.querySelector(".tour")) dismissSheetAnimated(); // 3D 임장이 위에 떠 있으면 그쪽이 받는다
 });
 initSheetDrag();
 document.getElementById("toast-close").addEventListener("click", () => document.getElementById("live-toast").classList.add("hidden"));

@@ -1,0 +1,896 @@
+"""Builds the model behind the 3D 임장 screen: web_mobile/assets/tour/<complex>.json
+
+    pip install osmium shapely pillow                              (needed only here, not by the server)
+    python scripts/build_tour.py south-korea.osm.pbf 107613        extract: https://download.geofabrik.de/asia/south-korea.html
+
+Cutting the surroundings out of the extract takes two or three minutes. The cut is kept next to it as
+<extract>.<complex>.cut.pickle, so running again to change the model takes under a minute. Delete it for new data.
+
+What is in the model:
+  * the blocks of the complex with every wing and its floors, the buildings, roads, paths, water and parks around it
+  * the ground, with the river bed, the riverside park and the hills on the horizon
+  * for every window bay on every floor: how many degrees of the river can be seen, and how long the sun shines in on
+    the shortest day. Other buildings are counted, trees, noise barriers and balconies are not.
+
+Map data (c) OpenStreetMap contributors, ODbL: the screen has to say so. Hills: SRTM (NASA, USGS), from the open terrain
+tiles on AWS.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import pickle
+import random
+import re
+import sys
+import time
+import urllib.request
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+from shapely import contains_xy, prepare
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "web_mobile" / "assets" / "tour"
+
+
+@dataclass(frozen=True)
+class Place:
+    name: str
+    lat: float  # the middle of the model
+    lng: float
+    site: str  # OpenStreetMap id of the grounds
+    levels: dict[tuple[str, str], int] = field(default_factory=dict)  # (grounds, block) -> floors the map does not have
+    floors: dict[str, int] = field(default_factory=dict)  # OpenStreetMap id of a piece of a building -> floors the map has wrong
+    dong: str = ""
+    station: str = ""
+    line: tuple[str, ...] = ()  # the metro line: name, sign, colour
+    exits: tuple[str, ...] = ()
+    river_gate: str = ""  # the underpass to the riverside
+    embankment: str = ""  # the road on the river wall
+    underpass: str = ""  # a street that dips below the gardens
+    fountain: str = ""  # jets along a bridge
+    start: tuple[int, int, int] = (0, 0, 0)  # where a visit begins: metres east and north of the middle, degrees to look
+    spots: tuple = ()  # places by the river to walk to: name, note, metres east and north, degrees to look
+    sights: tuple = ()  # more names to read from the windows: name, metres east and north, height
+
+
+PLACES = {
+    "107613": Place(
+        "아크로리버파크", 37.50632, 126.99402, "w412614475",
+        levels={("w412477947", str(n)): v for n, v in {101: 32, 102: 32, 103: 31, 104: 30, 105: 35, 106: 35}.items()},
+        floors={"w543323180": 31},  # half of 110, 20 on the map: 105 has the same outline, homes and height, and 31 floors there
+        dong="반포동", station="신반포", line=("9호선", "9", "#B79A5B"), exits=("1", "2"),
+        river_gate="반포안내센터 나들목", embankment="올림픽대로", underpass="신반포지하보차도", fountain="달빛무지개분수",
+        start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
+        spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 131, 520, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
+        sights=(("세빛섬", 171, 684, 18), ("서래섬", -396, 165, 4), ("반포대교", 230, 850, 14), ("잠수교", 330, 610, -2), ("동작대교", -1010, 640, 16), ("한남대교", 1750, 2080, 14)),
+    ),
+}
+
+# What one looks for from a window: name, where, metres from its foot to the top, and how it is drawn
+LANDMARKS = [
+    ("N서울타워", 37.55125, 126.98828, 236, "tower"), ("롯데월드타워", 37.51258, 127.10252, 555, "spire"), ("63빌딩", 37.51983, 126.94022, 0, ""),
+    ("국립중앙박물관", 37.52394, 126.98046, 0, ""), ("관악산", 37.4451, 126.9641, 0, ""), ("북한산", 37.6400, 126.9780, 0, ""), ("청계산", 37.4227, 127.0425, 0, ""),
+]  # fmt: skip
+
+# Heights in metres above the ground of the complex
+WATER, PARK, BANK = -11.0, -5.5, 3.0
+# The heights in the building register go up 3.1 m per floor in every block, with 2.5 m below the first floor
+FLOOR, PLINTH, EYE = 3.1, 2.5, 1.5
+BAY = 3.4  # metres of wall per window
+VIEW = 60  # degrees to either side that can be seen from inside a room
+
+Ring = list[tuple[float, float]]  # metres east and north of the middle
+
+
+# ── reading the map ─────────────────────────────────────────────────────────
+
+AREA_KEYS = ("building", "building:part", "landuse", "leisure", "amenity", "natural", "man_made", "place", "waterway")
+LINE_KEYS = ("highway", "railway", "man_made", "waterway")
+REACH = (6300, 6300)  # metres east-west and north-south that are cut out
+
+
+class Frame:
+    """Degrees to metres around a point."""
+
+    def __init__(self, lat: float, lng: float):
+        self.lat, self.lng = lat, lng
+        self.kx, self.ky = 111_320 * math.cos(math.radians(lat)), 110_990
+
+    def xy(self, lat: float, lng: float) -> tuple[float, float]:
+        return (lng - self.lng) * self.kx, (lat - self.lat) * self.ky
+
+    def back(self, x: float, y: float) -> tuple[float, float]:
+        return self.lat + y / self.ky, self.lng + x / self.kx
+
+
+def cut(pbf: Path, frame: Frame) -> dict[str, list]:
+    """Areas, lines and points with their tags, in metres."""
+    import osmium
+    from osmium.osm import NODE, RELATION, WAY
+
+    small = pbf.with_name(pbf.name + ".box.osm.pbf")
+    ids = osmium.IdTracker()
+    (south, west), (north, east) = frame.back(-REACH[0], -REACH[1]), frame.back(*REACH)
+    for o in osmium.FileProcessor(str(pbf), NODE):
+        if south <= o.location.lat <= north and west <= o.location.lon <= east:
+            ids.add_node(o.id)
+    with osmium.BackReferenceWriter(str(small), ref_src=str(pbf), overwrite=True, relation_depth=1) as out:
+        for o in osmium.FileProcessor(str(pbf), WAY).with_filter(ids.contains_filter()):
+            out.add(o)
+            ids.add_way(o.id)
+        for o in osmium.FileProcessor(str(pbf), RELATION).with_filter(ids.contains_filter()):
+            if o.tags.get("type") == "multipolygon" or "building" in o.tags:
+                out.add(o)
+        for o in osmium.FileProcessor(str(pbf), NODE).with_filter(osmium.filter.EmptyTagFilter()):
+            if south <= o.location.lat <= north and west <= o.location.lon <= east:
+                out.add(o)
+    found = read(small, frame)
+    small.unlink()
+    return found
+
+
+def read(pbf: Path, frame: Frame) -> dict[str, list]:
+    import osmium
+
+    found: dict[str, list] = {"areas": [], "lines": [], "points": []}
+    ring = lambda nodes: [frame.xy(n.lat, n.lon) for n in nodes]
+    for o in osmium.FileProcessor(str(pbf)).with_areas(osmium.filter.KeyFilter(*AREA_KEYS)).with_locations():
+        tags = dict(o.tags)
+        if o.is_area():
+            polygons = [(ring(outer), [ring(inner) for inner in o.inner_rings(outer)]) for outer in o.outer_rings()]
+            if polygons and any(k in tags for k in AREA_KEYS):
+                found["areas"].append((("w" if o.from_way() else "r") + str(o.orig_id()), tags, polygons))
+        elif o.is_way() and any(k in tags for k in LINE_KEYS):
+            nodes = [n for n in o.nodes if n.location.valid()]
+            if len(nodes) > 1:
+                found["lines"].append((tags, ring(nodes), [n.ref for n in nodes]))
+        elif o.is_node() and tags:
+            found["points"].append((tags, frame.xy(o.location.lat, o.location.lon)))
+    return found
+
+
+def load(pbf: Path, complex_no: str, frame: Frame) -> dict[str, list]:
+    kept = pbf.with_name(f"{pbf.name}.{complex_no}.cut.pickle")
+    if not kept.exists():
+        kept.write_bytes(pickle.dumps(cut(pbf, frame)))
+    return pickle.loads(kept.read_bytes())
+
+
+def shape(polygons) -> Polygon | MultiPolygon:
+    return unary_union([Polygon(outer, inner).buffer(0) for outer, inner in polygons])
+
+
+def pieces(geometry) -> list[Polygon]:
+    if geometry.is_empty:
+        return []
+    return [g for g in getattr(geometry, "geoms", [geometry]) if isinstance(g, Polygon) and g.area > 0.5]
+
+
+def pieces_of_line(geometry) -> list[list[tuple[float, float]]]:
+    return [list(g.coords) for g in getattr(geometry, "geoms", [geometry]) if not g.is_empty]
+
+
+def number(text: str | None) -> float | None:
+    found = re.match(r"\s*(\d+(?:\.\d+)?)", text or "")
+    return float(found.group(1)) if found else None
+
+
+# ── buildings ───────────────────────────────────────────────────────────────
+
+
+@dataclass
+class Prism:
+    """Walls straight up from the ground on a simple outline without holes."""
+
+    ring: Ring  # counterclockwise, first point not repeated
+    top: float
+    levels: int = 0
+    base: float = 0.0
+
+
+def ring_of(polygon: Polygon, slack: float = 0.0) -> Ring:
+    """Holes are left out. Points on a straight wall go."""
+    line = orient(Polygon(polygon.exterior).simplify(slack), 1.0).exterior.coords[:-1]
+    return [(round(x, 1), round(y, 1)) for x, y in line]
+
+
+def height_of(level: int) -> float:
+    """The upper edge of a floor."""
+    return PLINTH + level * FLOOR
+
+
+def blocks(found: dict[str, list], place: Place) -> list[dict]:
+    """The blocks of the complex, each as the prisms of its wings and what stands on the roof."""
+    site = next(shape(p) for i, _, p in found["areas"] if i == place.site).buffer(3)
+    prepare(site)
+    whole = [(t, shape(p)) for _, t, p in found["areas"] if t.get("building") == "apartments" and "building:part" not in t]
+    whole = [(t, s) for t, s in whole if t.get("name", "").isdigit() and site.contains(s.representative_point())]
+    parts = [(place.floors.get(i) or int(number(t.get("building:levels")) or 0), shape(p)) for i, t, p in found["areas"] if "building:part" in t]
+    # An outline may leave out a tower of its block: what stands on the grounds outside every outline goes to the block next to it
+    drawn = unary_union([s for _, s in whole])
+    for part in [s for levels, s in parts if levels and site.contains(s) and s.intersection(drawn).area < 0.5 * s.area]:
+        n = min(range(len(whole)), key=lambda n: whole[n][1].distance(part))
+        whole[n] = whole[n][0], unary_union([whole[n][1], part])
+    out = []
+    for tags, outline in sorted(whole, key=lambda b: int(b[0]["name"])):
+        mine = [(levels, s) for levels, s in parts if levels and s.intersection(outline).area > 0.6 * s.area]
+        top_level = max([int(tags["building:levels"]), *(levels for levels, _ in mine)])
+        rest = outline.difference(unary_union([s for _, s in mine]).buffer(0.05)) if mine else outline
+        mine += [(int(tags["building:levels"]), piece) for piece in pieces(rest.buffer(-0.3).buffer(0.3)) if piece.area > 12]
+        wings = [Prism(ring_of(piece, 0.15), round(height_of(levels) + 1.2, 1), levels) for levels, s in mine for piece in pieces(s)]
+        # Lift rooms and the crown: up to the registered height, set back from the walls of the highest wings
+        register, highest = float(tags["height"]), max(wings, key=lambda w: (w.levels, Polygon(w.ring).area))
+        roof = max(pieces(Polygon(highest.ring).buffer(-3.2)), key=lambda p: p.area, default=None)
+        crown = [Prism(ring_of(roof, 0.6), register)] if roof is not None and register > highest.top + 1 else []
+        out.append({
+            "name": tags["name"], "levels": top_level, "height": register, "homes": int(tags["building:flats"]),
+            "wings": wings, "crown": crown, "shape": outline,
+        })  # fmt: skip
+    return out
+
+
+LOW = {  # floors of buildings the map gives no height for
+    "school": 5, "university": 5, "kindergarten": 2, "church": 4, "house": 2, "detached": 2, "roof": 1, "garage": 1, "garages": 1,
+    "service": 1, "commercial": 5, "retail": 3, "office": 8, "apartments": 12, "dormitory": 5, "hospital": 8, "hotel": 12,
+}  # fmt: skip
+
+
+def style(tags: dict, height: float) -> int:
+    """0 plain, 1 newer apartments, 2 older apartments, 3 glass, 4 school."""
+    kind = tags.get("building", "")
+    year = number(tags.get("start_date")) or 0
+    if kind in ("apartments", "residential", "dormitory"):
+        return 1 if height > 48 or year >= 2004 else 2
+    if kind in ("office", "hotel", "hospital") or (height > 34 and kind in ("commercial", "retail", "yes")):
+        return 3
+    return 4 if kind in ("school", "university", "college", "kindergarten") else 0
+
+
+def neighbours(found: dict[str, list], place: Place, own) -> list[dict]:
+    """Buildings around the complex. The further away, the bigger one has to be."""
+    grounds = {i: shape(p) for i, _, p in found["areas"] if i in {g for g, _ in place.levels}}
+    luck = random.Random(7)
+    out = []
+    for _, tags, polygons in found["areas"]:
+        if "building" not in tags or tags["building"] == "no":
+            continue
+        outline = shape(polygons)
+        if outline.is_empty or outline.intersects(own):
+            continue
+        at, area = outline.representative_point(), outline.area
+        far = math.hypot(at.x, at.y)
+        kind = tags["building"]
+        levels = number(tags.get("building:levels"))
+        for (grounds_id, block), floors in place.levels.items():
+            if tags.get("name") == block and grounds[grounds_id].contains(at):
+                levels = floors
+        height = number(tags.get("height")) or (levels * (FLOOR + 0.05) + 2 if levels else None)
+        if height is None:
+            floors = LOW.get(kind) or (3 if area < 180 else 4 if area < 500 else 5)
+            height = floors * 3.3 + (luck.uniform(-1.5, 2.5) if far > 700 else 1)
+        if far > 900 and area < 90 or far > 1500 and area < 260 and height < 25 or far > 2600 and area < 700 and height < 40 or far > 4300 and height < 62 or far > 6200:
+            continue
+        slack = 0.3 if far < 700 else 1.2 if far < 1600 else 3.0
+        for piece in pieces(outline):
+            ring = ring_of(piece, slack)
+            if len(ring) >= 3 and Polygon(ring).area > 20:
+                out.append({"ring": ring, "height": round(height, 1), "style": style(tags, height), "far": far, "name": tags.get("name", ""), "levels": int(levels or 0), "at": (at.x, at.y)})  # fmt: skip
+    return sorted(out, key=lambda b: b["far"])
+
+
+# ── what can be seen, and the sun ───────────────────────────────────────────
+
+
+def walls(prisms: list[Prism]) -> np.ndarray:
+    """x0, y0, x1, y1, top of every wall."""
+    rows = [(*a, *b, p.top) for p in prisms for a, b in zip(p.ring, p.ring[1:] + p.ring[:1])]
+    return np.array(rows, dtype=np.float64)
+
+
+def crossings(origins: np.ndarray, directions: np.ndarray, edges: np.ndarray, reach: float) -> np.ndarray:
+    """Distance from each origin along its direction to each edge, infinite where it is missed. Shape (rays, edges)."""
+    ax, ay, bx, by = edges[:, 0], edges[:, 1], edges[:, 2], edges[:, 3]
+    ex, ey = bx - ax, by - ay
+    dx, dy = directions[:, 0:1], directions[:, 1:2]
+    px, py = ax - origins[:, 0:1], ay - origins[:, 1:2]
+    cross = dx * ey - dy * ex
+    with np.errstate(divide="ignore", invalid="ignore"):
+        along = (px * ey - py * ex) / cross
+        on = (px * dy - py * dx) / cross
+    return np.where((np.abs(cross) > 1e-9) & (on >= 0) & (on < 1) & (along > 0.05) & (along < reach), along, np.inf)
+
+
+def sun(day: date, minute: int, lat: float, lng: float) -> tuple[float, float]:
+    """Azimuth from north and altitude in radians, ``minute`` in Korean time. Good to about a tenth of a degree."""
+    n = (day - date(2000, 1, 1)).days + (minute / 60 - 9) / 24 - 0.5
+    mean, anomaly = math.radians((280.46 + 0.9856474 * n) % 360), math.radians((357.528 + 0.9856003 * n) % 360)
+    ecliptic = mean + math.radians(1.915) * math.sin(anomaly) + math.radians(0.02) * math.sin(2 * anomaly)
+    tilt = math.radians(23.439 - 4e-7 * n)
+    ascension = math.atan2(math.cos(tilt) * math.sin(ecliptic), math.cos(ecliptic))
+    declination = math.asin(math.sin(tilt) * math.sin(ecliptic))
+    sidereal = math.radians((280.46062 + 360.98564737 * n + lng) % 360)
+    hour, phi = sidereal - ascension, math.radians(lat)
+    altitude = math.asin(math.sin(phi) * math.sin(declination) + math.cos(phi) * math.cos(declination) * math.cos(hour))
+    azimuth = math.atan2(-math.sin(hour), math.tan(declination) * math.cos(phi) - math.sin(phi) * math.cos(hour))
+    return azimuth % math.tau, altitude
+
+
+STEP = 5  # minutes
+WINTER = date(2026, 12, 22)
+
+
+@dataclass
+class Bays:
+    """Every window bay of the complex: where it is, which way it faces and the floors above each other."""
+
+    at: np.ndarray  # (bays, 2), just outside the wall
+    facing: np.ndarray  # radians from north
+    floors: np.ndarray
+    inside: np.ndarray  # height up to which another wing stands against the wall
+
+
+def bays_of(own: list[dict]) -> tuple[Bays, list]:
+    """The bays in the order the screen builds them: block, wing, wall, bay. Also the first bay of each wing."""
+    at, facing, floors, inside, firsts = [], [], [], [], []
+    everything = [(i, w, Polygon(w.ring)) for i, b in enumerate(own) for w in b["wings"]]
+    for i, b in enumerate(own):
+        for w in b["wings"]:
+            firsts.append(len(at))
+            for (x0, y0), (x1, y1) in zip(w.ring, w.ring[1:] + w.ring[:1]):
+                length = math.hypot(x1 - x0, y1 - y0)
+                nx, ny = (y1 - y0) / length, -(x1 - x0) / length  # outwards, as the ring runs counterclockwise
+                for k in range(bays_on(length)):
+                    t = (k + 0.5) / bays_on(length)
+                    p = x0 + (x1 - x0) * t + nx * 0.3, y0 + (y1 - y0) * t + ny * 0.3
+                    at.append(p)
+                    facing.append(math.atan2(nx, ny) % math.tau)
+                    floors.append(w.levels)
+                    inside.append(max([o.top for j, o, s in everything if j == i and o is not w and s.contains(Point(p))], default=0.0))
+    return Bays(np.array(at), np.array(facing), np.array(floors), np.array(inside)), firsts
+
+
+def bays_on(length: float) -> int:
+    """The screen counts the same way (tour-world.js)."""
+    return 0 if length < 2.2 else max(1, math.floor(length / BAY + 0.5))
+
+
+def river_heights(bays: Bays, edges: np.ndarray, river: np.ndarray) -> np.ndarray:
+    """How high the eye has to be to see water, for every bay and every degree to the left and right."""
+    turns = np.radians(np.arange(-VIEW, VIEW) + 0.5)
+    out = np.full((len(bays.at), len(turns)), np.inf)
+    for b, (at, facing) in enumerate(zip(bays.at, bays.facing)):
+        directions = np.stack([np.sin(facing + turns), np.cos(facing + turns)], axis=1)
+        shores = np.sort(crossings(np.repeat(at[None], len(turns), axis=0), directions, river, 6000), axis=1)[:, :12]
+        wet = np.isfinite(shores[:, 1])
+        if not wet.any():
+            continue
+        front = edges[in_front(at, facing, edges)]
+        near = crossings(np.repeat(at[None], wet.sum(), axis=0), directions[wet], front, 1400)
+        for far_shore in shores[wet, 1::2].T:  # in at one shore, out at the next
+            d = far_shore[:, None]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                part = near / d
+                need = np.where(near < d, (front[:, 4] - WATER * part) / (1 - part), -np.inf)
+            out[b, wet] = np.minimum(out[b, wet], np.where(np.isfinite(far_shore), need.max(axis=1, initial=-np.inf), np.inf))
+    return out
+
+
+def in_front(at: np.ndarray, facing: float, edges: np.ndarray) -> np.ndarray:
+    ahead = lambda x, y: (x - at[0]) * math.sin(facing) + (y - at[1]) * math.cos(facing) > 0
+    return ahead(edges[:, 0], edges[:, 1]) | ahead(edges[:, 2], edges[:, 3])
+
+
+def shadow_heights(bays: Bays, edges: np.ndarray, day: date, place: Place) -> tuple[np.ndarray, list[int]]:
+    """How high up the shadow reaches on every bay at every moment of the day. Infinite with the sun behind the wall."""
+    minutes = [m for m in range(5 * 60, 20 * 60, STEP) if sun(day, m, place.lat, place.lng)[1] > math.radians(1)]
+    out = np.full((len(bays.at), len(minutes)), np.inf)
+    for k, m in enumerate(minutes):
+        azimuth, altitude = sun(day, m, place.lat, place.lng)
+        front = np.cos(azimuth - bays.facing) > 0.02
+        directions = np.repeat([[math.sin(azimuth), math.cos(azimuth)]], front.sum(), axis=0)
+        near = crossings(bays.at[front], directions, edges, 2500)
+        out[front, k] = np.where(np.isfinite(near), edges[:, 4] - near * math.tan(altitude), -np.inf).max(axis=1)
+    return out, minutes
+
+
+def longest(lit: np.ndarray) -> np.ndarray:
+    """The longest run of true values along the last axis."""
+    best = run = np.zeros(lit.shape[:-1], dtype=int)
+    for k in range(lit.shape[-1]):
+        run = np.where(lit[..., k], run + 1, 0)
+        best = np.maximum(best, run)
+    return best
+
+
+def cells(own: list[dict], around: list[dict], river, bank, place: Place) -> tuple[dict, list[int]]:
+    """For every bay and floor, bay by bay from the ground up. 255 stands for a wall inside the building."""
+    bays, firsts = bays_of(own)
+    solid = [p for b in own for p in b["wings"] + b["crown"]] + [Prism(b["ring"], b["height"]) for b in around if b["far"] < 1400]
+    edges = walls(solid)
+    rail = [(*a, *b, BANK + 1) for line in pieces_of_line(bank) for a, b in zip(line, line[1:])]  # the road along the bank
+    edges = np.concatenate([edges, np.array(rail)]) if rail else edges
+    shore = np.array([(*a, *b) for g in pieces(river) for line in (g.exterior, *g.interiors) for a, b in zip(line.coords, line.coords[1:])])
+    eye_to_water = river_heights(bays, edges, shore)
+    winter, at = shadow_heights(bays, edges, WINTER, place)
+    day, noon = (np.array([a <= m < b for m in at]) for a, b in ((8 * 60, 16 * 60), (9 * 60, 15 * 60)))
+    out: dict[str, list[int]] = {"river": [], "sun": [], "run": []}
+    for b in range(len(bays.at)):
+        eyes = PLINTH + np.arange(bays.floors[b]) * FLOOR + EYE
+        hidden = eyes < bays.inside[b]
+        lit = eyes[:, None] > winter[b][None]
+        values = {
+            "river": (eyes[:, None] >= eye_to_water[b][None]).sum(axis=1),
+            "sun": lit[:, day].sum(axis=1),
+            "run": longest(lit[:, noon]),
+        }
+        for k, v in values.items():
+            out[k] += np.where(hidden, 255, np.minimum(v, 254)).tolist()
+    return out, firsts
+
+
+# ── the ground ──────────────────────────────────────────────────────────────
+
+
+def tile_heights(place: Place, folder: Path):
+    """Height above the complex of any point, from the terrain tiles of zoom 11 (60 m per pixel)."""
+    from PIL import Image
+
+    folder.mkdir(exist_ok=True)
+    n = 2**11
+    column = lambda lng: (lng + 180) / 360 * n
+    row = lambda lat: (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
+    x0, y0 = int(column(place.lng)) - 1, int(row(place.lat)) - 1
+    grid = np.zeros((768, 768))
+    for dx in range(3):
+        for dy in range(3):
+            kept = folder / f"11_{x0 + dx}_{y0 + dy}.png"
+            if not kept.exists():
+                url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/{x0 + dx}/{y0 + dy}.png"
+                request = urllib.request.Request(url, headers={"User-Agent": "tour-model-build/1.0"})
+                kept.write_bytes(urllib.request.urlopen(request, timeout=60).read())
+                time.sleep(0.3)
+            r, g, b = np.moveaxis(np.asarray(Image.open(kept).convert("RGB"), dtype=float), 2, 0)
+            grid[dy * 256 : dy * 256 + 256, dx * 256 : dx * 256 + 256] = r * 256 + g + b / 256 - 32768
+
+    def at(frame: Frame, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        px = (column(frame.lng + x / frame.kx) - x0) * 256 - 0.5
+        py = (row(frame.lat + y / frame.ky) - y0) * 256 - 0.5
+        i, j = np.clip(px.astype(int), 0, 766), np.clip(py.astype(int), 0, 766)
+        u, v = np.clip(px - i, 0, 1), np.clip(py - j, 0, 1)
+        return (grid[j, i] * (1 - u) + grid[j, i + 1] * u) * (1 - v) + (grid[j + 1, i] * (1 - u) + grid[j + 1, i + 1] * u) * v
+
+    return at
+
+
+def step(x, a: float, b: float):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+class Ground:
+    """Height of the ground. The hills come from the terrain tiles, the banks of the river from the map."""
+
+    def __init__(self, found: dict[str, list], place: Place, frame: Frame, river, tiles):
+        self.frame, self.tiles = frame, tiles
+        self.river = river
+        lines = [LineString(p) for t, p, _ in found["lines"] if t.get("name") == place.embankment and not t.get("tunnel")]
+        self.wall = unary_union([s for s in lines if s.distance(Point(0, 0)) < 2300])
+        self.south = self._riverside(river)
+
+    def _riverside(self, river):
+        """The strip between the road on the bank and the water."""
+        reach = box(-2200, -1500, 2200, 1500)
+        strip = reach.difference(self.wall.buffer(1.5)).difference(river)
+        return unary_union([p for p in pieces(strip) if p.distance(river) < 2 and p.distance(self.wall) < 4 and not p.contains(Point(0, 0)) and p.centroid.y > -900 and p.area < 900_000])
+
+    def at(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        from shapely import distance, points
+
+        far = np.hypot(x, y)
+        # The radar behind the tiles sees roofs as ground, so only real hills count, and none next to the complex
+        hills = np.maximum(self.tiles(self.frame, x, y) - 14, 0)
+        out = hills * step(hills, 14, 46) * step(far, 700, 1900)
+        spots = points(x, y)
+        near = far < 2300
+        if near.any():
+            p = spots[near]
+            road = distance(p, self.wall)
+            low = distance(p, self.south) < 0.5
+            h = out[near]
+            h = np.where(road < 60, np.maximum(h, BANK * (1 - step(road, 15, 27))), h)
+            h = np.where(low, BANK + (PARK - BANK) * step(road, 15, 42), h)
+            out[near] = h
+        shore = distance(spots, self.river.boundary)
+        wet = contains_xy(self.river, x, y)
+        cell = np.where(far < 1100, 10, np.where(far < 2300, 24, 70))
+        out = np.where(wet, WATER, np.maximum(WATER, out - (out - WATER) * (1 - step(shore, 0, cell))))
+        return out
+
+
+RINGS = (8, 16, 32, 64, 128, 256)  # metres between the points of each square, one around the other
+SIDE = 128  # cells along each square
+
+
+def squares(ground: Ground) -> list[str]:
+    """Heights in half metres on nested squares. Between two of them the finer one follows the coarser."""
+    out = []
+    for size in RINGS:
+        line = (np.arange(SIDE + 1) - SIDE / 2) * size
+        x, y = np.meshgrid(line, line)
+        h = ground.at(x.ravel(), y.ravel()).reshape(x.shape)
+        if size != RINGS[-1]:
+            for edge in (h[0], h[-1], h[:, 0], h[:, -1]):
+                edge[1::2] = (edge[:-1:2] + edge[2::2]) / 2
+        out.append(pack(np.round(h * 2).astype("<i2")))
+    return out
+
+
+def pack(values) -> str:
+    return base64.b64encode(np.asarray(values).tobytes()).decode()
+
+
+# ── things on the ground ────────────────────────────────────────────────────
+
+ROADS = {  # width in metres per lane count is only known for some
+    "motorway": 16, "trunk": 14, "primary": 14, "secondary": 12, "tertiary": 9, "motorway_link": 7, "trunk_link": 7, "primary_link": 7,
+    "secondary_link": 7, "tertiary_link": 7, "residential": 7.5, "unclassified": 7, "living_street": 6, "service": 5,
+    "pedestrian": 5, "footway": 2.6, "path": 2.2, "cycleway": 3.2, "steps": 2.6, "crossing": 5,
+}  # fmt: skip
+WALKABLE = {"footway", "path", "pedestrian", "steps", "residential", "living_street", "service", "tertiary", "secondary", "unclassified", "primary", "cycleway"}
+
+
+def roads(found: dict[str, list]) -> list[tuple[str, float, list, int, bool]]:
+    """Kind, width, line, level (-1 under the ground, 1 on a bridge) and whether cars only go along the line."""
+    out = []
+    for tags, line, _ in found["lines"]:
+        kind = tags.get("highway")
+        if kind not in ROADS:
+            continue
+        if tags.get("footway") == "crossing" or tags.get("crossing"):
+            kind = "crossing"
+        s = LineString(line)
+        far = s.distance(Point(0, 0))
+        small = kind in ("footway", "path", "steps", "cycleway", "service", "crossing", "pedestrian")
+        if far > (750 if small else 1300 if kind in ("residential", "unclassified", "living_street") else 4300):
+            continue
+        lanes = number(tags.get("lanes"))
+        width = number(tags.get("width")) or (lanes * 3.3 + 1 if lanes and not small else ROADS[kind])
+        level = -1 if tags.get("tunnel") else 1 if tags.get("bridge") else 0
+        out.append((kind, min(width, 20), list(s.simplify(0.2 if far < 500 else 1.5).coords), level, tags.get("oneway") == "yes"))
+    order = list(ROADS)
+    return sorted(out, key=lambda r: -order.index(r[0]))
+
+
+def floats(found: dict[str, list], river) -> list[dict]:
+    """Small islands on the river that are built, like 세빛섬: they float, and are not green."""
+    out = []
+    houses = [shape(p) for _, t, p in found["areas"] if "building" in t]
+    bed = unary_union([Polygon(g.exterior) for g in pieces(river)])
+    for _, tags, polygons in found["areas"]:
+        if tags.get("place") != "islet":
+            continue
+        s = shape(polygons)
+        if s.area < 8000 and s.distance(Point(0, 0)) < 1500 and bed.buffer(5).contains(s.centroid):
+            on = [h for h in houses if s.contains(h.representative_point())]
+            out.append({"name": tags.get("name", ""), "shape": s, "houses": [ring_of(piece, 0.5) for h in on for piece in pieces(h)]})
+    return out
+
+
+def greens(found: dict[str, list], site_id: str) -> list[tuple[str, Polygon]]:
+    """Areas to colour, biggest first."""
+    kinds = {
+        ("leisure", "park"): "park", ("leisure", "garden"): "garden", ("leisure", "playground"): "playground", ("leisure", "pitch"): "pitch",
+        ("landuse", "grass"): "park", ("landuse", "forest"): "wood", ("natural", "wood"): "wood", ("natural", "grassland"): "garden",
+        ("landuse", "cemetery"): "wood", ("landuse", "residential"): "site", ("landuse", "construction"): "works", ("amenity", "school"): "school",
+        ("landuse", "greenfield"): "park", ("landuse", "village_green"): "park", ("leisure", "nature_reserve"): "wood", ("place", "islet"): "park",
+        ("natural", "scrub"): "park", ("amenity", "parking"): "parking", ("landuse", "flowerbed"): "garden",
+    }  # fmt: skip
+    out = []
+    for i, tags, polygons in found["areas"]:
+        if "building" in tags:
+            continue
+        kind = next((v for (k, value), v in kinds.items() if tags.get(k) == value), None)
+        if not kind:
+            continue
+        s = shape(polygons)
+        if tags.get("place") == "islet" and s.area < 8000:  # floats
+            continue
+        far = s.distance(Point(0, 0)) if not s.is_empty else 9e9
+        if far > (4600 if kind in ("park", "wood") else 1300) or s.area < (60 if far < 600 else 1500 if far < 1300 else 9000):
+            continue
+        out.append(("home" if i == site_id else kind, s.simplify(0.2 if far < 500 else 2 if far < 1300 else 8)))
+    return sorted(out, key=lambda g: -g[1].area)
+
+
+def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, river, ground: Ground, under: list[dict]) -> np.ndarray:
+    """Trees: x, y, height in tenths. The map has only a few, the rest is placed at random where grass would be."""
+    luck = random.Random(3)
+    site = next(shape(p) for i, _, p in found["areas"] if i == place.site)
+    paved = {"footway": 1.9, "path": 1.8, "cycleway": 2.4, "service": 3.4, "steps": 2}
+    solid = unary_union([own_shapes.buffer(3.2)] + [Polygon(b["ring"]).buffer(2.5) for b in around if b["far"] < 1200])
+    streets = unary_union([LineString(p).buffer(paved.get(k, w / 2 + 1.5)) for k, w, p, level, _ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300])
+    play = unary_union([s for k, s in areas if k in ("playground", "pitch", "works", "parking", "school") and s.distance(Point(0, 0)) < 1300])
+    open_lawn = unary_union([shape(p) for _, t, p in found["areas"] if t.get("natural") == "grassland" and shape(p).distance(Point(0, 0)) < 400])
+    blocked = unary_union([solid, streets, play, open_lawn, river.buffer(3)])
+    prepare(blocked)
+    out: list[tuple[float, float, float]] = []
+
+    def scatter(area, every: float, low: float, high: float, gap: float) -> None:
+        kept: dict[tuple[int, int], list] = defaultdict(list)
+        prepare(area)
+        x0, y0, x1, y1 = area.bounds
+        for _ in range(int((x1 - x0) * (y1 - y0) / every * 2.2)):
+            x, y = luck.uniform(x0, x1), luck.uniform(y0, y1)
+            key = int(x // gap), int(y // gap)
+            if any(math.hypot(x - a, y - b) < gap for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in kept[key[0] + i, key[1] + j]):
+                continue
+            if contains_xy(area, x, y) and not contains_xy(blocked, x, y):
+                kept[key].append((x, y))
+                out.append((x, y, luck.uniform(low, high)))
+
+    scatter(site.buffer(-1), 34, 4.5, 10.5, 4.4)
+    river_park = ground.south.intersection(box(-1000, -700, 1100, 900)).buffer(-3)
+    scatter(river_park, 520, 6, 12, 7)
+    islets = unary_union([shape(p) for _, t, p in found["areas"] if t.get("place") == "islet" and shape(p).area > 8000] or [Point(9e5, 9e5).buffer(1)])
+    scatter(islets.intersection(box(-1000, -700, 1100, 900)).buffer(-4), 150, 6, 13, 6)
+    others = unary_union([s for k, s in areas if k in ("site", "park", "garden", "wood") and s.distance(Point(0, 0)) < 900]).difference(site.buffer(4)).difference(river_park).difference(islets)
+    scatter(others.buffer(-2).intersection(Point(0, 0).buffer(620)), 330, 6, 12, 7.5)
+    asphalt = unary_union([LineString(p).buffer(w / 2 + 0.4) for _, w, p, level, _ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 720])
+    taken = unary_union([solid, asphalt])
+    prepare(taken)
+    for kind, width, line, level, _ in lines:  # along the streets
+        s = LineString(line)
+        if level or kind not in ("residential", "tertiary", "secondary", "primary") or s.distance(Point(0, 0)) > 620:
+            continue
+        for side in (-1, 1):
+            edge = s.parallel_offset(width / 2 + 2.2, "left" if side < 0 else "right")
+            for k in range(int(edge.length // 8.5)):
+                p = edge.interpolate(k * 8.5 + 3)
+                if not contains_xy(taken, p.x, p.y):
+                    out.append((p.x, p.y, luck.uniform(6.5, 9.5)))
+    return np.round(np.array([t for t in out if not dug(t[0], t[1], ground, under)]) * 10).astype("<i2")
+
+
+def dug(x: float, y: float, ground: Ground, under: list[dict]) -> bool:
+    """Whether the open way down into a tunnel leaves no ground to stand on here."""
+    for t in under:
+        for a, b, high, low in zip(t["line"], t["line"][1:], t["floor"], t["floor"][1:]):
+            length = math.dist(a, b)
+            ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+            along, aside = (x - a[0]) * ux + (y - a[1]) * uy, (y - a[1]) * ux - (x - a[0]) * uy
+            if 0 <= along <= length and abs(aside) < t["half"] + 1.2 and float(ground.at(np.array([x]), np.array([y]))[0]) < high + (low - high) * along / length + (4.4 if t["car"] else 3.1):
+                return True
+    return False
+
+
+def at_door(x: float, y: float, door: list[float]) -> bool:
+    """Whether something would stand in the way at the entrance of a block, below its canopy or just before it."""
+    dx, dy = x - door[0], y - door[1]
+    return -1 < dx * door[2] + dy * door[3] < 9 and abs(dy * door[2] - dx * door[3]) < 4.6
+
+
+def bridges(found: dict[str, list]) -> list[dict]:
+    """Decks over the river, with the height of the road and how fast it climbs at the ends."""
+    decks = {"반포대교": (8.0, 2.4), "잠수교": (-5.9, 1.4), "동작대교": (8.5, 2.6), "한남대교": (8.5, 2.6)}
+    out = []
+    for _, tags, polygons in found["areas"]:
+        if tags.get("man_made") == "bridge" and tags.get("name") in decks:
+            top, thick = decks[tags["name"]]
+            for piece in pieces(shape(polygons)):
+                out.append({"name": tags["name"], "ring": ring_of(piece, 0.4), "top": top, "thick": thick})
+    return out
+
+
+def jets(found: dict[str, list], name: str) -> list[int]:
+    """The two ends of a row of fountains along a bridge."""
+    ring = next((p[0][0] for _, t, p in found["areas"] if name and t.get("name") == name), None)
+    if not ring:
+        return []
+    a, b = max(((a, b) for a in ring for b in ring), key=lambda e: math.dist(*e))
+    return tenths([a, b])
+
+
+def landmarks(frame: Frame, ground: Ground) -> list[list]:
+    """Name, metres east and north, height of the foot, height of the thing, how to draw it."""
+    out = []
+    for name, lat, lng, high, look in LANDMARKS:
+        x, y = frame.xy(lat, lng)
+        out.append([name, round(x), round(y), round(float(ground.at(np.array([x]), np.array([y]))[0])), high, look])
+    return out
+
+
+# ── for walking around ──────────────────────────────────────────────────────
+
+
+def doors(own: list[dict], lines) -> None:
+    """Where to step into each block. The map does not say, so it is the wall closest to a path."""
+    ways = [LineString(p) for k, _, p, level, _ in lines if level == 0 and k in ("footway", "path", "pedestrian", "service", "residential")]
+    ways = unary_union([w for w in ways if w.distance(Point(0, 0)) < 400])
+    solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]])
+    prepare(solid)
+    for b in own:
+        best = None
+        for w in b["wings"]:
+            for (x0, y0), (x1, y1) in zip(w.ring, w.ring[1:] + w.ring[:1]):
+                length = math.hypot(x1 - x0, y1 - y0)
+                nx, ny = (y1 - y0) / length, -(x1 - x0) / length
+                out = Point((x0 + x1) / 2 + nx * 2, (y0 + y1) / 2 + ny * 2)
+                if length < 4 or solid.distance(out) < 1.5:
+                    continue
+                far = ways.distance(out) - min(length, 12) * 0.4
+                if best is None or far < best[0]:
+                    best = far, (x0 + x1) / 2, (y0 + y1) / 2, nx, ny
+        b["door"] = [round(v, 2) for v in best[1:]]
+
+
+def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
+    """Ways below the ground: the line of the floor with its heights, and half the width."""
+
+    def meets(at, u, floor: float) -> float:
+        """Metres to go on from the end of the tunnel until the ground is as low as its floor."""
+        steps = np.arange(0, 45.0)
+        high = ground.at(at[0] + u[0] * steps, at[1] + u[1] * steps) - floor
+        return float(steps[np.argmax(high < 0.2)]) + 2 if (high < 0.2).any() else 45.0
+
+    line = lambda name: next(p for t, p, _ in found["lines"] if t.get("name") == name and t.get("tunnel"))
+    gate = sorted(line(place.river_gate), key=lambda p: math.hypot(*p))  # from the complex to the river
+    a, b = gate[0], gate[-1]
+    u = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
+    before, after = meets(a, (-u[0], -u[1]), 0.0), meets(b, u, PARK)
+    points = [(a[0] - u[0] * before, a[1] - u[1] * before), a, b, (b[0] + u[0] * after, b[1] + u[1] * after)]
+    out = [{"name": place.river_gate, "line": points, "floor": [0.0, 0.0, PARK, PARK], "half": 2.6, "car": 0}]
+    if place.underpass:
+        a, b = line(place.underpass)[0], line(place.underpass)[-1]
+        length, ramp = math.dist(a, b), 36
+        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        points = [(a[0] - ux * ramp, a[1] - uy * ramp), a, b, (b[0] + ux * ramp, b[1] + uy * ramp)]
+        out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": 6.4, "car": 1})
+    return out
+
+
+def zones(found: dict[str, list], site_id: str) -> list[list]:
+    """Names for where one is standing: grounds, gardens and parks from small to big, then streets."""
+    out = []
+    for i, tags, polygons in found["areas"]:
+        name = tags.get("name")
+        if not name or "building" in tags or not any(k in tags for k in ("leisure", "landuse", "natural", "amenity", "place", "tourism")) or tags.get("natural") == "water":
+            continue
+        s = shape(polygons)
+        if s.is_empty or s.distance(Point(0, 0)) > 650 or s.area > 900_000 or tags.get("type") == "multipolygon" and tags.get("place") is None and s.area > 400_000:
+            continue
+        out.append([re.sub(r"\s*아파트$", "", name), round(s.area), flat(s.simplify(1.5))])
+    streets: dict[str, list] = defaultdict(list)
+    for tags, line, _ in found["lines"]:
+        if tags.get("name") and tags.get("highway") in ("residential", "tertiary", "secondary", "primary", "trunk", "pedestrian", "cycleway", "footway") and LineString(line).distance(Point(0, 0)) < 650:
+            streets[tags["name"]].append(tenths(LineString(line).simplify(1.5).coords))
+    return [sorted(out, key=lambda z: z[1]), sorted(streets.items())]
+
+
+# ── on foot ─────────────────────────────────────────────────────────────────
+
+
+def web(found: dict[str, list]) -> list[str]:
+    """The streets and footpaths as points in decimetres and pairs of them. The browser finds its way along them."""
+    at: dict[int, tuple[float, float]] = {}
+    joined: set[tuple[int, int]] = set()
+    for tags, line, nodes in found["lines"]:
+        if tags.get("highway") not in WALKABLE or tags.get("foot") == "no" or tags.get("access") in ("no", "private") and tags.get("highway") == "service":
+            continue
+        if min(math.hypot(*p) for p in line) > 1500:
+            continue
+        at.update(zip(nodes, line))
+        joined.update((min(pair), max(pair)) for pair in zip(nodes, nodes[1:]) if pair[0] != pair[1])
+    keep = sorted(n for n, p in at.items() if math.hypot(*p) < 1100)
+    place = {n: i for i, n in enumerate(keep)}
+    pairs = sorted((place[a], place[b]) for a, b in joined if a in place and b in place)
+    return [pack(np.round(np.array([at[n] for n in keep]) * 10).astype("<i2")), pack(np.array(pairs, dtype="<u2"))]
+
+
+# ── writing it down ─────────────────────────────────────────────────────────
+
+
+def tenths(ring) -> list[int]:
+    """x, y, x, y in decimetres, each as the step from the point before."""
+    out, last = [], (0, 0)
+    for x, y in ring:
+        p = round(x * 10), round(y * 10)
+        out += [p[0] - last[0], p[1] - last[1]]
+        last = p
+    return out
+
+
+def flat(geometry) -> list[list[list[int]]]:
+    return [[tenths(line.coords[:-1]) for line in (p.exterior, *p.interiors)] for p in pieces(geometry)]
+
+
+def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
+    place, start = PLACES[complex_no], time.time()
+    say = lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True)
+    frame = Frame(place.lat, place.lng)
+    own = blocks(found, place)
+    shapes = unary_union([b["shape"] for b in own])
+    river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area)
+    river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
+    islands = floats(found, river)
+    around = neighbours(found, place, unary_union([shapes, *(i["shape"] for i in islands)]))
+    say(f"{len(own)} blocks with {sum(b['homes'] for b in own)} homes, {len(around)} buildings around")
+    river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])  # the river goes on below them
+    ground = Ground(found, place, frame, river, tile_heights(place, folder / "terrain"))
+    values, firsts = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place)
+    say(f"{len(values['river'])} windows")
+
+    grids = squares(ground)
+    base = ground.at(np.array([b["at"][0] for b in around]), np.array([b["at"][1] for b in around]))
+    say("ground")
+    lines, areas = roads(found), greens(found, place.site)
+    under = tunnels(found, place, ground)
+    trees = plant(found, place, shapes, around, lines, areas, river, ground, under)
+    say(f"{len(trees)} trees, {len(lines)} roads and paths, {len(areas)} areas")
+
+    doors(own, lines)
+    trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) for x, y, _ in trees]]
+    exits = {t["ref"]: at for t, at in found["points"] if t.get("railway") == "subway_entrance" and t.get("description", "").startswith(place.station + "역") and t.get("ref") in place.exits}
+    schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
+    for w, first in zip([w for b in own for w in b["wings"]], firsts):
+        w.first = first
+
+    return {
+        "name": place.name, "lat": place.lat, "lng": place.lng, "floor": [PLINTH, FLOOR, EYE], "bay": BAY, "view": VIEW * 2, "step": STEP,
+        "blocks": [
+            {
+                "name": b["name"], "levels": b["levels"], "door": b["door"],
+                "wings": [{"ring": tenths(w.ring), "top": w.top, "levels": w.levels, "first": w.first} for w in b["wings"]],
+                "crown": [{"ring": tenths(c.ring), "top": c.top} for c in b["crown"]],
+            }
+            for b in own
+        ],
+        "cells": {k: pack(np.array(v, dtype=np.uint8)) for k, v in values.items()},
+        "around": [[tenths(b["ring"]), round(b["height"] * 10), b["style"], round(float(h) * 10)] for b, h in zip(around, base)],
+        "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
+        "ground": {"side": SIDE, "sizes": RINGS, "heights": grids},
+        "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
+        "areas": [[k, flat(s)] for k, s in areas],
+        "roads": [[k, round(w * 10), tenths(p), level, int(oneway)] for k, w, p, level, oneway in lines],
+        "bridges": [{**b, "ring": tenths(b["ring"])} for b in bridges(found)],
+        "trees": pack(trees),
+        "exits": {ref: [round(v, 1) for v in at] for ref, at in exits.items()},
+        "dong": place.dong, "station": place.station, "line": place.line, "start": place.start, "spots": place.spots, "sights": place.sights,
+        "paths": web(found),
+        "tunnels": [{**t, "line": tenths(t["line"])} for t in under],
+        "rails": [tenths(line) for line in pieces_of_line(ground.wall.buffer(15.5).boundary.intersection(box(-700, -700, 700, 700)).simplify(0.8)) if LineString(line).length > 30],
+        "footbridges": [
+            [round((number(t.get("width")) or 4) * 10), tenths(p)] for t, p, _ in found["lines"]
+            if t.get("highway") in ("footway", "pedestrian") and not t.get("tunnel") and LineString(p).distance(Point(0, 0)) < 900 and LineString(p).intersection(river).length > 8
+        ],
+        "floats": [{"name": i["name"], "ring": tenths(ring_of(max(pieces(i["shape"]), key=lambda g: g.area), 0.3)), "houses": [tenths(h) for h in i["houses"]]} for i in islands],
+        "fountain": jets(found, place.fountain),
+        "landmarks": landmarks(frame, ground),
+        "zones": zones(found, place.site),
+        "schools": sorted(([name, round(at.x), round(at.y)] for name, at in schools.items() if math.hypot(at.x, at.y) < 700), key=lambda s: math.hypot(*s[1:])),
+    }  # fmt: skip
+
+
+def main() -> None:
+    if len(sys.argv) != 3 or sys.argv[2] not in PLACES:
+        raise SystemExit(__doc__)
+    pbf, complex_no = Path(sys.argv[1]), sys.argv[2]
+    place = PLACES[complex_no]
+    model = build(load(pbf, complex_no, Frame(place.lat, place.lng)), complex_no, pbf.parent)
+    OUT.mkdir(exist_ok=True)
+    out = OUT / f"{complex_no}.json"
+    out.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(out, out.stat().st_size // 1024, "KB")
+
+
+if __name__ == "__main__":
+    main()

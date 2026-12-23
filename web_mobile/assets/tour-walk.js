@@ -1,0 +1,366 @@
+// 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
+// 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224a";
+import { ISLET } from "./tour-sight.js?v=20261224a";
+
+const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
+const CELL = 8, BODY = 0.34, STEP = 0.75, TALL = 1.7, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
+
+const boxOf = (ring) => ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
+const bent = (ring) => ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) / 2;
+
+export class Footing {
+  constructor(shape, ground) {
+    this.ground = ground;
+    this.cells = new Map();
+    this.solids = [];
+    this.decks = [];
+    const { blocks, around, areas, water, rails, tunnels, bridges, floats, trees } = shape;
+    const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
+    for (const { wings } of blocks) for (const { ring } of wings) this.solid(ring);
+    for (const { ring } of around) if (near(ring)) this.solid(ring);
+    for (const { door: [x, y, nx, ny] } of blocks) { // 현관 앞 처마의 기둥과 바람막이
+      const at = (out, side) => [x + nx * out - ny * side, y + ny * out + nx * side];
+      this.ring([at(0, -2.5), at(0, 2.5), at(2.2, 2.5), at(2.2, -2.5)], -2, 3.3);
+      for (const s of [-2.9, 2.9]) this.wall(at(4.4, s), at(4.4, s), -2, 3.3, 0.14);
+    }
+    for (const [kind, polygons] of areas) if (kind === "works") for (const [ring] of polygons) if (near(ring) && Math.abs(bent(ring)) > 4000) this.ring(ring, -99, 8); // 공사장 가림막
+    for (const polygon of water) for (const ring of polygon) if (near(ring)) this.ring(ring, -99, -6.6);
+
+    for (const { ring, top } of bridges) if (near(ring)) {
+      this.decks.push({ top, box: boxOf(ring), on: (x, y) => inside(x, y, ring) });
+      ring.forEach((a, i) => { // 난간. 땅과 이어지는 곳은 트여 있다
+        const b = ring[(i + 1) % ring.length];
+        if (ground.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < top - 1.2) this.wall(a, b, top - 1, top + 1);
+      });
+    }
+    for (const { half, a, dir: [ux, uy], from, to } of gaps) {
+      const at = (s, o) => [a[0] + ux * s - uy * o, a[1] + uy * s + ux * o];
+      const on = (x, y) => { const s = (x - a[0]) * ux + (y - a[1]) * uy, o = (x - a[0]) * -uy + (y - a[1]) * ux; return s > from && s < to && Math.abs(o) < half; };
+      this.decks.push({ top: FOOTBRIDGE, box: boxOf([at(from, half), at(from, -half), at(to, half), at(to, -half)]), on });
+      for (const o of [half, -half]) this.wall(at(from + half * 2, o), at(to - half * 2, o), FOOTBRIDGE - 1, FOOTBRIDGE + 1);
+    }
+    for (const { ring, houses } of floats) {
+      this.decks.push({ top: ISLET, box: boxOf(ring), on: (x, y) => inside(x, y, ring) });
+      for (const house of houses) this.solid(house);
+    }
+
+    this.tunnels = tunnels.flatMap(({ name, pts, floor, half, car }) => pts.slice(1).map((b, i) => {
+      const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear: car ? 4.2 : 2.9 };
+    }));
+    for (const t of this.tunnels) {
+      const n = Math.ceil(t.l / 1.5);
+      for (let k = 0; k < n; k++) for (const o of [-t.half, t.half]) {
+        const at = (s) => [t.a[0] + t.ux * s - t.uy * o, t.a[1] + t.uy * s + t.ux * o], p = at((t.l * k) / n), q = at((t.l * (k + 1)) / n);
+        const f = t.from + ((t.to - t.from) * (k + 0.5)) / n, h = ground.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        if (Math.abs(h - f) > 0.35) this.wall(p, q, f - 1, h > f + t.clear ? f + t.clear : h + 0.95);
+      }
+    }
+    // 올림픽대로 난간. 지하보도 안에서는 머리 위로 지나간다
+    for (const line of rails) line.slice(1).forEach((b, i) => {
+      const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / 10);
+      for (let k = 0; k < n; k++) {
+        const at = (s) => [a[0] + ((b[0] - a[0]) * s) / n, a[1] + ((b[1] - a[1]) * s) / n], p = at(k), q = at(k + 1), h = ground.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        if (h > 0.5 || !this.tunnels.some((t) => this.under(t, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2) !== null)) this.wall(p, q, h - 0.8, h + 2.2);
+      }
+    });
+    for (let i = 0; i < trees.length; i += 3) if (Math.hypot(trees[i], trees[i + 1]) < 950) this.post(trees[i], trees[i + 1], trees[i + 2] * 0.022);
+  }
+
+  solid(ring) {
+    this.solids.push({ ring, box: boxOf(ring) });
+    this.ring(ring, -99, 999);
+  }
+
+  ring(ring, low, high) { ring.forEach((a, i) => this.wall(a, ring[(i + 1) % ring.length], low, high)); }
+
+  post(x, y, thick) { this.wall([x, y], [x, y], -99, 99, thick, true); } // 나무나 가로등처럼 가는 것. 시선은 막지 않는다
+
+  wall([ax, ay], [bx, by], low, high, thick = 0, thin = false) {
+    const w = { ax, ay, bx, by, low, high, thick, thin }, pad = BODY + 0.3 + thick;
+    for (let i = Math.floor((Math.min(ax, bx) - pad) / CELL); i <= Math.floor((Math.max(ax, bx) + pad) / CELL); i++) {
+      for (let j = Math.floor((Math.min(ay, by) - pad) / CELL); j <= Math.floor((Math.max(ay, by) + pad) / CELL); j++) {
+        // 비스듬한 긴 벽은 실제로 지나는 칸에만 적는다
+        const [d] = reach(w, (i + 0.5) * CELL, (j + 0.5) * CELL), key = i * 10007 + j;
+        if (d <= CELL * 0.75 + pad) (this.cells.get(key) || this.cells.set(key, []).get(key)).push(w);
+      }
+    }
+  }
+
+  near(x, y) { return this.cells.get(Math.floor(x / CELL) * 10007 + Math.floor(y / CELL)) || []; }
+
+  // 건물 안인지. pad만큼 가까워도 안으로 친다
+  blocked(x, y, pad = 0) {
+    for (const { ring, box } of this.solids) if (x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring)) return true;
+    return pad > 0 && this.near(x, y).some((w) => !w.thin && w.high > 900 && reach(w, x, y)[0] < pad);
+  }
+
+  under(t, x, y) { // 지하보도의 바닥 높이. 그 폭 안이 아니면 null
+    const s = (x - t.a[0]) * t.ux + (y - t.a[1]) * t.uy, o = (x - t.a[0]) * -t.uy + (y - t.a[1]) * t.ux;
+    return s >= 0 && s <= t.l && Math.abs(o) <= t.half ? t.from + ((t.to - t.from) * s) / t.l : null;
+  }
+
+  sunk(x, y) { // 지하보도로 내려가느라 도려낸 땅인지
+    return this.tunnels.some((t) => { const f = this.under(t, x, y); return f !== null && this.ground.at(x, y) < f + t.clear; });
+  }
+
+  along(x, y) { // 지도의 길이 지나는 높이. 지하보도의 가운데 줄에 있으면 그 바닥이다
+    const t = this.axis(x, y);
+    return t ? this.under(t, x, y) : this.ground.at(x, y);
+  }
+
+  axis(x, y, wide = 0.7) { return this.tunnels.find((t) => this.under(t, x, y) !== null && Math.abs((x - t.a[0]) * -t.uy + (y - t.a[1]) * t.ux) < wide); }
+
+  beside(x, y) { // 지하보도 언저리인지
+    return this.tunnels.some((t) => { const s = (x - t.a[0]) * t.ux + (y - t.a[1]) * t.uy; return s > -4 && s < t.l + 4 && Math.abs((x - t.a[0]) * -t.uy + (y - t.a[1]) * t.ux) < t.half + 4; });
+  }
+
+  // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
+  floor(x, y, h) {
+    let land = this.ground.at(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
+    const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
+    for (const t of this.tunnels) {
+      const f = this.under(t, x, y);
+      if (f === null) continue;
+      offer(f, t.name);
+      if (land < f + t.clear) land = null; // 도려낸 땅
+      else if (h < f + t.clear - 1) roof = f + t.clear;
+      if (land === null) break;
+    }
+    if (land !== null) offer(land, "land");
+    for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
+    return best > -1e9 ? { h: best, place, roof } : { h: lowest, place: "high", roof };
+  }
+
+  // p를 (dx, dy)만큼 옮긴다. 벽에 닿으면 벽을 따라 미끄러진다. 더 갈 수 없는 끝이면 "edge"를 돌려준다
+  move(p, dx, dy) {
+    const parts = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+    let edge = "";
+    for (let part = 0; part < parts; part++) {
+      // 앞이 물이면 옆으로라도 비켜 간다
+      const went = [[dx, dy], [dx, 0], [0, dy]].some(([ax, ay]) => {
+        let x = p.x + ax / parts, y = p.y + ay / parts;
+        for (let turn = 0; turn < 3; turn++) for (const w of this.near(x, y)) {
+          if (p.h + 0.4 > w.high || p.h + TALL < w.low) continue;
+          const [d, cx, cy] = reach(w, x, y), gap = BODY + w.thick;
+          if (d >= gap) continue;
+          const push = gap - d, l = d || 1;
+          x += d ? ((x - cx) / l) * push : push;
+          y += d ? ((y - cy) / l) * push : 0;
+        }
+        if (Math.hypot(x, y) > EDGE) { edge = "edge"; return false; }
+        const f = this.floor(x, y, p.h);
+        if (f.place === "high" || this.blocked(x, y) || (f.h < -8 && p.h > -7.4)) return false;
+        p.x = x;
+        p.y = y;
+        return true;
+      });
+      if (!went) break;
+    }
+    return edge;
+  }
+
+  // 눈이 물러날 수 있는 몫(0~1): (x0, y0, h0)에서 (x1, y1, h1)로 가다가 벽에 닿는 곳. all이면 의자처럼 가는 것도 본다
+  clear(x0, y0, h0, x1, y1, h1, all = false) {
+    let best = 1;
+    const dx = x1 - x0, dy = y1 - y0, seen = new Set(), parts = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 6));
+    for (let s = 0; s <= parts; s++) for (const w of this.near(x0 + (dx * s) / parts, y0 + (dy * s) / parts)) {
+      if ((w.thin && !all) || seen.has(w)) continue;
+      seen.add(w);
+      const ex = w.bx - w.ax, ey = w.by - w.ay, cross = dx * ey - dy * ex;
+      if (Math.abs(cross) < 1e-9) continue;
+      const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / cross, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / cross, h = h0 + (h1 - h0) * t;
+      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < w.high) best = t;
+    }
+    return best;
+  }
+}
+
+function reach({ ax, ay, bx, by }, x, y) {
+  const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey, t = l ? Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / l)) : 0, cx = ax + ex * t, cy = ay + ey * t;
+  return [Math.hypot(x - cx, y - cy), cx, cy];
+}
+
+// ── 길 찾기 ─────────────────────────────────────────────────
+
+// 바깥은 지도의 길을 따라, 단지 안과 지하보도 어귀는 막힌 것만 피해 3m 그물로 걷는다. build_tour.py의 Paths와 같은 방식이다
+export class Paths {
+  constructor(data, footing, site) {
+    const at = new Int16Array(bytes(data.paths[0]).buffer), pairs = new Uint16Array(bytes(data.paths[1]).buffer), GRID = 3;
+    this.at = [];
+    this.high = [];
+    this.next = [];
+    this.footing = footing;
+    for (let i = 0; i < at.length; i += 2) this.add(at[i] / 10, at[i + 1] / 10, footing.along(at[i] / 10, at[i + 1] / 10));
+    for (let i = 0; i < pairs.length; i += 2) if (this.real(pairs[i], pairs[i + 1])) this.join(pairs[i], pairs[i + 1], 1);
+    const mouths = []; // 지하보도: 가운데 줄을 잇고, 어귀에서는 아래의 그물로 둘레의 길과 잇는다
+    footing.tunnels.forEach(({ name, a, b, from, to, ux, uy }, i, all) => {
+      const outside = (n, [x, y], s) => { const out = [x + ux * s, y + uy * s], m = this.add(...out, footing.ground.at(...out)); this.join(n, m, 1); mouths.push(out); };
+      const first = all[i - 1]?.name === name ? this.at.length - 1 : this.add(...a, from);
+      if (all[i - 1]?.name !== name) outside(first, a, -5);
+      const last = this.add(...b, to);
+      this.join(first, last, 1);
+      if (all[i + 1]?.name !== name) outside(last, b, 5);
+    });
+    this.streets = this.at.length;
+    const near = (x, y) => mouths.some(([a, b]) => Math.hypot(a - x, b - y) < 26), [x0, y0, x1, y1] = boxOf([...site, ...mouths.flatMap(([a, b]) => [[a - 26, b - 26], [a + 26, b + 26]])]), wide = Math.ceil((x1 - x0) / GRID) + 1, grid = new Map(), kind = [1.15, 1, 1.7, 9, 1.1];
+    for (let j = 0; y0 + j * GRID <= y1; j++) for (let i = 0; i < wide; i++) {
+      const x = x0 + i * GRID, y = y0 + j * GRID;
+      if ((!inside(x, y, site) && !near(x, y)) || footing.blocked(x, y, 0.7) || footing.sunk(x, y)) continue;
+      const n = this.add(x, y, footing.ground.at(x, y)), slow = kind[footing.ground.kindAt(x, y)];
+      grid.set(j * wide + i, n);
+      for (const [a, b] of [[-1, 0], [0, -1], [-1, -1], [1, -1]]) {
+        const m = grid.get((j + b) * wide + i + a);
+        if (m !== undefined && i + a >= 0 && i + a < wide && this.open(n, m)) this.join(n, m, slow);
+      }
+    }
+    for (let n = 0; n < this.streets; n++) { // 바깥길을 그물에 잇는다
+      const [x, y] = this.at[n], i0 = Math.round((x - x0) / GRID), j0 = Math.round((y - y0) / GRID);
+      if (i0 < -3 || j0 < -3 || x > x1 + 9 || y > y1 + 9) continue;
+      for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
+        const m = i >= 0 && i < wide ? grid.get(j * wide + i) : undefined;
+        if (m !== undefined && this.open(n, m)) this.join(n, m, 1);
+      }
+    }
+  }
+
+  // 지도의 길 가운데 지하보도로 도려낸 자리를 가로지르게 된 것은 뺀다
+  real(a, b) {
+    const { footing } = this, [ax, ay] = this.at[a], [bx, by] = this.at[b], parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 5));
+    if (!Array.from({ length: parts + 1 }, (_, k) => footing.beside(ax + ((bx - ax) * k) / parts, ay + ((by - ay) * k) / parts)).some(Boolean)) return true;
+    return (footing.axis(ax, ay) && footing.axis(bx, by)) || this.open(a, b);
+  }
+
+  add(x, y, h) { this.next.push([]); this.high.push(h); return this.at.push([x, y]) - 1; }
+
+  join(a, b, slow) {
+    const [ax, ay] = this.at[a], [bx, by] = this.at[b], l = Math.hypot(ax - bx, ay - by) * slow;
+    this.next[a].push([b, l]);
+    this.next[b].push([a, l]);
+  }
+
+  open(a, b) { return Math.abs(this.high[a] - this.high[b]) < LEVEL && this.free(this.at[a], this.at[b], this.high[a], this.high[b]); }
+
+  free([ax, ay], [bx, by], ha, hb) { // 몸 하나가 지나갈 만큼 트였는지. 나무와 가로등도 피한다
+    const l = Math.hypot(bx - ax, by - ay) || 1, ox = (-(by - ay) / l) * BODY, oy = ((bx - ax) / l) * BODY, { footing } = this, parts = Math.ceil(l / 4), line = { ax, ay, bx, by };
+    if (![-1, 1].every((s) => footing.clear(ax + ox * s, ay + oy * s, ha + 0.6, bx + ox * s, by + oy * s, hb + 0.6, true) === 1)) return false;
+    for (let k = 0; k <= parts; k++) for (const w of footing.near(ax + ((bx - ax) * k) / parts, ay + ((by - ay) * k) / parts)) if (w.thin && w.ax === w.bx && w.ay === w.by && reach(line, w.ax, w.ay)[0] < BODY + w.thick) return false;
+    return true;
+  }
+
+  nearest(x, y, h = this.footing.along(x, y)) {
+    const close = [];
+    this.at.forEach(([a, b], n) => { const d = Math.hypot(a - x, b - y); if (this.next[n].length && (close.length < 14 || d < close[close.length - 1][0])) { close.push([d, n]); close.sort((p, q) => p[0] - q[0]); if (close.length > 14) close.pop(); } });
+    const level = close.filter(([, n]) => Math.abs(this.high[n] - h) < LEVEL);
+    return (level.find(([, n]) => this.free([x, y], this.at[n], h, this.high[n])) || level[0] || close[0])[1];
+  }
+
+  // start에서 모든 자리로 퍼져 나간다. end를 주면 거기 닿는 대로 멈춘다. long은 실제로 걷는 거리(m)
+  spread(start, end = -1) {
+    const n0 = this.at.length, cost = new Float64Array(n0).fill(Infinity), long = new Float64Array(n0).fill(Infinity), before = new Int32Array(n0).fill(-1), done = new Uint8Array(n0), [ex, ey] = this.at[Math.max(end, 0)], ahead = (m) => (end < 0 ? 0 : Math.hypot(this.at[m][0] - ex, this.at[m][1] - ey));
+    const heap = [], up = (v) => { heap.push(v); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const down = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let k = i * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= heap[i][0]) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
+    cost[start] = long[start] = 0;
+    up([0, start]);
+    while (heap.length) {
+      const [, n] = down();
+      if (done[n]) continue;
+      done[n] = 1;
+      if (n === end) break;
+      for (const [m, l] of this.next[n]) if (cost[n] + l < cost[m]) { cost[m] = cost[n] + l; long[m] = long[n] + Math.hypot(this.at[m][0] - this.at[n][0], this.at[m][1] - this.at[n][1]); before[m] = n; up([cost[m] + ahead(m), m]); }
+    }
+    return { before, done, long };
+  }
+
+  // 높이 h인 한 자리에서 여러 곳까지 걷는 거리(m)
+  reach(from, places, h) {
+    const start = this.nearest(...from, h), { long } = this.spread(start), first = Math.hypot(this.at[start][0] - from[0], this.at[start][1] - from[1]);
+    return places.map(([x, y]) => { const n = this.nearest(x, y); return first + long[n] + Math.hypot(this.at[n][0] - x, this.at[n][1] - y); });
+  }
+
+  // [x, y]에서 [x, y]까지 가는 길: {pts, long(m)}. 갈 수 없으면 null
+  find(from, to, h) {
+    const start = this.nearest(...from, h), end = this.nearest(...to), { before, done } = this.spread(start, end);
+    if (!done[end]) return null;
+    const nodes = [];
+    for (let n = end; n >= 0; n = before[n]) nodes.push(n);
+    nodes.reverse();
+    // 그물 위의 톱니는 곧게 편다. 바깥길은 횡단보도를 지키도록 그대로 둔다
+    const pts = [from], lawn = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 0; s < l; s += 1.5) if (this.footing.ground.kindAt(a[0] + ((b[0] - a[0]) * s) / l, a[1] + ((b[1] - a[1]) * s) / l) === 2) return true; return false; };
+    for (let i = 0; i < nodes.length; i++) {
+      let far = i;
+      if (nodes[i] >= this.streets) for (let k = i + 1; k < nodes.length && k < i + 24 && nodes[k] >= this.streets; k++) if (this.open(nodes[i], nodes[k]) && !lawn(this.at[nodes[i]], this.at[nodes[k]])) far = k;
+      pts.push(this.at[nodes[i]]);
+      if (far > i + 1) i = far - 1;
+    }
+    pts.push(to);
+    const line = pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.05);
+    return { pts: line, long: line.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0) };
+  }
+}
+
+// ── 지금 있는 곳의 이름 ─────────────────────────────────────
+
+export function namer(data, shape, unpack) {
+  const areas = [...shape.floats.map(({ name, ring }) => ({ name, size: 1000, rings: [[ring]] })), ...data.zones[0].map(([name, size, polygons]) => ({ name, size, rings: polygons.map((p) => p.map(unpack)) }))];
+  const streets = data.zones[1].map(([name, lines]) => ({ name, lines: lines.map(unpack) }));
+  return (x, y, place) => {
+    if (place && !["land", "deck", "high"].includes(place)) return { spot: place, area: "" };
+    const exit = Object.keys(data.exits).find((ref) => Math.hypot(data.exits[ref][0] - x, data.exits[ref][1] - y) < 9);
+    if (exit) return { spot: `${data.station}역 ${exit}번 출구`, area: data.line[0] };
+    const found = areas.filter(({ rings }) => rings.some(([outer, ...holes]) => inside(x, y, outer) && !holes.some((h) => inside(x, y, h))));
+    const big = found.filter((f) => f.size > 9000).map((f) => f.name), small = found.find((f) => f.size <= 9000)?.name;
+    if (small || big.length) return { spot: small || big[0], area: small ? big[0] || "" : "" };
+    let street = "", best = 16;
+    for (const { name, lines } of streets) for (const line of lines) line.slice(1).forEach((b, i) => {
+      const [d] = reach({ ax: line[i][0], ay: line[i][1], bx: b[0], by: b[1] }, x, y);
+      if (d < best) { best = d; street = name; }
+    });
+    return { spot: street || data.dong, area: "" };
+  };
+}
+
+// ── 길 걷는 사람들 ──────────────────────────────────────────
+
+export class Folk {
+  constructor(shape, footing, count) {
+    let seed = 91;
+    const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const ways = shape.roads.filter((r) => ["footway", "pedestrian", "cycleway", "path"].includes(r.kind) && !r.level).map(({ pts, width }) => {
+      const at = [0];
+      pts.slice(1).forEach((b, i) => at.push(at[i] + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1])));
+      return { pts, at, long: at[at.length - 1], width, far: Math.hypot(...pts[pts.length >> 1]) };
+    }).filter((w) => w.long > 24 && w.far < 430);
+    const total = ways.reduce((s, w) => s + w.long, 0);
+    this.footing = footing;
+    this.list = Array.from({ length: ways.length ? count : 0 }, () => {
+      let r = luck() * total, way = ways[0];
+      for (way of ways) { r -= way.long; if (r <= 0) break; }
+      return { way, s: luck() * way.long, back: luck() < 0.5, pace: 1.05 + luck() * 0.5, side: (luck() - 0.5) * Math.max(0.6, way.width - 1.1), step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 0, h: 0, turn: 0, size: 0.92 + luck() * 0.12, luck: [luck(), luck(), luck(), 0] };
+    });
+  }
+
+  // me 가까이에서는 부딪히지 않게 멈춰 선다
+  move(dt, me) {
+    for (const p of this.list) {
+      const { way } = p, stop = me && Math.hypot(p.x - me.x, p.y - me.y) < 1.15;
+      p.speed += ((stop ? 0 : p.pace) - p.speed) * Math.min(1, dt * 6);
+      p.s += p.speed * dt * (p.back ? -1 : 1);
+      if (p.s < 0 || p.s > way.long) { p.back = !p.back; p.s = Math.min(way.long, Math.max(0, p.s)); }
+      let i = 0;
+      while (i < way.at.length - 2 && way.at[i + 1] < p.s) i++;
+      const a = way.pts[i], b = way.pts[i + 1], l = way.at[i + 1] - way.at[i] || 1, t = (p.s - way.at[i]) / l, sign = p.back ? -1 : 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
+      p.x = a[0] + (b[0] - a[0]) * t - uy * p.side;
+      p.y = a[1] + (b[1] - a[1]) * t + ux * p.side;
+      const to = Math.atan2(ux * sign, -uy * sign), gap = Math.atan2(Math.sin(to - p.turn), Math.cos(to - p.turn));
+      p.turn += gap * Math.min(1, dt * 5);
+      p.step += stride(p.speed) * dt;
+      p.still += dt;
+      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.ground.at(p.x, p.y))).h;
+    }
+  }
+}
+
+// 초마다 걸음이 얼마나 도는지. 두 걸음이 2π이고 보폭은 빠를수록 길다
+export const stride = (speed) => (speed / (speed < 2.2 ? 0.52 + speed * 0.17 : 0.7 + speed * 0.13)) * Math.PI;
