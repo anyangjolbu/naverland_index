@@ -63,8 +63,8 @@ body.tour-on { overflow: hidden; }
 .tour-pad button { width: 62px; height: 62px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 12px; font-weight: 700; }
 .tour-pad [data-do="jump"] { grid-column: 2; }
 .tour-pad [data-do="eye"] { grid-column: 1; }
-.tour-pad [data-do="run"] { width: 80px; height: 80px; font-size: 13px; }
-.tour-pad [data-do="run"] svg { width: 27px; height: 27px; }
+.tour-pad [data-do="board"] { width: 80px; height: 80px; font-size: 13px; }
+.tour-pad [data-do="board"] svg { width: 27px; height: 27px; }
 .tour-pad .on { background: var(--amber); color: #201703; box-shadow: none; }
 .tour-act { position: absolute; left: 50%; bottom: calc(var(--bottom) + 232px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 22px 0 18px !important; border-radius: 28px; background: var(--amber) !important; color: #201703 !important; font-size: 16.5px !important; font-weight: 800 !important; white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); animation: tour-pop 0.32s cubic-bezier(0.2, 1.5, 0.4, 1); }
 @keyframes tour-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } }

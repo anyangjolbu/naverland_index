@@ -1,13 +1,14 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { ACESFilmicToneMapping, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188";
-import { Air, air } from "./tour-air.js?v=20261224b";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224b";
-import { buildStreet, Cars, Grass, People, season, Trees } from "./tour-life.js?v=20261224b";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224b";
-import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224b";
-import { Folk, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224b";
-import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTown, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224b";
+import { Air, air } from "./tour-air.js?v=20261224c";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224c";
+import { buildStreet, Cars, Grass, People, season, Trees } from "./tour-life.js?v=20261224c";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224c";
+import { Board } from "./tour-ride.js?v=20261224c";
+import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224c";
+import { Folk, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224c";
+import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTown, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224c";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -23,6 +24,7 @@ const sideOf = (angle) => SIDES[Math.round(((angle / RAD + 360) % 360) / 45) % 8
 const DAYS = { spring: [2027, 5, 1], summer: [2027, 6, 21], fall: [2027, 10, 28], winter: [2027, 12, 22] };
 const LEAVES = [0, 0.95, 0.95, 0.7, 0.15, 0, 0, 0, 0, 0, 0, 0.75, 0.95]; // 달마다 잎이 진 정도
 const FALL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.75, 1, 0.6]; // 달마다 단풍이 든 정도
+const BOARD = 10; // 퀵보드는 달리기의 몇 배로 가는지
 const RIVER = "linear-gradient(90deg,#CFE0F2,#0F4FB4)", SUN = "linear-gradient(90deg,#F5E8CB,#E06A00)", DEAL = ["#F3D3E6", "#9C1F6B"];
 
 let now = null;
@@ -66,14 +68,14 @@ export async function openTour(no, { name, place, area = "84", deals }) {
 }
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224a", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261224c", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
 
 class Tour {
   constructor(root, data, { area, deals, leave }) {
-    Object.assign(this, { root, data, area, leave, dealsOf: deals, mode: "fly", time: 0, last: 0, walked: 0, first: false, running: false, auto: false, route: null, show: 0, day: "spring", minute: 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], level: 0 });
+    Object.assign(this, { root, data, area, leave, dealsOf: deals, mode: "fly", time: 0, last: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: "spring", minute: 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], level: 0 });
     this.stop = new AbortController();
     this.hud = new Hud(root, (name, value, target) => this.act(name, value, target));
   }
@@ -135,8 +137,9 @@ class Tour {
       this.folk = new Folk(this.shape, this.footing, phone ? 26 : 40);
       this.self = new People(1, { fine: 0.0165 });
       this.crowd = new People(this.folk.list.length, { fine: 0.03 });
+      this.board = new Board();
       this.cars = new Cars(this.shape, this.ground, phone ? 90 : 120);
-      scene.add(...this.self.group, ...this.crowd.group, ...this.cars.group);
+      scene.add(...this.self.group, this.board.mesh, ...this.crowd.group, ...this.cars.group);
       this.paths = new Paths(data, this.footing, this.site);
       this.nameAt = namer(data, this.shape, unpack);
       this.ready();
@@ -158,7 +161,7 @@ class Tour {
 
   ready() {
     const { shape, data } = this, [x, y, side] = data.start, face = side * RAD;
-    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
+    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
     this.view = { heading: face, pitch: 0.09, far: 3.9, back: 1 };
     this.pivot = { ...this.me };
     this.eye = { x: 0, y: 0, h: 900, heading: 0, pitch: -Math.PI / 2, fov: 60 };
@@ -298,13 +301,14 @@ class Tour {
     air.uTime.value = this.time;
     this.look();
     season.uNear.value = this.mode === "walk" && !this.first ? Math.min(6, this.view.far * this.view.back * 0.9) : 0.7;
-    const above = eye.h - this.ground.at(eye.x, eye.y), at = this.mode === "walk" ? this.me : eye;
-    sky.follow(at.x, -at.y);
-    if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); }
-    this.grass.follow(eye.x, eye.y, this.ground, above < 9, (x, y) => this.footing.sunk(x, y));
+    const above = eye.h - this.ground.at(eye.x, eye.y), at = this.mode === "walk" ? this.me : eye, pace = this.mode === "walk" ? this.me.speed : 0;
+    sky.follow(at.x + (at.vx || 0) * 0.5, -at.y - (at.vy || 0) * 0.5); // 빠를 때는 곧 지나갈 앞쪽의 그림자를 미리 만든다
+    if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); }
+    this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 16, (x, y) => this.footing.sunk(x, y));
     for (const [i, b] of this.blocks.entries()) this.shape.blocks[i].relief.visible = Math.hypot(b.at[0] - eye.x, b.at[1] - eye.y) < 270;
     const self = this.mode === "walk" && !this.hidden || this.mode === "fly" || this.mode === "drone";
     this.self.draw(self ? [this.me] : []);
+    this.board.draw(this.me, self);
     this.self.shadow.visible = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
     this.crowd.draw(this.folk.list.filter((p) => Math.hypot(p.x - eye.x, p.y - eye.y) < 320));
     this.marks.pillars.visible = !high && this.mode !== "home";
@@ -347,14 +351,14 @@ class Tour {
       if (this.auto) { this.auto = false; this.stuck = 0; }
       const p = want.power;
       dir = view.heading + Math.atan2(want.x, want.y);
-      speed = this.running || pad.sprint ? mix(4.4, 7.4, p) : p < 0.7 ? mix(0.8, 2, (p - 0.16) / 0.54) : mix(2, 3.7, (p - 0.7) / 0.3);
+      speed = (p < 0.4 ? mix(1.4, 5.6, (p - 0.16) / 0.24) : mix(4.4, 7.4, p)) * (this.riding ? BOARD : 1); // 살짝 밀 때만 천천히 움직인다
     } else if (this.auto && this.route) {
-      const { pts, at: i } = this.route, to = [4, 3, 2].map((k) => pts[i + k]).find((p) => p && footing.clear(me.x, me.y, me.h + 0.6, p[0], p[1], p[2] + 0.6, true) === 1) || pts[Math.min(pts.length - 1, i + 1)];
+      const { pts, at: i } = this.route, reach = this.riding ? [16, 12, 9, 6, 4, 3, 2].filter((k) => k <= 4 + me.speed * 0.2) : [4, 3, 2], to = reach.map((k) => pts[i + k]).find((p) => p && footing.clear(me.x, me.y, me.h + 0.6, p[0], p[1], p[2] + 0.6, true) === 1) || pts[Math.min(pts.length - 1, i + 1)];
       dir = Math.atan2(to[0] - me.x, to[1] - me.y);
-      speed = this.running ? 6.8 : 3.3;
+      speed = this.riding ? this.glide() : 6.8;
       if (this.dodge) { dir += this.dodge.side * 1.3; if ((this.dodge.left -= dt) < 0) this.dodge = null; }
     }
-    const grip = me.up ? 1.6 : dir === null ? 13 : 9, x0 = me.x, y0 = me.y;
+    const grip = me.up ? 1.6 : this.riding ? (dir === null ? 5 : this.auto ? 9 : 3.6) : dir === null ? 13 : 9, x0 = me.x, y0 = me.y, aim = me.face;
     me.vx = drift(me.vx, dir === null ? 0 : Math.sin(dir) * speed, grip, dt);
     me.vy = drift(me.vy, dir === null ? 0 : Math.cos(dir) * speed, grip, dt);
     if (Math.hypot(me.vx, me.vy) > 0.02 && footing.move(me, me.vx * dt, me.vy * dt) && at - (this.edged || 0) > 5000) { this.edged = at; this.hud.say("여기까지 둘러볼 수 있어요"); }
@@ -362,7 +366,10 @@ class Tour {
     this.walked += went;
     me.speed = drift(me.speed, went / Math.max(dt, 1e-3), 12, dt);
     if (Math.hypot(me.vx, me.vy) > 0.3) me.face += gap(me.face, Math.atan2(me.vx, me.vy)) * (1 - Math.exp(-11 * dt));
+    if (this.riding && went < Math.hypot(me.vx, me.vy) * dt * 0.8) { me.vx = (me.x - x0) / Math.max(dt, 1e-3); me.vy = (me.y - y0) / Math.max(dt, 1e-3); } // 부딪히면 속도를 잃는다
     me.turn = Math.PI - me.face;
+    me.ride = drift(me.ride, this.riding ? 1 : 0, 10, dt);
+    me.bank = drift(me.bank, this.riding ? hold((gap(aim, me.face) / Math.max(dt, 1e-3)) * me.speed * 0.012, -0.42, 0.42) : 0, 7, dt); // 도는 쪽으로 몸을 기울인다
     me.step += stride(me.speed) * dt;
     me.still += dt;
     // 위아래: 바닥을 따라가고, 바닥이 꺼지면 떨어진다
@@ -371,7 +378,7 @@ class Tour {
       me.vh -= 12 * dt;
       me.h += me.vh * dt;
       if (me.vh <= 0 && me.h <= under.h) { me.h = under.h; me.vh = 0; me.up = false; }
-    } else { me.h = drift(me.h, under.h, 18, dt); me.vh = 0; }
+    } else { me.h = Math.max(under.h - 0.12, drift(me.h, under.h, 18 + me.speed, dt)); me.vh = 0; }
     me.air = drift(me.air, me.up ? 1 : 0, 10, dt);
     this.place = under.place;
     me.roof = under.roof;
@@ -387,29 +394,41 @@ class Tour {
       }
     }
     // 손을 떼고 걸으면 눈이 천천히 등 뒤로 돌아온다
+    const fast = hold((me.speed - 9) / 55, 0, 1); // 퀵보드로 달리는 정도
     if (!this.first && at - pad.looking > (this.auto ? 1400 : 800) && me.speed > 0.5) {
-      view.heading += Math.sin(gap(view.heading, me.face)) * (this.auto ? 1.9 : 1.15) * Math.min(1, me.speed / 3) * dt;
+      view.heading += Math.sin(gap(view.heading, me.face)) * mix(this.auto ? 1.9 : 1.15, 3, fast) * Math.min(1, me.speed / 3) * dt;
       view.pitch = drift(view.pitch, 0.02, 0.6, dt);
     } else if (this.first && this.auto && at - pad.looking > 1400) view.heading += gap(view.heading, me.face) * (1 - Math.exp(-2.2 * dt));
 
     if (Math.hypot(pivot.x - me.x, pivot.y - me.y) > 6) Object.assign(pivot, { x: me.x, y: me.y, h: me.h });
-    pivot.x = drift(pivot.x, me.x, 20, dt);
-    pivot.y = drift(pivot.y, me.y, 20, dt);
+    pivot.x = drift(pivot.x, me.x, 20 + 30 * fast, dt);
+    pivot.y = drift(pivot.y, me.y, 20 + 30 * fast, dt);
     pivot.h = drift(pivot.h, me.h, 11, dt);
     const H = view.heading, P = view.pitch, sin = Math.sin(H), cos = Math.cos(H), flat = Math.cos(P);
     if (this.first) {
       this.hidden = true;
       const bob = Math.abs(Math.sin(me.step)) * 0.028 * Math.min(1, me.speed / 1.4);
-      return { x: me.x + Math.sin(me.face) * 0.1, y: me.y + Math.cos(me.face) * 0.1, h: pivot.h + 1.6 + bob, heading: H, pitch: P, fov: this.wide ? 58 : 76 };
+      return { x: me.x + Math.sin(me.face) * 0.1, y: me.y + Math.cos(me.face) * 0.1, h: pivot.h + 1.6 + 0.15 * me.ride + bob, heading: H, pitch: P, fov: (this.wide ? 58 : 76) + 14 * fast };
     }
     // 어깨 너머에서 본다. 벽이 가로막으면 그만큼 다가선다
     const side = this.wide ? 0.55 : 0.24, up = pivot.h + 1.6, s = footing.clear(pivot.x, pivot.y, up, pivot.x + cos * side, pivot.y - sin * side, up) < 1 ? 0 : side;
-    const px = pivot.x + cos * s, py = pivot.y - sin * s, far = view.far, tx = px - sin * flat * far, ty = py - cos * flat * far, th = up - Math.sin(P) * far;
+    const px = pivot.x + cos * s, py = pivot.y - sin * s, far = view.far * (1 + 0.3 * fast), tx = px - sin * flat * far, ty = py - cos * flat * far, th = up - Math.sin(P) * far;
     const free = footing.clear(px, py, up, tx, ty, th), back = free < 1 ? Math.max(0.1, free - 0.28 / far) : 1;
     view.back = back < view.back ? back : drift(view.back, back, 4, dt);
     const b = view.back, x = mix(px, tx, b), y = mix(py, ty, b), low = footing.floor(x, y, me.h);
     this.hidden = far * b < 0.85;
-    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.3), low.roof - 0.22), heading: H, pitch: P, fov: this.wide ? 52 : 70 };
+    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.3), low.roof - 0.22), heading: H, pitch: P, fov: (this.wide ? 52 : 70) + 17 * fast };
+  }
+
+  // 퀵보드로 길을 따라갈 때의 빠르기: 곧은 길은 끝까지 내고, 굽이와 도착점 앞에서는 미리 줄인다
+  glide() {
+    const { pts, at, along } = this.route, last = pts.length - 1, side = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+    let speed = 7.4 * BOARD;
+    for (let i = at + 1; i <= last && along[i] - along[at] < 75; i++) {
+      const bend = i === last ? 9 : Math.abs(gap(side(pts[Math.max(0, i - 3)], pts[i]), side(pts[i], pts[Math.min(last, i + 3)])));
+      speed = Math.min(speed, Math.sqrt((4 + 5 / Math.max(bend, 0.05)) ** 2 + 90 * (along[i] - along[at])));
+    }
+    return speed;
   }
 
   // ── 길 안내 ───────────────────────────────────────────────
@@ -741,7 +760,7 @@ class Tour {
   key(code) {
     if (this.mode === "fly") { const skip = /^(Escape|Space|Enter)$/.test(code); if (skip) this.arrive(); return skip; }
     if (code === "Escape") { if (this.hud.sheetName) this.act("shut"); else if (this.mode === "home") this.act("leave"); else if (this.mode === "drone") this.act("drone"); else if (this.mode === "walk") this.leave(); return true; }
-    const name = { Space: "jump", KeyE: "act", KeyV: "eye", KeyF: "drone", KeyT: "time", KeyM: "places", KeyR: "run" }[code];
+    const name = { Space: "jump", KeyE: "act", KeyV: "eye", KeyF: "drone", KeyT: "time", KeyM: "places", KeyR: "board" }[code];
     if (!name) return false;
     if (name === "places" && this.hud.sheetName) this.act("shut"); else this.act(name);
     return true;
@@ -753,7 +772,7 @@ class Tour {
     this.pad.touched = performance.now();
     if (name === "jump" && mode === "walk" && !me.up) { me.up = true; me.vh = 4.3; }
     if (name === "eye" && mode === "walk") { this.first = !this.first; hud.first(this.first); this.blend = { from: { ...this.eye }, t: 0, time: 0.35 }; }
-    if (name === "run") { this.running = !this.running; hud.pressed("run", this.running); }
+    if (name === "board") { this.riding = !this.riding; hud.pressed("board", this.riding); }
     if (name === "act" && mode === "walk" && this.doorAt !== undefined) { // 엘리베이터를 탄다
       const block = this.doorAt;
       hud.fade(true);
@@ -890,7 +909,7 @@ class Tour {
     if (mode !== "drone" && mode !== "fly" && at - (this.radared || -1) > 0.045) {
       this.radared = at;
       const from = mode === "home" ? { x: this.eye.x, y: this.eye.y, face: this.eye.heading } : me, last = this.route?.pts[this.route.pts.length - 1];
-      this.reach = drift(this.reach || 90, mode === "home" ? 210 : me.speed > 4.5 ? 150 : 95, 3, 0.05);
+      this.reach = drift(this.reach || 90, mode === "home" ? 210 : 95 + hold(me.speed - 5, 0, 70) * 2.7, 3, 0.05);
       hud.radar({ plan: this.plan, box: this.planBox, me: from, heading: mode === "home" ? this.eye.heading : this.view.heading, route: mode === "walk" && this.route?.pts.slice(this.route.at), goal: mode === "walk" && last, blocks: this.radarBlocks, range: this.reach });
     }
     this.tag();

@@ -6,7 +6,7 @@ const ICON = {
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'),
   pin: svg('<path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
   drone: svg('<circle cx="5.6" cy="6.6" r="2.6"/><circle cx="18.4" cy="6.6" r="2.6"/><circle cx="5.6" cy="17.4" r="2.6"/><circle cx="18.4" cy="17.4" r="2.6"/><path d="M7.6 8.5l2.6 2M16.4 8.5l-2.6 2M7.6 15.5l2.6-2M16.4 15.5l-2.6-2"/><rect x="10" y="10" width="4" height="4" rx="1"/>'),
-  run: svg('<circle cx="14.6" cy="4.6" r="1.7"/><path d="M5 12l3.4-3.4 4 1.4-2.4 4.6 3.4 2.2.6 4M12.4 10l2.6 2.4 3.4-.6M9.6 14.8L7 18.6l-3-.4"/>'),
+  board: svg('<circle cx="5.4" cy="18.6" r="2.2"/><circle cx="18.8" cy="18.6" r="2.2"/><path d="M12.6 3.6h3.1l2.6 12.8M7.6 18.6h5.6c1.9 0 2.4-2.2 5.1-2.2"/>'),
   jump: svg('<path d="M12 17V5M7 10l5-5 5 5M6 20.5h12"/>'),
   eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
@@ -47,7 +47,7 @@ export class Pad {
     on(view, "wheel", (e) => { e.preventDefault(); this.pinch *= Math.exp(e.deltaY * 0.0011); this.touched = performance.now(); }, { passive: false });
     on(view, "contextmenu", (e) => e.preventDefault());
     for (const type of ["gesturestart", "gesturechange"]) on(document, type, (e) => e.preventDefault(), { passive: false });
-    const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+    const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     on(window, "keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== "Escape") return;
       this.touched = performance.now();
@@ -125,15 +125,13 @@ export class Pad {
     if (real && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && this.fingers.size)) this.onTap(f.x, f.y);
   }
 
-  // 스틱과 자판을 합친 걷는 방향
+  // 스틱과 자판을 합친 나아갈 방향
   want() {
     const k = (...codes) => codes.some((c) => this.keys.has(c)), x = k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"), y = k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown");
     if (!x && !y) return this.stick;
     const l = Math.hypot(x, y);
     return { x: x / l, y: y / l, power: 0.62 };
   }
-
-  get sprint() { return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight"); }
 
   take(name) { // 쌓인 움직임을 가져가고 비운다
     const v = this[name];
@@ -164,7 +162,7 @@ const PAGE = `
   <div class="tour-pad">
     <button data-do="jump">${ICON.jump}<span>점프</span></button>
     <button data-do="eye"></button>
-    <button data-do="run" aria-pressed="false">${ICON.run}<span>달리기</span></button>
+    <button data-do="board" aria-pressed="false">${ICON.board}<span>퀵보드</span></button>
   </div>
   <div class="tour-show" role="tablist" aria-label="건물 색칠"><button data-show="0">기본</button><button data-show="1">한강 조망</button><button data-show="2">겨울 햇빛</button><button data-show="3">실거래</button></div>
   <div class="tour-legend" hidden></div>
@@ -231,7 +229,7 @@ export class Hud {
     box.querySelector("b").textContent = info.name;
     box.querySelector("span").textContent = `${metres(info.left)} · 걸어서 ${minutes(info.left)}분`;
     const b = box.querySelector('[data-do="auto"]');
-    b.textContent = info.auto ? "멈추기" : "자동 걷기";
+    b.textContent = info.auto ? "멈추기" : "자동 이동";
     b.classList.toggle("on", info.auto);
   }
 
@@ -409,7 +407,7 @@ export function curtain(root, { name, place }) {
   root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
     <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
     <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
-    <ul><li>왼쪽 아래를 누른 채 밀면 걸어요</li><li>화면을 문지르면 둘러봐요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
+    <ul><li>왼쪽 아래를 누른 채 밀면 달려요</li><li>화면을 문지르면 둘러봐요</li><li>멀리 갈 때는 퀵보드를 타요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
     <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
   return {

@@ -5,8 +5,8 @@ import {
   InstancedBufferAttribute, InstancedMesh, KeepStencilOp, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, RGBAFormat,
   ShaderMaterial, ShadowMaterial, FloatType,
 } from "./vendor/three.js?v=188";
-import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224b";
-import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224b";
+import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224c";
+import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224c";
 
 function dice(seed) { // 늘 같은 순서가 나오는 주사위
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -591,8 +591,11 @@ function pose(out, row, angles, lift) {
   }
 }
 
-// 걸음: step은 두 걸음에 2π, speed는 m/s, air는 공중에 뜬 정도
-function gait(step, speed, still, air = 0) {
+// 퀵보드에 선 자세: 두 발을 앞뒤로 딛고 손잡이를 잡는다
+const RIDE = [[0.12, -0.34, 0], [0.1, 0.26, 0], [-0.16, 0.08, 0], [-0.5, 0, -0.33], [-0.62, 0, 0], [-0.5, 0, 0.33], [-0.62, 0, 0], [-0.58, 0.12, -0.08], [0.42, 0, 0], [0.1, 0.2, 0], [-0.02, 0.1, 0.07], [0.42, 0, 0], [-0.44, 0.24, 0]];
+
+// 걸음: step은 두 걸음에 2π, speed는 m/s, air는 공중에 뜬 정도, ride는 퀵보드에 올라선 정도, bank는 기운 각
+function gait(step, speed, still, air = 0, ride = 0, bank = 0) {
   const run = ease(2.1, 3.6, speed), go = Math.min(1, speed / 1.1), A = mix(0.4, 0.72, run) * go, a = {}, s = Math.sin(step), c = Math.cos(step);
   const breath = Math.sin(still * 1.7) * 0.012, look = Math.sin(still * 0.37) * 0.35 * (1 - go);
   const leg = (sin, cos) => { // 앞으로 나간 정도와 무릎
@@ -613,8 +616,14 @@ function gait(step, speed, still, air = 0) {
     set(7, [-0.75, 0, 0]); set(8, [1.0, 0, 0]); set(10, [-0.15, 0, 0]); set(11, [0.7, 0, 0]); set(3, [-0.5, 0, 0.25]); set(5, [-0.3, 0, -0.25]);
   }
   // 두 발 가운데 낮은 쪽이 땅에 닿게 골반 높이를 맞춘다
-  const reach = (thigh, knee) => 0.42 * Math.cos(thigh) + 0.42 * Math.cos(thigh + knee), drop = 0.84 - Math.max(reach(lt, lk), reach(rt, rk));
-  return { angles: a, lift: [s * 0.012 * go, -drop * (1 - air) + mix(0, 0.045, run) * go * Math.abs(c), 0] };
+  const reach = (thigh, knee) => 0.42 * Math.cos(thigh) + 0.42 * Math.cos(thigh + knee), drop = 0.84 - Math.max(reach(lt, lk), reach(rt, rk)), lift = [s * 0.012 * go, -drop * (1 - air) + mix(0, 0.045, run) * go * Math.abs(c), 0];
+  if (ride > 0) {
+    const crouch = reach(RIDE[7][0], RIDE[8][0]) - 0.84;
+    RIDE.forEach((v, b) => { a[b] = a[b].map((x, i) => (i < 3 ? mix(x, v[i], ride) : x)); });
+    a[0][2] += bank * ride;
+    [-Math.sin(bank) * 1.1, crouch + 0.15 - (1 - Math.cos(bank)) * 1.1, -0.03].forEach((v, i) => { lift[i] = mix(lift[i], v, ride); });
+  }
+  return { angles: a, lift };
 }
 
 const PERSON_VERTEX_HEAD = /* glsl */ `
@@ -664,6 +673,28 @@ else {
 }
 diffuseColor.rgb = c;`;
 
+// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다
+export function flatShadow(name, uniforms = {}, head = "", move = "") {
+  const flat = new ShadowMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: EqualStencilFunc, stencilRef: 0, stencilZPass: IncrementStencilOp, stencilFail: KeepStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  flat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, air, uniforms);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun;\n${head}`)
+      .replace("#include <skinning_vertex>", `${move}
+        mat4 put = modelMatrix;
+        #ifdef USE_INSTANCING
+          put = put * instanceMatrix;
+        #endif
+        vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
+        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`)
+      .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
+      .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")
+      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight)");
+  };
+  flat.customProgramCacheKey = () => name;
+  return flat;
+}
+
 export class People {
   constructor(most, { fine = 0.017 } = {}) {
     this.most = most;
@@ -684,21 +715,7 @@ export class People {
     };
     this.herd = new Herd(geometry, material, most);
 
-    // 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다
-    const flat = new ShadowMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: EqualStencilFunc, stencilRef: 0, stencilZPass: IncrementStencilOp, stencilFail: KeepStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    flat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, air, uniforms);
-      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun;\n${PERSON_VERTEX_HEAD}`)
-        .replace("#include <skinning_vertex>", `${PERSON_MOVE}
-          vec3 stood = (instanceMatrix * vec4(transformed, 1.)).xyz; float foot = instanceMatrix[3].y + .02;
-          stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`)
-        .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
-        .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")
-        .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight)");
-    };
-    flat.customProgramCacheKey = () => "people-shadow";
-    this.shadow = new InstancedMesh(geometry, flat, most);
+    this.shadow = new InstancedMesh(geometry, flatShadow("people-shadow", uniforms, PERSON_VERTEX_HEAD, PERSON_MOVE), most);
     this.shadow.instanceMatrix = this.herd.mesh.instanceMatrix;
     this.shadow.frustumCulled = false;
     this.shadow.receiveShadow = true;
@@ -723,7 +740,7 @@ export class People {
   draw(list) {
     this.herd.clear();
     list.slice(0, this.most).forEach((p, i) => {
-      const { angles, lift } = gait(p.step, p.speed, p.still, p.air || 0);
+      const { angles, lift } = gait(p.step, p.speed * (1 - (p.ride || 0)), p.still, p.air || 0, p.ride, p.bank);
       pose(this.values, i, angles, lift);
       this.herd.add(p.x, p.h, p.y, p.size || 1, p.turn, ...p.luck);
     });

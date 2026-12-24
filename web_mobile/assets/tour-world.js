@@ -4,8 +4,8 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector3, Vector4,
 } from "./vendor/three.js?v=188";
-import { dress } from "./tour-air.js?v=20261224b";
-import { paintGround } from "./tour-paint.js?v=20261224b";
+import { dress } from "./tour-air.js?v=20261224c";
+import { paintGround } from "./tour-paint.js?v=20261224c";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -245,6 +245,24 @@ export class Pile {
     const ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
     this.prism(ring, low, high, look, roof);
     if (bottom) this.cap(ring, low, look, true);
+  }
+
+  // a에서 b까지 둥근 막대. 두 끝은 [x, y, 높이]이고 굵기(반지름)는 ra에서 rb로 바뀐다
+  rod(a, b, ra, rb, look, sides = 8) {
+    const to = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], long = Math.hypot(...to) || 1e-6, d = to.map((v) => v / long);
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const side = cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]), l = Math.hypot(...side), u = side.map((v) => v / l), w = cross(d, u);
+    const put = (p, n, v, s) => this.point(p[0], p[2], p[1], n[0], n[2], n[1], v, s, long, ra, look), rim = [];
+    for (let k = 0; k <= sides; k++) {
+      const c = Math.cos((k / sides) * Math.PI * 2), s = Math.sin((k / sides) * Math.PI * 2), n = u.map((v, i) => v * c + w[i] * s);
+      rim.push([a.map((v, i) => v + n[i] * ra), b.map((v, i) => v + n[i] * rb), n, (k / sides) * Math.PI * 2 * ra]);
+    }
+    for (let k = 0; k < sides; k++) {
+      const [p, q, n, v] = rim[k], [r, s, m, t] = rim[k + 1];
+      this.quad(put(p, n, v, 0), put(r, m, t, 0), put(s, m, t, long), put(q, n, v, long));
+      if (rb > 0.004) this.face(put(b, d, 0, 0), put(q, d, 0, 0), put(s, d, 0, 0));
+      if (ra > 0.004) { const back = d.map((x) => -x); this.face(put(a, back, 0, 0), put(r, back, 0, 0), put(p, back, 0, 0)); }
+    }
   }
 
   geometry() {

@@ -187,6 +187,13 @@ def test_the_library_has_every_name_and_every_place_that_the_code_builds_on():
     assert "MIT" in three
 
 
+def test_every_button_does_something():
+    buttons = set(re.findall(r'data-do="(\w+)"', "".join(CODE.values())))
+    handled = set(re.findall(r'name === "(\w+)"', CODE["tour.js"])) | {"close"}
+    assert buttons - handled == set()
+    assert "board" in buttons and "run" not in buttons
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     for path in ("tour.js", "tour.css", "tour/107613.json", "tour/107613.webp", "vendor/three.js"):
