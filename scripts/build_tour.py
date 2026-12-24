@@ -37,6 +37,7 @@ import zipfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -219,8 +220,31 @@ def load(pbf: Path, complex_no: str, frame: Frame) -> dict[str, list]:
     return pickle.loads(kept.read_bytes())
 
 
-def shape(polygons) -> Polygon | MultiPolygon:
+@lru_cache(maxsize=None)
+def _shape(_: int, kept: Kept) -> Polygon | MultiPolygon:
+    polygons = kept.it
     return unary_union([Polygon(outer, inner).buffer(0) for outer, inner in polygons])
+
+
+class Kept:
+    """Holds on to a list, so that its id stays its own while its shape is remembered."""
+
+    def __init__(self, it):
+        self.it = it
+
+    def __hash__(self):
+        return id(self.it)
+
+    def __eq__(self, other):
+        return self.it is other.it
+
+
+def shape(polygons) -> Polygon | MultiPolygon:
+    """The same list is asked for again and again. forget() before the next place."""
+    return _shape(id(polygons), Kept(polygons))
+
+
+forget = _shape.cache_clear
 
 
 def pieces(geometry) -> list[Polygon]:
