@@ -1,11 +1,12 @@
 // 3D 임장의 사진 재료: 아스팔트, 잔디, 보도블록, 벽돌, 콘크리트, 나무껍질, 잎, 구름.
 // 그림은 scripts/build_matter.py가 CC0 사진을 묶어 만든다. 여기서는 받아서 텍스처로 올리고, 셰이더에서 꺼내 쓰는 함수를 둔다.
+import { soon, tier } from "./tour-tier.js?v=20261225a";
 import {
   BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3,
-} from "./vendor/three.js?v=188b";
+} from "./vendor/three.js?v=188c";
 
-const CELL = 512, COLUMNS = 4;
+const CELL = 512, COLUMNS = 4; // 묶은 그림에서 재료 한 칸의 화소와 한 줄에 놓은 칸의 수
 
 // 재료의 차례. 묶은 그림의 칸 차례와 같다
 export const MATTER = { asphalt: 0, grass: 1, block: 2, slab: 3, brown: 4, red: 5, concrete: 6, plaster: 7, soil: 8, bark: 9, pine: 10, parquet: 11 };
@@ -26,25 +27,32 @@ export function fetchMatter() {
   sheets ||= Promise.all(["matter", "leaves", "clouds"].map(async (name) => {
     const picture = new Image();
     picture.src = new URL(`./tour/${name}.webp?v=20261224d`, import.meta.url).href;
-    await picture.decode();
+    await picture.decode().catch(() => new Promise((done, fail) => { if (picture.complete && picture.naturalWidth) done(); else { picture.onload = done; picture.onerror = fail; } })); // 큰 그림은 풀지 못한다고 할 때가 있다. 그릴 때 풀면 된다
     return picture;
   })).catch((error) => { sheets = null; throw error; });
   return sheets;
 }
 
-function pixels(picture, x, y, w, h) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(picture, -x, -y);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  canvas.width = canvas.height = 1;
-  return data;
+// 그림에서 [x, y]의 w×h 화소를 가로 wide, 세로 tall로 줄여 읽는다
+const reader = () => {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+  return { read(picture, x, y, w, h, wide = w, tall = h) {
+    if (canvas.width !== wide || canvas.height !== tall) { canvas.width = wide; canvas.height = tall; ctx.imageSmoothingQuality = "high"; } else ctx.clearRect(0, 0, wide, tall);
+    ctx.drawImage(picture, x, y, w, h, 0, 0, wide, tall);
+    return ctx.getImageData(0, 0, wide, tall).data;
+  }, close() { canvas.width = canvas.height = 1; } };
+};
+
+export function shrink(picture, by) { // 그림을 by분의 1로 줄인 화폭
+  if (by === 1) return picture;
+  const canvas = document.createElement("canvas"), w = canvas.width = picture.naturalWidth / by, h = canvas.height = picture.naturalHeight / by, ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(picture, 0, 0, w, h);
+  return canvas;
 }
 
 // 묶은 그림을 줄여 담을 때 이웃 칸의 색이 가장자리로 번진다. 밝기는 그대로 두고 색만 조금 안쪽에서 가져온다
-function clean(d) {
+function clean(d, CELL) {
   const RIM = 5, last = CELL - 1, into = (v) => Math.min(last - RIM, Math.max(RIM, v)), light = (i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 + 1;
   for (let j = 0; j < CELL; j++) for (let u = 0; u < CELL; u++) {
     if (j >= RIM && j <= last - RIM && u === RIM) u = last - RIM + 1;
@@ -63,43 +71,44 @@ function finish(texture, anisotropy) {
   texture.generateMipmaps = true;
   texture.anisotropy = anisotropy;
   texture.needsUpdate = true;
-  return texture;
+  return soon(texture);
 }
 
 export async function loadMatter(renderer) {
-  const [solid, leaves, clouds] = await fetchMatter(), many = SPAN.length, rows = Math.ceil(many / COLUMNS), size = CELL * CELL;
+  const [solid, leaves, clouds] = await fetchMatter(), many = SPAN.length, rows = Math.ceil(many / COLUMNS), n = tier.matter, size = n * n, { read, close } = reader();
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const skin = new Uint8Array(size * 4 * many), grain = new Uint8Array(size * 2 * many), mean = [];
   for (let k = 0; k < many; k++) {
-    const x = (k % COLUMNS) * CELL, y = Math.floor(k / COLUMNS) * CELL, color = clean(pixels(solid, x, y, CELL, CELL)), high = pixels(solid, x, y + rows * CELL, CELL, CELL);
+    const x = (k % COLUMNS) * CELL, y = Math.floor(k / COLUMNS) * CELL, color = clean(read(solid, x, y, CELL, CELL, n, n), n), high = read(solid, x, y + rows * CELL, CELL, CELL, n, n), rise = 0.16 * RISE[k] * (n / CELL); // 줄인 그림에서는 이웃이 그만큼 멀다
     const tall = new Float32Array(size), sum = [0, 0, 0];
     for (let i = 0; i < size; i++) tall[i] = high[i * 4];
-    for (let j = 0, i = 0; j < CELL; j++) {
-      const up = ((j + CELL - 1) % CELL) * CELL, down = ((j + 1) % CELL) * CELL, row = j * CELL;
-      for (let u = 0; u < CELL; u++, i++) {
-        const left = (u + CELL - 1) % CELL, right = (u + 1) % CELL, o = (k * size + i) * 4, p = (k * size + i) * 2;
+    for (let j = 0, i = 0; j < n; j++) {
+      const up = ((j + n - 1) % n) * n, down = ((j + 1) % n) * n, row = j * n;
+      for (let u = 0; u < n; u++, i++) {
+        const left = (u + n - 1) % n, right = (u + 1) % n, o = (k * size + i) * 4, p = (k * size + i) * 2;
         for (let c = 0; c < 3; c++) { const v = color[i * 4 + c]; skin[o + c] = v; sum[c] += linear[v]; }
         skin[o + 3] = high[i * 4];
         // 이웃과의 높이 차이로 면이 기운 쪽을 구한다
         const across = (tall[row + right] - tall[row + left]) * 2 + tall[up + right] - tall[up + left] + tall[down + right] - tall[down + left];
         const along = (tall[down + u] - tall[up + u]) * 2 + tall[down + right] - tall[up + right] + tall[down + left] - tall[up + left];
-        grain[p] = Math.max(0, Math.min(255, 127.5 - across * 0.16 * RISE[k]));
-        grain[p + 1] = Math.max(0, Math.min(255, 127.5 - along * 0.16 * RISE[k]));
+        grain[p] = Math.max(0, Math.min(255, 127.5 - across * rise));
+        grain[p + 1] = Math.max(0, Math.min(255, 127.5 - along * rise));
       }
     }
     mean.push(new Vector3(...sum.map((v) => v / size)));
     if (k % 3 === 2) await new Promise((done) => setTimeout(done));
   }
-  const skins = new DataArrayTexture(skin, CELL, CELL, many);
+  const skins = new DataArrayTexture(skin, n, n, many);
   skins.format = RGBAFormat;
   skins.colorSpace = SRGBColorSpace;
   matter.uSkin.value = finish(skins, anisotropy);
-  const grains = new DataArrayTexture(grain, CELL, CELL, many);
+  const grains = new DataArrayTexture(grain, n, n, many);
   grains.format = RGFormat;
   matter.uGrain.value = finish(grains, anisotropy);
   matter.uMean.value = mean;
   // 잎은 색과 있는 곳을 합쳐 한 장으로 올린다
-  const wide = leaves.naturalWidth, high = leaves.naturalHeight / 2, color = pixels(leaves, 0, 0, wide, high), solidity = pixels(leaves, 0, high, wide, high);
+  const w = leaves.naturalWidth, h = leaves.naturalHeight / 2, wide = w / tier.leaf, high = h / tier.leaf, color = read(leaves, 0, 0, w, h, wide, high), solidity = read(leaves, 0, h, w, h, wide, high);
+  close();
   for (let i = 0; i < color.length; i += 4) color[i + 3] = solidity[i];
   const spray = new DataTexture(new Uint8Array(color.buffer), wide, high, RGBAFormat);
   spray.colorSpace = SRGBColorSpace;

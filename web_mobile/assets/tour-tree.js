@@ -1,14 +1,15 @@
-// 3D 임장의 나무, 덤불, 풀. 줄기에서 큰가지와 잔가지로 갈라지는 뼈대를 세우고, 가지 끝마다 잎 사진이 달린 잔가지를 둘러 붙인다.
+// 3D 임장의 나무와 풀. 줄기에서 큰가지와 잔가지로 갈라지는 뼈대를 세우고, 가지 끝마다 잎 사진이 달린 잔가지를 둘러 붙인다.
 // 가까운 나무는 그대로, 조금 먼 나무는 성기게, 더 먼 나무는 옆과 위에서 미리 찍어 둔 그림으로 그린다. 바뀔 때는 0.4초 동안 점묘로 섞는다.
 import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
-} from "./vendor/three.js?v=188b";
-import { air, dress, SHADE } from "./tour-air.js?v=20261224n";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224n";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261224n";
-import { Streets } from "./tour-road.js?v=20261224n";
-import { inside, rgb } from "./tour-world.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { air, dress, SHADE } from "./tour-air.js?v=20261225a";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225a";
+import { tier } from "./tour-tier.js?v=20261225a";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261225a";
+import { Streets } from "./tour-road.js?v=20261225a";
+import { inside, rgb } from "./tour-world.js?v=20261225a";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -29,11 +30,207 @@ const KINDS = [
   { name: "은행나무", leaf: LEAF.ginkgo, fork: 0.2, limbs: 10, rise: 50, low: 0.21, wide: 0.27, round: (t) => mix(0.72, 1, ease(0, 0.24, t)) * (1 - 0.8 * ease(0.2, 1.08, t)), fat: 0.0165, puffs: 31, puff: 0.082, card: 0.118, lead: 0.93 },
   { name: "소나무", leaf: LEAF.pine, fork: 0.5, limbs: 11, rise: 14, low: 0.52, wide: 0.3, round: (t) => 1 - 0.62 * t, fat: 0.0155, puffs: 24, puff: 0.108, card: 0.125, lead: 0.97, plate: 0.42 },
   { name: "단풍나무", leaf: LEAF.plane, fork: 0.13, limbs: 5, rise: 58, low: 0.24, wide: 0.46, round: dome(0.24, 0.87, 0.6), fat: 0.016, puffs: 27, puff: 0.115, card: 0.13, lead: 0 },
+  { name: "조형소나무", leaf: LEAF.pine, fork: 0.42, limbs: 7, rise: 10, low: 0.42, wide: 0.41, round: (t) => 1 - 0.45 * t, fat: 0.022, puffs: 14, puff: 0.158, card: 0.114, lead: 0.9, plate: 0.25 },
+  { name: "공작단풍", leaf: LEAF.plane, fork: 0.36, limbs: 7, rise: 34, low: 0.14, wide: 0.54, round: dome(0.06, 0.92, 0.48), fat: 0.032, puffs: 27, puff: 0.138, card: 0.122, lead: 0 },
+  { name: "배롱나무", leaf: LEAF.box, fork: 0.5, limbs: 12, rise: 54, low: 0.46, wide: 0.48, round: dome(0.15, 0.92, 0.68), fat: 0.0185, puffs: 28, puff: 0.134, card: 0.13, lead: 0 },
 ];
-const PINE = 3, HEDGE = 5, BLOOM = 6; // 덤불도 같은 셰이더로 그린다: 회양목 울타리, 철쭉
+export const SCULPT = 5; // 조형소나무
+const PINE = 3, LACE = 6, CRAPE = 7;
+
+// 3점·4점 베지어 곡선으로 구불구불한 줄기와 가지를 만든다
+function curve(pts, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    if (pts.length === 3) {
+      out.push([0, 1, 2].map((k) => u * u * pts[0][k] + 2 * u * t * pts[1][k] + t * t * pts[2][k]));
+    } else {
+      out.push([0, 1, 2].map((k) => u * u * u * pts[0][k] + 3 * u * u * t * pts[1][k] + 3 * u * t * t * pts[2][k] + t * t * t * pts[3][k]));
+    }
+  }
+  return out;
+}
+
+// 조형소나무 뼈대: 세 가지 다른 꼴(굵은 S자, 크게 기운 꼴, 웅장한 쌍간)
+// 줄기는 2.4~3m 높이(0.32~0.34)에서 (0, 0)을 매끄럽게 지나 버팀목에 정확히 안긴다
+function sculptFrame(seed, variant) {
+  const k = KINDS[SCULPT], luck = dice(seed + variant * 97), limbs = [], puffs = [];
+  const trunkSpecs = [
+    // 0: 매끈하게 굽이치는 S자 조형소나무 (접선 연속으로 꺾임 없이 흐른다)
+    {
+      low: [[0.03, 0, 0.01], [0.025, 0.17, 0.01], [0.0, 0.33, 0.0]],
+      high: [[0.0, 0.33, 0.0], [-0.075, 0.52, -0.03], [-0.15, 0.68, -0.02], [0.03, 0.89, 0.01]],
+      arms: [
+        [0.44, 0.25, 0.42, -0.03, 1.2],
+        [0.52, 2.65, 0.39, 0.0, 1.14],
+        [0.61, 4.45, 0.35, 0.02, 1.08],
+        [0.7, 1.35, 0.31, 0.03, 1.02],
+        [0.78, 3.45, 0.26, 0.04, 0.96],
+        [0.85, 5.55, 0.21, 0.04, 0.9],
+      ],
+      crowns: [[0.03, 0.92, 0.01, 1.28], [-0.08, 0.88, 0.06, 0.92]],
+    },
+    // 1: 한쪽으로 우아하게 기울며 반대편의 긴 낮은 가지가 균형을 잡는다
+    {
+      low: [[-0.03, 0, -0.01], [-0.025, 0.17, -0.01], [0.0, 0.33, 0.0]],
+      high: [[0.0, 0.33, 0.0], [0.075, 0.51, 0.03], [0.18, 0.7, 0.04], [0.12, 0.87, -0.02]],
+      arms: [
+        [0.42, 3.15, 0.39, -0.02, 1.2],
+        [0.5, 0.65, 0.35, -0.01, 1.12],
+        [0.59, 5.05, 0.36, 0.01, 1.08],
+        [0.67, 2.15, 0.32, 0.02, 1.04],
+        [0.75, 4.1, 0.27, 0.03, 0.96],
+        [0.82, 0.15, 0.22, 0.04, 0.9],
+      ],
+      crowns: [[0.12, 0.9, -0.02, 1.28], [0.01, 0.86, 0.07, 0.92]],
+    },
+    // 2: 중간에서 둘로 갈라져 층층이 구름 판을 띄우는 쌍간 조형소나무 (사진 13 오른쪽)
+    {
+      low: [[-0.02, 0, 0.01], [-0.02, 0.17, 0.005], [0.0, 0.33, 0.0]],
+      high: [[0.0, 0.33, 0.0], [0.06, 0.51, -0.015], [0.13, 0.71, -0.03], [0.06, 0.89, -0.01]],
+      fork: [[0.02, 0.41, -0.005], [-0.14, 0.53, -0.05], [-0.26, 0.68, -0.05], [-0.23, 0.78, -0.02]],
+      arms: [
+        [0.48, 0.45, 0.38, -0.01, 1.16],
+        [0.58, 4.7, 0.35, 0.02, 1.1],
+        [0.67, 1.85, 0.32, 0.03, 1.04],
+        [0.76, 3.65, 0.26, 0.04, 0.96],
+        [0.84, 5.7, 0.21, 0.04, 0.92],
+      ],
+      forkArms: [
+        [0.55, 2.75, 0.28, 0.0, 1.08],
+        [0.92, 3.85, 0.2, 0.03, 1.0],
+      ],
+      crowns: [[0.06, 0.92, -0.01, 1.24], [-0.23, 0.81, -0.02, 1.14]],
+    },
+  ];
+  const spec = trunkSpecs[variant % 3];
+  const stemPts = [...curve(spec.low, 4), ...curve(spec.high, 9).slice(1)];
+  const stemFat = stemPts.map((p, i) => {
+    const t = i / (stemPts.length - 1), flare = i === 0 ? 1.9 : i === 1 ? 1.42 : i === 2 ? 1.14 : 1;
+    return k.fat * Math.max(0.24, 1 - t ** 1.12 * 0.76) * flare;
+  });
+  limbs.push([stemPts, stemFat, 0]);
+  const sampleStem = (pts, fats, h) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (h <= pts[i + 1][1] || i === pts.length - 2) {
+        const s = Math.min(1, Math.max(0, (h - pts[i][1]) / Math.max(1e-5, pts[i + 1][1] - pts[i][1])));
+        return [lerp(pts[i], pts[i + 1], s), mix(fats[i], fats[i + 1], s)];
+      }
+    }
+    return [pts[0], fats[0]];
+  };
+
+  const addArm = (base, r0, ang, reach, rise, size) => {
+    const ca = Math.cos(ang), sa = Math.sin(ang), bend = (luck() < 0.5 ? -1 : 1) * 0.075;
+    const p1 = [base[0] + ca * reach * 0.36 - sa * bend, base[1] - 0.042, base[2] + sa * reach * 0.36 + ca * bend];
+    const p2 = [base[0] + ca * reach * 0.74 + sa * bend * 0.45, base[1] + rise * 0.32 - 0.014, base[2] + sa * reach * 0.74 - ca * bend * 0.45];
+    const end = [base[0] + ca * reach, base[1] + rise + 0.028, base[2] + sa * reach];
+    const path = curve([base, p1, p2, end], 6), w0 = Math.min(r0 * 0.68, k.fat * 0.62);
+    const width = path.map((_, j) => w0 * mix(1, 0.28, j / 6));
+    limbs.push([path, width, 1]);
+    // 가지 끝에서 옆으로 갈라져 납작한 잎 판을 받치는 작은 가지들
+    const tip = path[path.length - 1], pre = path[path.length - 3];
+    for (const side of [-1, 1]) {
+      const sa2 = ang + side * mix(0.6, 0.9, luck()), sr = 0.095 * size;
+      const subEnd = [pre[0] + Math.cos(sa2) * sr, pre[1] + 0.024, pre[2] + Math.sin(sa2) * sr];
+      limbs.push([[pre, lerp(pre, subEnd, 0.5), subEnd], [width[4] * 0.76, width[4] * 0.48, 0.0024], 2]);
+    }
+    puffs.push({ c: [tip[0], tip[1] + 0.016, tip[2]], out: unit([ca, 0.35, sa]), size, pad: true });
+    if (reach > 0.29) {
+      const side = (luck() < 0.5 ? -1 : 1) * 0.07;
+      puffs.push({ c: [lerp(p1, p2, 0.55)[0] - sa * side, lerp(p1, p2, 0.55)[1] + 0.045, lerp(p1, p2, 0.55)[2] + ca * side], out: unit([ca, 0.5, sa]), size: size * 0.82, pad: true });
+    }
+  };
+
+  for (const [h, ang, reach, rise, size] of spec.arms) {
+    const [base, r0] = sampleStem(stemPts, stemFat, h);
+    addArm(base, r0, ang + (luck() - 0.5) * 0.16, reach * mix(0.95, 1.06, luck()), rise, size);
+  }
+  if (spec.fork) {
+    const fPts = curve(spec.fork, 7), fFat = fPts.map((_, i) => k.fat * mix(0.68, 0.25, i / 7));
+    limbs.push([fPts, fFat, 1]);
+    for (const [s, ang, reach, rise, size] of spec.forkArms) {
+      const idx = Math.min(fPts.length - 1, Math.round(s * (fPts.length - 1)));
+      addArm(fPts[idx], fFat[idx], ang, reach, rise, size);
+    }
+  }
+  for (const [cx, cy, cz, size] of spec.crowns) {
+    puffs.push({ c: [cx, cy, cz], out: [0, 1, 0], size, pad: true });
+  }
+  return { ...k, kind: SCULPT, limbs, puffs, middle: [0, 0.66, 0] };
+}
+
+// 공작단풍 뼈대: 짧은 구불구불한 줄기에서 매끈한 우산 지붕처럼 퍼져 땅 가까이 늘어지는 수관
+function laceFrame(seed) {
+  const k = KINDS[LACE], luck = dice(seed), limbs = [], puffs = [];
+  const leanX = (luck() - 0.5) * 0.16, leanZ = (luck() - 0.5) * 0.16;
+  const trunk = curve([[0, 0, 0], [leanX * 0.5, 0.15, leanZ * 0.5], [leanX, 0.32, leanZ], [leanX * 0.65, 0.44, leanZ * 0.65]], 8);
+  const tFat = trunk.map((_, i) => k.fat * (i === 0 ? 1.65 : i === 1 ? 1.25 : 1) * mix(1, 0.58, i / 8));
+  limbs.push([trunk, tFat, 0]);
+  const hub = trunk[trunk.length - 1], turn = luck() * TAU;
+
+  for (let i = 0; i < 7; i++) {
+    const a = turn + (i / 7) * TAU + (luck() - 0.5) * 0.22, ca = Math.cos(a), sa = Math.sin(a);
+    const reach = mix(0.42, 0.5, luck()), peak = mix(0.7, 0.79, luck()), drop = mix(0.18, 0.28, luck());
+    const start = lerp(trunk[5], hub, luck());
+    const p1 = [start[0] + ca * reach * 0.38, peak, start[2] + sa * reach * 0.38];
+    const p2 = [start[0] + ca * reach * 0.82, mix(peak, drop, 0.3), start[2] + sa * reach * 0.82];
+    const end = [start[0] + ca * reach, drop, start[2] + sa * reach];
+    const path = curve([start, p1, p2, end], 7), r0 = k.fat * 0.44;
+    limbs.push([path, path.map((_, j) => r0 * mix(1, 0.2, j / 7)), 1]);
+    // 우산 지붕·어깨·늘어진 자락이 틈 없이 이어지도록 배치
+    puffs.push({ c: [path[2][0], path[2][1] + 0.02, path[2][2]], out: unit([ca * 0.45, 0.9, sa * 0.45]), size: mix(1.02, 1.18, luck()), droop: 0.28 });
+    puffs.push({ c: [path[5][0], path[5][1] + 0.01, path[5][2]], out: unit([ca, 0.3, sa]), size: mix(1.0, 1.18, luck()), droop: 0.68 });
+    puffs.push({ c: [end[0] * 0.98, Math.max(0.14, end[1] - 0.03), end[2] * 0.98], out: unit([ca, -0.2, sa]), size: mix(0.95, 1.12, luck()), droop: 1.0 });
+    // 가지 사이 빈틈을 메우는 중간 늘어짐 뭉치
+    const midA = a + Math.PI / 7, midR = reach * 0.84;
+    if (i < 5) puffs.push({ c: [hub[0] + Math.cos(midA) * midR, mix(0.32, 0.5, luck()), hub[2] + Math.sin(midA) * midR], out: unit([Math.cos(midA), 0.12, Math.sin(midA)]), size: mix(0.92, 1.08, luck()), droop: 0.85 });
+    for (const s of [-1, 1]) {
+      const sa2 = a + s * 0.36, q0 = path[4], q1 = [q0[0] + Math.cos(sa2) * 0.14, q0[1] - 0.05, q0[2] + Math.sin(sa2) * 0.14], q2 = [q0[0] + Math.cos(sa2) * 0.2, Math.max(0.12, q0[1] - 0.24), q0[2] + Math.sin(sa2) * 0.2];
+      limbs.push([[q0, q1, q2], [0.0055, 0.0034, 0.0018], 2]);
+    }
+  }
+  puffs.push({ c: [hub[0], 0.76, hub[2]], out: [0, 1, 0], size: 1.24, droop: 0.12 });
+  return { ...k, kind: LACE, limbs, puffs, middle: [hub[0], 0.44, hub[2]] };
+}
+
+// 배롱나무 뼈대: 땅에서 매끈한 줄기 5개가 우아하게 휘며 벌어져 오르고 위에 풍성한 둥근 수관
+function crapeFrame(seed) {
+  const k = KINDS[CRAPE], luck = dice(seed), limbs = [], puffs = [];
+  const stems = 5, turn = luck() * TAU;
+  for (let i = 0; i < stems; i++) {
+    const a = turn + (i / stems) * TAU + (luck() - 0.5) * 0.28, ca = Math.cos(a), sa = Math.sin(a);
+    const rootR = mix(0.018, 0.036, luck()), spread = mix(0.19, 0.28, luck()), topH = mix(0.5, 0.62, luck());
+    const sway = (i % 2 ? 1 : -1) * 0.065;
+    const p0 = [ca * rootR, 0, sa * rootR];
+    const p1 = [ca * (rootR + spread * 0.4) - sa * sway, topH * 0.42, sa * (rootR + spread * 0.4) + ca * sway];
+    const p2 = [ca * spread, topH, sa * spread];
+    const path = curve([p0, p1, p2], 6), r0 = k.fat * mix(0.82, 1.1, luck());
+    limbs.push([path, path.map((_, j) => r0 * (j === 0 ? 1.42 : 1) * mix(1, 0.46, j / 6)), 0]);
+    for (let b = 0; b < 2; b++) {
+      const ba = a + (b ? 0.52 : -0.52) + (luck() - 0.5) * 0.22, reach = mix(0.18, 0.28, luck()), endH = mix(0.72, 0.91, luck());
+      const base = path[b ? 5 : 4];
+      const mid = [base[0] + Math.cos(ba) * reach * 0.55, mix(base[1], endH, 0.56), base[2] + Math.sin(ba) * reach * 0.55];
+      const end = [base[0] + Math.cos(ba) * reach, endH, base[2] + Math.sin(ba) * reach];
+      limbs.push([curve([base, mid, end], 4), [r0 * 0.45, r0 * 0.35, r0 * 0.24, r0 * 0.16, 0.0024], 1]);
+      puffs.push({ c: [end[0], end[1] + 0.015, end[2]], out: unit([end[0], end[1] - 0.5, end[2]]), size: mix(1.0, 1.22, luck()) });
+      puffs.push({ c: [mid[0] * 1.08, mid[1] + 0.025, mid[2] * 1.08], out: unit([mid[0], mid[1] - 0.46, mid[2]]), size: mix(0.88, 1.06, luck()) });
+    }
+  }
+  // 수관 안쪽과 꼭대기를 풍성하게 메우는 뭉치들
+  for (let i = 0; i < 8; i++) {
+    const a = turn + i * 0.785 + 0.25, r = i < 3 ? 0.06 : mix(0.12, 0.25, luck());
+    const c = [Math.cos(a) * r, i < 3 ? mix(0.84, 0.93, luck()) : mix(0.68, 0.82, luck()), Math.sin(a) * r];
+    puffs.push({ c, out: unit([c[0], 0.85, c[2]]), size: mix(0.98, 1.15, luck()) });
+  }
+  return { ...k, kind: CRAPE, limbs, puffs, middle: [0, 0.72, 0] };
+}
 
 // 뼈대: 가지는 [지나는 점들, 점마다의 굵기, 몇 번째로 갈라졌는지], 뭉치는 { c: 가운데, out: 나무에서 바깥쪽 }
-function frame(kind, seed) {
+function frame(kind, seed, variant = 0) {
+  if (kind === SCULPT) return sculptFrame(seed, variant);
+  if (kind === LACE) return laceFrame(seed);
+  if (kind === CRAPE) return crapeFrame(seed);
   const k = KINDS[kind], luck = dice(seed), pine = kind === PINE, limbs = [], puffs = [], trunk = [], fat = [];
   const top = k.lead || k.fork + 0.1, bend = pine ? 0.03 : 0.012, sway = [luck() * TAU, luck() * TAU];
   const stem = (h) => [bend * Math.sin(h * 5.2 + sway[0]) * ease(0, 0.3, h), h, bend * Math.sin(h * 4.1 + sway[1]) * ease(0, 0.3, h)];
@@ -79,7 +276,7 @@ function frame(kind, seed) {
 
 // ── 점과 면 ─────────────────────────────────────────────────
 
-// aTone의 첫째 값은 밝기이고 0보다 작으면 나무껍질이다. 둘째 값은 잔가지마다 다른 0~1의 수이고, 껍질에서 2이면 덤불의 어두운 속이다
+// aTone의 첫째 값은 밝기이고 0보다 작으면 나무껍질이다. 둘째 값은 잔가지마다 다른 0~1의 수이고
 class Body {
   constructor() { Object.assign(this, { at: [], normal: [], uv: [], tone: [], index: [] }); }
 
@@ -102,13 +299,13 @@ class Body {
     });
   }
 
-  // 밑동 p에서 grow 쪽으로 자란 잔가지 사진 한 장. face는 사진이 보는 쪽, soft는 빛을 받는 쪽이다
-  card(p, grow, face, soft, size, shade, luck, wide = size) {
+  // 밑동 p에서 grow 쪽으로 자란 잔가지 사진 한 장. face는 사진이 보는 쪽, soft는 빛을 받는 쪽, swell은 사진 한 장이 공처럼 둥글게 빛을 받는 정도다
+  card(p, grow, face, soft, size, shade, luck, wide = size, swell = 0.55) {
     const n = this.at.length / 3, across = unit(cross(grow, face)), hub = add(p, grow, size * 0.5);
     for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const q = add(add(p, across, (s - 0.5) * wide), grow, t * size);
       this.at.push(...q);
-      this.normal.push(...unit(add(soft, add(q, hub, -1), 0.55 / size)));
+      this.normal.push(...unit(add(soft, add(q, hub, -1), swell / size)));
       this.uv.push(luck < 0.5 ? s : 1 - s, t);
       this.tone.push(shade, luck);
     }
@@ -130,52 +327,47 @@ class Body {
 const DETAIL = [[9, 6, 4, 12, 1], [5, 3, 0, 4, 1.72], [3, 0, 0, 2, 2.2]];
 
 function treeGeometry(tree, level) {
-  const [trunk, limb, twig, cards, grown] = DETAIL[level], body = new Body(), luck = dice(77 + tree.kind * 13), { middle, plate = 1 } = tree;
+  const [trunk, limb, twig, baseCards, grown] = DETAIL[level], body = new Body(), luck = dice(77 + tree.kind * 13), { middle, plate = 1 } = tree;
+  const sculpt = tree.kind === SCULPT, lace = tree.kind === LACE, crape = tree.kind === CRAPE;
+  const cards = sculpt ? [56, 12, 5][level] : lace ? [25, 7, 4][level] : crape ? [20, 6, 4][level] : baseCards;
   const deep = (p) => ease(0.12, 1, Math.hypot(p[0] - middle[0], (p[1] - middle[1]) * 0.85, p[2] - middle[2]) / tree.wide); // 수관 속은 어둡다
   for (const [path, width, rank] of tree.limbs) {
-    const sides = [trunk, limb, twig][rank];
+    const sides = [crape ? Math.min(trunk, 7) : trunk, limb, twig][rank];
     if (!sides) continue;
     const thin = level && path.length > 4 ? path.map((p, i) => [p, width[i]]).filter((_, i) => (rank ? i % 2 === 1 || !i : i !== 1 && i !== 2 && i % 2 === 1) || i === 0 || i === path.length - 1) : path.map((p, i) => [p, width[i]]);
-    body.limb(thin.map((v) => v[0]), thin.map((v) => v[1]), sides, rank ? mix(0.62, 0.9, deep(path[path.length - 1])) : 1, !level && !rank);
+    body.limb(thin.map((v) => v[0]), thin.map((v) => v[1]), sides, rank ? mix(0.62, 0.9, deep(path[path.length - 1])) : 1, !level && !rank && !crape);
   }
-  for (const { c, out, size: big } of tree.puffs) {
+  for (const { c, out, size: big, pad, droop = 0 } of tree.puffs) {
     const r = tree.puff * big, turn = luck() * TAU;
     for (let i = 0; i < cards; i++) {
+      if (pad) {
+        // 조형소나무의 납작하고 넓은 잎 판: 위는 둥글고 아래는 평평하게 깔린다
+        const rf = Math.sqrt((i + 0.5) / cards), a = turn + i * 2.39996;
+        const domeY = (1 - rf * rf) * 0.9 - 0.16, horiz = [Math.cos(a) * rf, 0, Math.sin(a) * rf];
+        const p = [c[0] + horiz[0] * r, c[1] + domeY * r * plate + (luck() - 0.5) * 0.012, c[2] + horiz[2] * r];
+        const d = unit([Math.cos(a) * rf * 0.85, 0.35 + (1 - rf) * 0.85, Math.sin(a) * rf * 0.85]);
+        const tang = [-Math.sin(a), (luck() - 0.45) * 0.25, Math.cos(a)];
+        const grow = unit(add(add(d, tang, (luck() - 0.5) * 1.15), [Math.cos(a), 0.15, Math.sin(a)], 0.5));
+        const face = unit(add(d, grow, -dot(d, grow)));
+        const size = tree.card * grown * mix(0.86, 1.18, luck()) * (level ? 0.96 : 1), foot = add(p, grow, -size * 0.42);
+        const soft = unit([Math.cos(a) * rf * 0.55, 0.65 + (1 - rf) * 0.5, Math.sin(a) * rf * 0.55]);
+        const padShade = mix(0.42, 1.08, ease(-0.18, 0.8, domeY)) * mix(0.9, 1.08, luck());
+        body.card(foot, grow, face, soft, size, padShade, luck(), size * 1.12, 0.12);
+        continue;
+      }
       const y = 1 - (2 * (i + 0.5)) / cards, a = turn + i * 2.39996, s = Math.sqrt(1 - y * y);
-      const d = unit(add(add([Math.cos(a) * s, y, Math.sin(a) * s], out, 0.55), [0, 1, 0], plate < 1 ? 0.75 : 0.28)), around = unit(add([luck() - 0.5, luck() - 0.35, luck() - 0.5], d, 0));
-      const slide = unit(add(around, d, -dot(around, d))), grow = unit(add(add([d[0] * 0.62, d[1] * 0.62 * (plate < 1 ? 0.5 : 1), d[2] * 0.62], slide, 0.78), [0, 1, 0], plate < 1 ? 0.12 : 0.1)), face = unit(add(d, grow, -dot(d, grow)));
-      const p = add(c, [d[0], d[1] * plate, d[2]], r * mix(0.25, 0.85, luck())), size = tree.card * grown * mix(0.84, 1.16, luck()), foot = add(p, grow, -size * 0.42);
+      const d = unit(add(add([Math.cos(a) * s, y, Math.sin(a) * s], out, 0.55), [0, 1, 0], plate < 1 ? 0.75 : lace ? 0.08 : 0.28)), around = unit(add([luck() - 0.5, luck() - 0.35, luck() - 0.5], d, 0));
+      const slide = unit(add(around, d, -dot(around, d)));
+      const grow = lace
+        ? unit(add(add([d[0] * 0.55, d[1] * 0.35 - droop * 0.85, d[2] * 0.55], slide, 0.45), [0, -0.35 * droop, 0], 1))
+        : unit(add(add([d[0] * 0.62, d[1] * 0.62 * (plate < 1 ? 0.5 : 1), d[2] * 0.62], slide, 0.78), [0, 1, 0], plate < 1 ? 0.12 : 0.1));
+      const face = unit(add(d, grow, -dot(d, grow)));
+      const p = add(c, [d[0], d[1] * plate, d[2]], r * mix(0.25, 0.85, luck())), size = tree.card * grown * mix(0.84, 1.16, luck()), foot = add(p, grow, -size * (lace ? 0.24 : 0.42));
       const soft = unit(add(add([d[0] * 0.6, d[1] * 0.6, d[2] * 0.6], out, 0.5), [0, 1, 0], 0.26));
-      body.card(foot, grow, face, soft, size, mix(0.56, 1, deep(p)) * mix(0.74, 1, (d[1] + 1) / 2) * mix(0.88, 1.1, luck()), luck());
-    }
-  }
-  return body.geometry();
-}
-
-// 회양목 울타리 한 토막(길이 1, 폭 0.5, 높이 0.5)과 둥근 덤불(지름 1쯤)
-function bushGeometry(row) {
-  const body = new Body(), luck = dice(row ? 5 : 6), core = (p, n, u, v) => { body.at.push(...p); body.normal.push(...n); body.uv.push(0.5 + u * 0.3, 0.5 + v * 0.3); body.tone.push(-0.5, 2); };
-  if (row) {
-    const [x, y, z] = [0.52, 0.4, 0.16];
-    for (const [n, ring] of [[[0, 1, 0], [[-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z]]], [[0, 0, 1], [[-x, 0, z], [x, 0, z], [x, y, z], [-x, y, z]]], [[0, 0, -1], [[x, 0, -z], [-x, 0, -z], [-x, y, -z], [x, y, -z]]]]) {
-      const o = body.at.length / 3;
-      ring.forEach((p) => core(p, n, p[0], n[1] ? p[2] : p[1] - 0.2));
-      body.index.push(o, o + 1, o + 2, o, o + 2, o + 3);
-    }
-    for (let i = 0; i < 30; i++) {
-      const lid = i % 5 < 2, side = i % 2 ? 1 : -1, px = -0.5 + ((i * 0.618) % 1), n = lid ? [0, 1, side * 0.25] : [0, 0.22, side], p = lid ? [px, 0.36, (luck() - 0.5) * 0.3] : [px, -0.04 + ((i * 0.37) % 1) * 0.22, side * 0.175];
-      const grow = unit(lid ? [luck() - 0.5, 0.45, side * mix(0.2, 0.9, luck())] : [(luck() - 0.5) * 0.9, 1, side * 0.2]), face = unit(add(n, grow, -dot(n, grow)));
-      body.card(p, grow, face, unit(add(n, [0, 1, 0], 0.4)), mix(0.27, 0.34, luck()), lid ? mix(0.86, 1.05, luck()) : mix(0.6, 0.86, p[1] * 5), luck());
-    }
-  } else {
-    const o = body.at.length / 3;
-    core([0, 0.36, 0], [0, 1, 0], 0, 0);
-    for (let k = 0; k <= 8; k++) for (const [r, h] of [[0.24, 0.27], [0.32, 0]]) core([Math.cos((k / 8) * TAU) * r, h, -Math.sin((k / 8) * TAU) * r], [Math.cos((k / 8) * TAU), 0.4, -Math.sin((k / 8) * TAU)], Math.cos((k / 8) * TAU) * r, Math.sin((k / 8) * TAU) * r);
-    for (let k = 0; k < 8; k++) { const a = o + 1 + k * 2; body.index.push(o, a, a + 2, a, a + 1, a + 3, a, a + 3, a + 2); }
-    for (let i = 0; i < 24; i++) {
-      const y = 1 - (i + 0.5) / 24, a = i * 2.39996, s = Math.sqrt(1 - y * y), d = [Math.cos(a) * s, y, Math.sin(a) * s], around = [luck() - 0.5, luck() - 0.1, luck() - 0.5], slide = unit(add(around, d, -dot(around, d)));
-      const grow = unit(add(add([d[0] * 0.7, d[1] * 0.7, d[2] * 0.7], slide, 0.7), [0, 1, 0], 0.35)), face = unit(add(d, grow, -dot(d, grow))), size = mix(0.3, 0.38, luck()), p = add([d[0] * 0.3, 0.04 + d[1] * 0.32, d[2] * 0.3], grow, -size * 0.35);
-      body.card(p, grow, face, unit(add(d, [0, 1, 0], 0.4)), size, mix(0.55, 1.05, y), luck());
+      let cardLuck = luck();
+      // 배롱나무는 바깥·윗쪽 잔가지에 분홍 꽃송이가 군데군데 핀다
+      if (crape) cardLuck = d[1] > -0.15 && deep(p) > 0.42 && luck() < 0.46 ? mix(0.66, 0.99, luck()) : mix(0.01, 0.58, luck());
+      body.card(foot, grow, face, soft, size, mix(0.56, 1, deep(p)) * mix(0.74, 1, (d[1] + 1) / 2) * mix(0.88, 1.1, luck()), cardLuck, size, tree.kind === PINE ? 0.18 : 0.55);
     }
   }
   return body.geometry();
@@ -186,28 +378,48 @@ function bushGeometry(row) {
 const PAINT = /* glsl */ `
 uniform sampler2D uLeaf;
 uniform vec3 uSeason;
-const int CELL[7] = int[](${[...KINDS.map((k) => k.leaf), LEAF.box, LEAF.azalea].join(", ")});
-const vec3 FALL[7] = vec3[](${["#B8702E", "#A98A45", "#E3B22C", "#6F7F40", "#A23A24", "#7C7A48", "#8C4B34"].map(rgb).join(", ")});
-const vec3 BARK[5] = vec3[](${["#7E7469", "#B0A78F", "#81776A", "#6A5548", "#746A60"].map(rgb).join(", ")});
-const float LIGHT[7] = float[](.22, .189, .164, .073, .189, .114, .149); // 잎 그림의 평균 밝기
+const int CELL[8] = int[](${KINDS.map((k) => k.leaf).join(", ")});
+const vec3 FALL[8] = vec3[](${["#B8702E", "#A98A45", "#E3B22C", "#4D592E", "#A23A24", "#455229", "#82231E", "#A6622B"].map(rgb).join(", ")});
+const vec3 BARK[8] = vec3[](${["#7E7469", "#B0A78F", "#81776A", "#6A5548", "#746A60", "#4A413A", "#4F4640", "#ABA08F"].map(rgb).join(", ")});
+const float LIGHT[8] = float[](.22, .189, .164, .073, .189, .073, .189, .114); // 잎 그림의 평균 밝기
 // 잔가지 사진에서 잎의 색과 있는 곳을 꺼낸다. q는 사진 안의 자리, luck은 잔가지마다 다른 수
 vec4 leafAt(int kind, vec2 q, float luck) {
-  bool bare = kind < 5 && kind != ${PINE} && fract(luck * 7.31) < uSeason.z;
-  int cell = bare ? ${LEAF.bare} : kind == ${BLOOM} && uSeason.x < .5 ? ${LEAF.box} : CELL[kind];
-  vec4 t = texture2D(uLeaf, (vec2(float(cell % 4), float(cell / 4)) + vec2(q.x, 1. - q.y)) * vec2(.25, .5));
-  vec2 dx = dFdx(q), dy = dFdy(q);
-  t.a *= 1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 262144.)) * (bare ? .4 : .24); // 작게 줄여도 성겨 보이지 않게
+  bool conifer = kind == ${PINE} || kind == ${SCULPT};
+  bool bare = !conifer && fract(luck * 7.31) < uSeason.z;
+  float crapeBloom = (1. - smoothstep(.4, .7, uSeason.x)) * (1. - smoothstep(.1, .45, uSeason.y)) * (1. - smoothstep(.05, .25, uSeason.z)); // 배롱나무는 여름에 핀다
+  bool crapeFlower = kind == ${CRAPE} && crapeBloom > .05 && luck > .62;
+  int cell = bare ? ${LEAF.bare} : crapeFlower ? ${LEAF.azalea} : CELL[kind];
+  vec2 dx = dFdx(q), dy = dFdy(q), r = q;
+  if (conifer) { r = fract(q * 2.); if (mod(floor(q.x * 2.) + floor(q.y * 2.), 2.) > .5) r.x = 1. - r.x; dx *= 2.; dy *= 2.; } // 솔잎은 사진 한 장에 네 송이를 담아 곱게 한다
+  vec4 t = textureGrad(uLeaf, (vec2(float(cell % 4), float(cell / 4)) + vec2(r.x, 1. - r.y)) * vec2(.25, .5), dx * vec2(.25, .5), dy * vec2(.25, .5));
+  t.a *= 1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 262144.)) * (bare ? .4 : conifer ? .13 : .24); // 작게 줄여도 성겨 보이지 않게
   if (bare) return vec4(t.rgb * 1.25, t.a * step(fract(luck * 13.7), .5));
-  float l = dot(t.rgb, vec3(.2126, .7152, .0722)) / LIGHT[kind], turned = clamp(uSeason.y * 1.7 - luck * .7 + uSeason.z * 1.6, 0., 1.);
-  vec3 c = kind == ${PINE} ? t.rgb * vec3(1.05, 1.12, 1.) : kind == ${HEDGE} ? t.rgb * vec3(.74, 1.02, .7) : kind == ${BLOOM} && uSeason.x > .5 ? t.rgb : mix(t.rgb, vec3(l * LIGHT[kind]), kind == 1 || kind == 4 ? .3 : .16) * mix(vec3(.62, .72, .66), vec3(.90, .93, .70), uSeason.x);
-  c = mix(c, FALL[kind] * l, turned * (kind == ${PINE} ? .12 : kind == ${HEDGE} ? .25 : 1.));
-  if (kind > 4) c = mix(c, FALL[kind] * l * .9, uSeason.z * .6);
+  float l = dot(t.rgb, vec3(.2126, .7152, .0722)) / (crapeFlower ? .149 : LIGHT[kind]), turned = clamp(uSeason.y * 1.7 - luck * .7 + uSeason.z * 1.6, 0., 1.);
+  // 톤매핑 채도 증폭(+26%)을 감안해 실제 사진(13·18)의 차분한 올리브빛 소나무, 적자색 공작단풍, 여름빛 배롱나무에 맞춘다
+  vec3 olive = mix(${rgb("#28361F")}, ${rgb("#4A5B31")}, smoothstep(.44, 1.48, l)) * mix(.7, 1.1, clamp(l * .72, 0., 1.));
+  vec3 c;
+  if (kind == ${SCULPT}) c = olive;
+  else if (kind == ${PINE}) c = mix(t.rgb * vec3(1.05, 1.12, 1.), olive, .48);
+  else if (kind == ${LACE}) {
+    c = mix(${rgb("#3A2426")}, ${rgb("#5C3834")}, smoothstep(.46, 1.42, l)) * mix(.60, 1.14, clamp(l * .72, 0., 1.));
+    t.a = smoothstep(.16, .76, t.a); // 잘게 갈라진 공작단풍 잎의 하늘거리는 가장자리
+  } else if (kind == ${CRAPE}) {
+    vec3 foliageCol = mix(${rgb("#34472A")}, ${rgb("#566B3C")}, smoothstep(.45, 1.4, l)) * mix(.66, 1.12, clamp(l * .72, 0., 1.));
+    if (crapeFlower) {
+      float petal = smoothstep(.02, .11, t.r - t.g);
+      vec3 pink = mix(${rgb("#9E4268")}, ${rgb("#D66B95")}, smoothstep(.42, 1.35, l));
+      c = mix(foliageCol, pink, petal * crapeBloom);
+    } else c = foliageCol;
+  } else c = mix(t.rgb, vec3(l * LIGHT[kind]), kind == 1 || kind == 4 ? .3 : .16) * mix(vec3(.60, .68, .60), vec3(.74, .78, .56), uSeason.x);
+  c = mix(c, FALL[kind] * l, turned * (conifer ? .08 : kind == ${LACE} ? .85 : 1.));
   return vec4(c, t.a);
 }
 vec3 barkAt(int kind, vec3 pattern, float up, float spot) {
-  vec3 c = kind == ${PINE} ? mix(BARK[kind], ${rgb("#A8683F")}, smoothstep(.3, .62, up)) : BARK[kind];
+  bool conifer = kind == ${PINE} || kind == ${SCULPT};
+  vec3 c = conifer ? mix(BARK[kind], ${rgb("#6E5443")}, smoothstep(.24, .58, up)) : BARK[kind];
   if (kind == 1) c = mix(c, mix(${rgb("#7F8461")}, ${rgb("#D8D0B8")}, step(.56, spot)), step(.44, abs(spot - .5) + .36)); // 버즘처럼 벗겨진 얼룩
-  return c * mix(vec3(1.), pattern, kind == 1 ? .5 : .95);
+  if (kind == ${CRAPE}) c = mix(c, mix(${rgb("#8E806F")}, ${rgb("#D5CCB9")}, step(.52, spot)), step(.36, abs(spot - .5) + .26)); // 배롱나무의 매끈한 얼룩
+  return c * mix(vec3(1.), pattern, kind == 1 ? .5 : kind == ${CRAPE} ? .32 : .95);
 }
 vec3 treeTint(vec4 luck) { return mix(vec3(.86, .9, .92), vec3(1.14, 1.08, .98), luck.x) * mix(vec3(1.), vec3(mix(.78, 1.16, luck.z), mix(1.1, .86, luck.z), .9), uSeason.y * .6); }`;
 
@@ -220,7 +432,6 @@ vec3 o = instanceMatrix[3].xyz; float tall = instanceMatrix[1].y, away = distanc
 vLeaf = vec4(aTone.x < 0. && aTone.y < 1.5 ? uv * tall : uv, position.y, 0.); vTone = aTone; vLuck = aLuck; vOut = normalize(mat3(instanceMatrix) * normal);
 vKeep = blend(uTime);
 if (vKeep.x >= 1.) transformed *= 0.;
-if (aLuck.y > 4.5) transformed *= smoothstep(84., 74., away); // 덤불은 멀어지면 땅으로 잦아든다
 float wind = sin(uTime * 1.1 + o.x * .13 + o.z * .1) * .6 + sin(uTime * 2.7 + o.x * .5 + position.y * 3.) * .4;
 transformed.xz += vec2(.010, .007) * wind * position.y * position.y;
 if (aTone.x > 0.) transformed.xyz += sin(uTime * vec3(2.9, 2.3, 3.4) + position.zxy * 23. + aTone.y * 40. + o.x) * .0032 * uv.y;`;
@@ -232,13 +443,11 @@ float grain = ${GRAIN};
 if (grain < vKeep.x || grain >= vKeep.y) discard;
 int kind = int(vLuck.y + .5);
 if (vTone.x < 0.) {
-  if (vTone.y > 1.5) diffuseColor.rgb = leafAt(${HEDGE}, vLeaf.xy, .5).rgb * -vTone.x;
-  else {
-    vec2 q = vLeaf.xy; Skin a = skinOf(kind == ${PINE} ? ${MATTER.pine} : ${MATTER.bark}, q, dFdx(q), dFdy(q));
-    diffuseColor.rgb = barkAt(kind, patternOf(kind == ${PINE} ? ${MATTER.pine} : ${MATTER.bark}, a.color), vLeaf.z, texture2D(uNoise, q * vec2(1.6, .55)).r) * -vTone.x * mix(.7, 1., smoothstep(0., .035, vLeaf.z));
-    vec3 n = normalize(vOut), t = normalize(cross(vec3(0., 1., .02), n));
-    bent = normalize(n + (t * a.slope.x + cross(n, t) * a.slope.y) * exp(-distance(cameraPosition, vAt) / 16.));
-  }
+  int barkKind = kind == ${PINE} || kind == ${SCULPT} ? ${MATTER.pine} : ${MATTER.bark};
+  vec2 q = vLeaf.xy; Skin a = skinOf(barkKind, q, dFdx(q), dFdy(q));
+  diffuseColor.rgb = barkAt(kind, patternOf(barkKind, a.color), vLeaf.z, texture2D(uNoise, q * vec2(1.6, .55)).r) * -vTone.x * mix(.7, 1., smoothstep(0., .035, vLeaf.z));
+  vec3 n = normalize(vOut), t = normalize(cross(vec3(0., 1., .02), n));
+  bent = normalize(n + (t * a.slope.x + cross(n, t) * a.slope.y) * exp(-distance(cameraPosition, vAt) / 16.) * (kind == ${CRAPE} ? .28 : 1.));
 } else {
   vec4 t = leafAt(kind, vLeaf.xy, vTone.y);
   t.a *= smoothstep(.08, .34, abs(dot(normalize(cross(dFdx(vAt), dFdy(vAt))), normalize(vAt - cameraPosition)))); // 모로 선 사진은 실처럼 보이므로 뺀다
@@ -253,12 +462,12 @@ const smooth = (material) => { const first = material.onBeforeCompile; material.
 // ── 먼 나무의 그림 ──────────────────────────────────────────
 
 // 종류마다 옆에서 둘, 비스듬히 위에서 하나, 거의 위에서 하나. 왼쪽 절반은 색, 오른쪽 절반은 면의 방향이다. [돌린 각, 내려다보는 각(도), 담은 폭]
-const VIEWS = [[0, 0, 1.15], [2.2, 0, 1.15], [0.9, 36, 1.36], [0.4, 74, 1.16]], SIZE = 256;
+const VIEWS = [[0, 0, 1.15], [2.2, 0, 1.15], [0.9, 36, 1.36], [0.4, 74, 1.16]];
 
 class Album {
   constructor(renderer, geometries) {
     this.renderer = renderer;
-    this.target = new WebGLRenderTarget(SIZE * KINDS.length * 2, SIZE * VIEWS.length, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
+    this.target = new WebGLRenderTarget(tier.tree * KINDS.length * 2, tier.tree * VIEWS.length, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
     this.scene = new Scene();
     this.camera = new OrthographicCamera(0, KINDS.length * 2, VIEWS.length, 0, -4, 4);
     this.material = [0, 1].map((side) => new ShaderMaterial({
@@ -269,7 +478,7 @@ class Album {
         varying vec3 vLeaf, vN; varying vec2 vTone; flat varying float vKind; uniform float uSide;
         void main() {
           int kind = int(vKind + .5); vec3 c;
-          if (vTone.x < 0.) { vec2 q = vLeaf.xy; int k = kind == ${PINE} ? ${MATTER.pine} : ${MATTER.bark}; c = barkAt(kind, patternOf(k, textureGrad(uSkin, vec3(q / SPAN[k], float(k)), dFdx(q), dFdy(q)).rgb), vLeaf.z, .5) * -vTone.x; }
+          if (vTone.x < 0.) { vec2 q = vLeaf.xy; int k = kind == ${PINE} || kind == ${SCULPT} ? ${MATTER.pine} : ${MATTER.bark}; c = barkAt(kind, patternOf(k, textureGrad(uSkin, vec3(q / SPAN[k], float(k)), dFdx(q), dFdy(q)).rgb), vLeaf.z, .5) * -vTone.x; }
           else { vec4 t = leafAt(kind, vLeaf.xy, vTone.y); if (t.a < .42) discard; c = t.rgb * vTone.x; }
           gl_FragColor = vec4(uSide < .5 ? sqrt(c) : normalize(vN) * .5 + .5, 1.);
         }`,
@@ -305,17 +514,17 @@ float row = eye.y < .32 ? step(.5, aLuck.w) : eye.y < .8 ? 2. : 3., up = row < 1
 float flip = fract(aLuck.w * 7.7) < .5 ? -1. : 1.;
 vec3 back = normalize(vec3(eye.x, 0., eye.z) + 1e-5);
 vRight = vec3(back.z, 0., -back.x); vRise = vec3(0., cos(up), 0.) - back * sin(up); vToward = back * cos(up) + vec3(0., sin(up), 0.);
-vCell = vec2(aLuck.y + position.x * flip + .5, row + position.y + .5); vLuck = vec4(aLuck.xyz, flip);
+vCell = vec2(aLuck.y + clamp(position.x * flip + .5, .015, .985), row + position.y + .5); vLuck = vec4(aLuck.xyz, flip);
 vKeep = blend(uTime);
 transformed = vKeep.x >= 1. ? vec3(0.) : vec3(0., .5, 0.) + (vRight * position.x + vRise * position.y) * wide;`;
 
-const FAR_COLOR = /* glsl */ `
+const farColor = () => /* glsl */ `
 float grain = ${GRAIN};
 if (grain < vKeep.x || grain >= vKeep.y) discard;
 vec2 q = vCell / vec2(${KINDS.length * 2}., ${VIEWS.length}.);
 vec4 t = texture2D(uAlbum, q); vec3 m = texture2D(uAlbum, q + vec2(.5, 0.)).rgb / max(t.a, .02) * 2. - 1.;
 vec2 dx = dFdx(vCell), dy = dFdy(vCell);
-diffuseColor.a = t.a * (1. + .3 * max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * ${SIZE * SIZE}.)));
+diffuseColor.a = t.a * (1. + .3 * max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * ${tier.tree * tier.tree}.)));
 vec3 c = t.rgb / max(t.a, .02);
 diffuseColor.rgb = c * c * treeTint(vLuck);
 bent = normalize(vRight * m.x * vLuck.w + vRise * m.y + vToward * m.z);
@@ -335,14 +544,18 @@ function flock(geometry, material, most, options) { // 나타나고 물러난 �
 
 export class Trees {
   constructor(shape, ground, renderer) {
-    const trees = KINDS.map((_, kind) => frame(kind, [31, 12, 8, 45, 27][kind])), full = trees.map((t) => treeGeometry(t, 0)), some = trees.map((t) => treeGeometry(t, 1)), few = trees.map((t) => treeGeometry(t, 2));
+    const seeds = [31, 12, 8, 45, 27, 61, 73, 89];
+    const trees = KINDS.map((_, kind) => frame(kind, seeds[kind], 0)), full = trees.map((t) => treeGeometry(t, 0)), some = trees.map((t) => treeGeometry(t, 1)), few = trees.map((t) => treeGeometry(t, 2));
+    // 조형소나무는 서로 다른 세 꼴을 둔다
+    const sculptMore = [1, 2].map((v) => frame(SCULPT, seeds[SCULPT], v));
+    const sculptFull = sculptMore.map((t) => treeGeometry(t, 0)), sculptSome = sculptMore.map((t) => treeGeometry(t, 1)), sculptFew = sculptMore.map((t) => treeGeometry(t, 2));
     const uniforms = { ...matter, ...foliage, ...season }, skin = smooth(dress(new MeshLambertMaterial({ side: DoubleSide, alphaTest: 0.42, alphaToCoverage: true }), "trees", {
       uniforms, vertexHead: `${BODY_HEAD}\n${BLEND}`, vertex: BODY, head: `${MATTER_GLSL}${PAINT}\nuniform float uNear; varying vec4 vLeaf; varying vec2 vTone, vKeep; varying vec4 vLuck; varying vec3 vOut;`, color: BODY_COLOR, light: THROUGH,
     }));
     this.near = full.map((g) => flock(g, skin, 240));
     this.some = some.map((g) => flock(g, skin, 480));
-    this.hedges = [flock(bushGeometry(true), skin, 900, { shadow: true }), flock(bushGeometry(false), skin, 700, { shadow: true })];
-    for (const h of this.hedges) h.since.array.fill(0);
+    this.sculptNear = [this.near[SCULPT], ...sculptFull.map((g) => flock(g, skin, 160))];
+    this.sculptSome = [this.some[SCULPT], ...sculptSome.map((g) => flock(g, skin, 320))];
 
     // 그림자만 그리는 나무. 또렷한 그림자 안에서는 성긴 나무, 그 밖에서는 더 성긴 나무로 넉넉하다
     const depth = new MeshDepthMaterial({ side: DoubleSide, alphaTest: 0.4 });
@@ -352,13 +565,17 @@ export class Trees {
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${PAINT}\nvarying vec2 vLeaf, vTone; flat varying float vKind;`).replace("#include <map_fragment>", "if (vTone.x > 0.) diffuseColor.a = leafAt(int(vKind + .5), vLeaf, vTone.y).a;");
     };
     depth.customProgramCacheKey = () => "trees-depth";
-    for (const h of this.hedges) h.mesh.customDepthMaterial = depth;
-    this.shade = [some, few].map((list, i) => list.map((g) => {
-      const herd = new Herd(g.clone(), skin, i ? 2400 : 700, { shadow: true });
+    const makeShade = (g, most) => {
+      const herd = new Herd(g.clone(), skin, most, { shadow: true });
       herd.mesh.customDepthMaterial = depth;
       herd.mesh.layers.set(SHADE);
       return herd;
-    }));
+    };
+    this.shade = [some, few].map((list, i) => list.map((g) => makeShade(g, i ? 2400 : 700)));
+    this.sculptShade = [
+      [this.shade[0][SCULPT], ...sculptSome.map((g) => makeShade(g, 320))],
+      [this.shade[1][SCULPT], ...sculptFew.map((g) => makeShade(g, 600))],
+    ];
 
     this.album = new Album(renderer, full);
     const card = new BufferGeometry();
@@ -366,58 +583,47 @@ export class Trees {
     card.setAttribute("normal", new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
     card.setIndex([0, 1, 2, 0, 2, 3]);
     const picture = dress(new MeshLambertMaterial({ alphaTest: 0.4, alphaToCoverage: true, side: DoubleSide }), "far-trees", {
-      uniforms: { ...uniforms, uAlbum: { value: this.album.target.texture } }, vertexHead: `${FAR_HEAD}\n${BLEND}`, vertex: FAR, head: `uniform sampler2D uAlbum; uniform vec3 uSeason; varying vec2 vCell, vKeep; varying vec4 vLuck; varying vec3 vRight, vRise, vToward;\n${PAINT.slice(PAINT.indexOf("vec3 treeTint("))}`, color: FAR_COLOR,
+      uniforms: { ...uniforms, uAlbum: { value: this.album.target.texture } }, vertexHead: `${FAR_HEAD}\n${BLEND}`, vertex: FAR, head: `uniform sampler2D uAlbum; uniform vec3 uSeason; varying vec2 vCell, vKeep; varying vec4 vLuck; varying vec3 vRight, vRise, vToward;\n${PAINT.slice(PAINT.indexOf("vec3 treeTint("))}`, color: farColor(),
     }), first = picture.onBeforeCompile;
     // 그림은 나무 한가운데에 선 판이라 제 그림자에 묻힌다. 해 쪽으로 수관만큼 나와서 그림자를 읽는다
     picture.onBeforeCompile = (s) => { first(s); s.vertexShader = s.vertexShader.replace("#include <shadowmap_vertex>", "worldPosition.xyz += uSun * instanceMatrix[1].y * .75;\n#include <shadowmap_vertex>").replace("#include <common>", "#include <common>\nuniform vec3 uSun;"); };
-    this.far = flock(card, picture, 4200);
+    this.far = flock(card, picture, 5200);
 
     this.all = this.plant(shape, ground);
-    this.bushes = [];
     this.worn = "";
-    this.group = [...this.near, ...this.some, ...this.hedges, this.far, ...this.shade.flat()].map((h) => h.mesh);
+    this.extra = [...this.sculptNear.slice(1), ...this.sculptSome.slice(1)];
+    this.extraShade = [...this.sculptShade[0].slice(1), ...this.sculptShade[1].slice(1)];
+    this.group = [...this.near, ...this.some, ...this.extra, this.far, ...this.shade.flat(), ...this.extraShade].map((h) => h.mesh);
   }
 
-  // 자리마다 어울리는 나무를 고른다. 길가에는 길마다 한 가지로 줄지어 심고, 단지에는 소나무와 단풍나무를 섞는다
+  // 자리마다 어울리는 나무를 고른다. 길가에는 길마다 한 가지로 줄지어 심고, 단지에는 소나무와 단풍나무를 섞는다. 공들여 가꾸는 땅(shape.plots)에는 조형소나무, 공작단풍, 배롱나무를 심는다
   plant(shape, ground) {
-    const luck = dice(77), { trees } = shape, streets = new Streets(shape), out = [], plots = shape.areas.filter(([kind]) => ["site", "home"].includes(kind)).flatMap(([, polygons]) => polygons.map(([ring]) => ring));
+    const luck = dice(77), trees = shape.trees || [], streets = new Streets({ roads: shape.roads || [] }), out = [];
+    const plots = (shape.areas || []).filter(([kind]) => ["site", "home"].includes(kind)).flatMap(([, polygons]) => polygons.map(([ring]) => ring));
     const boxes = plots.map((ring) => { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
+    const fine = (x, y) => (shape.plots || []).some(({ ring }) => inside(x, y, ring));
     const name = (road) => { let sum = 7; for (const c of road.name || `${road.kind}${Math.round(road.width)}`) sum = (sum * 31 + c.charCodeAt(0)) % 9973; return sum; };
     for (let i = 0; i < trees.length; i += 3) {
       const x = trees[i], y = trees[i + 1];
       let tall = trees[i + 2], kind;
       const near = [[3, 0], [-3, 0], [0, 3], [0, -3]].flatMap(([a, b]) => streets.over(x + a, y + b)).find(([s]) => ["primary", "secondary", "tertiary", "residential"].includes(s.road.kind)), r = luck();
-      if (i >= shape.pines) kind = PINE; // 조경에 딸린 소나무(tour-yard.js)
+      if (i >= shape.pines) kind = SCULPT; // 조경에 딸린 소나무(tour-yard.js)
       else if (near) kind = [1, 2, 0][name(near[0].road) % 3];
+      else if (fine(x, y)) kind = r < 0.3 ? SCULPT : r < 0.54 ? 0 : r < 0.68 ? 4 : r < 0.8 ? LACE : r < 0.9 ? CRAPE : r < 0.96 ? 2 : PINE;
       else if (boxes.some((b, k) => x > b[0] && y > b[1] && x < b[2] && y < b[3] && inside(x, y, plots[k]))) kind = r < 0.3 ? PINE : r < 0.62 ? 0 : r < 0.84 ? 4 : r < 0.93 ? 2 : 1;
       else kind = r < 0.5 ? 0 : r < 0.66 ? 1 : r < 0.8 ? PINE : r < 0.92 ? 4 : 2;
       if (kind === PINE) tall *= 1.18;
       if (kind === 4) tall *= 0.68;
       if (kind === 2) tall *= 1.1;
+      if (kind === SCULPT) tall = mix(6.4, 9.6, (tall - 4) / 7);
+      if (kind === LACE) tall = mix(2, 3.1, luck());
+      if (kind === CRAPE) tall = mix(3.6, 5.6, luck());
       out.push({ x, y, h: ground.at(x, y) - 0.06, tall, kind, turn: luck() * TAU, a: luck(), c: luck(), d: luck(), level: -1, old: -1, since: -9 });
     }
-    return out;
-  }
-
-  // 풀밭의 가장자리를 따라 회양목 울타리와 철쭉을 두른다. 군데군데 비워 드나들 틈을 둔다
-  hedge(ground, within) {
-    const luck = dice(4), put = (row, x, y, size, turn, tall) => this.bushes.push({ row, x, y, h: ground.at(x, y) - 0.03, size, turn, tall, a: luck(), c: luck(), d: luck() });
-    for (const { pts } of ground.lawns) {
-      let kind = 0, left = 0, rest = 0;
-      pts.slice(1).forEach((b, i) => {
-        const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-        for (; rest < l; rest += kind === 2 ? 0.82 : 0.98) {
-          const step = kind === 2 ? 0.82 : 0.98;
-          if (left <= 0) { const r = luck(); kind = r < 0.42 ? 1 : r < 0.68 ? 2 : 0; left = mix(6, 22, luck()); }
-          left -= step;
-          const x = a[0] + ux * rest - uy * 0.55, y = a[1] + uy * rest + ux * 0.55; // 왼쪽이 풀밭이다
-          if (!kind || !within(x, y) || ground.kindAt(x, y) !== 2 || ground.kindAt(x - uy * 0.7, y + ux * 0.7) !== 2) continue;
-          if (kind === 1) put(true, x, y, 1.02, Math.atan2(uy, ux), mix(0.98, 1.06, luck()));
-          else for (const deep of [0, 0.72]) { const px = x - uy * deep + (luck() - 0.5) * 0.24, py = y + ux * deep + (luck() - 0.5) * 0.24; if (ground.kindAt(px, py) === 2) put(false, px, py, mix(0.86, 1.2, luck()), luck() * TAU, mix(1.05, 1.5, luck())); }
-        }
-        rest -= l;
-      });
+    for (const [x, y, tall, kind, h] of shape.garden || []) {
+      out.push({ x, y, h: h ?? ground.at(x, y) - 0.06, tall, kind, turn: luck() * TAU, a: luck(), c: luck(), d: luck(), level: -1, old: -1, since: -9 });
     }
+    return out;
   }
 
   // 계절이 바뀌면 먼 나무의 그림을 새로 찍는다
@@ -430,11 +636,12 @@ export class Trees {
 
   // 눈의 자리에서 가까운 나무만 잎까지 그린다. high면 위에서 내려다보는 중이다
   sort(x, y, high = false) {
-    const { near, some, far, hedges } = this, now = air.uTime.value, jump = !this.last || Math.hypot(x - this.last[0], y - this.last[1]) > 60; // 멀리 건너뛰면 섞지 않고 바로 바꾼다
+    const { near, some, far, extra, sculptNear, sculptSome } = this, now = air.uTime.value, jump = !this.last || Math.hypot(x - this.last[0], y - this.last[1]) > 60; // 멀리 건너뛰면 섞지 않고 바로 바꾼다
     this.last = [x, y];
-    for (const h of [...near, ...some, ...hedges, far]) h.clear();
+    for (const h of [...near, ...some, ...extra, far]) h.clear();
     const put = (t, level, since) => {
-      const herd = level > 1 ? far : (level ? some : near)[t.kind], i = herd.mesh.count;
+      const v = Math.floor(t.a * 3) % 3;
+      const herd = level > 1 ? far : t.kind === SCULPT ? (level ? sculptSome : sculptNear)[v] : (level ? some : near)[t.kind], i = herd.mesh.count;
       herd.add(t.x, t.h, t.y, t.tall, level > 1 ? 0 : t.turn, t.a, t.kind, t.c, t.d);
       if (herd.mesh.count > i) herd.since.array[i] = since;
     };
@@ -446,16 +653,21 @@ export class Trees {
       put(t, level, Math.max(0.001, t.since));
       if (t.old >= 0 && now - t.since < 0.42) put(t, t.old, -Math.max(0.001, t.since));
     }
-    for (const h of [...near, ...some, far]) h.since.needsUpdate = true;
-    if (!high) for (const b of this.bushes) if (Math.hypot(b.x - x, b.y - y) < 92) hedges[b.row ? 0 : 1].add(b.x, b.h, b.y, b.size, b.turn, b.a, b.row ? HEDGE : BLOOM, b.c, b.d, b.tall);
-    for (const h of [...near, ...some, ...hedges, far]) h.done();
+    for (const h of [...near, ...some, ...extra, far]) h.since.needsUpdate = true;
+    for (const h of [...near, ...some, ...extra, far]) h.done();
   }
 
   // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다
   castFrom(x, y) {
-    for (const h of this.shade.flat()) h.clear();
-    for (const t of this.all) { const d = Math.hypot(t.x - x, t.y - y); if (d < 700) this.shade[d < 165 ? 0 : 1][t.kind].add(t.x, t.h, t.y, t.tall, t.turn, t.a, t.kind, t.c, t.d); }
-    for (const h of this.shade.flat()) h.done();
+    for (const h of [...this.shade.flat(), ...this.extraShade]) h.clear();
+    for (const t of this.all) {
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d >= 700) continue;
+      const tier = d < 165 ? 0 : 1;
+      const herd = t.kind === SCULPT ? this.sculptShade[tier][Math.floor(t.a * 3) % 3] : this.shade[tier][t.kind];
+      herd.add(t.x, t.h, t.y, t.tall, t.turn, t.a, t.kind, t.c, t.d);
+    }
+    for (const h of [...this.shade.flat(), ...this.extraShade]) h.done();
   }
 
   dispose() { this.album.dispose(); }

@@ -557,8 +557,8 @@ class Streets:
             n = (-u[1], u[0])
             left, right = self.kerb((c.x, c.y), n), self.kerb((c.x, c.y), (-n[0], -n[1]))
             mid = (c.x + n[0] * (left - right) / 2, c.y + n[1] * (left - right) / 2)
-            if left + right < 3.5 or any(math.dist(mid, w.middle) < 5 for w in out) or not self.yard.contains(Point(mid)):
-                return
+            if not 3.5 < left + right < max(20, 3 * street.half) or any(math.dist(mid, w.middle) < 5 for w in out) or not self.yard.contains(Point(mid)):
+                return  # much longer than the street is wide: it would run through a junction
             out.append(Walk((c.x + n[0] * left, c.y + n[1] * left), (c.x - n[0] * right, c.y - n[1] * right), u, half, street, s))
 
         for built in self.avenues:

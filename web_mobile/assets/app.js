@@ -1451,7 +1451,7 @@ function openSheet(complexNo) {
   if (longChart) drawHistory(document.getElementById("sheet-stock-chart"), l, { area: state.area, eok: fmtEok });
   else renderSheetStockChart(l);
   document.getElementById("sheet-show-map")?.addEventListener("click", () => showOnMap(l.complex_no));
-  document.getElementById("sheet-visit")?.addEventListener("click", (e) => openVisit(l.complex_no, e.currentTarget));
+  document.getElementById("sheet-visit")?.addEventListener("click", () => openVisit(l.complex_no));
 
   document.querySelectorAll("#sheet-range-tabs [data-range]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1935,21 +1935,25 @@ function connectSSE() {
 }
 
 /** 3D 임장을 전체 화면으로 연다. 코드와 자료가 커서 이때 처음 받는다. */
-async function openVisit(no, button) {
-  if (button.classList.contains("busy")) return;
+async function openVisit(no) {
+  if (document.querySelector(".visit-wait, .tour")) return;
   const { name, place } = VISITS.find((v) => v.no === no);
   const deals = async () => (await Promise.all(["59", "84"].map(async (band) => {
     const r = await fetch(`/api/complexes/${no}?area=${band}`);
     return r.ok ? (await r.json()).deals.map((d) => ({ ...d, band })) : [];
   }))).flat();
-  button.classList.add("busy");
+  const wait = document.createElement("div"); // 코드를 받는 동안에도 눌린 줄 알게 곧바로 화면을 덮는다
+  wait.className = "visit-wait";
+  wait.setAttribute("role", "status");
+  wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
+  document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261224n");
-    openTour(no, { name, place, area: state.area, deals });
+    const { openTour } = await import("./tour.js?v=20261225a");
+    await openTour(no, { name, place, area: state.area, deals });
   } catch {
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");
   }
-  button.classList.remove("busy");
+  wait.remove();
 }
 
 // ---- Tab & UI Controls ----
@@ -2107,7 +2111,7 @@ document.getElementById("btn-below-deal").addEventListener("click", (e) => {
 });
 
 document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
-document.getElementById("nav-visit").addEventListener("click", (e) => openVisit(VISITS[0].no, e.currentTarget));
+document.getElementById("nav-visit").addEventListener("click", () => openVisit(VISITS[0].no));
 document.getElementById("sheet-close").addEventListener("click", dismissSheetAnimated);
 document.getElementById("sheet-backdrop").addEventListener("click", (e) => {
   if (e.target.id === "sheet-backdrop") dismissSheetAnimated();

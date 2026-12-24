@@ -1,6 +1,6 @@
 // 3D 임장의 덩어리 만들기: 벡터 셈과, 면·판·네모기둥·둥근 관을 Pile에 쌓는 도구. 조경(tour-garden.js)과 문주(tour-mark.js)가 함께 쓴다.
 // 자리 F = place(at)는 at = { x, y, h, u, n }에서 만든다. F.P(a, b, z)는 u로 a, n으로 b, 위로 z만큼 간 점이다.
-import { MADE, paint } from "./tour-world.js?v=20261224n";
+import { MADE, near, paint } from "./tour-world.js?v=20261225a";
 
 export const TAU = Math.PI * 2, RAD = Math.PI / 180, UP = [0, 0, 1];
 
@@ -227,10 +227,10 @@ export function ringBand(pile, ring, z0, z1, look) {
 }
 
 export function ringStrip(pile, inner, outer, z, look, down = false) {
-  const n = inner.length, nm = down ? [0, 0, -1] : UP;
+  const n = inner.length, nm = down ? [0, 0, -1] : UP, x0 = near(inner[0][0]), y0 = near(inner[0][1]);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    const q = [inner[i], outer[i], outer[j], inner[j]].map(([x, y]) => put(pile, [x, y, z], nm, x, y, look));
+    const q = [inner[i], outer[i], outer[j], inner[j]].map(([x, y]) => put(pile, [x, y, z], nm, x - x0, y - y0, look));
     down ? pile.quad(q[0], q[3], q[2], q[1]) : pile.quad(q[0], q[1], q[2], q[3]);
   }
 }

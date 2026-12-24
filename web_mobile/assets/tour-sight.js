@@ -1,9 +1,9 @@
 // 3D 임장의 볼거리와 표지: 달빛무지개분수, 멀리 선 타워, 공사장, 이름을 거는 곳, 현관의 빛기둥, 땅에 그리는 길 안내선, 내다보는 방.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
-} from "./vendor/three.js?v=188b";
-import { AIR, air } from "./tour-air.js?v=20261224n";
-import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { AIR, air } from "./tour-air.js?v=20261225a";
+import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261225a";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -277,7 +277,7 @@ export function buildRoom(wide) {
   pile.box(-half * 0.34, -0.05, X, 0.045, 0.08, 0.1, tall - 0.12, frame);
   for (const s of [-0.9, 0, 0.9]) pile.box(s * (half - 0.1), 0.12, X, 0.035, 0.035, 0.05, 1.08, frame);
   pile.box(0, 0.12, X, wide, 0.05, 1.06, 1.11, frame, true); // 난간
-  for (let i = from; i < pile.count; i++) pile.data[i * 14 + 9] = -2; // 방 안은 바깥보다 어둡다
+  pile.mark(from, -2); // 방 안은 바깥보다 어둡다
   const mesh = new Mesh(pile.geometry(), stuffMaterial());
   mesh.frustumCulled = false;
   return mesh;

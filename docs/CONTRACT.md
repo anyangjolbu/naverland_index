@@ -154,6 +154,9 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 // POST /api/alerts/test {"channel": "windows"}  → {"ok": true} | 400 {"detail": "사람이 읽을 이유"}
 // POST /api/sweep {}                            → 202 {"started": true} | 409 {"detail": "이미 수집 중입니다"}
 // GET  /api/health                              → {"ok": true, "last_sweep_at", "last_error"}
+// POST /api/tour/trace {"version", "result": "open" | "left" | "slow" | "lost" | "cut" | "died" | "failed", "level", "at", "seconds", "steps": [["단계", ms]], "cause", "note", "screen", "system"}
+//                                               → 202 {"ok": true} | 413 | 422 | 429. 3D 임장이 어느 단계에서 왜 멈췄는지. 최근 60건만 DB 옆 파일에 두고, 사람에 대한 것은 받지 않는다
+// GET  /api/tour/trace                          → {"reports": [{"received", …위와 같다}]}   새 것부터
 // GET  /api/stream (SSE)  event: events → [Event…] / event: sweep → sweep 객체 / 20초마다 주석 ping
 ```
 

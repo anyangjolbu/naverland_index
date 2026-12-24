@@ -23,6 +23,7 @@ from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
 from .sources.richgo import RichgoSource
+from .tour_trace import LARGEST, TourTrace
 
 log = logging.getLogger("naverland.api")
 mimetypes.add_type("image/webp", ".webp")  # Python 3.11 does not know it, and nosniff keeps browsers from guessing
@@ -312,6 +313,27 @@ def create_app(
         if not sched.trigger_manual():
             raise HTTPException(status_code=409, detail="이미 수집 중입니다")
         return {"started": True}
+
+    # ── 3D walk ─────────────────────────────────────────────────────────────
+
+    traces = TourTrace(Path(db_path or config.DB_PATH).parent / "tour_trace.json")
+
+    @app.get("/api/tour/trace")
+    def api_tour_traces() -> dict[str, Any]:
+        return {"reports": traces.read()}
+
+    @app.post("/api/tour/trace", status_code=202)
+    async def api_tour_trace(request: Request) -> dict[str, bool]:
+        size = request.headers.get("content-length", "")
+        if not size.isdigit() or int(size) > LARGEST:
+            raise HTTPException(status_code=413, detail="너무 큽니다")
+        if traces.busy():
+            raise HTTPException(status_code=429, detail="잠시 뒤에 다시 보내 주세요")
+        try:
+            traces.add(json.loads(await request.body()))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="보고를 읽을 수 없습니다") from e
+        return {"ok": True}
 
     # ── SSE Stream ──────────────────────────────────────────────────────────
 

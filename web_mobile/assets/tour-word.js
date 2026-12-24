@@ -2,8 +2,9 @@
 // 그림에는 글자의 모양만 한 번씩 적고, 색은 점마다 든다. 같은 말이 색을 바꿔 여러 번 나와도 그림은 하나다.
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat,
-} from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { soon } from "./tour-tier.js?v=20261225a";
+import { dress } from "./tour-air.js?v=20261225a";
 
 const LINE = 88, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
 const SIZE = 52, FONT = `700 ${SIZE}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
@@ -51,6 +52,7 @@ export class Words {
     this.map.minFilter = LinearMipmapLinearFilter;
     this.map.anisotropy = 8;
     this.map.generateMipmaps = this.map.needsUpdate = true;
+    soon(this.map);
     this.material = wordMaterial(this.map, this.high);
   }
 

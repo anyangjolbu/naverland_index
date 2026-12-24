@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from server import config, db, importer, index_calc, queries, repo
+from server import config, db, importer, index_calc, queries, repo, tour_trace
 from server.main import create_app
 from server.models import Deal, Snapshot
 
@@ -493,3 +493,32 @@ def test_frozen_report_archive_immutability(tmp_path: Path):
         assert tc.get("/api/reports/2099-W01").status_code == 404
 
 
+def test_a_phone_reports_how_the_walk_opened(tmp_path: Path) -> None:
+    report = {"version": "20261225a", "result": "lost", "level": 1, "at": "나무를 심는 중", "seconds": 12.4, "cause": "webgl context lost",
+              "steps": [["받는 중", 188], ["지도를 펴는 중", 514.6], ["x", "y"], "z"], "screen": "440x956@3", "name": "누구"}
+    with TestClient(create_app(tmp_path / "app.db", start_scheduler=False)) as client:
+        assert client.get("/api/tour/trace").json() == {"reports": []}
+        assert client.post("/api/tour/trace", json=report).status_code == 202
+        assert client.post("/api/tour/trace", json={**report, "result": "open", "cause": "a" * 900 + "\n", "level": 99}).status_code == 202
+        new, old = client.get("/api/tour/trace").json()["reports"]
+        assert (old["result"], old["at"], old["seconds"], old["steps"]) == ("lost", "나무를 심는 중", 12.4, [["받는 중", 188], ["지도를 펴는 중", 514]])
+        assert (new["result"], len(new["cause"]), new["level"]) == ("open", tour_trace.WORDS["cause"], 9)
+        assert "name" not in old  # only what is known is kept
+
+        assert client.post("/api/tour/trace", json={"level": 1}).status_code == 422
+        assert client.post("/api/tour/trace", content=b"{", headers={"Content-Type": "application/json"}).status_code == 422
+        assert client.post("/api/tour/trace", json=[1]).status_code == 422
+        assert client.post("/api/tour/trace", json={**report, "note": "a" * tour_trace.LARGEST}).status_code == 413
+        assert client.post("/api/tour/trace", content="x").status_code == 415
+        codes = [client.post("/api/tour/trace", json=report).status_code for _ in range(tour_trace.PER_MINUTE)]
+        assert codes[0] == 202 and codes[-1] == 429
+
+
+def test_only_the_last_reports_of_the_walk_are_kept(tmp_path: Path) -> None:
+    traces = tour_trace.TourTrace(tmp_path / "tour_trace.json")
+    for second in range(tour_trace.KEEP + 5):
+        traces.add({"result": "open", "seconds": second})
+    rows = traces.read()
+    assert len(rows) == tour_trace.KEEP and rows[0]["seconds"] == tour_trace.KEEP + 4
+    traces.path.write_text("broken", encoding="utf-8")
+    assert traces.read() == []

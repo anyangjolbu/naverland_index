@@ -2,10 +2,11 @@
 // 모든 재질이 air의 값을 같이 쓰므로 여기만 바꾸면 세상 전체의 시각이 바뀐다.
 // 세계의 축: x는 동쪽, y는 위, z는 남쪽. 단위는 m.
 import {
-  CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
-  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3, Vector4,
-} from "./vendor/three.js?v=188b";
-import { cover } from "./tour-matter.js?v=20261224n";
+  CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
+  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget,
+} from "./vendor/three.js?v=188c";
+import { cover, shrink } from "./tour-matter.js?v=20261225a";
+import { soon, tier } from "./tour-tier.js?v=20261225a";
 
 const RAD = Math.PI / 180;
 
@@ -169,7 +170,12 @@ class StillShadow extends SunLightShadow {
     super();
     this.camera.layers.enable(SHADE);
     this.mapSize.set(size, size);
-    this.boxes = [{ x: 0, z: 0, half: 130 }, { x: 0, z: 0, half: 760 }];
+    // 라이브러리에 맡기면 화소마다 8바이트를 쓴다. 쓰지 않는 색은 한 바이트로, 깊이는 두 바이트(4cm 눈금)로 줄여 미리 만들어 둔다
+    this.map = new WebGLRenderTarget(size * 2, size, { format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
+    const depth = this.map.depthTexture = new DepthTexture(size * 2, size, UnsignedShortType);
+    depth.compareFunction = LessEqualCompare;
+    depth.minFilter = depth.magFilter = LinearFilter;
+    this.boxes = [{ x: 0, z: 0, half: tier.close }, { x: 0, z: 0, half: 760 }];
     this.bias = -0.0006;
     this.normalBias = 0.12;
     this.radius = 1.6;
@@ -248,8 +254,8 @@ export class Air {
   constructor(scene, renderer, data, shadowSize, clouds) {
     this.renderer = renderer;
     this.place = data;
-    air.uNoise.value = noise();
-    const puffs = air.uClouds.value = new CanvasTexture(clouds);
+    air.uNoise.value = soon(noise());
+    const puffs = air.uClouds.value = soon(new CanvasTexture(shrink(clouds, tier.cloud)));
     puffs.wrapS = RepeatWrapping;
     puffs.flipY = false; // 그림의 첫 줄이 지평선이다
     this.sun = new SunLight(0xffffff, 3);
@@ -312,6 +318,13 @@ export class Air {
     if (shade) this.shadows();
   }
 
+  // 오후에 해가 이 높이(도)까지 내려오는 때(자정부터 몇 분)
+  when(date, high) {
+    let minute = 750;
+    while (minute < 1430 && sunAt(date, minute, this.place.lat, this.place.lng).altitude / RAD > high) minute += 5;
+    return minute;
+  }
+
   // 그림자를 다음 그리기에서 새로 만든다. 자리를 주면 또렷한 그림자를 그 둘레로 옮긴다
   shadows(x, z) {
     const { boxes } = this.sun.shadow;
@@ -326,6 +339,7 @@ export class Air {
   }
 
   dispose() {
+    this.sun.shadow.map.depthTexture.dispose();
     air.uNoise.value?.dispose();
     air.uClouds.value?.dispose();
     air.uLamps.value?.dispose();

@@ -1,32 +1,36 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
-import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
-import { Air, air, TONE } from "./tour-air.js?v=20261224n";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224n";
-import { LOOSE, People } from "./tour-body.js?v=20261224n";
-import { Fight } from "./tour-fight.js?v=20261224n";
-import { Folk } from "./tour-folk.js?v=20261224n";
-import { Gaze } from "./tour-gaze.js?v=20261224n";
-import { groundOf, layLand } from "./tour-land.js?v=20261224n";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261224n";
-import { Lamps, pourLight } from "./tour-life.js?v=20261224n";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224n";
-import { furnish, Kits } from "./tour-props.js?v=20261224n";
-import { Board } from "./tour-ride.js?v=20261224n";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261224n";
-import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224n";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224n";
-import { hangSigns } from "./tour-signs.js?v=20261224n";
-import { buildTown } from "./tour-town.js?v=20261224n";
-import { Grass, season, Trees } from "./tour-tree.js?v=20261224n";
-import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224n";
-import { Words } from "./tour-word.js?v=20261224n";
-import { layYard } from "./tour-yard.js?v=20261224n";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261224n";
-import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224n";
-import { acro } from "./tour-acro.js?v=20261224n";
-import { one } from "./tour-one.js?v=20261224n";
-import { pentas } from "./tour-pentas.js?v=20261224n";
+import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
+import { Air, air, TONE } from "./tour-air.js?v=20261225a";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261225a";
+import { LOOSE, People } from "./tour-body.js?v=20261225a";
+import { Fight } from "./tour-fight.js?v=20261225a";
+import { Folk } from "./tour-folk.js?v=20261225a";
+import { Gaze } from "./tour-gaze.js?v=20261225a";
+import { groundOf, layLand } from "./tour-land.js?v=20261225a";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225a";
+import { Lamps, pourLight } from "./tour-life.js?v=20261225a";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261225a";
+import { furnish, Kits } from "./tour-props.js?v=20261225a";
+import { Board } from "./tour-ride.js?v=20261225a";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225a";
+import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261225a";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261225a";
+import { Shrubs } from "./tour-shrub.js?v=20261225a";
+import { hangSigns } from "./tour-signs.js?v=20261225a";
+import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261225a";
+import { buildTown } from "./tour-town.js?v=20261225a";
+import { Trace } from "./tour-trace.js?v=20261225a";
+import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225a";
+import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261225a";
+import { Words } from "./tour-word.js?v=20261225a";
+import { layYard } from "./tour-yard.js?v=20261225a";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225a";
+import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261225a";
+import { acro } from "./tour-acro.js?v=20261225a";
+import { bedsOf, paintBeds } from "./tour-bed.js?v=20261225a";
+import { one } from "./tour-one.js?v=20261225a";
+import { pentas } from "./tour-pentas.js?v=20261225a";
 
 const NEIGHBOURS = [pentas, one]; // 둘레에서 공들여 짓는 단지
 
@@ -59,43 +63,94 @@ let now = null;
 // 단지 no의 3D 임장을 연다. deals(): 이 단지의 실거래를 돌려주는 함수
 export async function openTour(no, { name, place, area = "84", deals }) {
   if (now) return;
-  const root = document.createElement("div");
+  const root = now = document.createElement("div"), desk = matchMedia("(hover: hover) and (pointer: fine)").matches, trace = new Trace(new URL(import.meta.url).searchParams.get("v"));
   root.className = "tour";
   root.dataset.mode = "fly";
+  await style();
   document.body.append(root);
   document.body.classList.add("tour-on");
-  now = root;
-  const load = curtain(root, { name, place, desk: matchMedia("(hover: hover) and (pointer: fine)").matches }), leave = () => { if (!left) history.back(); left = true; };
-  let tour = null, gone = false, left = false; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게
+  let load = null, tour = null, text = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
+  const ears = new AbortController(), cover = () => { load = curtain(root, { name, place, desk }); }, leave = () => { if (!left) history.back(); left = true; };
+  const clear = () => { // 세우다 만 것을 걷어 낸다
+    tour?.dispose();
+    tour = null;
+    for (const part of [...root.children]) if (!part.matches(".tour-load")) part.remove();
+  };
   const shut = () => {
     if (gone) return;
     gone = true;
     now = null;
-    window.removeEventListener("popstate", shut);
+    ears.abort();
+    if (!trace.done) trace.send("left");
     tour?.dispose();
+    opened();
     root.remove();
     document.body.classList.remove("tour-on");
   };
-  root.addEventListener("click", (e) => { if (e.target.closest("[data-do=close]")) leave(); });
+  const fail = (say, error) => { trace.send("failed", error); opened(); load.fail(say, trace.code(error)); };
+  const heavy = "기기의 그래픽 메모리가 모자라 3D 화면이 끊겼어요. 다른 앱과 탭을 닫고 다시 열어 주세요.";
+  // 세운다. 그래픽 카드가 버티지 못하고 끊기면 한 단계 가볍게 해서 처음부터 다시 세운다. back: 걷다가 끊긴 자리
+  const build = async (back = null) => {
+    for (;;) {
+      let lost = false;
+      try {
+        [text] = await Promise.all([text || fetch(new URL(`./tour/${no}.json?v=20261225a`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }), fetchMatter(), lettering()]);
+        if (gone) return;
+        tour = new Tour(root, JSON.parse(text), { area, deals, leave, back, cut });
+        await tour.build({ step(part, say) { load.step(part, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
+        if (gone) { tour.dispose(); return; }
+        load.lift();
+        tour.start();
+        trace.at("걷기");
+        tour.later(8000, () => { opened(); trace.send("open", null, tour.pace()); });
+        return;
+      } catch (error) {
+        if (gone) return;
+        console.error(error);
+        lost = tour?.broken() || error instanceof RangeError || /memory|allocat/i.test(error?.message);
+        if (!lost) { clear(); fail(/webgl/i.test(error?.message) ? "이 브라우저에서는 3D 화면을 열 수 없어요. 최신 사파리나 크롬에서 열어 주세요." : "3D 화면을 열지 못했어요. 잠시 뒤에 다시 열어 주세요.", error); return; }
+        clear();
+        trace.send("lost", error);
+        if (!lower()) { fail(heavy, error); return; }
+      }
+      load.step(0.02, "화면이 끊겨 더 가볍게 다시 여는 중");
+      await rest(700); // 앞의 것이 메모리에서 비워질 틈
+      if (gone) return;
+    }
+  };
+  // 걷다가 끊기면 그 자리에서 다시 연다. 다른 앱에 다녀오느라 끊긴 것이면 같은 모습으로, 아니면 한 단계 가볍게
+  const cut = async (back, asleep) => {
+    const often = performance.now() - broke < 60000;
+    broke = performance.now();
+    trace.send("cut", null, asleep ? "asleep" : "awake");
+    trace.begin();
+    clear();
+    cover();
+    if (!asleep && !lower() && often) { fail(heavy, new Error("cut")); return; }
+    load.step(0.02, "화면이 끊겨 다시 여는 중");
+    while (document.hidden) await rest(400);
+    await rest(700);
+    if (!gone) build(back);
+  };
+  root.addEventListener("click", (e) => {
+    if (e.target.closest("[data-do=close]")) leave();
+    if (e.target.closest("[data-do=again]")) { load.again(); trace.begin(); build(); }
+  });
   history.pushState({ tour: no }, ""); // 뒤로 가기는 3D 화면만 닫는다
-  window.addEventListener("popstate", shut);
-  try {
-    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224n`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style(), fetchMatter(), lettering()]);
-    if (gone) return;
-    tour = new Tour(root, data, { area, deals, leave });
-    await tour.build(load, () => gone);
-    if (gone) { tour.dispose(); return; }
-    load.lift();
-    tour.start();
-  } catch (error) {
-    if (gone) return;
-    console.error(error);
-    load.fail(/webgl/i.test(error?.message) ? "이 브라우저에서는 3D 화면을 열 수 없어요. 최신 사파리나 크롬에서 열어 주세요." : "3D 자료를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.");
-  }
+  window.addEventListener("popstate", shut, { signal: ears.signal });
+  window.addEventListener("pagehide", opened, { signal: ears.signal }); // 스스로 닫거나 다른 앱으로 간 것은 창이 죽은 것이 아니다
+  document.addEventListener("visibilitychange", () => { if (document.hidden) opened(); }, { signal: ears.signal });
+  cover();
+  const died = choose(matchMedia("(pointer: coarse)").matches);
+  if (died) trace.send("died", null, `L${died.level} ${died.step}`); // 지난번에 여는 중에 창이 통째로 죽었다
+  trace.begin();
+  build();
 }
 
+const rest = (ms) => new Promise((done) => setTimeout(done, ms));
+
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224n", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261225a", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -104,8 +159,8 @@ function style() { // 모양은 처음 열 때만 받는다
 const lettering = () => Promise.race([document.fonts?.load('700 47px Pretendard', "가"), new Promise((done) => setTimeout(done, 5000))]);
 
 class Tour {
-  constructor(root, data, { area, deals, leave }) {
-    Object.assign(this, { root, data, area, leave, dealsOf: deals, mode: "fly", time: 0, last: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: "spring", minute: 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], level: 0 });
+  constructor(root, data, { area, deals, leave, back, cut }) {
+    Object.assign(this, { root, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
     this.stop = new AbortController();
     this.hud = new Hud(root, (name, value, target) => this.act(name, value, target));
   }
@@ -116,34 +171,40 @@ class Tour {
     const { data, hud } = this, steps = [];
     const step = (say, run) => steps.push([say, run]);
     const scene = this.scene = new Scene();
-    const renderer = this.renderer = new WebGLRenderer({ canvas: hud.view, antialias: true, stencil: true, alpha: false, powerPreference: "high-performance" });
+    const lost = this.guard();
+    const renderer = this.renderer = new WebGLRenderer({ canvas: hud.view, antialias: tier.smooth, stencil: true, alpha: false, powerPreference: "high-performance" });
     renderer.toneMapping = TONE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.camera = new PerspectiveCamera(70, 1, 0.2, 15000);
     this.camera.rotation.order = "YXZ";
-    this.levels = [2, 1.7, 1.45, 1.2, 1].filter((r) => r <= devicePixelRatio + 0.01);
+    this.levels = tier.ratios.filter((r) => r <= devicePixelRatio + 0.01);
     if (!this.levels.length) this.levels = [devicePixelRatio];
     this.resize();
-    const phone = matchMedia("(pointer: coarse)").matches;
 
     step("지도를 펴는 중", async () => {
       this.shape = shapes(data);
       this.ground = groundOf(data);
       this.planBox = [-650, -560, 1400];
-      this.plan = paintPlan(this.shape, this.planBox, 2048);
+      this.plan = paintPlan(this.shape, this.planBox, tier.plans[0]);
       this.atlasBox = [-1000, -900, 2000];
-      this.atlas = paintPlan(this.shape, this.atlasBox, 1700);
+      this.atlas = paintPlan(this.shape, this.atlasBox, tier.plans[1]);
       load.plan(this.plan);
       this.matter = await loadMatter(renderer);
-      this.sky = new Air(scene, renderer, data, Math.min(phone ? 3072 : 4096, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
-      this.garage = new Garage(phone ? 120 : 170);
+      this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
+      this.garage = new Garage(tier.cars);
       scene.add(...this.garage.group);
     });
     const pile = new Pile(60000); // 다리와 난간처럼 무늬 없이 색만 있는 것들
     step("땅과 한강을 그리는 중", () => {
+      const landOf = (name) => unpack(data.zones[0].find((z) => z[0] === name)[2][0][0]);
+      this.site = landOf(data.name);
       this.yard = layYard(acro.yard, this.shape, this.ground, pile);
-      this.land = layLand(this.shape, this.ground, renderer);
+      this.shape.plots = [{ ring: this.site, beds: acro.beds }, ...NEIGHBOURS.map((style) => ({ ring: landOf(style.of), beds: style.beds }))]; // 공들여 가꾸는 땅
+      this.land = layLand(this.shape, this.ground, renderer, (canvas, box) => {
+        this.beds = bedsOf(this.shape, this.ground, this.shape.plots, this.yard.bare);
+        paintBeds(canvas, box, this.beds.spots);
+      });
       scene.add(...this.yard.meshes, this.land.group);
     });
     step("동네를 세우는 중", () => {
@@ -171,25 +232,24 @@ class Tour {
       for (const [ring, top] of this.yard.decks) footing.deck(ring, top);
     });
     step("나무를 심는 중", () => {
-      const { footing, shape, ground } = this;
-      this.site = unpack(data.zones[0].find((z) => z[0] === data.name)[2][0][0]);
-      this.trees = new Trees(shape, ground, renderer);
-      this.trees.hedge(ground, (x, y) => inside(x, y, this.site) && !this.yard.bare(x, y));
+      this.trees = new Trees(this.shape, this.ground, renderer);
+      this.shrubs = new Shrubs(this.beds.spots, this.trees.all.filter((t) => t.kind === SCULPT));
       this.grass = new Grass();
-      scene.add(...this.trees.group, this.grass.herd.mesh);
+      scene.add(...this.trees.group, ...this.shrubs.group, this.grass.herd.mesh);
     });
     step("거리를 꾸미는 중", () => {
       const { footing, shape, ground } = this, kits = new Kits(), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits), own = [...this.boards, ...this.towers.boards, ...this.estates.boards, ...this.yard.boards], words = new Words([...own, ...kits.boards]);
       for (const w of props.walls) footing.wall(...w);
       for (const p of props.posts) footing.post(...p);
       this.fronts = props.fronts;
+      this.shrubs.cut(props.seats.map(([x, y, n]) => [x + n[0] * 0.5, y + n[1] * 0.5, 1.2]));
       pourLight(shape, [...props.lamps, ...this.yard.lights, ...this.estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power }))], this.signs.glows);
       this.lamps = new Lamps(props.lamps, props.lenses);
       scene.add(...kits.meshes(words), words.mesh(own), ...this.lamps.group);
     });
     step("사람과 차를 부르는 중", () => {
       const schools = data.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((p) => unpack(p[0])));
-      this.folk = new Folk(this.shape, this.footing, phone ? 30 : 44, schools);
+      this.folk = new Folk(this.shape, this.footing, tier.folk, schools);
       this.self = new People(5, 0.0175, 0.009); // 나와 바로 앞의 몇 사람. 멀어질수록 성긴 몸으로 그린다
       this.crowd = new People(14, 0.03, 0.018);
       this.throng = new People(this.folk.list.length, ...LOOSE);
@@ -206,20 +266,86 @@ class Tour {
     });
     step("빛을 맞추는 중", async () => {
       this.setTime();
-      scene.traverse(lighten);
-      await renderer.compileAsync(scene, this.camera);
-      this.frame(performance.now(), true);
+      for (const until = performance.now() + 45000; performance.now() < until && !gone() && !this.broken();) { // 셰이더가 다 지어지기를 기다린다
+        const all = renderer.info.programs, done = all.filter((p) => p.isReady()).length;
+        if (done === all.length) break;
+        load.step((steps.length - 1 + (0.6 * done) / all.length) / steps.length);
+        await rest(50);
+      }
+      await this.rehearse(gone);
     });
     for (let i = 0; i < steps.length; i++) {
       load.step((i + 0.3) / steps.length, steps[i][0]);
       await pause();
       if (gone()) return;
-      await steps[i][1]();
+      if (this.broken()) throw new Error("webgl context lost");
+      await Promise.race([steps[i][1](), lost]);
+      if (gone()) return;
+      this.feed();
       if (i < steps.length - 1) renderer.compile(scene, this.camera); // 다음 단계를 하는 동안 셰이더를 미리 짓게 맡긴다
       load.step((i + 1) / steps.length);
     }
-    await pause();
+    await Promise.race([pause(), lost]);
   }
+
+  // 그래픽 카드가 화면을 버리면 곧바로 안다. 세우는 중이면 build가 그 자리에서 멈추고, 걷는 중이면 다시 연다
+  guard() {
+    const lost = new Promise((_, stop) => this.hud.view.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(this.loop);
+      this.torn = true;
+      stop(new Error("webgl context lost"));
+      if (this.loop) this.cut(this.here(), document.hidden || performance.now() - (this.woke || -1e4) < 4000);
+    }, { signal: this.stop.signal }));
+    lost.catch(() => {});
+    return lost;
+  }
+
+  broken() { return !!this.torn || !!this.renderer?.getContext().isContextLost(); }
+
+  here() { const { me, view, day, minute, first, riding } = this; return { x: me.x, y: me.y, face: view.heading, day, minute, first, riding }; }
+
+  // 새로 세운 것을 바로 그래픽 카드로 넘기고 사본을 버린다. 마지막에 몰아 올리면 폰이 버티지 못한다
+  feed() {
+    const { renderer, fed } = this, tray = new Scene();
+    this.blank ||= new ShaderMaterial({ vertexShader: "void main() { gl_Position = vec4(2., 2., 2., 1.); }", fragmentShader: "void main() { gl_FragColor = vec4(0.); }" });
+    this.dot ||= new WebGLRenderTarget(1, 1);
+    upload(renderer);
+    this.scene.traverse((o) => {
+      if (!o.geometry || fed.has(o.geometry)) return;
+      fed.add(o.geometry);
+      lighten(o);
+      const copy = new Mesh(o.geometry, this.blank);
+      copy.frustumCulled = false;
+      tray.add(copy);
+    });
+    renderer.setRenderTarget(this.dot);
+    renderer.render(tray, this.camera);
+    renderer.readRenderTargetPixels(this.dot, 0, 0, 1, 1, new Uint8Array(4)); // 다 넘어간 다음에 돌아온다
+    renderer.setRenderTarget(null);
+  }
+
+  // 막 뒤에서 몇 가지씩 그려 본다. 처음 그리는 것은 그래픽 카드가 준비하느라 오래 걸리므로, 한 번에 다 그리면 화면이 끊긴다
+  async rehearse(gone) {
+    const { scene, sky, me } = this, all = scene.children, lights = all.filter((o) => o.isLight), rest = all.filter((o) => !o.isLight), sight = this.eye;
+    for (const eye of [{ x: me.x, y: me.y, h: me.h + 1.7, heading: me.face, pitch: 0, fov: 70 }, sight]) {
+      this.eye = eye;
+      for (let i = 0; i < rest.length; i += 7) {
+        scene.children = [...lights, ...rest.slice(i, i + 7)];
+        sky.shadows();
+        this.frame(performance.now(), true);
+        scene.children = all;
+        await pause();
+        if (gone() || this.broken()) return;
+      }
+    }
+    sky.shadows();
+    this.frame(performance.now(), true);
+  }
+
+  later(ms, run) { const wait = setTimeout(run, ms); this.stop.signal.addEventListener("abort", () => clearTimeout(wait)); }
+
+  pace() { const list = [...this.spent].sort((a, b) => a - b); return `${Math.round(list[list.length >> 1] || 0)}ms x${this.levels[this.level]}`; } // 한 장을 그리는 데 걸린 시간과 지금의 촘촘함
 
   ready() {
     const { shape, data } = this, [x, y, side] = data.start, face = side * RAD;
@@ -233,15 +359,15 @@ class Tour {
     this.pad = new Pad(this.hud.view, this.hud.$(".tour-stick"), this.hud.$('[data-do="hit"]'), { onTap: (px, py) => this.tap(px, py), onKey: (code) => this.key(code) });
     this.gaze = new Gaze(this.hud.view, this.pad, { freed: () => this.hud.say("화면을 누르면 다시 마우스로 둘러봐요. Esc를 한 번 더 누르면 나가요.", 4200), middle: () => this.act("info") });
     this.hud.desk(this.gaze.desk);
-    if (this.gaze.desk) { this.first = true; this.hud.first(true); } // PC에서는 1인칭 게임처럼 시작한다
+    if (this.back ? this.back.first : this.gaze.desk) { this.first = true; this.hud.first(true); } // PC에서는 1인칭 게임처럼 시작한다
+    if (this.back?.riding) { this.riding = true; this.hud.pressed("board", true); }
     this.folk.gather([x, y], () => false, true);
     this.places = this.placeList();
     this.sights = this.sightList();
     const on = (target, type, run) => target.addEventListener(type, run, { signal: this.stop.signal });
     on(window, "resize", () => this.resize());
-    on(document, "visibilitychange", () => { this.pad.letGo(); if (!document.hidden) this.last = 0; });
+    on(document, "visibilitychange", () => { this.pad.letGo(); if (!document.hidden) { this.last = 0; this.woke = performance.now(); } });
     for (const type of ["touchend", "pointerup", "click", "keydown"]) window.addEventListener(type, () => this.fight.sound.wake(), { signal: this.stop.signal, capture: true }); // 아이폰은 이런 순간에만 소리를 켤 수 있다
-    on(this.hud.view, "webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(this.loop); curtain(this.root, { name: data.name, place: "" }).fail("화면이 잠시 끊겼어요. 닫았다가 다시 열어 주세요."); });
     Promise.resolve(this.dealsOf?.()).then((list) => { this.deals = list || []; }).catch(() => { this.deals = []; });
   }
 
@@ -259,6 +385,7 @@ class Tour {
       ] },
       { title: "상가", hint: `간판은 ${data.listed} 상가 등록 자료`, list: this.signs.streets.map(({ name, at, face, note }, i) => spot(`shop${i}`, name, at, note, face)) },
       { title: "학교", list: data.schools.filter(([, x, y]) => Math.hypot(x, y) < 600).map(([name, x, y], i) => spot(`school${i}`, name, [x, y])) },
+      { title: "이웃 단지", list: NEIGHBOURS.flatMap(({ name: key, visits }) => visits.map(([name, x, y, side], i) => spot(`${key}${i}`, name, [x, y], "", side * RAD))) },
       { title: "단지 정원", list: garden.map(([name, , polygons], i) => spot(`garden${i}`, name, middle(unpack(polygons[0][0])))) },
     ].filter((g) => g.list.length);
   }
@@ -305,13 +432,18 @@ class Tour {
   start() {
     // 인공위성에서 단계마다 내려와 사람 뒤에 선다
     const { x, y } = this.me, down = (h, time, wait) => ({ pose: { x: x * (h < 300 ? 1 : 0.4), y: y * (h < 300 ? 1 : 0.4) + (h > 700 ? 90 : 0), h, heading: 0, pitch: -Math.PI / 2, fov: 60 }, time, wait });
-    this.eye = { ...down(1500).pose };
-    this.fly([down(980, 0.8, 0.55), down(430, 0.42, 0.4), down(150, 0.42, 0.35)], () => {
-      this.enter("walk", 1.5);
-      if (!this.gaze.desk) return;
-      this.hud.keys(true);
-      setTimeout(() => { if (this.scene && !this.helped) this.hud.keys(false); }, 18000);
-    });
+    if (this.back) { // 끊긴 자리에서 이어 걷는다
+      this.stand(this.back.x, this.back.y, this.back.face);
+      this.enter("walk", 0);
+    } else {
+      this.eye = { ...down(1500).pose };
+      this.fly([down(980, 0.8, 0.55), down(430, 0.42, 0.4), down(150, 0.42, 0.35)], () => {
+        this.enter("walk", 1.5);
+        if (!this.gaze.desk) return;
+        this.hud.keys(true);
+        setTimeout(() => { if (this.scene && !this.helped) this.hud.keys(false); }, 18000);
+      });
+    }
     this.last = 0;
     this.loop = requestAnimationFrame(this.frame);
     this.hud.view.focus({ preventScroll: true });
@@ -323,19 +455,22 @@ class Tour {
     if (idle && !once && at - this.last < 30) return; // 가만히 볼 때는 절반만 그린다
     const spent = this.last ? at - this.last : 16, dt = Math.min(0.05, spent / 1000);
     this.last = at;
+    this.lag = Math.min(0.3, spent / 1000); // 날아 내리는 동안은 느린 기기에서도 제때 닿게 한다
     this.time += dt;
     this.live(dt);
     this.paint();
-    if (!once && !idle && this.mode !== "fly") this.watch(spent);
+    if (once || idle || this.mode === "fly") return;
+    if (this.spent.push(spent) > 120) this.spent.shift();
+    this.watch(spent);
   };
 
   live(dt) {
     if (this.playing) this.play(dt);
     this.gaze.watch(this.mode === "walk" && !this.hud.sheetName);
     if (this.fight.stop > 0) { this.fight.stop -= dt; dt *= 0.08; } // 주먹이 맞는 순간 멈칫한다
-    const pose = this.mode === "walk" ? this.walk(dt) : this.mode === "home" ? this.stay(dt) : this.mode === "drone" ? this.hover(dt) : this.soar(dt);
+    const pose = this.mode === "walk" ? this.walk(dt) : this.mode === "home" ? this.stay(dt) : this.mode === "drone" ? this.hover(dt) : this.soar(this.lag);
     if (this.blend) { // 앞 자리에서 새 자리로 미끄러진다
-      const b = this.blend, t = Math.min(1, (b.t += dt / b.time)), k = ease(t), rise = pose.h > b.from.h ? 1 - (1 - t) ** 2.4 : t ** 1.7;
+      const b = this.blend, t = Math.min(1, (b.t += this.lag / b.time)), k = ease(t), rise = pose.h > b.from.h ? 1 - (1 - t) ** 2.4 : t ** 1.7;
       this.eye = { x: mix(b.from.x, pose.x, k), y: mix(b.from.y, pose.y, k), h: mix(b.from.h, pose.h, mix(k, rise, 0.6)), heading: b.from.heading + gap(b.from.heading, pose.heading) * k, pitch: mix(b.from.pitch, pose.pitch, k), fov: mix(b.from.fov, pose.fov, k) };
       if (t >= 1) this.blend = null;
     } else this.eye = pose;
@@ -397,7 +532,8 @@ class Tour {
     const above = eye.h - this.ground.at(eye.x, eye.y), at = this.mode === "walk" ? this.me : eye, pace = this.mode === "walk" ? this.me.speed : 0;
     sky.follow(at.x + (at.vx || 0) * 0.5, -at.y - (at.vy || 0) * 0.5); // 빠를 때는 곧 지나갈 앞쪽의 그림자를 미리 만든다
     if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); this.land.follow(eye.x, eye.y, above > 40); }
-    this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 16, (x, y) => this.yard.bare(x, y) || this.footing.sunk(x, y));
+    this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 16, (x, y) => this.yard.bare(x, y) || this.beds.has(x, y) || this.footing.sunk(x, y));
+    this.shrubs.sort(eye.x, eye.y, above > 70);
     const walk = this.mode === "walk", seen = walk ? !this.hidden : high, body = this.fight.pose();
     if (walk && this.hidden) this.me.hide[2] = body.hide[2] = this.first && (this.fight.armed || this.fight.up > 0.02) ? 1 : 2; // 내 눈으로 볼 때는 두 팔과 그림자만 남는다
     const ahead = [Math.sin(eye.heading), Math.cos(eye.heading)], rows = [[], [], []];
@@ -969,6 +1105,7 @@ class Tour {
     }
     if (name === "time") this.openTime();
     if (name === "day") { this.day = value; if (value === "now") { const seoul = new Date(Date.now() + 9 * 36e5); this.minute = seoul.getUTCHours() * 60 + seoul.getUTCMinutes(); } this.setTime(); this.openTime(); }
+    if (name === "noon" || name === "dusk" || name === "night") { this.playing = false; this.minute = name === "noon" ? 750 : this.sky.when(this.date, name === "dusk" ? 4 : -9); this.setTime(); this.openTime(); }
     if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
     if (name === "play") { this.playing = !this.playing; if (this.playing && (this.minute > 1260 || this.minute < 300)) this.minute = 330; this.openTime(); }
     if (name === "places") this.openPlaces();
@@ -1166,8 +1303,11 @@ class Tour {
     this.trees?.dispose();
     this.sky?.dispose();
     this.matter?.dispose();
+    this.dot?.dispose();
+    this.blank?.dispose();
+    forget();
     this.renderer?.dispose();
-    if (this.renderer && !this.lost) { this.lost = true; this.renderer.forceContextLoss(); } // 불러오는 중에 닫으면 여기를 두 번 지난다
+    if (this.renderer && !this.broken()) { this.torn = true; this.renderer.forceContextLoss(); } // 불러오는 중에 닫으면 여기를 두 번 지난다
     this.scene = null;
   }
 }

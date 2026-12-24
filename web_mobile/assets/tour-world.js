@@ -1,35 +1,46 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225a";
+import { half } from "./tour-tier.js?v=20261225a";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 
 // ── 면을 모으는 상자 ────────────────────────────────────────
 
-const STRIDE = 14; // 자리 3, 방향 3, 벽 위의 자리(벽 따라 m, 위로 m, 벽 길이, 벽 높이) 4, 생김새 4
+const grown = (list, size) => { const more = new list.constructor(size); more.set(list); return more; };
 
+// 바닥과 지붕의 무늬는 가까운 36m 금에서 잰 자리로 적는다. 지도의 자리를 그대로 쓰면 숫자가 커서 짧게 적을 때 어긋난다
+export const near = (v) => Math.round(v / 36) * 36;
+
+// 점마다 자리 3, 방향 4(마지막은 쓰지 않는다), 벽 위의 자리(벽 따라 m, 위로 m, 벽 길이, 벽 높이) 4, 생김새 4를 적는다
 export class Pile {
   constructor(room = 4096) {
-    this.data = new Float32Array(room * STRIDE);
+    this.count = this.used = 0;
+    this.spots = new Float32Array(room * 3);
+    this.turns = new Int8Array(room * 4);
+    this.walls = new Float32Array(room * 4);
+    this.looks = new Float32Array(room * 4);
     this.index = new Uint32Array(room * 2);
-    this.count = 0;
-    this.used = 0;
   }
 
   point(x, h, y, nx, nh, ny, u, v, long, high, look) {
-    if ((this.count + 1) * STRIDE > this.data.length) { const more = new Float32Array(this.data.length * 2); more.set(this.data); this.data = more; }
-    const d = this.data, o = this.count * STRIDE;
-    d[o] = x; d[o + 1] = h; d[o + 2] = -y;
-    d[o + 3] = nx; d[o + 4] = nh; d[o + 5] = -ny;
-    d[o + 6] = u; d[o + 7] = v; d[o + 8] = long; d[o + 9] = high;
-    d[o + 10] = look[0]; d[o + 11] = look[1]; d[o + 12] = look[2]; d[o + 13] = look[3];
+    const at = this.count * 3, o = this.count * 4;
+    if (o === this.walls.length) { const room = Math.ceil(this.count * 1.5); this.spots = grown(this.spots, room * 3); for (const name of ["turns", "walls", "looks"]) this[name] = grown(this[name], room * 4); }
+    const { spots, turns, walls, looks } = this;
+    spots[at] = x; spots[at + 1] = h; spots[at + 2] = -y;
+    turns[o] = Math.round(nx * 127); turns[o + 1] = Math.round(nh * 127); turns[o + 2] = Math.round(ny * -127);
+    walls[o] = u; walls[o + 1] = v; walls[o + 2] = long; walls[o + 3] = high;
+    looks[o] = look[0]; looks[o + 1] = look[1]; looks[o + 2] = look[2]; looks[o + 3] = look[3];
     return this.count++;
   }
 
+  // from번째 점부터는 벽 높이 자리에 다른 뜻의 값을 적는다
+  mark(from, value) { for (let i = from; i < this.count; i++) this.walls[i * 4 + 3] = value; }
+
   face(a, b, c) {
-    if (this.used + 3 > this.index.length) { const more = new Uint32Array(this.index.length * 2); more.set(this.index); this.index = more; }
+    if (this.used + 3 > this.index.length) this.index = grown(this.index, Math.ceil(this.index.length / 2) * 3);
     this.index[this.used++] = a; this.index[this.used++] = b; this.index[this.used++] = c;
   }
 
@@ -44,8 +55,8 @@ export class Pile {
 
   // 위를 보는 면. down이면 아래를 보는 면
   cap(ring, h, look, down = false) {
-    const high = typeof h === "function" ? h : () => h;
-    const first = ring.map(([x, y]) => this.point(x, high(x, y), y, 0, down ? -1 : 1, 0, x, y, 0, 0, look))[0];
+    const high = typeof h === "function" ? h : () => h, x0 = near(ring[0][0]), y0 = near(ring[0][1]);
+    const first = ring.map(([x, y]) => this.point(x, high(x, y), y, 0, down ? -1 : 1, 0, x - x0, y - y0, 0, 0, look))[0];
     for (const [a, b, c] of ShapeUtils.triangulateShape(ring.map(([x, y]) => new Vector2(x, y)), [])) down ? this.face(first + a, first + c, first + b) : this.face(first + a, first + b, first + c);
   }
 
@@ -80,19 +91,17 @@ export class Pile {
     }
   }
 
+  // 점 하나가 32바이트. 방향은 한 바이트씩, 벽 위의 자리와 생김새는 어긋나지 않는 만큼 16비트로 줄인다
   geometry() {
-    const { count, data } = this, out = new BufferGeometry();
-    const part = (name, from, size) => {
-      const values = new Float32Array(count * size);
-      for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) values[i * size + k] = data[i * STRIDE + from + k];
-      out.setAttribute(name, new BufferAttribute(values, size));
-    };
-    part("position", 0, 3);
-    part("normal", 3, 3);
-    part("aWall", 6, 4);
-    part("aLook", 10, 4);
-    out.setIndex(new BufferAttribute(this.index.slice(0, this.used), 1));
-    this.data = this.index = null;
+    const { count } = this, out = new BufferGeometry();
+    out.setAttribute("position", new BufferAttribute(this.spots.slice(0, count * 3), 3));
+    out.setAttribute("normal", new BufferAttribute(this.turns.slice(0, count * 4), 4, true));
+    this.spots = this.turns = null;
+    out.setAttribute("aWall", new BufferAttribute(half(this.walls.subarray(0, count * 4), [0.13, 0.13, 0.13, 0.13]), 4)); // 300m 벽에서 13cm
+    out.setAttribute("aLook", new BufferAttribute(half(this.looks.subarray(0, count * 4), [0.002, 0.002, 0.005, 0.07]), 4)); // 마지막은 빛의 세기나 땅의 높이
+    this.walls = this.looks = null;
+    out.setIndex(new BufferAttribute(count > 65535 ? this.index.slice(0, this.used) : new Uint16Array(this.index.subarray(0, this.used)), 1));
+    this.index = null;
     return out;
   }
 }
@@ -167,7 +176,7 @@ export const paint = (hex, glow = 0) => { const c = new Color(hex); return [c.r,
 function dark(pile, build) { // 해가 들지 않는 지하보도 안
   const from = pile.count;
   build();
-  for (let i = from; i < pile.count; i++) pile.data[i * STRIDE + 9] = -1;
+  pile.mark(from, -1);
 }
 
 export const FOOTBRIDGE = -5.1; // 강 위로 걷는 다리의 높이
@@ -195,7 +204,7 @@ export function spans(shape, ground) {
 
 export function buildTunnels(pile, shape, ground) {
   for (const { pts, floor, half, car } of shape.tunnels) {
-    const clear = car ? 4.2 : 2.9, ground0 = paint(car ? "#5F6266" : "#B4AA9A"), wall = paint(car ? "#A9A79F" : "#D8CFBF"), top = paint("#8F8C85"), strip = paint("#FFE9C4", 2.4);
+    const clear = car ? 4.2 : 2.9, ground0 = paint(car ? "#5F6266" : "#B4AA9A"), wall = paint(car ? "#A9A79F" : "#D8CFBF"), top = paint("#8F8C85"), strip = paint("#FFE9C4", 2.4), x0 = near(pts[0][0]), y0 = near(pts[0][1]);
     pts.slice(1).forEach((b, i) => {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, n = Math.ceil(l / 1.5);
       const at = (k) => {
@@ -209,13 +218,13 @@ export function buildTunnels(pile, shape, ground) {
         const p = at(k), q = at(k + 1), roofed = p.covered && q.covered;
         const build = () => {
           const h = [p.f, p.f, q.f, q.f].map((v) => v + 0.02), ring = [p.left, p.right, q.right, q.left];
-          const v = ring.map(([x, y], j) => pile.point(x, h[j], y, 0, 1, 0, x, y, 0, 0, ground0));
+          const v = ring.map(([x, y], j) => pile.point(x, h[j], y, 0, 1, 0, x - x0, y - y0, 0, 0, ground0));
           pile.quad(v[0], v[1], v[2], v[3]);
           const high = (s, t) => (roofed ? s.f + clear : Math.max(t, s.f) + 0.9);
           pile.wall(q.right, p.right, q.f, high(q, q.hr), wall, p.f, high(p, p.hr));
           pile.wall(p.left, q.left, p.f, high(p, p.hl), wall, q.f, high(q, q.hl));
           if (!roofed) return;
-          const c = ring.map(([x, y], j) => pile.point(x, (j < 2 ? p.f : q.f) + clear, y, 0, -1, 0, x, y, 0, 0, top));
+          const c = ring.map(([x, y], j) => pile.point(x, (j < 2 ? p.f : q.f) + clear, y, 0, -1, 0, x - x0, y - y0, 0, 0, top));
           pile.quad(c[3], c[2], c[1], c[0]);
           if (k % 4 === 1) for (const s of car ? [-0.5, 0.5] : [0]) pile.box((p.x + q.x) / 2 - uy * half * s, (p.y + q.y) / 2 + ux * half * s, [ux, uy], 1.3, 0.22, (p.f + q.f) / 2 + clear - 0.12, (p.f + q.f) / 2 + clear - 0.02, strip, true);
         };

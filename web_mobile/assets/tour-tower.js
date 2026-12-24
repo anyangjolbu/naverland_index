@@ -11,13 +11,13 @@
 // stone이 없으면 1층 바닥 아래를 비우고, marks가 하늘다리와 필로티처럼 동을 넘나드는 것을 세운다
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
-} from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261224n";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261224n";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261224n";
-import { trim } from "./tour-trim.js?v=20261224n";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225a";
+import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225a";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225a";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225a";
+import { trim } from "./tour-trim.js?v=20261225a";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225a";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ class Shell extends Pile {
   cap(ring, h, look, down = false) {
     const from = this.count;
     super.cap(ring, h, look.plain || look, down);
-    for (let i = from; i < this.count; i++) this.data[i * 14 + 9] = 9;
+    this.mark(from, 9);
   }
 }
 

@@ -1,12 +1,12 @@
 // 3D 임장의 단지 마당: 조경 시설과 문주를 제자리에 놓고, 그 자리의 나무와 풀을 비우고, 막히는 곳과 딛는 곳을 모은다.
 // 무엇을 어디에 놓을지는 단지의 모양 파일(tour-acro.js의 yard)이 적는다: [무엇, x, y, 앞이 보는 방위(°), 설정]. 길을 따라 놓는 것은 [무엇, [[x, y], …], 설정]이다.
 // 문주는 앞이 아니라 단지 안쪽을 보는 방위를 적는다.
-import { Mesh } from "./vendor/three.js?v=188b";
+import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
-} from "./tour-garden.js?v=20261224n";
-import { acroGate } from "./tour-mark.js?v=20261224n";
-import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261224n";
+} from "./tour-garden.js?v=20261225a";
+import { acroGate } from "./tour-mark.js?v=20261225a";
+import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225a";
 
 const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)

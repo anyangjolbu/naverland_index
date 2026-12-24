@@ -1,9 +1,10 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
-import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188b";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261224n";
+import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225a";
+import { soon, tier } from "./tour-tier.js?v=20261225a";
 
-const WIDE = 1024, TALL = 256, HOLES = 16;
+const HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실
 export const HOME = 0, GRILLE = 1, STAIR = 4;
 const SHOP = 2, WORK = 3, STAINED = 5, OPEN = 6, CLASS = 7;
@@ -129,7 +130,7 @@ const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilt
 
 // 빨강: 유리, 초록: 띠 칠, 파랑: 창틀. 나머지는 벽이다. 투명도 자리에는 밝기(줄눈과 그늘)를 넣는다
 function drawRow(row, look, tone) {
-  const { wide, story, holes, trims, lines } = row, sx = WIDE / wide, sy = TALL / story;
+  const { width: WIDE, height: TALL } = look.canvas, { wide, story, holes, trims, lines } = row, sx = WIDE / wide, sy = TALL / story;
   for (const c of [look, tone]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === look ? "#000" : "#FFF"; c.fillRect(0, 0, WIDE, TALL); c.setTransform(sx, 0, 0, -sy, 0, TALL); }
   const mask = (color, x0, x1, y0, y1) => { look.fillStyle = color; look.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const dim = (level, x0, x1, y0, y1) => { tone.fillStyle = `rgb(${level},${level},${level})`; tone.fillRect(x0, y0, x1 - x0, y1 - y0); };
@@ -162,7 +163,7 @@ function drawRow(row, look, tone) {
 }
 
 function facadeSheets(anisotropy) {
-  const names = Object.keys(ROWS), many = names.length, out = new Uint8Array(WIDE * TALL * 4 * many), bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
+  const WIDE = 1024 / tier.wall, TALL = 256 / tier.wall, names = Object.keys(ROWS), many = names.length, out = new Uint8Array(WIDE * TALL * 4 * many), bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
   const canvases = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));
   names.forEach((name, j) => {
     const row = ROWS[name], base = j * WIDE * TALL * 4;
@@ -186,7 +187,7 @@ function facadeSheets(anisotropy) {
   sheet.generateMipmaps = true;
   sheet.anisotropy = anisotropy;
   sheet.needsUpdate = true;
-  return { sheet, bays: still(new DataTexture(bays, 256, many, RGBAFormat)), holes: still(new DataTexture(holes, HOLES * 2 + 1, many, RGBAFormat, FloatType)) };
+  return { sheet: soon(sheet), bays: still(new DataTexture(bays, 256, many, RGBAFormat)), holes: still(new DataTexture(holes, HOLES * 2 + 1, many, RGBAFormat, FloatType)) };
 }
 
 export function facadeUniforms(renderer) {

@@ -1,7 +1,7 @@
 // 3D 임장의 거리 시설: 가로등, 신호등, 버스 승차대, 울타리, 지하철 출입구, 공중전화, 도로명판 같은 것.
 // 함수마다 kit = { solid, glass, boards }에 모양을 보탠다. solid와 glass는 tour-world.js의 Pile이고, boards는 글자판 목록이다.
 // at = { x, y, h, u, n }: 동쪽 x, 북쪽 y, 바닥 높이 h(m), u는 길을 따라가는 방향, n은 찻길 쪽. 점은 [동, 북, 높이]로 적는다.
-import { MADE, paint } from "./tour-world.js?v=20261224n";
+import { MADE, paint } from "./tour-world.js?v=20261225a";
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180, UP = [0, 0, 1];
 
@@ -25,7 +25,7 @@ const shade = (look, f) => [look[0] * f, look[1] * f, look[2] * f, look[3]];
 // ── 면을 쌓는 도구 ──────────────────────────────────────────
 
 const put = (pile, p, n, u, v, look) => pile.point(p[0], p[2], p[1], n[0], n[2], n[1], u, v, 1, 1, look);
-const dim = (pile, from) => { for (let i = from; i < pile.count; i++) pile.data[i * 14 + 9] = -2; }; // 해가 덜 드는 안쪽
+const dim = (pile, from) => pile.mark(from, -2); // 해가 덜 드는 안쪽
 
 // at 둘레의 자리: a는 u 쪽, b는 n 쪽, z는 위로(m)
 function place(at) {

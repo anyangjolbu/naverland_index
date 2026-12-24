@@ -256,6 +256,15 @@ def test_the_lanes_lie_on_the_road(park, tar):
                     assert any(beside((x, y), a, b) < half for way, half in under for a, b in zip(way, way[1:])), (x, y)
 
 
+def test_the_fine_ground_reaches_beyond_the_painted_yard(park):
+    """Where the painted ground ends inside the finest squares there would be a hole to look through."""
+    script = (ROOT / "scripts" / "build_tour.py").read_text(encoding="utf-8")
+    side, step = int(re.search(r"^SIDE = (\d+)", script, re.M)[1]), int(re.search(r"^RINGS = \((\d+)", script, re.M)[1])
+    x, y, long = park["yard"]
+    assert min(-x, -y, x + long, y + long) > 380
+    assert side * step / 2 > max(-x, -y, x + long, y + long)
+
+
 def test_the_main_road_is_as_wide_as_in_reality(park, tar):
     (x, y, along), (px, py, _) = park["exits"]["1"], park["exits"]["4"]  # on both sides of 신반포로
     ux, uy = math.sin(math.radians(along + 90)), math.cos(math.radians(along + 90))
@@ -430,13 +439,13 @@ def test_the_leaf_picture_has_a_square_for_every_spray():
     tree = CODE["tour-tree.js"]
     kinds = re.findall(r'^  \{ name: "[^"]+", leaf: LEAF\.(\w+)', tree, re.M)
     assert kinds and set(kinds) <= set(papers)
-    for name, many in (("CELL", len(kinds) + 2), ("FALL", len(kinds) + 2), ("LIGHT", len(kinds) + 2), ("BARK", len(kinds))):  # the two bushes have no bark
-        assert f" {name}[{many}] = " in tree, name
+    for name in ("CELL", "FALL", "LIGHT", "BARK"):
+        assert f" {name}[{len(kinds)}] = " in tree, name
 
 
 def test_every_button_does_something():
     buttons = set(re.findall(r'data-do="(\w+)"', "".join(CODE.values())))
-    handled = set(re.findall(r'name === "(\w+)"', CODE["tour.js"])) | {"close"}
+    handled = set(re.findall(r'name === "(\w+)"', CODE["tour.js"])) | {"close", "again"}
     assert buttons - handled == set()
     assert "board" in buttons and "run" not in buttons
 
@@ -459,6 +468,39 @@ def test_what_people_shout_fits_in_a_bubble():
     assert asked == set(kinds)
     for words in kinds.values():
         assert all(0 < len(text) <= 12 for text in re.findall(r'"([^"]+)"', words))
+
+
+def test_every_level_of_quality_has_all_its_numbers():
+    rows = re.search(r"const TIERS = \[\n(.*?)\n\];", CODE["tour-tier.js"], re.S)[1]
+    levels = [dict(re.findall(r"(\w+): (\[[^\]]*\]|[\w.]+)", re.sub(r"//.*", "", row))) for row in re.findall(r"\{(.*?)\n  \}", rows, re.S)]
+    assert len(levels) == 3 and len({tuple(level) for level in levels}) == 1
+    asked = set(re.findall(r"\btier\.(\w+)", "".join(text for name, text in CODE.items() if name != "tour-tier.js"))) - {"level", "js"}
+    assert asked == set(levels[0])
+    for key in ("shadow", "matter", "tree", "glow", "letter", "folk", "cars"):
+        assert [float(level[key]) for level in levels] == sorted(float(level[key]) for level in levels), key
+
+
+def test_no_shader_is_written_before_the_quality_is_known():
+    """Texts at the top of a file are filled in when it is read, and the quality is chosen later."""
+    for name, text in CODE.items():
+        for head in re.findall(r"^(?:export )?const [^\n]*?= (?:/\* glsl \*/ )?`(.*?)`;", text, re.M | re.S):
+            assert "${tier." not in head, name
+
+
+def test_every_picture_goes_to_the_graphics_card_at_once():
+    """What waits for the first frame goes up together with everything else, and a phone gives up."""
+    small = {"tour-body.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
+    for name, text in CODE.items():
+        made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
+        handed = len(re.findall(r"\b(?:soon|still|finish)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
+        assert made <= handed + small.get(name, 0), name
+
+
+def test_a_lost_picture_is_noticed_from_the_first_moment():
+    text = CODE["tour.js"]
+    build = text[text.index("  async build("):text.index("  guard() {")]
+    assert build.index("this.guard()") < build.index("new WebGLRenderer(")
+    assert build.count("Promise.race(") == 2 and "compileAsync" not in text
 
 
 def test_the_walk_is_served(tmp_path):

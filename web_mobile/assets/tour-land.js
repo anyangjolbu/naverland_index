@@ -1,15 +1,16 @@
 // 3D 임장의 땅: 높낮이, 사진 재료를 입힌 바닥, 보도보다 낮은 찻길, 그 둘레의 경계석.
 // 땅은 두 겹이다. 위 겹은 보도와 풀밭이고 찻길 자리는 뚫려 있다. 아래 겹은 그만큼 낮은 찻길이고, 둘 사이의 턱을 경계석이 메운다.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter,
+  BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
-} from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224n";
-import { CURB, paintGround } from "./tour-paint.js?v=20261224n";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261224n";
-import { season } from "./tour-tree.js?v=20261224n";
-import { bytes, inside, rgb } from "./tour-world.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { soon, tier, upload } from "./tour-tier.js?v=20261225a";
+import { dress } from "./tour-air.js?v=20261225a";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225a";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225a";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225a";
+import { season } from "./tour-tree.js?v=20261225a";
+import { bytes, inside, rgb } from "./tour-world.js?v=20261225a";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -79,7 +80,7 @@ function roadGeometry({ grids: [g], side, sizes: [s], low, lies }, whole) {
 // ── 땅의 생김새 ─────────────────────────────────────────────
 
 // 땅 그림은 가까울수록 촘촘한 세 장을 겹친다: [서쪽 끝, 남쪽 끝, 한 변(m)], 색 그림과 종류 그림의 크기. 가장 촘촘한 장의 자리는 단지마다 다르다
-const sheetsOf = ({ yard }) => [[yard, 2048, 2048], [[-1228.8, -1228.8, 2457.6], 2048, 1024], [[-8192, -8192, 16384], 2048, 1024]];
+const sheetsOf = ({ yard }) => { const [fine, kinds] = tier.ground, far = tier.level > 1 ? 2048 : 1024; return [[yard, fine, kinds], [[-1228.8, -1228.8, 2457.6], far, 1024], [[-8192, -8192, 16384], far, 1024]]; };
 const LAY = 1024; // 포장의 결을 적은 그림의 크기
 
 const LAND = /* glsl */ `
@@ -266,14 +267,13 @@ function even(d, n) {
 // 촘촘한 종류 그림을 읽어 땅에 적는다: 무엇인지(kindAt), 찻길이 얼마나 낮은지(low, sink), 발이 얼마나 내려가는지(drop).
 // 돌려주는 것은 셰이더가 쓸, 남쪽부터 적은 그림이다
 function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
-  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint8Array(n * n * 4), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), lawn = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, box = ground.box = [x0 + 12, y0 + 12, x0 + span - 12, y0 + span - 12];
+  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint16Array(n * n), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), lawn = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, box = ground.box = [x0 + 12, y0 + 12, x0 + span - 12, y0 + span - 12];
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { // 그림은 북쪽부터, 적는 것은 남쪽부터다
     const at = ((n - 1 - j) * n + i) * 4, r = d[at], g = d[at + 1], b = d[at + 2];
     const dark = tar[o] = 255 - Math.min(255, r * 2.83 + g + b), most = Math.max(dark, g, b, r * 2.83);
     kinds[o] = r > 127 ? 3 : dark === most ? 0 : g === most ? 1 : b === most ? 2 : 4;
-    sheet[o * 4] = r;
-    sheet[o * 4 + 1] = g;
-    sheet[o * 4 + 2] = lawn[o] = b;
+    lawn[o] = b;
+    sheet[o] = (((r * 31 + 127) / 255) << 11) | (((g * 31 + 127) / 255) << 6) | (((b * 31 + 127) / 255) << 1); // 화소마다 두 바이트. 32단계면 가장자리의 자리가 3cm 안에서 맞는다
   }
   ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
   const low = ground.low = new Float32Array(wide * wide), lies = ground.lies = new Uint8Array(side * side);
@@ -301,8 +301,8 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
   };
   ground.foot = (x, y) => ground.at(x, y) - ground.drop(x, y);
   ground.curbs = outline(tar, n, x0, y0, cell, box);
-  ground.lawns = outline(lawn, n, x0, y0, cell, [-340, -340, 340, 340]); // 덤불을 두를 풀밭의 가장자리
-  const texture = new DataTexture(sheet, n, n, RGBAFormat);
+  ground.lawns = outline(lawn, n, x0, y0, cell, box); // 관목을 두를 풀밭의 가장자리
+  const texture = new DataTexture(sheet, n, n, RGBAFormat, UnsignedShort5551Type);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = texture.needsUpdate = true;
@@ -477,25 +477,28 @@ function layOf(shape, [x0, y0, span], base) {
   return texture;
 }
 
-export function layLand(shape, ground, renderer) {
+// garden(그림, 자리): 땅이 무엇인지 적은 뒤, 색 그림을 올리기 전에 부른다. 화단을 셈해 그림에 찍는다
+export function layLand(shape, ground, renderer, garden = () => {}) {
   const SHEETS = sheetsOf(shape), streets = new Streets(shape), walks = crossings(shape), [ux, uy] = shape.turn, uniforms = { ...matter, uSeason: season.uSeason, uTurn: { value: (Math.atan2(uy, ux) / Math.PI + 2) % 1 } }, used = [];
   SHEETS.forEach(([box, size, kindSize], i) => {
     const { color, kind } = paintGround(shape, box, Math.min(size, renderer.capabilities.maxTextureSize), kindSize, i === 0 ? walks.ramps : []);
     const fine = i === 0 ? sinkRoads(ground, kind, box, walks.ramps) : null;
+    if (fine) garden(color, box);
     if (i === 2) ground.farKind = kindOf(kind, box, 16);
     const sheet = (canvas, look) => {
       const texture = fine && !look ? fine : new CanvasTexture(canvas);
       if (look) texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      if (texture === fine) canvas.width = canvas.height = 1; else texture.onUpdate = () => { canvas.width = canvas.height = 1; }; // 올린 뒤에는 원본이 필요 없다
-      used.push(texture);
+      if (texture === fine) canvas.width = canvas.height = 1;
+      used.push(soon(texture));
+      upload(renderer); // 큰 화폭을 여러 장 쥐고 있지 않게 그리는 대로 올리고 비운다
       return { value: texture };
     };
     uniforms[`uLand${i}`] = sheet(color, true);
     uniforms[`uKind${i}`] = sheet(kind, false);
     uniforms[`uBox${i}`] = { value: new Vector3(...box) };
   });
-  used.push((uniforms.uLay = { value: layOf(shape, SHEETS[0][0], shape.turn) }).value);
+  used.push((uniforms.uLay = { value: soon(layOf(shape, SHEETS[0][0], shape.turn)) }).value);
   uniforms.uYard = { value: new Vector4(...ground.box) };
   const cuts = shape.tunnels.flatMap(({ pts, floor, half, car }) => pts.slice(1).map((b, i) => [new Vector4(...pts[i], ...b), new Vector4(floor[i], floor[i + 1], half, car ? 4.2 : 2.9)]));
   uniforms.uCutA = { value: cuts.map((c) => c[0]) };

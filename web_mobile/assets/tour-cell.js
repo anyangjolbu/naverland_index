@@ -2,9 +2,10 @@
 // 벽마다 칸을 늘어놓는 글을 읽어 자리를 정하는 일도 여기서 한다. 벽을 세우는 것은 tour-tower.js, 단지마다의 생김새는 tour-acro.js다.
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
-} from "./vendor/three.js?v=188b";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261224n";
-import { hex } from "./tour-matter.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261225a";
+import { hex } from "./tour-matter.js?v=20261225a";
+import { soon, tier } from "./tour-tier.js?v=20261225a";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
@@ -79,7 +80,8 @@ export const still = (texture) => { texture.magFilter = texture.minFilter = Near
 
 // 한 단지의 칸과 색을 한 장에 모은다. size는 칸 하나의 화소
 export class Sheet {
-  constructor({ cells, paints }, renderer, [WIDE, TALL] = [320, 512]) {
+  constructor({ cells, paints }, renderer, size = [320, 512]) {
+    const [WIDE, TALL] = size.map((v) => v / tier.wall);
     this.cells = new Map();
     this.paints = new Map();
     const list = [], inks = [];
@@ -118,7 +120,7 @@ export class Sheet {
     inks.forEach(({ wall, skin = PANEL, alt = wall, altSkin = PANEL, frame = "#3A3F40", glass = "#8AA6AC", shine = 0.2, wear = 0.1, gloss = 0, altGloss = 0, lamp = 0, glow = 0, print = 0.3 }, j) => {
       [[...hex(wall), skin], [...hex(alt), altSkin], [...hex(frame), glow ? -glow : lamp], [...hex(glass), shine], [wear, gloss, altGloss, print]].forEach((v, i) => ink.set(v, (j * INKS + i) * 4));
     });
-    this.uniforms = { uSheet: { value: sheet }, uPlan: { value: still(new DataTexture(plan, row, many, RGBAFormat, FloatType)) }, uInk: { value: still(new DataTexture(ink, INKS, inks.length, RGBAFormat, FloatType)) } };
+    this.uniforms = { uSheet: { value: soon(sheet) }, uPlan: { value: still(new DataTexture(plan, row, many, RGBAFormat, FloatType)) }, uInk: { value: still(new DataTexture(ink, INKS, inks.length, RGBAFormat, FloatType)) } };
   }
 }
 

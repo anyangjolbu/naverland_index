@@ -458,6 +458,7 @@ export function timeHtml({ day, minute, playing, note }) {
   <p class="tour-hour num"><b>${clock(minute)}</b><span>${safe(note)}</span></p>
   <input type="range" data-slide="hour" min="300" max="1430" step="5" value="${minute}" aria-label="시각" />
   <div class="tour-ticks num"><span>5시</span><span>9시</span><span>13시</span><span>17시</span><span>21시</span></div>
+  <div class="tour-chips slim"><button data-do="noon">맑은 낮</button><button data-do="dusk">해 질 녘</button><button data-do="night">야경</button></div>
   <button class="tour-play" data-do="play">${playing ? `${ICON.stop}<span>멈추기</span>` : `${ICON.play}<span>하루 빠르게 보기</span>`}</button>`;
 }
 
@@ -489,8 +490,9 @@ export function curtain(root, { name, place, desk }) {
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
   return {
     step(part, say) { bar.style.transform = `scaleX(${part})`; if (say) text.textContent = say; },
-    plan(canvas) { box.querySelector(".tour-load-map").append(canvas); },
-    fail(say, button = "닫기") { box.classList.add("bad"); text.textContent = say; const b = document.createElement("button"); b.dataset.do = "close"; b.className = "tour-load-out"; b.textContent = button; text.after(b); },
+    plan(canvas) { box.querySelector(".tour-load-map").replaceChildren(canvas); },
+    fail(say, code) { box.classList.add("bad"); text.textContent = say; text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`); },
+    again() { box.classList.remove("bad"); box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove()); bar.style.transform = "scaleX(0.03)"; text.textContent = "다시 여는 중"; },
     lift() { box.classList.add("off"); setTimeout(() => box.remove(), 700); },
   };
 }

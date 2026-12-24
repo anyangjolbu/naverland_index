@@ -1,10 +1,10 @@
 // 3D 임장: 래미안 원베일리(101~123동)의 생김새. 회백색 격자·자두빛·숯빛·청회색 유리 모서리,
 // 한강변 쌍둥이 회색 격자 탑과 듀얼 스카이브릿지, 옥상 열린 틀과 빛나는 푸른 유리 상자.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224n";
-import { STAIR } from "./tour-facade.js?v=20261224n";
-import { oneBridge } from "./tour-mark.js?v=20261224n";
-import { paint, sides } from "./tour-world.js?v=20261224n";
+import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225a";
+import { STAIR } from "./tour-facade.js?v=20261225a";
+import { oneBridge } from "./tour-mark.js?v=20261225a";
+import { paint, sides } from "./tour-world.js?v=20261225a";
 
 const T = 3.05, P = 5.6, LOW = 0.46, HIGH = 2.56;
 const clear = paint("#9FB4BE"), railTint = paint("#7B97A4");
@@ -917,8 +917,12 @@ function marks(kit, blocks) {
   return { walls, lights };
 }
 
+// 길과 길 사이를 낮은 관목으로 가득 채운 정원이다(사진 02). 잔디는 군데군데만 있다
+const planting = { deep: [2.2, 5], open: 0.05, fill: 0.8, trim: 0.16, mix: { box: 52, yew: 18, cover: 14, azalea: 9, gold: 3, red: 4 } };
+
 export const one = {
-  name: "one", of: "래미안원베일리", skin: "white", stone: "brick", rail: { high: 0.95, tint: clear },
+  beds: planting,
+  name: "one", of: "래미안원베일리", visits: [["래미안 원베일리 중앙 보행로", 352, 96, 331], ["래미안 원베일리 118동 안뜰", 440, 136, 190]], skin: "white", stone: "brick", rail: { high: 0.95, tint: clear },
   floors: {
     101: 34, 102: 12, 103: 29, 104: 34, 105: 34, 106: 34, 107: 18, 108: 34, 109: 34, 110: 18,
     111: 14, 112: 32, 113: 21, 114: 26, 115: 33, 116: 33, 117: 33, 118: 33, 119: 34, 120: 34,

@@ -1,9 +1,9 @@
 // 한강 강변 시설: 세빛섬(가빛·채빛·솔빛·예빛), 네 다리(반포·잠수·동작·한남)와 보행교, 반포한강공원 돌 호안.
-import { DoubleSide, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
+import { DoubleSide, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225a";
 import {
-  FOOTBRIDGE, GLASS, inside, MADE, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, spans, stuffMaterial,
-} from "./tour-world.js?v=20261224n";
+  FOOTBRIDGE, GLASS, inside, MADE, near, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, spans, stuffMaterial,
+} from "./tour-world.js?v=20261225a";
 
 const ISLET = -5.16; // 세빛섬 데크 높이
 const WATER = -11.0; // 실제 자료(107613.json)의 한강 수면 높이
@@ -1137,13 +1137,13 @@ export function buildBridges(pile, shape, ground) {
 function embedBoulder(pile, cx, cy, ch, tx, ty, lx, ly, slopeRise, rx, ry, rot, bump, jitter, look, sides = 6) {
   const uLen = Math.hypot(1, slopeRise), ux = lx / uLen, uy = ly / uLen, uh = slopeRise / uLen;
   const nx = (-lx * slopeRise) / uLen, ny = (-ly * slopeRise) / uLen, nh = 1 / uLen;
-  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const cos = Math.cos(rot), sin = Math.sin(rot), x0 = near(cx), y0 = near(cy);
   const toWorld = (a, b, lift) => {
     const la = a * cos - b * sin, lb = a * sin + b * cos;
     return [cx + tx * la + ux * lb + nx * lift, cy + ty * la + uy * lb + ny * lift, ch + uh * lb + nh * lift];
   };
   const topP = toWorld((jitter[0] - 0.5) * rx * 0.2, (jitter[1] - 0.5) * ry * 0.2, bump);
-  const cId = pile.point(topP[0], topP[2], topP[1], nx, nh, ny, topP[0], topP[1], 1, 1, look);
+  const cId = pile.point(topP[0], topP[2], topP[1], nx, nh, ny, topP[0] - x0, topP[1] - y0, 1, 1, look);
   const rimIds = [];
   for (let i = 0; i < sides; i++) {
     const ang = (i / sides) * Math.PI * 2 + jitter[i % 5] * 0.24;
@@ -1153,7 +1153,7 @@ function embedBoulder(pile, cx, cy, ch, tx, ty, lx, ly, slopeRise, rx, ry, rot, 
     const la = ca * cos - sa * sin, lb = ca * sin + sa * cos;
     const vx = tx * la + ux * lb + nx * 0.45, vy = ty * la + uy * lb + ny * 0.45, vh = uh * lb + nh * 0.45;
     const vl = Math.hypot(vx, vy, vh) || 1;
-    rimIds.push(pile.point(p[0], p[2], p[1], vx / vl, vh / vl, vy / vl, p[0], p[1], 1, 1, look));
+    rimIds.push(pile.point(p[0], p[2], p[1], vx / vl, vh / vl, vy / vl, p[0] - x0, p[1] - y0, 1, 1, look));
   }
   for (let i = 0; i < sides; i++) pile.face(rimIds[i], rimIds[(i + 1) % sides], cId);
 }

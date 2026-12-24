@@ -1,8 +1,8 @@
 // 3D 임장: 아크로리버파크의 생김새. 실제 사진에서 잰 칸, 색, 벽마다의 배치, 지붕의 높낮이, 옥상.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224n";
-import { STAIR } from "./tour-facade.js?v=20261224n";
-import { paint } from "./tour-world.js?v=20261224n";
+import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225a";
+import { STAIR } from "./tour-facade.js?v=20261225a";
+import { paint } from "./tour-world.js?v=20261225a";
 
 const T = 3.1, LOW = 0.5, HIGH = 2.5; // 한 층, 창이 놓이는 골의 아래와 위. 그 사이가 흰 띠로 남는다
 const TWO = "v50 h38", band = [[], [LOW - 0.06, HIGH + 0.06]], full = [[0], [LOW - 0.06, HIGH + 0.06]];
@@ -486,4 +486,6 @@ const yard = [
   ].map(([x, y]) => ["lantern", x, y, 0]),
 ];
 
-export const acro = { name: "acro", skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch, yard };
+const planting = { deep: [1.1, 3.8], open: 0.3, fill: 0.16, trim: 0.5 }; // 관목 화단을 두르는 버릇(tour-bed.js)
+
+export const acro = { name: "acro", beds: planting, skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch, yard };

@@ -3,11 +3,12 @@
 import {
   DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial,
   RepeatWrapping, RGBAFormat, ShapeUtils, Vector2, Vector4,
-} from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
-import { PANE } from "./tour-facade.js?v=20261224n";
-import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261224n";
-import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225a";
+import { PANE } from "./tour-facade.js?v=20261225a";
+import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261225a";
+import { soon, tier } from "./tour-tier.js?v=20261225a";
+import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261225a";
 
 const TAU = Math.PI * 2;
 const steel = (hex) => paint(hex, MADE.metal);
@@ -23,7 +24,7 @@ function dice(seed) {
 let wearCache = null;
 
 function wearTexture() {
-  if (wearCache) return wearCache;
+  if (wearCache?.image.data) return wearCache;
   const N = 1024, out = new Uint8Array(N * N * 4), luck = dice(19770604);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = N;
@@ -165,7 +166,14 @@ function wearTexture() {
   take(3);
 
   canvas.width = canvas.height = 1;
-  const tex = new DataTexture(out, N, N, RGBAFormat);
+  const by = tier.old, n = N / by, small = by === 1 ? out : new Uint8Array(n * n * 4);
+  if (by > 1) for (let i = 0; i < small.length; i++) { // 네모 칸의 평균으로 줄인다
+    const x = (i >> 2) % n, y = Math.floor((i >> 2) / n);
+    let sum = 0;
+    for (let v = 0; v < by; v++) for (let u = 0; u < by; u++) sum += out[((y * by + v) * N + x * by + u) * 4 + (i & 3)];
+    small[i] = sum / (by * by);
+  }
+  const tex = soon(new DataTexture(small, n, n, RGBAFormat));
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.magFilter = LinearFilter;
   tex.minFilter = LinearMipmapLinearFilter;

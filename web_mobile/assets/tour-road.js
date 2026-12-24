@@ -1,11 +1,12 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 글자와 화살표, 점자블록, 길가의 콘크리트 도랑, 맨홀, 빗물받이, 가로수 보호판.
 // 어디에 무엇이 있는지는 단지 자료(street)에 있다. 여기서는 땅에 얇게 덮는 면을 만들고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않게 한다.
-import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
-import { dice } from "./tour-mold.js?v=20261224n";
-import { rgb } from "./tour-world.js?v=20261224n";
+import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188c";
+import { soon } from "./tour-tier.js?v=20261225a";
+import { dress } from "./tour-air.js?v=20261225a";
+import { dice } from "./tour-mold.js?v=20261225a";
+import { rgb } from "./tour-world.js?v=20261225a";
 
-const GRID = 8, HALF = 512; // 가장 촘촘한 땅의 칸(m)과 그 땅의 절반
+const GRID = 8; // 가장 촘촘한 땅의 칸(m). 칸의 금은 이 수의 배수 자리에 있다
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
 const PAINT = { white: 0, yellow: 1, blue: 2, red: 3, hatch: 4, word: 5, gutter: 6, line: 7, dot: 8, lid: 9, drain: 10, pit: 11 };
 const COLORS = [PAINT.white, PAINT.yellow, PAINT.blue, PAINT.red]; // 자료에 적힌 색의 순서
@@ -81,11 +82,10 @@ class Paint {
     const tile = this.tiles.get(key) || this.tiles.set(key, { at: [], mark: [], index: [], x: (Math.floor(mx / 128) + 0.5) * 128, y: (Math.floor(my / 128) + 0.5) * 128 }).get(key);
     let parts = [poly];
     for (const n of [[1, 0], [0, 1], [1, 1]]) {
-      const base = HALF * (n[0] + n[1]);
       parts = parts.flatMap((part) => {
-        const along = part.map(([x, y]) => (x * n[0] + y * n[1] + base) / GRID), first = Math.floor(Math.min(...along) + 1e-4) + 1, last = Math.ceil(Math.max(...along) - 1e-4) - 1, out = [];
+        const along = part.map(([x, y]) => (x * n[0] + y * n[1]) / GRID), first = Math.floor(Math.min(...along) + 1e-4) + 1, last = Math.ceil(Math.max(...along) - 1e-4) - 1, out = [];
         let rest = part;
-        for (let k = first; k <= last && rest; k++) { const [a, b] = split(rest, n, k * GRID - base); if (!b) break; out.push(a); rest = b; }
+        for (let k = first; k <= last && rest; k++) { const [a, b] = split(rest, n, k * GRID); if (!b) break; out.push(a); rest = b; }
         return rest ? [...out, rest] : out;
       });
     }
@@ -213,6 +213,7 @@ class Words {
     this.map.minFilter = LinearMipmapLinearFilter;
     this.map.anisotropy = 8;
     this.map.generateMipmaps = this.map.needsUpdate = true;
+    soon(this.map);
   }
 
   // 글자판의 자리(왼쪽에서 0~1, 먼 쪽에서 0~1)를 그림의 자리로

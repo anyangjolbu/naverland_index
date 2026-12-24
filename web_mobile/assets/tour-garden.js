@@ -1,12 +1,12 @@
 // 3D 임장의 단지 안 조경: 석가산 폭포, 지그재그 수경, 벽천 테라스, 파빌리온, 모자이크 조형물, 코르텐강, 판석길, 정원등, 놀이터, 운동시설, 주차 경사로, 식재.
 // kit = { solid, glass, water, rock, leaf, boards }, at = { x, y, h, u: [ux, uy], n: [nx, ny] } (u는 오른쪽, n은 앞 = u의 왼쪽).
 // 만든 것마다 walls(막히는 선), posts(기둥: x, y, 반지름, 높이), decks(딛는 곳: 고리, 높이), lights(x, y, 높이, 세기), trees(소나무: x, y, 키), keep(나무와 풀을 비울 고리)를 돌려준다.
-import { DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
+import { DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225a";
 import {
   add, block, board, card, cross, dice, dot, empty, keepBox, led, lerp, metal, mix3, mul, pane, place, put, RAD, rect, size, slab, stone, sub, TAU, tint, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261224n";
-import { paint, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224n";
+} from "./tour-solid.js?v=20261225a";
+import { paint, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225a";
 
 function boulder(pile, center, rx, ry, rz, yaw, look, rng, { lon = 10, lat = 6, sharp = 0.24, flat = 0.24, crag = 0.14, moss = null } = {}) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -1481,12 +1481,12 @@ export function slabPath(kit, pts, { wide = 1.6, h = () => 0 } = {}) {
     const ar = [pa[0] - npa[0] * (half - 0.01), pa[1] - npa[1] * (half - 0.01)];
     const bl = [pb[0] + npb[0] * (half - 0.01), pb[1] + npb[1] * (half - 0.01)];
     const br = [pb[0] - npb[0] * (half - 0.01), pb[1] - npb[1] * (half - 0.01)];
-    const tone = tones[(i * 5 + (i % 3) * 2) % tones.length];
+    const tone = tones[(i * 5 + (i % 3) * 2) % tones.length], u = (i % 9) * 4.2;
     p.quad(
-      put(p, [ar[0], ar[1], h(ar[0], ar[1]) + lift], UP, i * 4.2, 0, tone),
-      put(p, [br[0], br[1], h(br[0], br[1]) + lift], UP, (i + 1) * 4.2, 0, tone),
-      put(p, [bl[0], bl[1], h(bl[0], bl[1]) + lift], UP, (i + 1) * 4.2, wide * 4.5, tone),
-      put(p, [al[0], al[1], h(al[0], al[1]) + lift], UP, i * 4.2, wide * 4.5, tone),
+      put(p, [ar[0], ar[1], h(ar[0], ar[1]) + lift], UP, u, 0, tone),
+      put(p, [br[0], br[1], h(br[0], br[1]) + lift], UP, u + 4.2, 0, tone),
+      put(p, [bl[0], bl[1], h(bl[0], bl[1]) + lift], UP, u + 4.2, wide * 4.5, tone),
+      put(p, [al[0], al[1], h(al[0], al[1]) + lift], UP, u, wide * 4.5, tone),
     );
   }
   return out;

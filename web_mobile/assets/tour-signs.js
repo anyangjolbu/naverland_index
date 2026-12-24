@@ -1,12 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
-import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224n";
-import { fit, paintColor } from "./tour-facade.js?v=20261224n";
-import { cover, hex } from "./tour-matter.js?v=20261224n";
-import { Stores } from "./tour-stores.js?v=20261224n";
-import { dice } from "./tour-town.js?v=20261224n";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224n";
+import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
+import { tier } from "./tour-tier.js?v=20261225a";
+import { dress } from "./tour-air.js?v=20261225a";
+import { fit, paintColor } from "./tour-facade.js?v=20261225a";
+import { cover, hex } from "./tour-matter.js?v=20261225a";
+import { Stores } from "./tour-stores.js?v=20261225a";
+import { dice } from "./tour-town.js?v=20261225a";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225a";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -52,10 +53,23 @@ const DOWN = NEAREST(`
     float a = y < 0 || y >= most.y ? 0. : texelFetch(uFrom, ivec2(p.x, y), 0).r, e = .5 - a, s = float(d * d);
     o = min(o, s + (a > .998 ? 0. : a < .002 ? 999. : e > 0. ? e * e : 0.));
     i = min(i, s + (a > .998 ? 999. : a < .002 ? 0. : e < 0. ? e * e : 0.));`).replace(/}$/, "  gl_FragColor = vec4(sqrt(o) / 9., sqrt(i) / 9., 0., 1.);\n}");
-const ACROSS = NEAREST(`
-    vec2 v = texelFetch(uFrom, ivec2(clamp(p.x + d, 0, most.x - 1), p.y), 0).rg * 9.;
-    o = min(o, float(d * d) + v.x * v.x);
-    i = min(i, float(d * d) + v.y * v.y);`).replace(/}$/, `  gl_FragColor = vec4(.5 - (sqrt(o) - sqrt(i)) / ${(SPREAD * 2).toFixed(1)}, 0., 0., 1.);\n}`);
+const ACROSS = /* glsl */ `
+uniform sampler2D uFrom;
+uniform float uBelow, uScale;
+void main() { // 다 잰 그림은 uScale배로 줄여 담을 수 있다. 화소 사이의 자리에서 재므로 줄여도 가장자리가 울퉁불퉁해지지 않는다
+  vec2 at = (gl_FragCoord.xy - vec2(0., uBelow)) / uScale;
+  ivec2 most = textureSize(uFrom, 0) - 1;
+  int x = int(at.x), y = int(floor(at.y - .5));
+  float o = 81., i = 81., part = at.y - .5 - float(y);
+  for (int d = -${SPREAD}; d <= ${SPREAD}; d++) {
+    int u = clamp(x + d, 0, most.x);
+    vec2 v = mix(texelFetch(uFrom, ivec2(u, clamp(y, 0, most.y)), 0).rg, texelFetch(uFrom, ivec2(u, clamp(y + 1, 0, most.y)), 0).rg, part) * 9.;
+    float s = float(x + d) + .5 - at.x;
+    o = min(o, s * s + v.x * v.x);
+    i = min(i, s * s + v.y * v.y);
+  }
+  gl_FragColor = vec4(.5 - (sqrt(o) - sqrt(i)) / ${(SPREAD * 2).toFixed(1)}, 0., 0., 1.);
+}`;
 
 class Letters {
   constructor() {
@@ -87,8 +101,8 @@ class Letters {
     const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false };
     const from = new CanvasTexture(canvas), half = new WebGLRenderTarget(WIDE, STRIP * CELL, { ...plain, format: RGFormat });
     Object.assign(from, { flipY: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-    const out = new WebGLRenderTarget(WIDE, rows * CELL, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
-    const eye = new OrthographicCamera(), geometry = cover(), pass = (fragmentShader, map) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: map }, uBelow: { value: 0 } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
+    const scale = tier.letter, cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+    const eye = new OrthographicCamera(), geometry = cover(), pass = (fragmentShader, map) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: map }, uBelow: { value: 0 }, uScale: { value: scale } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
     const down = pass(DOWN, from), across = pass(ACROSS, half.texture);
     out.scissorTest = true;
     for (let first = 0; first < rows; first += STRIP) {
@@ -103,12 +117,12 @@ class Letters {
         }
       });
       from.needsUpdate = true;
-      const low = first * CELL, high = Math.min(STRIP, rows - first) * CELL;
+      const low = first * cell, high = Math.min(STRIP, rows - first) * cell;
       renderer.setRenderTarget(half);
       renderer.render(down, eye);
       across.material.uniforms.uBelow.value = low;
-      out.viewport.set(0, low, WIDE, high);
-      out.scissor.set(0, low, WIDE, high);
+      out.viewport.set(0, low, broad, high);
+      out.scissor.set(0, low, broad, high);
       out.texture.generateMipmaps = first + STRIP >= rows; // 다 그린 뒤에 한 번만 줄인 그림을 만든다
       renderer.setRenderTarget(out);
       renderer.render(across, eye);

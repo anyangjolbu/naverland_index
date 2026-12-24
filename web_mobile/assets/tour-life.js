@@ -2,14 +2,15 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter,
   MeshLambertMaterial, ShaderMaterial,
-} from "./vendor/three.js?v=188b";
-import { AIR, air, dress } from "./tour-air.js?v=20261224n";
+} from "./vendor/three.js?v=188c";
+import { AIR, air, dress } from "./tour-air.js?v=20261225a";
+import { soon, tier } from "./tour-tier.js?v=20261225a";
 
 const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.95, 0.42], left: [0.03, 0.95, 0.42] };
 
 // 불빛이 닿는 바닥을 그린 그림. lamps: [{x, y, reach, power}], glows: 가게 앞을 밝히는 간판 [x, y, 벽을 따라가는 방향 x, y, 폭, 색]
 export function pourLight(shape, lamps, glows) {
-  const canvas = document.createElement("canvas"), size = 2048, box = [-960, -960, 1920], px = size / box[2];
+  const canvas = document.createElement("canvas"), size = tier.glow, box = [-960, -960, 1920], px = size / box[2];
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#000";
@@ -44,7 +45,7 @@ export function pourLight(shape, lamps, glows) {
   const map = new CanvasTexture(canvas);
   map.minFilter = LinearFilter;
   map.generateMipmaps = false;
-  air.uLamps.value = map;
+  air.uLamps.value = soon(map);
   air.uLampBox.value.set(...box);
 }
 

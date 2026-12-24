@@ -1,9 +1,9 @@
 // 3D 임장: 래미안 원펜타스의 생김새. 짙은 청회색 슬레이트 바탕에 층마다 두른 구릿빛 턱, 모서리의 물결 리브, V자 스카이브릿지.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224n";
-import { STAIR } from "./tour-facade.js?v=20261224n";
-import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261224n";
-import { paint, sides } from "./tour-world.js?v=20261224n";
+import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225a";
+import { STAIR } from "./tour-facade.js?v=20261225a";
+import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261225a";
+import { paint, sides } from "./tour-world.js?v=20261225a";
 
 const T = 3.05, LOW = 0.28, HIGH = 2.68;
 const clear = paint("#9FB4C2"), railTint = paint("#7A96A8");
@@ -390,8 +390,11 @@ function marks(kit, blocks) {
   return { walls, lights };
 }
 
+const planting = { deep: [1.4, 3.6], open: 0.2, fill: 0.3, trim: 0.36 };
+
 export const pentas = {
-  name: "pentas", of: "래미안원펜타스", skin: "slate", rail: { high: 0.55, tint: clear },
+  beds: planting,
+  name: "pentas", of: "래미안원펜타스", visits: [["래미안 원펜타스 정원", 30, -214, 215]], skin: "slate", rail: { high: 0.55, tint: clear },
   floors: { 101: 29, 102: 28, 103: 29, 104: 28, 105: 32, 106: 33 }, story: T, plinth: 6.5, lift: 1.2,
   cells, paints, plan, mass, trim, roof, marks,
 };

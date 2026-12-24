@@ -70,7 +70,7 @@ class Place:
     embankment: str = ""  # the road on the river wall
     underpass: str = ""  # a street that dips below the gardens
     underpass_half: float = 6.4  # metres from its middle to its walls
-    yard: tuple[int, int, int] = (-480, -470, 1010)  # where the ground is drawn in detail: west and south edge, metres along each side
+    yard: tuple[int, int, int] = (-390, -480, 1080)  # where the ground is drawn in detail: west and south edge, metres along each side
     widths: dict[str, float] = field(default_factory=dict)  # carriageways that the room between the grounds does not tell
     drives: tuple = ()  # ways into the grounds, wider than the map says: metres east and north of both ends, metres of asphalt
     squares: tuple = ()  # more paved ground: metres east and north of its middle, degrees it looks to, metres across and deep
@@ -94,7 +94,7 @@ PLACES = {
         dong="반포동", station="신반포", line=("9호선", "9", "#B79A5B"), exits=("1", "2", "3", "4"), booth="2",
         river_gate="반포안내센터 나들목", embankment="올림픽대로", underpass="신반포지하보차도", fountain="달빛무지개분수",
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
-        spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 131, 520, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
+        spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 144, 514, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
         widths={"신반포로15길": 13.2, "신반포로16길": 16.0, "반포대로": 13.4},
         drives=((-24.7, -109.2, -54.4, -125.8, 7.4), (88.0, -47.9, 65.2, -7.8, 9.4), (5.6, 108.1, 21.2, 81.4, 7.4)),  # gates 1, 2 and 3, down to the car park
         squares=((80.4, -34.0, 331, 27, 15),),  # around the main gate
@@ -644,7 +644,7 @@ class Ground:
 
 
 RINGS = (8, 16, 32, 64, 128, 256)  # metres between the points of each square, one around the other
-SIDE = 128  # cells along each square
+SIDE = 176  # cells along each square; the finest one has to reach beyond the yard on every side
 
 
 def squares(ground: Ground) -> list[str]:

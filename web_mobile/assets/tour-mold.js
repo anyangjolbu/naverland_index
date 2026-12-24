@@ -1,5 +1,5 @@
 // 3D 임장의 모양 만드는 도구: 거리 함수(SDF)에서 겉면 떠내기, 같은 것을 여러 개 한 번에 그리기, 늘 같은 주사위.
-import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh } from "./vendor/three.js?v=188b";
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh } from "./vendor/three.js?v=188c";
 
 export function dice(seed) { // 늘 같은 순서가 나오는 주사위
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
