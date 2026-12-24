@@ -294,6 +294,10 @@ def test_frontend_routes_and_static_assets(client: TestClient):
     desktop = client.get("/desktop")
     assert desktop.status_code == 200
 
+    for page in (home, desktop):
+        for shown in ("<title>임장온라인</title>", 'app-title" content="임장온라인"', 'og:title" content="임장온라인"'):
+            assert shown in page.text
+
     map_img = client.get("/mobile/assets/seoul_map.webp")
     assert map_img.status_code == 200
     assert len(map_img.content) > 10_000

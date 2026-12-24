@@ -1711,16 +1711,6 @@ function setBudgetRangeEok(minE, maxE, { triggerRender = true } = {}) {
 }
 
 function renderScopeControls() {
-  const regLabel =
-    state.region === "seoul100"
-      ? "서울 TOP100"
-      : state.region === "seoul"
-        ? "서울"
-        : state.region === "gyeonggi"
-          ? "경기"
-          : "수도권";
-  document.getElementById("brand-title").textContent = `${regLabel} ${state.area}㎡ 급매`;
-
   const rc = state.data?.region_counts;
   if (rc) {
     const sCnt = rc.seoul?.[state.area] ?? "";
