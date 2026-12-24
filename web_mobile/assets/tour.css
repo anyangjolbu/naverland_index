@@ -209,8 +209,9 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 /* 화면마다 보이는 것 */
 .tour[data-mode="home"] :is(.tour-stick, .tour-pad, .tour-act, .tour-route, .tour-where, [data-do="places"]:not(.tour-radar)) { display: none !important; }
 .tour[data-mode="home"] .tour-radar { pointer-events: none; }
-.tour[data-mode="drone"] :is(.tour-stick, .tour-pad, .tour-act, .tour-route, .tour-where, .tour-radar) { display: none !important; }
+.tour[data-mode="drone"] :is(.tour-pad, .tour-act, .tour-route, .tour-where, .tour-radar) { display: none !important; }
 .tour[data-mode="drone"] .tour-show { display: flex; }
+.tour[data-mode="drone"] .tour-stick { top: calc(100% - var(--deck, calc(var(--bottom) + 28px)) - 76px); } /* --deck: 아래에 놓인 것의 높이. tour-hud.js가 잰다 */
 .tour:not([data-mode="drone"]) .tour-legend { display: none; }
 .tour[data-mode="drone"] .tour-card { bottom: calc(var(--bottom) + 72px); }
 .tour[data-mode="drone"] .tour-card:not([hidden]) ~ .tour-legend, .tour[data-mode="drone"] .tour-hud:has(.tour-card:not([hidden])) .tour-legend { display: none; }

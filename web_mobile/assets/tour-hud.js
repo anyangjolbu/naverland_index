@@ -28,7 +28,7 @@ const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 
 // ── 손가락, 마우스, 자판 ────────────────────────────────────
 
-const REACH = 54; // 스틱을 끝까지 민 거리(px)
+const REACH = 54, NEAR = 84; // 스틱을 끝까지 민 거리, 드론에서 스틱을 잡은 것으로 치는 거리(px)
 
 export class Pad {
   // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다
@@ -36,7 +36,7 @@ export class Pad {
     this.view = view;
     this.base = base;
     this.onTap = onTap;
-    this.free = false; // 드론: 스틱 없이 두 손가락으로 옮기고 벌린다
+    this.zone = ""; // 스틱을 받는 자리. half: 왼쪽 아래 어디든(걷기), ring: 보이는 스틱 둘레만(드론), 비면 스틱이 없다
     this.stick = { x: 0, y: 0, power: 0 };
     this.moved = { x: 0, y: 0 }; // 아직 쓰지 않은 시선 움직임(px)
     this.pinch = 1;
@@ -109,7 +109,9 @@ export class Pad {
     if (this.caught || (e.pointerType === "mouse" && e.button > 1)) return;
     try { this.view.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 손가락 */ }
     this.touched = performance.now();
-    const { clientWidth: w, clientHeight: h } = this.view, left = !this.free && !this.held && e.pointerType !== "mouse" && e.clientX < w * (w > h ? 0.42 : 0.5) && e.clientY > h * (w > h ? 0.35 : 0.52);
+    const { clientWidth: w, clientHeight: h } = this.view, both = this.zone === "ring" && [...this.fingers.values()].some((o) => this.touched - o.at < 120 && o.far < 9);
+    if (both && this.held) { this.held.stick = false; this.rest(); } // 거의 같이 닿은 두 손가락은 하나가 스틱에 걸쳐도 벌리려는 것이다
+    const left = !both && !this.held && e.pointerType !== "mouse" && this.onStick(e.clientX, e.clientY, w, h);
     const f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: this.touched, far: 0, stick: left, side: e.button === 1 || e.shiftKey };
     this.fingers.set(e.pointerId, f);
     if (!left) return;
@@ -120,6 +122,13 @@ export class Pad {
     this.base.style.left = `${f.cx}px`;
     this.base.style.top = `${f.cy}px`;
     this.push(f);
+  }
+
+  onStick(x, y, w, h) {
+    if (this.zone === "half") return x < w * (w > h ? 0.42 : 0.5) && y > h * (w > h ? 0.35 : 0.52);
+    if (this.zone !== "ring") return false;
+    const r = this.base.getBoundingClientRect(); // PC에서는 감춰져 있어 폭이 0이다
+    return r.width > 0 && Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < NEAR;
   }
 
   push(f) {
@@ -157,7 +166,7 @@ export class Pad {
     this.mute = false;
     if (!f) return;
     if (f === this.held) this.rest();
-    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && this.fingers.size)) this.onTap(f.x, f.y);
+    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && (this.zone === "ring" || this.fingers.size))) this.onTap(f.x, f.y);
   }
 
   // 스틱과 자판을 합친 나아갈 방향
@@ -245,6 +254,13 @@ export class Hud {
   desk(on) { this.root.classList.toggle("desk", on); this.$('[data-do="lean"]').hidden = on || !("DeviceOrientationEvent" in window); }
 
   keys(on = this.$(".tour-keys").hidden) { this.$(".tour-keys").hidden = !on; }
+
+  // 드론: 스틱이 아래에 놓인 것(색칠 단추, 범례, 카드) 위에 서도록 그 높이를 알려 준다
+  deck() {
+    const right = this.$(".tour-stick").offsetLeft + 124, tall = this.root.clientHeight;
+    const tops = [".tour-show", ".tour-legend", ".tour-card"].map((q) => this.$(q).getBoundingClientRect()).filter((r) => r.width && r.left < right).map((r) => tall - r.top), high = tops.length ? `${Math.round(Math.max(...tops))}px` : "";
+    if (high !== this.decked) this.root.style.setProperty("--deck", (this.decked = high));
+  }
 
   leaning(on) { const b = this.$('[data-do="lean"]'); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
