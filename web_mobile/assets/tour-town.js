@@ -3,6 +3,7 @@
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261225e";
 import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225e";
+import { light, schemeOf } from "./tour-glow.js?v=20261225e";
 import { matter } from "./tour-matter.js?v=20261225e";
 import { buildOldMall } from "./tour-old.js?v=20261225e";
 import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225e";
@@ -44,6 +45,8 @@ class Walls extends Pile {
     if (bottom) this.cap(ring, low, look, true);
   }
 }
+
+const boxOf = (x, y, [cos, sin], long, deep) => sides([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (cos * s * long) / 2 - (sin * t * deep) / 2, y + (sin * s * long) / 2 + (cos * t * deep) / 2]));
 
 // 긴 방향을 따라 step(m)마다 건물의 한가운데를 짚는다: [x, y, 그 자리의 폭]
 function spine(ring, step) {
@@ -108,14 +111,19 @@ function raise(pile, b, i, looks) {
     }
     if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN));
     pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
-    out.walls.push(side);
+    out.walls.push({ ...side, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
   pile.cap(ring, roof, look(ROOF));
   return { ...out, roof, look, luck };
 }
 
-// 지붕 위: 계단실과 승강기 기계실, 물탱크, 실외기
+// 요즘 아파트인지. 이런 동에만 경관조명을 켠다
+const modern = ({ style }, { kit, paint: name }) => style === 1 || kit === "modern" || kit === "curtain" || name === "firstige" || name === "prugio";
+const lightUp = (glow, b, plan, hats, near) => { if (glow && modern(b, plan)) light(glow, schemeOf(plan.paint, b.ring[0]), { ...plan, stone: KITS[plan.kit].stone || 1 }, hats, near); };
+
+// 지붕 위: 계단실과 승강기 기계실, 물탱크, 실외기. 돌려주는 것은 경관조명을 켤 옥탑들이다
 function crown(pile, stuff, b, { kit, roof, look, luck }) {
+  const hats = [];
   const { points, dir } = spine(b.ring, kit === "slab" ? 30 : 26), room = look(PLAIN), trim = look(TRIM);
   if (kit === "villa" || kit === "arcade" || kit === "market") {
     const [x, y, wide] = points[Math.floor(luck() * points.length)] || [0, 0, 0];
@@ -128,6 +136,7 @@ function crown(pile, stuff, b, { kit, roof, look, luck }) {
     if (wide < 6) continue;
     const deep = Math.min(wide - 3.4, kit === "modern" || kit === "curtain" ? 8 : 5.4), long = kit === "modern" || kit === "curtain" ? 10 : 6.4, tall = kit === "school" ? 2.8 : 4.4;
     pile.block(x, y, dir, long, deep, roof, roof + tall, room);
+    if (kit !== "school") hats.push({ walls: boxOf(x, y, dir, long, deep), low: roof, high: roof + tall });
     if (kit === "modern" || kit === "curtain") pile.block(x, y, dir, long + 1.6, deep + 1.6, roof + tall, roof + tall + 0.5, trim, true);
   }
   if (["office", "market", "arcade", "mall", "glass"].includes(kit)) for (const [x, y, wide] of spine(b.ring, 5).points) { // 옥상에 줄지어 놓인 실외기
@@ -135,6 +144,7 @@ function crown(pile, stuff, b, { kit, roof, look, luck }) {
     const s = (luck() - 0.5) * (wide - 3), u = x - dir[1] * s, v = y + dir[0] * s;
     if (inside(u, v, b.ring)) machine(stuff, u, v, roof, dir, 1 + luck() * 0.8);
   }
+  return hats;
 }
 
 // 에어컨 실외기
@@ -186,8 +196,8 @@ function framework(pile, stuff, ring, ground) {
   return spots;
 }
 
-// skip: 따로 공들여 짓는 단지의 이름. 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
-export function buildTown(data, shape, ground, renderer, stuff, skip = []) {
+// skip: 따로 공들여 짓는 단지의 이름. glow: 경관조명을 모으는 더미(tour-glow.js). 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
+export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow = null) {
   const near = new Walls(60000), far = new Walls(90000), plans = new Map(), own = [], names = new Set(data.labels.map(([i]) => i)); // own: 따로 지은 건물
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
@@ -200,10 +210,11 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = []) {
       return;
     }
     const plan = raise(away < NEAR ? near : far, b, i, data.looks);
-    if (away < NEAR) { plans.set(i, plan); crown(near, stuff, b, plan); if (plan.kit === "church") steeple(near, stuff, b, plan); }
+    if (away < NEAR) { plans.set(i, plan); lightUp(glow, b, plan, crown(near, stuff, b, plan), true); if (plan.kit === "church") steeple(near, stuff, b, plan); }
     else if (b.height > 24 && away < 4200) { // 먼 건물은 지붕의 기계실만 얹어 윤곽을 만든다
       const { points, dir } = spine(b.ring, 40);
       for (const [x, y, wide] of points) if (wide > 7) far.block(x, y, dir, 9, wide * 0.55, plan.roof, b.base + b.height + 3.4, plan.look(PLAIN));
+      if (away < 3200) lightUp(glow, b, plan, points.filter(([, , wide]) => wide > 7).map(([x, y, wide]) => ({ walls: boxOf(x, y, dir, 9, wide * 0.55), low: plan.roof, high: b.base + b.height + 3.4 })), false);
     }
   });
   const sites = shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).flatMap((ring) => framework(near, stuff, ring, ground));

@@ -9,6 +9,7 @@ import { HERO } from "./tour-hero.js?v=20261225e";
 import { Fight } from "./tour-fight.js?v=20261225e";
 import { Folk } from "./tour-folk.js?v=20261225e";
 import { Gaze } from "./tour-gaze.js?v=20261225e";
+import { Glow } from "./tour-glow.js?v=20261225e";
 import { groundOf, layLand } from "./tour-land.js?v=20261225e";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225e";
 import { Lamps, pourLight } from "./tour-life.js?v=20261225e";
@@ -199,7 +200,7 @@ class Tour {
       this.garage = new Garage(tier.cars);
       scene.add(...this.garage.group);
     });
-    const pile = new Pile(60000); // 다리와 난간처럼 무늬 없이 색만 있는 것들
+    const pile = new Pile(60000), glow = new Glow(); // 다리와 난간처럼 무늬 없이 색만 있는 것들, 밤에 켜는 경관조명
     step("땅과 한강을 그리는 중", () => {
       const landOf = (name) => unpack(data.zones[0].find((z) => z[0] === name)[2][0][0]);
       this.site = landOf(data.name);
@@ -212,7 +213,7 @@ class Tour {
       scene.add(...this.yard.meshes, this.land.group);
     });
     step("동네를 세우는 중", () => {
-      this.town = buildTown(data, this.shape, this.ground, renderer, pile, NEIGHBOURS.map((style) => style.of));
+      this.town = buildTown(data, this.shape, this.ground, renderer, pile, NEIGHBOURS.map((style) => style.of), glow);
       scene.add(...this.town.meshes, buildFar(data, this.shape, this.ground, this.town.sites), ...buildIslets(this.shape));
     });
     step("간판을 거는 중", () => {
@@ -220,8 +221,8 @@ class Tour {
       scene.add(...this.signs.meshes);
     });
     step(`${data.name}를 세우는 중`, () => {
-      this.towers = buildTowers(data, this.shape, renderer, acro);
-      this.estates = buildEstates(data, this.shape, renderer, NEIGHBOURS, pile);
+      this.towers = buildTowers(data, this.shape, renderer, acro, glow);
+      this.estates = buildEstates(data, this.shape, renderer, NEIGHBOURS, pile, glow);
       this.boards = boardsOf(data, this.shape, this.ground, pile);
       for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
@@ -232,7 +233,7 @@ class Tour {
       stuff.castShadow = stuff.receiveShadow = true;
       this.jets = new Jets(this.shape);
       this.marks = new Marks(this.shape, this.ground);
-      scene.add(this.towers.group, ...this.estates.meshes, stuff, this.jets.mesh, ...this.marks.group);
+      scene.add(this.towers.group, ...this.estates.meshes, stuff, glow.mesh(), this.jets.mesh, ...this.marks.group);
       const footing = this.footing = new Footing(this.shape, this.ground, [...this.towers.porches, ...this.estates.porches]);
       for (const [a, b] of this.estates.bars) footing.wall(a, b, -99, 8);
       for (const w of this.yard.walls) footing.wall(...w);
@@ -252,7 +253,7 @@ class Tour {
       this.fronts = props.fronts;
       this.shrubs.cut(props.seats.map(([x, y, n]) => [x + n[0] * 0.5, y + n[1] * 0.5, 1.2]));
       props.lamps.push(...high.lamps);
-      pourLight(shape, [...props.lamps, ...this.yard.lights, ...this.estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power }))], this.signs.glows);
+      pourLight(shape, [...props.lamps, ...this.yard.lights, ...this.estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power })), ...glow.pools], this.signs.glows);
       this.lamps = new Lamps(props.lamps, props.lenses);
       scene.add(...kits.meshes(words), words.mesh(own), ...this.lamps.group);
     });
