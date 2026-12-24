@@ -5,10 +5,10 @@ import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
 } from "./tour-garden.js?v=20261225f";
-import { acroGate } from "./tour-mark.js?v=20261225f";
+import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261225f";
 import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225f";
 
-const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate }, LINES = { corten, slabPath };
+const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate, oneArch, oneGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)
 
 // solid: 무늬 없이 색만 있는 것들이 모이는 상자. shape.trees에서 자리를 비킬 나무를 빼고 소나무를 더하므로, 나무를 쓰는 것보다 먼저 부른다

@@ -920,8 +920,20 @@ function marks(kit, blocks) {
 // 길과 길 사이를 낮은 관목으로 가득 채운 정원이다(사진 02). 잔디는 군데군데만 있다
 const planting = { deep: [2.2, 5], open: 0.05, fill: 0.8, trim: 0.16, mix: { box: 52, yew: 18, cover: 14, azalea: 9, gold: 3, red: 4 } };
 
+// 단지 배치도에 적힌 자리다(tour-yard.js)
+const yard = [
+  ["oneGate", 226.6, 14.6, 61.5, { way: 7, run: 1.8 }], // 105동과 107동 사이의 정문
+  ["oneGate", 278.1, -74.6, 61.6, { way: 7.2, flip: true, run: 1.4, wings: [8, 0] }], // 108동과 110동 사이의 문
+  ["oneArch", 588.5, -133.7, 302, { car: 11 }], // 신반포로 쪽 중앙로 어귀
+  ["rampRoof", 241.2, 41.3, 241.5, { wide: 7.4, long: 13.5 }], ["rampRoof", 298, -84.4, 238.3, { wide: 7.4, long: 11 }],
+  ["playground", 385.9, 169.8, 240, { kind: 0 }], ["playground", 426.4, 65.1, 330, { kind: 2 }], ["playground", 509.8, -32.5, 240, { kind: 1 }],
+  ["playground", 256.6, 127.5, 60, { kind: 1 }], ["playground", 291.7, 1.1, 60, { kind: 2 }], ["playground", 408.8, -80, 60, { kind: 0 }],
+  ["gym", 453, 137.3, 60], ["gym", 233, 91.2, 60], ["gym", 351.7, -74.3, 60],
+  ["pavilion", 407.5, 275.2, 240, { wide: 8.6, deep: 4.8 }], ["pavilion", 393.8, 108.6, 240, { wide: 8, deep: 4.5 }], ["pavilion", 350.4, -6.4, 60, { wide: 8, deep: 4.5 }], ["pavilion", 433, -12.8, 240, { wide: 8, deep: 4.5 }], ["pavilion", 267.3, 207.7, 150, { wide: 8, deep: 4.5 }],
+];
+
 export const one = {
-  beds: planting,
+  beds: planting, yard,
   name: "one", of: "래미안원베일리", visits: [["래미안 원베일리 중앙 보행로", 352, 96, 331], ["래미안 원베일리 118동 안뜰", 440, 136, 190]], skin: "white", stone: "brick", rail: { high: 0.95, tint: clear },
   floors: {
     101: 34, 102: 12, 103: 29, 104: 34, 105: 34, 106: 34, 107: 18, 108: 34, 109: 34, 110: 18,
