@@ -204,7 +204,7 @@ class Tour {
     step("땅과 한강을 그리는 중", () => {
       const landOf = (name) => unpack(data.zones[0].find((z) => z[0] === name)[2][0][0]);
       this.site = landOf(data.name);
-      this.yard = layYard(acro.yard, this.shape, this.ground, pile);
+      this.yard = layYard(acro.yard, this.shape, this.ground, pile, glow);
       this.shape.plots = [{ ring: this.site, beds: acro.beds }, ...NEIGHBOURS.map((style) => ({ ring: landOf(style.of), beds: style.beds }))]; // 공들여 가꾸는 땅
       this.land = layLand(this.shape, this.ground, renderer, (canvas, box) => {
         this.beds = bedsOf(this.shape, this.ground, this.shape.plots, this.yard.bare);

@@ -94,6 +94,24 @@ class Kit {
   }
 
   // 면의 생김새: 짝수 번째 칸, 홀수 번째 칸, 색, 창마다 다른 살림을 정하는 수
+  // 벽 f를 따라 (s0, y0)에서 (s1, y1)까지 켠 줄등(tour-glow.js). 벽에서 out만큼 나온다
+  led(f, s0, y0, s1, y1, out, hue, look) { this.glow?.line([...this.at(f, s0, out), y0], [...this.at(f, s1, out), y1], hue, look); }
+
+  // 벽 f의 s0~s1과 그 안쪽 d0~d1에 선 상자의 윗변과 세로 모서리를 따라 켠 줄등
+  cage(f, s0, s1, d0, d1, y0, y1, hue, look, posts = true) {
+    if (!this.glow) return;
+    const ring = [[s0, -d0], [s1, -d0], [s1, -d1], [s0, -d1]].map(([s, o]) => this.at(f, s, o));
+    this.glow.path(ring.map((p) => [...p, y1]), hue, look, true);
+    if (posts) for (const p of ring) this.glow.line([...p, y0], [...p, y1], hue, look);
+  }
+
+  // 날개의 꼭대기를 두른 줄등과, 벽 아래 화단에서 올려 비춘 등
+  crest(wing, hue, look, least = 2) {
+    for (const f of wing.faces) for (const [a, b, piece] of wing.mass.along(f, -0.15)) if (piece?.levels && b - a >= least) { const y = this.height(piece.levels) + (piece.lift ?? wing.lift) + 0.05; this.led(f, a, y, b, y, 0.1, hue, look); }
+  }
+
+  garden({ faces }, power = 0.5) { for (const f of faces) for (let s = 3; s < f.long - 1 && this.glow; s += 8) this.glow.pool(...this.at(f, s, 2.4), 6.5, power); }
+
   look(name, color, seed = 0.5, { turn = false, other = name, back = turn } = {}) {
     const id = (n, t) => this.cell(n).layer * 2 + (t ? 1 : 0), ink = this.sheet.paints.get(color);
     if (ink === undefined) throw new Error(`모르는 색: ${color}`);
@@ -236,6 +254,7 @@ class Kit {
       shell.quad(put(rim(i, thick), o1, -a, -b, 0, 0, 0, inner), put(rim(i, thick), o0, -a, -b, 0, 1, 0, inner), put(rim(j, thick), o0, -c, -d, 0, 1, 1, inner), put(rim(j, thick), o1, -c, -d, 0, 0, 1, inner));
       if (glow) shell.quad(...[[i, thick + 0.012], [j, thick + 0.012], [j, thick - 0.055], [i, thick - 0.055]].map(([k, deep]) => put(rim(k, deep), o1 + 0.012, 0, 0, 1, 0, 0, glow)));
     }
+    if (glow) this.glow?.path(path.map((_, i) => { const [s, h] = rim(i, thick); return [...this.at(f, s, o1 + 0.04), h]; }), "warm", { power: 0.7, size: 0.04, halo: 1.1 });
     for (const [i, k] of [[0, -1], [n - 1, 1]]) { // 양 끝
       const [a, b] = turn[i], x = b * k, y = -a * k, ends = [put(rim(i, thick), o0, x, y, 0, 0, 0, skin), put(rim(i, thick), o1, x, y, 0, 1, 0, skin), put(path[i], o1, x, y, 0, 1, 1, skin), put(path[i], o0, x, y, 0, 0, 1, skin)];
       shell.quad(...(k < 0 ? ends : ends.reverse()));
@@ -488,6 +507,7 @@ function raise(style, blocks, renderer, size, glow) {
     });
     style.roof(kit, block, wings);
     style.porch?.(kit, block);
+    if (glow) style.night?.(kit, block, wings);
   });
   return { sheet, shell, rails, boards, porches, walls, lamps, bars, kit, bay };
 }

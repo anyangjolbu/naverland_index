@@ -27,7 +27,7 @@ export class Glow extends Pile {
   line(a, b, hue = "warm", { power = 1, size = 0.05, halo = 0.9 } = {}) {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], long = Math.hypot(...d);
     if (long < 0.05) return;
-    const look = [...ink(hue, power * 4), halo], put = (p, side, s) => this.point(p[0], p[2], p[1], d[0] / long, d[2] / long, d[1] / long, side, s, LINE, size, look);
+    const look = [...ink(hue, power * 3.2), halo], put = (p, side, s) => this.point(p[0], p[2], p[1], d[0] / long, d[2] / long, d[1] / long, side, s, LINE, size, look);
     this.quad(put(a, -1, 0), put(a, 1, 0), put(b, 1, long), put(b, -1, long));
   }
 
@@ -102,7 +102,7 @@ void main() {
   vec2 w = fwidth(vWall.xy) + 1e-5;
   if (kind == ${LINE}) {
     float d = abs(vWall.x), thick = vWall.w / vSize.x, core = clamp((min(d + w.x * .5, thick) - max(d - w.x * .5, -thick)) / w.x, 0., 1.), soft = max(1. - d, 0.);
-    c *= core + soft * soft * soft * .13 * vSize.y;
+    c *= core + (.022 / (d + .16) - .019) * soft * vSize.y;
   } else if (kind == ${SPOT}) {
     float d = max(1. - length(vWall.xy), 0.), on = vWall.w > .01 ? smoothstep(-.2, .5, sin(uTime * vWall.w)) : 1.;
     c *= (pow(d, 9.) * 2. + d * d * d * .3) * on;
@@ -118,7 +118,8 @@ void main() {
     c = tone * c.r * mix(1., .35 + 1.5 * bead.x * bead.y, near);
   }
   c *= exp(-pow(length(vAt - cameraPosition) * uHaze, 1.25));
-  gl_FragColor = vec4(1. - exp(-c * 1.5), 1.);
+  float peak = max(max(c.r, c.g), c.b) + 1e-5, shown = 1. - exp(-peak * 1.5);
+  gl_FragColor = vec4(mix(c / peak, vec3(1.), .55 * smoothstep(.8, 3.5, peak)) * shown, 1.); // 밝아도 빛깔이 바래지 않게
   #include <colorspace_fragment>
 }`;
 
@@ -152,10 +153,10 @@ export function schemeOf(name, [x, y]) {
 export function light(glow, scheme, { walls, base, top, first, story, seed = 0.5, stone = 3 }, hats = [], near = true) {
   const { hat, crown, side, edge, rain, foot } = scheme, tall = top - base, fat = near ? 0.055 : 0.09, halo = near ? 1 : 1.6;
   if (hat) for (const { walls: ring, low, high } of hats) {
-    glow.rim(ring, high + 0.1, hat, { power: 0.9, size: fat, halo: halo * 1.5, out: 0.5 });
-    if (near) for (const f of ring) glow.wash(f, 0, f.long, high - 0.05, low, hat, { power: 1.1 });
+    glow.rim(ring, high + 0.1, hat, { power: near ? 0.8 : 0.4, size: fat, halo: halo * 1.3, out: 0.5 });
+    if (near) for (const f of ring) glow.wash(f, 0, f.long, high - 0.05, low - 1, hat, { power: 0.5 });
   }
-  if (crown) glow.rim(walls, top - 0.25, crown, { power: 0.8, size: fat, halo, least: near ? 1.2 : 8 });
+  if (crown) glow.rim(walls, top - 0.25, crown, { power: near ? 0.6 : 0.3, size: fat, halo, least: near ? 1.2 : 8 });
   walls.forEach((f, i) => {
     const blank = f.kind === "side" && f.long > 5;
     if (side && blank) {
@@ -165,7 +166,7 @@ export function light(glow, scheme, { walls, base, top, first, story, seed = 0.5
     }
     if (edge && (blank || (f.long > 5 && f.long < 9))) for (const s of near ? [0.12, f.long - 0.12] : [f.long / 2]) {
       const p = [f.a[0] + f.ux * s + f.nx * 0.1, f.a[1] + f.uy * s + f.ny * 0.1];
-      glow.line([...p, first + story * (stone - 1)], [...p, top - 0.3], edge, { power: 0.75, size: fat, halo });
+      glow.line([...p, first + story * (stone - 1)], [...p, top - 0.3], edge, { power: near ? 0.6 : 0.35, size: fat, halo });
     }
     if (rain && near && f.long > 9) for (let s = 1.2, k = 0; s < f.long - 0.6; s += 3.1, k++) {
       const luck = mix(k + i * 7, seed * 91), p = [f.a[0] + f.ux * s + f.nx * 0.12, f.a[1] + f.uy * s + f.ny * 0.12];

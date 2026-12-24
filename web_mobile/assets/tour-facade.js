@@ -227,7 +227,7 @@ vec3 bulbOf(int inner, vec2 id, float wide) {
 vec3 spilled(int inner, vec2 at, vec4 hole, vec3 lit) {
   if (inner != ${HOME}) return vec3(0.);
   float away = max(max(hole.z - at.y, at.y - hole.w), 0.), inward = smoothstep(-.05, .3, min(at.x - hole.x, hole.y - at.x));
-  return lit * (away > 0. ? .20 * exp(-away * 4.5) * inward : .12);
+  return lit * (away > 0. ? .13 * exp(-away * 5.5) * inward : .1);
 }
 // 창 안쪽. q는 창 안의 자리(0~1), size는 창의 크기(m), id는 창마다 다른 수, ray는 안쪽으로 가는 시선, foot은 화소 하나의 크기(m)
 vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float foot) {

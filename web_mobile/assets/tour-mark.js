@@ -91,6 +91,9 @@ export function acroGate(kit, at, { car = 13, name = "ACRO RIVER PARK" } = {}) {
   }
   lights.push([...F.P(0, -half - walkL / 2 - 0.6, clearH - 0.1), 0.62]);
 
+  for (const s of [-1, 1]) kit.glow?.line(F.P(s * (deep / 2 + 0.03), spanL, clearH + 0.2), F.P(s * (deep / 2 + 0.03), monoB0, clearH + 0.2), "warm", { power: 0.8, size: 0.045, halo: 1.2 }); // 지붕 아랫변의 줄등
+  kit.glow?.wash({ a: xy(F.P(-deep / 2, monoB0)), ux: N[0], uy: N[1], nx: -U[0], ny: -U[1] }, 0.1, monoW - 0.1, F.P(0, 0, 0.1)[2], F.P(0, 0, topH)[2], "warm", { power: 0.5, step: 1.3 }); // 이름을 새긴 돌벽을 아래에서 비춘 빛
+
   // 오른쪽 돌벽의 부드러운 3봉 아크로 구름 엠블럼(사진 04 우측 하단: 둥근 세 봉우리가 매끈히 이어진 실루엣)
   const faceA = -deep / 2 - 0.045, out = mul(U, -1);
   const lobes = [[-0.42, 0.19, 0.19], [0, 0.25, 0.25], [0.42, 0.19, 0.19]];
@@ -226,22 +229,17 @@ export function oneBridge(kit, { a, b, h, tall = 6.2, deep = 9, over = 8 }) {
     }
   }
 
-  // 밑면의 밤에만 빛나는 대칭 순환 유체 물결 미디어파사드(끊김 없는 시안·코발트·보라 파도, 사진 10!)
-  const wCols = Math.max(26, Math.min(36, Math.round(span * 1.6))), wRows = 14;
-  const palette = ["#0E236C", "#133CA4", "#1B6AC8", "#24A6DC", "#5CE8FA", "#38C8E6", "#1F78CE", "#294EB8", "#4A36B4", "#6B38C8", "#4635B0", "#193A9E"];
-  const grid = Array.from({ length: wCols + 1 }, (_, i) => Array.from({ length: wRows + 1 }, (_, j) => {
-    const u0 = i / wCols, v0 = j / wRows;
-    const edge = Math.sin(v0 * Math.PI) * Math.sin(u0 * Math.PI);
-    const shift = edge * Math.sin(u0 * TAU * 1.8 + v0 * 4.5) * (deep / wRows) * 0.85;
-    return F.P(u0 * span, -halfD - 0.36 + v0 * (deep + 0.72) + shift, 0.008);
-  }));
-  for (let i = 0; i < wCols; i++) {
-    for (let j = 0; j < wRows; j++) {
-      const u0 = (i + 0.5) / wCols, v0 = (j + 0.5) / wRows;
-      const stream = u0 * 2.0 + v0 * 4.0 + Math.sin(u0 * TAU * 1.6 + v0 * 2.6) * 0.82;
-      const idx = Math.abs(Math.floor(stream * 2.4)) % palette.length;
-      const gVal = Math.min(1.48, 1.16 + 0.31 * Math.sin(stream * 4.6));
-      card(p, [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], [0, 0, -1], paint(palette[idx], gVal));
+  // 밑면의 미디어파사드: 낮에는 짙은 판이고 밤에는 푸른빛과 보랏빛이 물결친다(사진 10!)
+  const under = [[0, -halfD - 0.36], [span, -halfD - 0.36], [span, halfD + 0.36], [0, halfD + 0.36]];
+  card(p, under.map(([s, d]) => F.P(s, d, 0.008)), [0, 0, -1], metal("#20262E"));
+  if (kit.glow) {
+    kit.glow.wave(under.map(([s, d]) => F.P(s, d, -0.05)), span, deep + 0.72, 1.1);
+    // 액자 틀을 두른 줄등과, 밑면 가장자리의 줄등
+    const look = { power: 0.75, size: 0.05, halo: 1.3 };
+    for (const s of [-1, 1]) {
+      const out = s * (halfD + collarOut + 0.05), a = s0 + frameT, b = s1 - frameT;
+      kit.glow.path([[a, innerLow - 0.04], [b, innerLow - 0.04], [b, innerHigh + 0.04], [a, innerHigh + 0.04]].map(([x, z]) => F.P(x, out, z)), "warm", look, true);
+      kit.glow.line(F.P(s0, out, 0), F.P(s1, out, 0), "cyan", { power: 0.5, size: 0.04, halo: 1.2 });
     }
   }
   lights.push([...F.P(span * 0.25, 0, -0.35), 0.78], [...F.P(span * 0.75, 0, -0.35), 0.78]);
@@ -316,6 +314,7 @@ export function pentasBridge(kit, { pts, h, tall = 6, deep = 7 }) {
       card(g, rect(F.P(mid, gb, bandLow + glassH / 2), U, UP, len, glassH), facing, glass);
       card(p, rect(F.P(mid, s * (halfD + 0.3), bandLow - 0.05), U, UP, len, 0.11), facing, warmLed);
       card(p, rect(F.P(mid, s * (halfD + 0.28), tall - bandHigh + 0.06), U, UP, len, 0.11), facing, warmLed);
+      for (const [d, z] of [[0.36, bandLow - 0.05], [0.34, tall - bandHigh + 0.06]]) kit.glow?.line(F.P(s0, s * (halfD + d), z), F.P(s1, s * (halfD + d), z), "gold", { power: 0.8, size: 0.055, halo: 1.5 });
 
       const tb = s * (halfD - 0.12);
       for (let i = 0; i <= xCount; i++) {
@@ -489,6 +488,7 @@ export function pentasWave(kit, { a, b, h0, h1, step = 3.05 }) {
     if (tr.ledOn) {
       const lPts = vPts.map((q) => add(q, mul(N, 0.47)));
       sweep(p, planeFrames(lPts, N), [[-0.045, 0], [-0.045, 0.04], [0.045, 0.04]], warmLed, { caps: 0, open: true });
+      kit.glow?.path(lPts.map((q) => add(q, mul(N, 0.05))), "gold", { power: 0.9, size: 0.06, halo: 1.5 });
     }
   }
 
@@ -508,6 +508,7 @@ export function pentasWave(kit, { a, b, h0, h1, step = 3.05 }) {
       rPts.push(F.P(it * it * turnS + 2 * it * t * mergeS + t * t * mergeS, 0.01, it * it * z + 2 * it * t * z + t * t * (z + bendH)));
     }
     sweep(p, planeFrames(rPts, N), ribProf, (f % tracks.length) % 2 ? bronze : bronzeHi, { caps: 0, open: true });
+    kit.glow?.path(rPts.filter((_, i) => i % 2 === 0 || i === rPts.length - 1).map((q) => add(q, mul(N, 0.47))), "gold", { power: 0.4, size: 0.035, halo: 0.8 }); // 구릿빛 살을 따라 흐르는 금빛
   }
   // 맨 위를 깔끔하게 감싸는 구릿빛 수평 마감 띠
   block(p, F, len / 2, 0.24, tall - 0.14, len + 0.04, 0.48, 0.38, bronzeHi, 0, 1, 3);
