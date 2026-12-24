@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225d";
-import { ISLET } from "./tour-sight.js?v=20261225d";
-import { postsOf } from "./tour-town.js?v=20261225d";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225e";
+import { ISLET } from "./tour-sight.js?v=20261225e";
+import { postsOf } from "./tour-town.js?v=20261225e";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -26,6 +26,8 @@ export class Footing {
     this.cells = new Map();
     this.solids = [];
     this.decks = [];
+    this.flyovers = shape.flyovers || []; // tour-fly.js의 Flyover
+    for (const fly of this.flyovers) for (const w of fly.walls()) this.wall(...w);
     const { blocks, around, areas, water, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
@@ -141,6 +143,12 @@ export class Footing {
     }
     if (land !== null) offer(land, "land");
     for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
+    for (const fly of this.flyovers) {
+      const top = fly.deck(x, y);
+      if (top === null) continue;
+      offer(top, "deck");
+      if (h < top - 1) roof = Math.min(roof, fly.under(x, y) ?? 1e9);
+    }
     let on = null;
     if (riding) for (const m of this.movers) {
       const dx = x - m.x, dy = y - m.y, a = dx * m.ux + dy * m.uy, v = m.h + m.top(a);

@@ -47,7 +47,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from tour_plans import PLANS
-from tour_streets import FAST, WIDTH, Avenue, SchoolZone, Streets, lanes_of, lines_of
+from tour_streets import FAST, WIDTH, Avenue, Flyover, SchoolZone, Streets, lanes_of, lines_of
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web_mobile" / "assets" / "tour"
@@ -77,6 +77,7 @@ class Place:
     groves: tuple = ()  # metres east and north of a point in each park that is thick with trees
     avenues: tuple[Avenue, ...] = ()  # main roads with bus lanes in the middle
     zones: tuple[SchoolZone, ...] = ()  # streets with a red coat; a primary school gets one by itself
+    flyovers: tuple[Flyover, ...] = ()  # elevated roads in the middle of a street
     boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
     fountain: str = ""  # jets along a bridge
     start: tuple[int, int, int] = (0, 0, 0)  # where a visit begins: metres east and north of the middle, degrees to look
@@ -103,9 +104,13 @@ PLACES = {
             Avenue(
                 "신반포로",
                 platforms=(("신반포역.세화여중고", 1, 838, 903), ("신반포역", -1, 949, 1015), ("구반포역", 1, 326, 392.5), ("구반포역", -1, 401.5, 467)),
-                pockets=((1, 1118, 1174),), gaps=((900, 952), (1172, 1204)), crossings=(397,),
-                signals=(("구반포역", 393, 401), ("신반포역 사거리", 903, 949), ("신반포로19길", 1174, 1204)), words=("고속/터미널", "이수/교차로"),
+                pockets=((1, 1118, 1174),), gaps=((900, 952), (1172, 1204), (1451, 1506)), crossings=(397,),
+                signals=(("구반포역", 393, 401), ("신반포역 사거리", 903, 949), ("신반포로19길", 1174, 1204), ("반포대로", 1454, 1503)), words=("고속/터미널", "이수/교차로"),
             ),
+        ),
+        flyovers=(
+            # from photographs: as high as a bus needs over the crossroads, piers for eight spans, walls below the two ramps
+            Flyover("강남터미널고가도로", "반포대로", (529.6, 106.2), 504, slopes=((0, 0), (90, 0.0376), (180, 0.0376), (250, 0), (301, 0), (361, -0.048), (424, -0.048), (504, 0)), open=(214, 377)),
         ),
         zones=(SchoolZone("신반포로15길", red=((14, 62), (88, 152), (176, 206)), crossings=(64, 86, 110, 134, 154, 174)),),
         boards=(("신반포로", 806, 1, ("고속터미널",)), ("신반포로", 1262, -1, ("구반포역", "이수교차로")), ("신반포로", 210, 1, ("신반포역", "고속터미널")), ("신반포로", 560, -1, ("이수교차로",))),
@@ -759,7 +764,7 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     streets = unary_union([LineString(p).buffer(max(paved[k], w / 2 + 0.6) if k in paved else w / 2 + 1.5) for k, w, p, level, *_ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300] + [net.tar.buffer(2)])
     play = unary_union([s for k, s in areas if k in ("playground", "pitch", "works", "parking", "school") and s.distance(Point(0, 0)) < 1300])
     open_lawn = unary_union([shape(p) for _, t, p in found["areas"] if t.get("natural") == "grassland" and shape(p).distance(Point(0, 0)) < 400])
-    blocked = unary_union([solid, streets, play, open_lawn, river.buffer(3)])
+    blocked = unary_union([solid, streets, play, open_lawn, river.buffer(3), net.above.buffer(3)])
     prepare(blocked)
     out: list[tuple[float, float, float]] = []
 
@@ -1054,7 +1059,8 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
         "posts": [[*spot((x, y)), turn((nx, ny)), junction, group] for x, y, nx, ny, junction, group in net.posts],
         "lights": [[name, round(x, 1), round(y, 1)] for name, x, y in net.junctions],
         "stops": [[*spot((x, y)), turn((ux, uy)), name] for x, y, ux, uy, name in net.shelters],
-        "drives": [[bus, speed, share, fine(pts), [[round(s * 10), junction, group] for s, junction, group in gates]] for bus, speed, share, pts, gates in net.drives],
+        "drives": [[bus, speed, share, fine(pts), [[round(s * 10), junction, group] for s, junction, group in gates], *(d for d in deck if d)] for bus, speed, share, pts, gates, *deck in net.drives],
+        "flyovers": [{"name": p.name, "line": fine(line.coords), "rise": [round(h * 100) for h in rise], "half": p.half, "rim": p.rim, "thick": p.thick, "open": p.open, "piers": [round(s, 1) for s in net.piers(p, line)]} for p, line, rise in net.flyovers],
         "strolls": [tenths(line.coords) for line in net.strolls],
         "boards": [[*spot(b.at(s, side * (b.plan.half + 0.95))), turn(b.way(s) if side > 0 else tuple(-v for v in b.way(s))), list(lines)] for name, s, side, lines in net.place.boards for b in net.avenues if b.plan.name == name],
         "bikes": [[*spot(at), t.get("name", "")] for t, at in near if t.get("amenity") == "bicycle_rental"],

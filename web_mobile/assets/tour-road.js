@@ -1,15 +1,15 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 글자와 화살표, 점자블록, 길가의 콘크리트 도랑, 맨홀, 빗물받이, 가로수 보호판.
 // 어디에 무엇이 있는지는 단지 자료(street)에 있다. 여기서는 땅에 얇게 덮는 면을 만들고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않게 한다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188c";
-import { soon } from "./tour-tier.js?v=20261225d";
-import { dress } from "./tour-air.js?v=20261225d";
-import { dice } from "./tour-mold.js?v=20261225d";
-import { rgb } from "./tour-world.js?v=20261225d";
+import { soon } from "./tour-tier.js?v=20261225e";
+import { dress } from "./tour-air.js?v=20261225e";
+import { dice } from "./tour-mold.js?v=20261225e";
+import { rgb } from "./tour-world.js?v=20261225e";
 
 const GRID = 8; // 가장 촘촘한 땅의 칸(m). 칸의 금은 이 수의 배수 자리에 있다
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
-const PAINT = { white: 0, yellow: 1, blue: 2, red: 3, hatch: 4, word: 5, gutter: 6, line: 7, dot: 8, lid: 9, drain: 10, pit: 11 };
-const COLORS = [PAINT.white, PAINT.yellow, PAINT.blue, PAINT.red]; // 자료에 적힌 색의 순서
+const PAINT = { white: 0, yellow: 1, blue: 2, red: 3, hatch: 4, word: 5, gutter: 6, line: 7, dot: 8, lid: 9, drain: 10, pit: 11, joint: 12 };
+const COLORS = [PAINT.white, PAINT.yellow, PAINT.blue, PAINT.red, PAINT.joint]; // 자료에 적힌 색의 순서. 마지막은 고가도로의 이음매
 
 const cross = ([ax, ay], [bx, by]) => ax * by - ay * bx;
 
@@ -291,6 +291,17 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
   return paint.meshes(paintMaterial(words.map));
 }
 
+// 고가도로에 그은 선. ground는 그 길바닥의 높이(at)를 아는 것
+export function layStripes(lines, ground) {
+  const paint = new Paint(ground);
+  for (const { color, wide, on, off, pts } of lines) {
+    const line = new Line(pts);
+    if (!on) paint.strip(line, 0, line.long, 0, wide, COLORS[color], true);
+    else for (let s = 0; s + on <= line.long; s += on + off) paint.strip(line, s, s + on, 0, wide, COLORS[color], true);
+  }
+  return paint.meshes(paintMaterial(null));
+}
+
 // 글자가 아닌 표시. (x, y)는 가운데, u는 달리는 쪽
 const SIGNS = {
   stop: (paint, x, y, u, size) => paint.slab(x, y, u, 0.45, size, PAINT.white, true),
@@ -355,6 +366,8 @@ function paintMaterial(words) {
       } else if (kind == ${PAINT.drain}) { // 빗물받이
         float slot = band(q.x * 17., .3, .8, fwidth(q.x) * 17.) * step(abs(q.y), .13) * step(abs(q.x), .42);
         c = mix(vec3(.13, .125, .12), vec3(.008), slot) * mix(.75, 1.2, wear);
+      } else if (kind == ${PAINT.joint}) { // 다리 토막 사이의 쇠 이음매
+        c = vec3(.05) * mix(.7, 1.4, wear);
       } else { // 가로수 보호판(${PAINT.pit}). 가운데는 흙이다
         float r = length(q), turn = atan(q.y, q.x) * 3.8197, slot = band(turn, .3, .75, fwidth(r) * 3. / max(r, .1)) * smoothstep(.27, .29, r) * smoothstep(.56, .54, r) * step(.02, abs(r - .42));
         c = mix(vec3(.085, .07, .058), vec3(.012), slot) * mix(.75, 1.3, wear);

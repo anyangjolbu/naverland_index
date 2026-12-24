@@ -256,6 +256,46 @@ def test_the_lanes_lie_on_the_road(park, tar):
                     assert any(beside((x, y), a, b) < half for way, half in under for a, b in zip(way, way[1:])), (x, y)
 
 
+def test_the_flyover_clears_the_crossroads_and_comes_down_to_the_street(park, tar):
+    (fly,) = park["street"]["flyovers"]
+    line, rise = unpack(fly["line"], 100), [h / 100 for h in fly["rise"]]
+    at = [0.0]
+    for a, b in zip(line, line[1:]):
+        at.append(at[-1] + math.dist(a, b))
+    assert len(line) == len(rise) and 480 < at[-1] < 520 and rise[0] == rise[-1] == 0
+    assert max(abs(b - a) / (t - s) for a, b, s, t in zip(rise, rise[1:], at, at[1:])) < 0.055  # a road for buses
+    for (x, y), h, s in zip(line, rise, at):
+        if fly["open"][0] <= s <= fly["open"][1] and (x, y) in tar:
+            assert h - fly["thick"] > 3.5, (x, y)  # cars pass below
+    crossroads = [h for (x, y), h in zip(line, rise) if math.dist((x, y), (614, -151)) < 14]
+    assert crossroads and min(crossroads) - fly["thick"] >= 4.7
+    piers = [min(zip(at, line), key=lambda p: abs(p[0] - s))[1] for s in fly["piers"]]
+    assert len(piers) > 4 and all(p not in tar for p in piers)
+    edge = fly["half"] + fly["rim"]
+    near = lambda p: min(beside(p, a, b) for a, b in zip(line, line[1:]))
+    assert all(near(p) > edge for p in planted(park))
+    for what in ("lamps", "masts"):
+        assert all(near(p[:2]) > edge for p in park["street"][what]), what
+    below = [min(zip(line, rise), key=lambda q: math.dist(q[0], p[:2]))[1] for p in park["street"]["posts"] if near(p[:2]) <= edge]
+    assert all(h > 5.5 for h in below)  # lights for those who cross stand no higher than 3.4 m
+
+
+def test_two_lanes_each_way_run_on_the_flyover_and_the_others_beside_it(park):
+    (fly,) = park["street"]["flyovers"]
+    line, edge = unpack(fly["line"], 100), fly["half"] + fly["rim"]
+    near = lambda p: min(beside(p, a, b) for a, b in zip(line, line[1:]))
+    drives = [(unpack(d[3], 100), d[5] if len(d) > 5 else 0) for d in park["street"]["drives"]]
+    high = [pts for pts, deck in drives if deck]
+    assert len(high) == 4 and sum(p[0][1] > p[-1][1] for p in high) == 2
+    assert all(min(near(p), min(math.dist(p, q) for q in line)) < fly["half"] - 1 for pts in high for p in pts)
+    fence = [p for p, h in zip(line, fly["rise"]) if 100 < h < 550]  # between its walls, not where the crossroads pass below
+    for pts, deck in drives:
+        for a, b in zip(pts, pts[1:]) if not deck else ():
+            for t in range(int(math.dist(a, b) // 3) + 1):
+                p = tuple(u + (v - u) * min(1, 3 * t / math.dist(a, b)) for u, v in zip(a, b))
+                assert min(math.dist(p, q) for q in fence) > edge, p
+
+
 def test_the_fine_ground_reaches_beyond_the_painted_yard(park):
     """Where the painted ground ends inside the finest squares there would be a hole to look through."""
     script = (ROOT / "scripts" / "build_tour.py").read_text(encoding="utf-8")
