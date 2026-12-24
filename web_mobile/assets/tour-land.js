@@ -4,26 +4,26 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { soon, tier, upload } from "./tour-tier.js?v=20261225e";
-import { dress } from "./tour-air.js?v=20261225e";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225e";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225e";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225e";
-import { season } from "./tour-tree.js?v=20261225e";
-import { bytes, inside, rgb } from "./tour-world.js?v=20261225e";
+import { soon, tier, upload } from "./tour-tier.js?v=20261225f";
+import { dress } from "./tour-air.js?v=20261225f";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225f";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225f";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225f";
+import { season } from "./tour-tree.js?v=20261225f";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225f";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
 export function groundOf({ ground }) {
   const { side, sizes } = ground, wide = side + 1;
-  const grids = ground.heights.map((h) => new Int16Array(bytes(h).buffer));
+  const grids = ground.heights.map((h, k) => Float32Array.from(new Int16Array(bytes(h).buffer), (v) => v / (ground.units?.[k] ?? 2)));
   // 화면의 삼각형과 같은 대각선으로 나눠야 발이 땅에 묻히지 않는다
   const read = (g, s, x, y) => {
     const half = (side * s) / 2, u = (x + half) / s, v = (y + half) / s, i = Math.min(side - 1, Math.floor(u)), j = Math.min(side - 1, Math.floor(v)), a = u - i, b = v - j, o = j * wide + i;
     return a + b <= 1 ? g[o] + (g[o + 1] - g[o]) * a + (g[o + wide] - g[o]) * b : g[o + wide + 1] + (g[o + wide] - g[o + wide + 1]) * (1 - a) + (g[o + 1] - g[o + wide + 1]) * (1 - b);
   };
   const at = (x, y) => {
-    for (let k = 0; k < sizes.length; k++) if (Math.abs(x) < (side * sizes[k]) / 2 && Math.abs(y) < (side * sizes[k]) / 2) return read(grids[k], sizes[k], x, y) / 2;
+    for (let k = 0; k < sizes.length; k++) if (Math.abs(x) < (side * sizes[k]) / 2 && Math.abs(y) < (side * sizes[k]) / 2) return read(grids[k], sizes[k], x, y);
     return 0;
   };
   return { at, grids, side, sizes, read };
@@ -38,11 +38,11 @@ function landGeometry({ grids, side, sizes }) {
       for (let i = 0; i < wide; i++) {
         const o = j * wide + i, p = (first + o) * 3;
         at[p] = (i - side / 2) * s;
-        at[p + 1] = g[o] / 2;
+        at[p + 1] = g[o];
         at[p + 2] = (side / 2 - j) * s;
         const west = g[j * wide + Math.max(0, i - 1)], east = g[j * wide + Math.min(side, i + 1)];
         const south = g[Math.max(0, j - 1) * wide + i], north = g[Math.min(side, j + 1) * wide + i];
-        const nx = (west - east) / (4 * s), nz = (north - south) / (4 * s), l = Math.hypot(nx, 1, nz);
+        const nx = (west - east) / (2 * s), nz = (north - south) / (2 * s), l = Math.hypot(nx, 1, nz);
         normal[p] = nx / l;
         normal[p + 1] = 1 / l;
         normal[p + 2] = nz / l;
@@ -68,7 +68,7 @@ function landGeometry({ grids, side, sizes }) {
 // 찻길이 지나는 칸만 골라 낮게 깐 땅
 function roadGeometry({ grids: [g], side, sizes: [s], low, lies }, whole) {
   const wide = side + 1, at = new Float32Array(wide * wide * 3), index = [];
-  for (let o = 0; o < wide * wide; o++) at.set([((o % wide) - side / 2) * s, g[o] / 2 - low[o], (side / 2 - Math.floor(o / wide)) * s], o * 3);
+  for (let o = 0; o < wide * wide; o++) at.set([((o % wide) - side / 2) * s, g[o] - low[o], (side / 2 - Math.floor(o / wide)) * s], o * 3);
   for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) if (lies[j * side + i]) { const o = j * wide + i; index.push(o, o + 1, o + wide, o + wide + 1, o + wide, o + 1); }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(at, 3));
@@ -101,7 +101,7 @@ vec2 p = vec2(vAt.x, -vAt.z);
 for (int i = 0; i < CUTS; i++) { // 지하보도로 내려가는 길은 땅을 도려낸다
   vec2 a = uCutA[i].xy, d = uCutA[i].zw - a, e = p - a;
   float l = length(d), t = dot(e, d) / (l * l);
-  if (t > 0. && t < 1. && abs(e.x * d.y - e.y * d.x) / l < uCutB[i].z && vAt.y < mix(uCutB[i].x, uCutB[i].y, t) + uCutB[i].w) discard;
+  if (t >= 0. && t <= 1. && abs(e.x * d.y - e.y * d.x) / l < uCutB[i].x) discard;
 }
 float far = distance(cameraPosition, vAt);
 vec2 gx = dFdx(p), gy = dFdy(p), q0 = (p - uBox0.xy) / uBox0.z, q1 = (p - uBox1.xy) / uBox1.z, q2 = (p - uBox2.xy) / uBox2.z;
@@ -358,7 +358,7 @@ const STONE = 0.17; // 경계석의 폭(m)
 function buildCurbs(ground, shape, ramps) {
   const { sizes: [size], side } = ground, HALF = (side * size) / 2, tiles = new Map();
   const tileOf = (x, y) => { const i = Math.floor(x / 128), j = Math.floor(y / 128), key = i * 1000 + j; return tiles.get(key) || tiles.set(key, { at: [], normal: [], stone: [], index: [], x: (i + 0.5) * 128, y: (j + 0.5) * 128 }).get(key); };
-  const sunk = (x, y) => shape.tunnels.some(({ pts, floor, half, car }) => car && pts.slice(1).some((q, i) => { const p = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, s = (x - p[0]) * ux + (y - p[1]) * uy; return s > 0 && s < l && Math.abs((x - p[0]) * uy - (y - p[1]) * ux) < half + 0.6 && floor[i] + ((floor[i + 1] - floor[i]) * s) / l < ground.at(x, y) - 0.2; }));
+  const cuts = cutsOf(shape, ground).filter((c) => c.car), sunk = (x, y) => { const c = cutAt(cuts, x, y, 0.6); return c && c.low + c.fall * ((x - c.a[0]) * c.ux + (y - c.a[1]) * c.uy) < ground.at(x, y) - 0.2; };
   for (const { pts, loop } of ground.curbs) {
     // 땅의 세모가 바뀌는 자리마다 끊어 땅에 딱 붙인다
     const spots = [];
@@ -500,7 +500,7 @@ export function layLand(shape, ground, renderer, garden = () => {}) {
   });
   used.push((uniforms.uLay = { value: soon(layOf(shape, SHEETS[0][0], shape.turn)) }).value);
   uniforms.uYard = { value: new Vector4(...ground.box) };
-  const cuts = shape.tunnels.flatMap(({ pts, floor, half, car }) => pts.slice(1).map((b, i) => [new Vector4(...pts[i], ...b), new Vector4(floor[i], floor[i + 1], half, car ? 4.2 : 2.9)]));
+  const cuts = cutsOf(shape, ground).map(({ a, ux, uy, from, to, half }) => [new Vector4(a[0] + ux * from, a[1] + uy * from, a[0] + ux * to, a[1] + uy * to), new Vector4(half, 0, 0, 0)]);
   uniforms.uCutA = { value: cuts.map((c) => c[0]) };
   uniforms.uCutB = { value: cuts.map((c) => c[1]) };
   const layer = (geometry, low) => {

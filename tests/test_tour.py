@@ -296,6 +296,25 @@ def test_two_lanes_each_way_run_on_the_flyover_and_the_others_beside_it(park):
                 assert min(math.dist(p, q) for q in fence) > edge, p
 
 
+def test_the_avenue_climbs_to_the_bridge_and_dives_to_the_other(park):
+    """The ground is as high as the deck where the bridge ends, and the streets below it have room."""
+    side, size, unit = park["ground"]["side"], park["ground"]["sizes"][0], park["ground"]["units"][0]
+    heights = numbers(park["ground"]["heights"][0], "h")
+
+    def ground(x, y):  # the nearest corner
+        return heights[round(y / size + side / 2) * (side + 1) + round(x / size + side / 2)] / unit
+
+    deck = next(b for b in park["bridges"] if b["name"] == "반포대교")
+    assert abs(ground(416, 400) - deck["top"]) < 0.6
+    assert ground(505, 160) < 0.6
+    ways = {t["name"]: t for t in park["tunnels"]}
+    middle = unpack(ways["올림픽대로"]["line"])[1:3]
+    assert ground(*((a + b) / 2 for a, b in zip(*middle))) > max(ways["올림픽대로"]["floor"][1:3]) + 4.2 + 0.15
+    assert min(ways["잠수교 가는 길"]["floor"]) == -5.5
+    kinds = {row[6][0] for row in park["street"]["drives"] if len(row) > 6 and row[6]}
+    assert -1 in kinds and 1 + park["bridges"].index(deck) in kinds  # cars know that they are below or above
+
+
 def test_the_fine_ground_reaches_beyond_the_painted_yard(park):
     """Where the painted ground ends inside the finest squares there would be a hole to look through."""
     script = (ROOT / "scripts" / "build_tour.py").read_text(encoding="utf-8")

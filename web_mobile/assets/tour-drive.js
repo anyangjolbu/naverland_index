@@ -2,12 +2,12 @@
 // 차는 단단하다: 옆구리에 닿으면 미끄러지고, 보닛과 지붕에 올라설 수 있고, 천천히 오는 차에는 밀린다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225e";
-import { flatShadow } from "./tour-body.js?v=20261225e";
-import { CARS, carGeometry, carMaterial } from "./tour-car.js?v=20261225e";
-import { bend, weave } from "./tour-lane.js?v=20261225e";
-import { dice, Herd } from "./tour-mold.js?v=20261225e";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225e";
+import { AIR, air } from "./tour-air.js?v=20261225f";
+import { flatShadow } from "./tour-body.js?v=20261225f";
+import { CARS, carGeometry, carMaterial } from "./tour-car.js?v=20261225f";
+import { bend, weave } from "./tour-lane.js?v=20261225f";
+import { dice, Herd } from "./tour-mold.js?v=20261225f";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225f";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -290,7 +290,7 @@ export class Cars {
       const far = Math.hypot(car.x - eye.x, car.y - eye.y);
       car.far = far;
       car.seen = far < 1100;
-      if (far < 420 || !car.fixed || this.time - car.fixed > 1) { car.h += (height(car.x, car.y, car.ux, car.uy, car.lane.deck) - car.h) * (car.fixed ? Math.min(1, dt * 12) : 1); car.fixed = this.time; }
+      if (far < 420 || !car.fixed || this.time - car.fixed > 1) { car.h += (height(car.x, car.y, car.ux, car.uy, car.lane) - car.h) * (car.fixed ? Math.min(1, dt * 12) : 1); car.fixed = this.time; }
     }
     this.paint(eye, dt);
   }
