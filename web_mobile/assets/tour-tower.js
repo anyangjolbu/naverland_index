@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225f";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225f";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225f";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225f";
-import { trim } from "./tour-trim.js?v=20261225f";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225f";
+import { dress } from "./tour-air.js?v=20261225q";
+import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225q";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225q";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225q";
+import { trim } from "./tour-trim.js?v=20261225q";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225q";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -94,6 +94,35 @@ class Kit {
   }
 
   // 면의 생김새: 짝수 번째 칸, 홀수 번째 칸, 색, 창마다 다른 살림을 정하는 수
+  // 벽 f를 따라 (s0, y0)에서 (s1, y1)까지 켠 줄등(tour-glow.js). 벽에서 out만큼 나온다
+  led(f, s0, y0, s1, y1, out, hue, look) { this.glow?.line([...this.at(f, s0, out), y0], [...this.at(f, s1, out), y1], hue, look); }
+
+  // 벽 f의 s0~s1과 그 안쪽 d0~d1에 선 상자의 윗변과 세로 모서리를 따라 켠 줄등
+  cage(f, s0, s1, d0, d1, y0, y1, hue, look, posts = true) {
+    if (!this.glow) return;
+    const ring = [[s0, -d0], [s1, -d0], [s1, -d1], [s0, -d1]].map(([s, o]) => this.at(f, s, o));
+    this.glow.path(ring.map((p) => [...p, y1]), hue, look, true);
+    if (posts) for (const p of ring) this.glow.line([...p, y0], [...p, y1], hue, look);
+  }
+
+  // 날개의 꼭대기를 두른 줄등과, 벽 아래 화단에서 올려 비춘 등
+  crest(wing, hue, look, least = 2) {
+    for (const f of wing.faces) for (const [a, b, piece] of wing.mass.along(f, -0.15)) if (piece?.levels && b - a >= least) { const y = this.height(piece.levels) + (piece.lift ?? wing.lift) + 0.05; this.led(f, a, y, b, y, 0.1, hue, look); }
+  }
+
+  // 창 없는 옆벽을 아래에서 비추고, 꼭대기에서도 조금 내려 비춘다
+  bathe(wing, hue, power, { from = 0, high = 11, down = 0.8 } = {}) {
+    for (const f of this.glow ? wing.faces : []) for (const [s0, s1] of f.bare || []) for (const [from0, to0, piece] of wing.mass.along(f, -0.15)) {
+      const a = Math.max(from0, s0), b = Math.min(to0, s1);
+      if (!piece?.levels || b - a < 2) continue;
+      const top = this.height(piece.levels), low = this.height(from) + 0.3, step = (b - a) / Math.max(1, Math.round((b - a) / 2.4));
+      this.glow.wash(f, a + 0.05, b - 0.05, low, Math.min(top, low + high * this.story), hue, { power, step, out: 0.12 });
+      if (down && piece.levels > 8) this.glow.wash(f, a + 0.05, b - 0.05, top + 0.4, top - Math.min(top * 0.4, 6 * this.story), hue, { power: power * down, step, out: 0.12 });
+    }
+  }
+
+  garden({ faces }, power = 0.5) { for (const f of faces) for (let s = 3; s < f.long - 1 && this.glow; s += 8) this.glow.pool(...this.at(f, s, 2.4), 6.5, power); }
+
   look(name, color, seed = 0.5, { turn = false, other = name, back = turn } = {}) {
     const id = (n, t) => this.cell(n).layer * 2 + (t ? 1 : 0), ink = this.sheet.paints.get(color);
     if (ink === undefined) throw new Error(`모르는 색: ${color}`);
@@ -236,6 +265,7 @@ class Kit {
       shell.quad(put(rim(i, thick), o1, -a, -b, 0, 0, 0, inner), put(rim(i, thick), o0, -a, -b, 0, 1, 0, inner), put(rim(j, thick), o0, -c, -d, 0, 1, 1, inner), put(rim(j, thick), o1, -c, -d, 0, 0, 1, inner));
       if (glow) shell.quad(...[[i, thick + 0.012], [j, thick + 0.012], [j, thick - 0.055], [i, thick - 0.055]].map(([k, deep]) => put(rim(k, deep), o1 + 0.012, 0, 0, 1, 0, 0, glow)));
     }
+    if (glow) this.glow?.path(path.map((_, i) => { const [s, h] = rim(i, thick); return [...this.at(f, s, o1 + 0.04), h]; }), "warm", { power: 0.7, size: 0.04, halo: 1.1 });
     for (const [i, k] of [[0, -1], [n - 1, 1]]) { // 양 끝
       const [a, b] = turn[i], x = b * k, y = -a * k, ends = [put(rim(i, thick), o0, x, y, 0, 0, 0, skin), put(rim(i, thick), o1, x, y, 0, 1, 0, skin), put(path[i], o1, x, y, 0, 1, 1, skin), put(path[i], o0, x, y, 0, 0, 1, skin)];
       shell.quad(...(k < 0 ? ends : ends.reverse()));
@@ -308,7 +338,7 @@ uniform int uShow;
 uniform vec4 uPick;
 uniform vec2 uFloor;
 float glass = 0., shine = .2, gloss = 0., lamp = 0., painted = 0.;
-vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.);
+vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.), spill = vec3(0.);
 ${trim(INDOORS, (name, op, value) => (name === "inner" && op === "==" && ![HOME, STAIR].includes(value) ? false : null))}
 // 로비의 안벽: 나무 살, 돌판, 짙은 판이 번갈아 오고 천장 모서리에서 빛이 흘러내린다
 vec3 hallWall(vec2 p, float seed) {
@@ -371,6 +401,7 @@ if (k < ${HOLES}) {
     vec4 room = vec4(max(hole.x, 0.), min(hole.y, size.x), hole.zw);
     vec2 span = room.yw - room.xz, q = clamp((at - room.xz) / span, 0., 1.), who = vec2(floor(vWall.x) * 8. + float(k) + seed * 97., floor(vWall.y) + floor(seed * 53.)), ray = vec2(dot(toward, along) * flip, toward.y) / max(-dot(toward, face), .1);
     float close = 1. - smoothstep(.03, .085, foot), sun = 1., deep = kind.y;
+    if (kind.x < .5) spill = bulbOf(${HOME}, who, span.x) * .12;
     if (close > 0.) {
       vec3 toSun = vec3(dot(uSun, along) * flip, uSun.y, max(dot(uSun, face), .05));
       vec2 g = at + ray * deep;
@@ -386,6 +417,7 @@ if (k < ${HOLES}) {
         float reach = min(to.x, to.y);
         vec2 r = at + ray * reach;
         bent = to.x < to.y ? along * flip * -sign(ray.x) : vec3(0., -sign(ray.y), 0.);
+        spill *= mix(1., 4., close); // 켜진 창에서 창틀 옆면으로 새어 나온 빛
         t = mix(t, vec4(0., 0., 0., .76), close);
         sunny = mix(1., within(r + toSun.xy / toSun.z * reach + vec2(0., .001), hole + vec4(-.02, .02, -.02, .02), .012), close);
         open = .72;
@@ -396,7 +428,7 @@ if (k < ${HOLES}) {
       vec3 look = vec3(dot(toward, along), toward.y, max(-dot(toward, face), .02));
       int inner = int(kind.x + .5);
       float near = 1. - smoothstep(.02, .09, foot);
-      behind = (inner == ${LOBBY} ? lobby(vec2(m.x, rise), look, seed, sun, near) : indoors(inner, q, span, who, vec3(look.x * flip, look.yz), sun, near)) * mix(glassP.rgb * glassP.rgb * 1.3, vec3(.9), .75 * uNight); // 낮에는 색유리를 두 번 지나온 빛이라 어둡다
+      behind = (inner == ${LOBBY} ? lobby(vec2(m.x, rise), look, seed, sun, near) : indoors(inner, q, span, who, vec3(look.x * flip, look.yz), sun, foot)) * mix(glassP.rgb * glassP.rgb * 1.3, vec3(.9), .75 * uNight); // 낮에는 색유리를 두 번 지나온 빛이라 어둡다
       if (inner == ${LOBBY}) shine *= mix(1., .3, uNight); // 불 켜진 로비에는 바깥이 거의 비치지 않는다
       // 유리마다 아주 조금씩 다르게 기울어 비친 풍경이 조각난다
       float turn = floor(q.x * kind.z);
@@ -453,8 +485,8 @@ diffuseColor.rgb = skin;`;
 // ── 세우기 ──────────────────────────────────────────────────
 
 // 단지 하나의 벽과 지붕을 모은다. blocks의 동마다 base는 땅, plinth는 1층 바닥의 높이, story는 한 층의 높이다
-function raise(style, blocks, renderer, size) {
-  const sheet = new Sheet(style, renderer, size), shell = new Shell(60000), rails = new Pile(12000), boards = [], porches = [], walls = [], lamps = [], bars = [], kit = new Kit({ sheet, style, shell, rails, boards, porches, lamps, bars, busy: [] });
+function raise(style, blocks, renderer, size, glow) {
+  const sheet = new Sheet(style, renderer, size), shell = new Shell(60000), rails = new Pile(12000), boards = [], porches = [], walls = [], lamps = [], bars = [], kit = new Kit({ sheet, style, shell, rails, boards, porches, lamps, bars, glow, busy: [] });
   let bay = 0;
   blocks.forEach((block, b) => {
     const { base, plinth, story } = block;
@@ -467,6 +499,13 @@ function raise(style, blocks, renderer, size) {
         const f = faces[i], seed = seedOf(i), tops = mass.along(f, -0.15);
         if (style.stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", style.stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
         const strips = [...(foots ? kit.foot(f, foots[i], style.stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
+        // 조명으로 훑을 빈 벽: 6층에 창이 없는 칸들을 이어 붙인다
+        f.bare = [];
+        for (const t of strips.filter((t) => t.low <= 5 && t.high > 5).sort((a, b) => a.from - b.from)) {
+          const last = f.bare[f.bare.length - 1];
+          if (t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.length)) continue;
+          if (last && t.from - last[1] < 0.05) last[1] = t.to; else f.bare.push([t.from, t.to]);
+        }
         style.trim?.(kit, f, { tops, lift, strips });
         walls.push({ block: b, wing: w, a: f.a, c: f.b, long: f.long, bays: f.bays, first: f.first, levels, top, nx: f.nx, ny: f.ny, plinth, story, tops: tops.map(([, to, piece]) => [to, piece?.levels ?? 0]), strips });
       });
@@ -486,6 +525,7 @@ function raise(style, blocks, renderer, size) {
     });
     style.roof(kit, block, wings);
     style.porch?.(kit, block);
+    if (glow) style.night?.(kit, block, wings);
   });
   return { sheet, shell, rails, boards, porches, walls, lamps, bars, kit, bay };
 }
@@ -493,7 +533,7 @@ function raise(style, blocks, renderer, size) {
 function meshesOf({ sheet, shell, rails }, uniforms) {
   const material = dress(new MeshLambertMaterial(), "towers", {
     uniforms: { ...uniforms, ...sheet.uniforms, ...matter }, vertexHead: centered(PILE_HEAD), vertex: PILE_VERTEX, head: centered(PILE_FRAGMENT) + TOWER_HEAD, color: TOWER_COLOR,
-    light: `outgoingLight = polished(outgoingLight + diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight), sunHit) + diffuseColor.rgb * (lamp + painted * uNight * .5);`, // 흰 벽끼리 주고받는 빛
+    light: `outgoingLight = polished(outgoingLight + diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight), sunHit) + diffuseColor.rgb * (lamp + painted * uNight * .5 + spill * (1. - glass));`, // 흰 벽끼리 주고받는 빛
   });
   const body = new Mesh(shell.geometry(), material), glass = new Mesh(rails.geometry(), paneMaterial());
   body.castShadow = body.receiveShadow = glass.receiveShadow = true;
@@ -513,8 +553,8 @@ const glassOf = (kit) => (wall, s, h) => {
 const blank = (wide, tall, data) => still(new DataTexture(data || new Uint8Array(wide * tall * 4), wide, tall, RGBAFormat));
 
 // 이 단지. 벽마다 한강이 보이는 각도와 햇빛 시간을 칠하고 고른 집을 짚을 수 있다
-export function buildTowers(data, shape, renderer, style) {
-  const [plinth, story] = data.floor, made = raise(style, shape.blocks.map((b) => ({ ...b, base: 0, plinth, story })), renderer), { bay, kit, boards, porches } = made, walls = made.walls.filter((w) => w.bays);
+export function buildTowers(data, shape, renderer, style, glow) {
+  const [plinth, story] = data.floor, made = raise(style, shape.blocks.map((b) => ({ ...b, base: 0, plinth, story })), renderer, undefined, glow), { bay, kit, boards, porches } = made, walls = made.walls.filter((w) => w.bays);
   // 칸마다 한강이 보이는 각도와 햇빛 시간: 가로가 칸, 세로가 층
   const floors = Math.max(...walls.map((w) => w.levels)), cells = new Uint8Array(bay * floors * 4).fill(255);
   const { river, sun, run } = Object.fromEntries(Object.entries(data.cells).map(([k, v]) => [k, bytes(v)]));
@@ -530,7 +570,7 @@ export function buildTowers(data, shape, renderer, style) {
 }
 
 // 둘레의 이름난 단지들. 멀찍이서 보는 일이 많아 칸 그림은 작게 굳힌다. stuff는 무늬 없는 것을 모으는 더미, bars는 사람이 지나가지 못하는 벽이다
-export function buildEstates(data, shape, renderer, styles, stuff) {
+export function buildEstates(data, shape, renderer, styles, stuff, glow) {
   const names = new Map(data.labels), empty = blank(1, 1), meshes = [], boards = [], porches = [], walls = [], bars = [], lights = [];
   for (const style of styles) {
     const look = data.looks.findIndex(([name]) => name === style.of) + 1, { floors, story, plinth, lift = 1.2 } = style;
@@ -538,7 +578,7 @@ export function buildEstates(data, shape, renderer, styles, stuff) {
       const name = names.get(i), levels = floors[name];
       return own === look && levels ? [{ name, base, plinth: base + plinth, story, doors: data.entries.filter(([n]) => n === i).map(([, wall, s]) => [wall, s / 100]), wings: [{ ring, levels, top: base + plinth + levels * story + lift }] }] : [];
     });
-    const made = raise(style, blocks, renderer, [192, 320]), glassAt = glassOf(made.kit), more = style.marks?.({ solid: stuff, glass: made.rails, boards: made.boards }, blocks);
+    const made = raise(style, blocks, renderer, [192, 320], glow), glassAt = glassOf(made.kit), more = style.marks?.({ solid: stuff, glass: made.rails, boards: made.boards, glow }, blocks);
     bars.push(...made.bars, ...(more?.walls || []));
     lights.push(...made.lamps, ...(more?.lights || []));
     meshes.push(...meshesOf(made, { uCells: { value: empty }, uMarks: { value: empty }, uShow: { value: 0 }, uPick: { value: new Vector4() }, uFloor: { value: new Vector2(plinth, story) } }));

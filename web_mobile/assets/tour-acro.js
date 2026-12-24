@@ -1,8 +1,8 @@
 // 3D 임장: 아크로리버파크의 생김새. 실제 사진에서 잰 칸, 색, 벽마다의 배치, 지붕의 높낮이, 옥상.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225f";
-import { STAIR } from "./tour-facade.js?v=20261225f";
-import { paint } from "./tour-world.js?v=20261225f";
+import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225q";
+import { STAIR } from "./tour-facade.js?v=20261225q";
+import { paint } from "./tour-world.js?v=20261225q";
 
 const T = 3.1, LOW = 0.5, HIGH = 2.5; // 한 층, 창이 놓이는 골의 아래와 위. 그 사이가 흰 띠로 남는다
 const TWO = "v50 h38", band = [[], [LOW - 0.06, HIGH + 0.06]], full = [[0], [LOW - 0.06, HIGH + 0.06]];
@@ -85,11 +85,11 @@ const paints = {
   grey: { wall: "#B4BBC0", alt: "#747A7E", frame: "#3A3E40", glass: "#7F9F9E", shine: 0.2, gloss: 0.06, wear: 0.08, print: 0.22 },
   tan: { wall: "#B4BBC0", alt: "#CDB898", frame: "#3A3E40", glass: "#7F9F9E", shine: 0.2, gloss: 0.06, wear: 0.08, print: 0.22 },
   silver: { wall: "#AAB3BA", frame: "#33383A", glass: "#6E8A90", shine: 0.2, gloss: 0.08, wear: 0.05, print: 0.12 },
-  lit: { wall: "#E7E6E2", wear: 0.05, print: 0.2, lamp: 0.55 }, // 밤에 벽을 훑어 올리는 조명
+  lit: { wall: "#E7E6E2", wear: 0.05, print: 0.2, lamp: 0.8 }, // 밤에 벽을 훑어 올리는 조명
   dark: { wall: "#5E676C", frame: "#2B2F31", glass: "#6E8A90", shine: 0.22, gloss: 0.08, wear: 0.05, print: 0.12 },
   stone: { wall: "#524F4D", skin: GRANITE, alt: "#403E3C", altSkin: GRANITE, frame: "#2B2F31", glass: "#7F9F9E", shine: 0.2, gloss: 0.12, altGloss: 0.1, wear: 0.06, print: 0.3 },
   sky: { wall: "#6F8A9B", skin: SHEET, alt: "#C6CCCF", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.38, altGloss: 0.15, wear: 0.03, print: 0 },
-  crown: { wall: "#6F8B9D", skin: SHEET, alt: "#D3D8DA", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.42, altGloss: 0.15, wear: 0.03, print: 0, lamp: 0.4 },
+  crown: { wall: "#6F8B9D", skin: SHEET, alt: "#D3D8DA", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.42, altGloss: 0.15, wear: 0.03, print: 0, lamp: 3.2 }, // 강에서 올려다보면 꼭대기의 유리 상자가 통째로 희게 빛난다
   deep: { wall: "#2F4C63", skin: SHEET, alt: "#8C9CA8", frame: "#2C3335", glass: "#5F8391", shine: 0.26, gloss: 0.45, altGloss: 0.15, wear: 0.03, print: 0 }, // 꼭대기 골의 짙은 유리
   metal: { wall: "#848B92", frame: "#4A4F53", glass: "#6E8A90", gloss: 0.06, wear: 0.08, print: 0.1 },
   panel: { wall: "#C5C8CC", gloss: 0.1, wear: 0.05, print: 0.05 }, // 옥탑 틀의 반투명한 판
@@ -268,6 +268,7 @@ const deck = (kit, levels) => kit.height(levels) + 0.1;
 const LINK = { 105: 15.9, 106: 15, 110: 15.9, 111: 15.1 };
 function loft(kit, f, from, to, top, color) {
   const skin = kit.clothe("board", color), flat = kit.flat(color), deep = LINK[kit.block.name], base = top - 1.2;
+  kit.cage(f, from, to, 0, deep || 6.4, top, base + (deep ? 5.6 : 5.8), "pure", { power: 0.6, size: 0.05, halo: 1.3 }); // 틀을 두른 줄등
   if (!deep) {
     kit.frame(f, from, to, 6.4, base, top + 4.6, skin, { post: 1.1, beam: 1, out: 0 });
     kit.busy.push([kit.at(f, from, -6.6), kit.at(f, from, 0), kit.at(f, to, 0), kit.at(f, to, -6.6)]);
@@ -415,6 +416,13 @@ function crown(kit, wings) {
     const [p, q] = [at(...a), at(...b)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [(q[1] - p[1]) / l, (p[0] - q[0]) / l];
     for (const o of [0.08, -0.2]) kit.shell.wall(o > 0 ? [p[0] + n[0] * o, p[1] + n[1] * o] : [q[0] + n[0] * o, q[1] + n[1] * o], o > 0 ? [q[0] + n[0] * o, q[1] + n[1] * o] : [p[0] + n[0] * o, p[1] + n[1] * o], (o > 0 ? high(...a) : high(...b)) - 0.1, (o > 0 ? high(...a) : high(...b)) + 0.16, coping, (o > 0 ? high(...b) : high(...a)) - 0.1, (o > 0 ? high(...b) : high(...a)) + 0.16);
   }
+  // 유리 상자의 모서리마다 켠 흰 줄등
+  if (kit.glow) {
+    const look = { power: 0.9, size: 0.07, halo: 1.8 }, up = (a, b, high) => kit.glow.line([...at(...a), high(...a) + 0.15], [...at(...b), high(...b) + 0.15], "white", look);
+    for (const [a, b] of [[[W, S], [W, 9.6]], [[W, 6.6], [W, 0]], [[W, 0], [17.6, 0]], [[17.6, 1.5], [17.6, S]], [[W, S], [17.6, S]]]) up(a, b, west);
+    up([17.6, 0], [1.8, 0], east);
+    for (const d of [S, 9.6, 6.6, 0]) kit.glow.line([...at(W, d), roof - 0.4], [...at(W, d), west(W, d)], "white", look);
+  }
   // 띠창 앞의 옥상 정원과 북쪽 혹의 풀밭
   for (const [s0, s1, d0, d1] of [[0.9, 0.9, 0.8, 6.2], [1, 7.4, -4.7, -4.7], [1.2, 2.6, -3, -2.4], [5.2, 7.2, -2.8, -2.4], [18.4, 25.4, 0.7, 0.7]]) {
     const n = Math.max(1, Math.round(Math.hypot(s1 - s0, d1 - d0) / 0.85));
@@ -430,6 +438,23 @@ function roof(kit, block, wings) {
   if (wings.length > 4) crown(kit, wings);
   else if (ROOFS[block.name]) ROOFS[block.name](kit, wings);
   else for (const wing of wings) beds(kit, wing);
+}
+
+// 경관조명: 유리 타워의 흰 홈을 아래에서 꼭대기까지 훑는 빛, 옥탑 틀을 두른 줄등, 아랫단 돌 위의 따뜻한 줄등
+function night(kit, block, wings) {
+  const known = WALLS[TWIN[block.name] || block.name] || {}, bright = { power: 0.8, size: 0.06, halo: 1.6 };
+  wings.forEach((wing, w) => {
+    kit.garden(wing);
+    if (wing.levels > 9) kit.crest(wing, "pure", { power: 0.4, size: 0.05, halo: 1.1 });
+    kit.bathe(wing, "pure", 0.55, { from: 3 });
+    wing.faces.forEach((f, i) => {
+      const top = kit.height(wing.levels), text = known[w]?.[i] || "";
+      if (text === "_@lit") for (const s of [0.12, f.long - 0.12]) kit.led(f, s, kit.height(3), s, top, 0.06, "white", bright);
+      if (wing.faces.length > 12 && wings.length > 4 && i === 17) for (const s of [6.72, 9.48]) kit.led(f, s, kit.height(4), s, top, -0.1, "white", bright);
+      if (wing.levels > 9 && f.long > 4) kit.led(f, 0, kit.height(3), f.long, kit.height(3), 0.08, "warm", { power: 0.35, size: 0.035, halo: 0.8 });
+    });
+  });
+  if (block.levels > 24) kit.glow.spot([...wings[0].faces[0].a, kit.height(Math.max(...wings.map((w) => w.levels))) + 7], "red", { blink: 2.4 });
 }
 
 // ── 현관 ────────────────────────────────────────────────────
@@ -459,6 +484,7 @@ function porch(kit, { door: [x, y, nx, ny], name }) {
   slab(-inner, inner, 0.05, glass, y1 - 0.02, y1, kit.flat("ceiling"), "under");
   for (const o of [0.7, 1.7]) slab(-inner + 0.4, inner - 0.4, o, o + 0.16, y1 - 0.05, y1 - 0.03, kit.flat("bulb"), "under");
   for (const s of [-2.4, 0, 2.4]) slab(s - 0.16, s + 0.16, deep - 0.3, deep - 0.05, y1 - 0.02, y1, kit.flat("bulb"), "under");
+  kit.led(f, -half + 0.62, tall - 0.93, half - 0.62, tall - 0.93, deep + 0.03, "warm", { power: 0.6, size: 0.03, halo: 0.7 });
   kit.porches.push({ ring: [kit.at(f, -half, 0), kit.at(f, -half, deep), kit.at(f, half, deep), kit.at(f, half, 0)], tall: tall + 0.3 });
   kit.word(f, half - 0.31, 1.9, name, { cap: 0.17, out: deep + 0.02, ink: "#F2F1EC", glow: 1 });
 }
@@ -488,4 +514,4 @@ const yard = [
 
 const planting = { deep: [1.1, 3.8], open: 0.3, fill: 0.16, trim: 0.5 }; // 관목 화단을 두르는 버릇(tour-bed.js)
 
-export const acro = { name: "acro", beds: planting, skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch, yard };
+export const acro = { name: "acro", beds: planting, skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch, night, yard };

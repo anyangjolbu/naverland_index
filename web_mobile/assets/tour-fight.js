@@ -1,15 +1,15 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225f";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225f";
-import { spot } from "./tour-body.js?v=20261225f";
-import { Burst } from "./tour-burst.js?v=20261225f";
-import { HERO } from "./tour-hero.js?v=20261225f";
-import { season } from "./tour-tree.js?v=20261225f";
-import { ease, mix } from "./tour-mold.js?v=20261225f";
-import { Sound } from "./tour-sound.js?v=20261225f";
-import { inside } from "./tour-world.js?v=20261225f";
+import { air } from "./tour-air.js?v=20261225q";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225q";
+import { spot } from "./tour-body.js?v=20261225q";
+import { Burst } from "./tour-burst.js?v=20261225q";
+import { HERO } from "./tour-hero.js?v=20261225q";
+import { season } from "./tour-tree.js?v=20261225q";
+import { ease, mix } from "./tour-mold.js?v=20261225q";
+import { Sound } from "./tour-sound.js?v=20261225q";
+import { inside } from "./tour-world.js?v=20261225q";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다

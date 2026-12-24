@@ -1,10 +1,10 @@
 // 3D 임장: 래미안 원베일리(101~123동)의 생김새. 회백색 격자·자두빛·숯빛·청회색 유리 모서리,
 // 한강변 쌍둥이 회색 격자 탑과 듀얼 스카이브릿지, 옥상 열린 틀과 빛나는 푸른 유리 상자.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225f";
-import { STAIR } from "./tour-facade.js?v=20261225f";
-import { oneBridge } from "./tour-mark.js?v=20261225f";
-import { paint, sides } from "./tour-world.js?v=20261225f";
+import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225q";
+import { STAIR } from "./tour-facade.js?v=20261225q";
+import { oneBridge } from "./tour-mark.js?v=20261225q";
+import { paint, sides } from "./tour-world.js?v=20261225q";
 
 const T = 3.05, P = 5.6, LOW = 0.46, HIGH = 2.56;
 const clear = paint("#9FB4BE"), railTint = paint("#7B97A4");
@@ -729,6 +729,8 @@ function glassCrown(kit, f, s0, s1, d0, d1, yTop) {
   kit.box(f, s0, s1, d0, d1, yTop - 0.5, yTop + 3.4, "mlouv", "char", { roof: "roof", rim: "char" });
   const pad = 1.2;
   kit.box(f, s0 + pad, s1 - pad, d0 + 0.5, d1 - 1.2, yTop + 3.1, yTop + 3.1 + T * 1.65, "cgrid", "crown", { roof: "roof", rim: "dark", deep: 0.25 });
+  kit.cage(f, s0 + pad, s1 - pad, d0 + 0.5, d1 - 1.2, yTop + 3.1, yTop + 3.1 + T * 1.65 + 0.1, "cyan", { power: 0.8, size: 0.06, halo: 1.8 });
+  kit.cage(f, s0, s1, d0, d1, yTop, yTop + 3.5, "warm", { power: 0.4, size: 0.04, halo: 1 }, false);
 }
 
 function roof(kit, block, [wing]) {
@@ -877,6 +879,18 @@ function roof(kit, block, [wing]) {
   }
 }
 
+// 경관조명: 꼭대기를 두른 따뜻한 줄등, 창 없는 옆벽을 아래에서 훑는 빛, 화단의 등
+function night(kit, block, wings) {
+  for (const wing of wings) {
+    kit.garden(wing, 0.6);
+    kit.crest(wing, "warm", { power: wing.levels > 24 ? 0.4 : 0.3, size: 0.045, halo: 1 });
+    for (const f of wing.faces) if (f.long > 3) kit.led(f, 0, kit.height(0) + 0.05, f.long, kit.height(0) + 0.05, 0.08, "warm", { power: 0.4, size: 0.035, halo: 0.9 });
+    kit.bathe(wing, "warm", 0.42, { from: -1 });
+  }
+  const [wing] = wings;
+  if (wing.levels > 24) kit.glow.spot([...wing.faces[0].a, kit.height(wing.levels) + 2.4], "red", { blink: 2.4 });
+}
+
 // ── 동을 넘나드는 구조: 듀얼 스카이브릿지 (101-102 9층, 122-123 11층) ──
 
 function midEdge(block, wallIdx) {
@@ -929,5 +943,5 @@ export const one = {
     121: 33, 122: 14, 123: 14,
   },
   story: T, plinth: P, lift: 1.2,
-  cells, paints, plan, foot, mass, trim, roof, marks,
+  cells, paints, plan, foot, mass, trim, roof, night, marks,
 };

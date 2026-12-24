@@ -1,9 +1,9 @@
 // 3D 임장: 래미안 원펜타스의 생김새. 짙은 청회색 슬레이트 바탕에 층마다 두른 구릿빛 턱, 모서리의 물결 리브, V자 스카이브릿지.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225f";
-import { STAIR } from "./tour-facade.js?v=20261225f";
-import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261225f";
-import { paint, sides } from "./tour-world.js?v=20261225f";
+import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261225q";
+import { STAIR } from "./tour-facade.js?v=20261225q";
+import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261225q";
+import { paint, sides } from "./tour-world.js?v=20261225q";
 
 const T = 3.05, LOW = 0.28, HIGH = 2.68;
 const clear = paint("#9FB4C2"), railTint = paint("#7A96A8");
@@ -24,6 +24,7 @@ const goldBalc = (padL = 0.15, padR = 0.15, deep = 1.1) => (kit, f, from, to, fl
   const a = from + padL, b = to - padR;
   if (b - a < 0.8) return;
   kit.slab(f, a, b, 0, deep, y - 0.15, y + 0.23, kit.flat("gold"), "front left right top under");
+  kit.led(f, a, y - 0.17, b, y - 0.17, deep, "gold", { power: 0.3, size: 0.03, halo: 0.6 });
   kit.pane(f, a + 0.03, b - 0.03, deep - 0.04, y + 0.23, y + 1.18, railTint);
   kit.fin(f, a + 0.03, 0, deep - 0.04, y + 0.23, y + 1.18, railTint);
   kit.fin(f, b - 0.03, 0, deep - 0.04, y + 0.23, y + 1.18, railTint);
@@ -267,6 +268,7 @@ function mechBox(kit, f, s0, s1, d0, d1, y0, tall = 6.6) {
   const rim = kit.flat("copper");
   const outer = [kit.at(f, s0 - 0.14, -d1 - 0.14), kit.at(f, s0 - 0.14, -d0 + 0.14), kit.at(f, s1 + 0.14, -d0 + 0.14), kit.at(f, s1 + 0.14, -d1 - 0.14)];
   for (const e of sides(outer)) kit.shell.wall(e.a, e.b, y0 + tall - 0.34, y0 + tall + 0.08, rim);
+  kit.glow?.path(outer.map((p) => [...p, y0 + tall - 0.4]), "gold", { power: 0.7, size: 0.05, halo: 1.4 }, true);
   // 얇은 바깥 테두리 윗면만 구릿빛, 안쪽 지붕은 밝은 회색 유지
   const inner = [kit.at(f, s0 + 0.22, -d1 + 0.22), kit.at(f, s0 + 0.22, -d0 - 0.22), kit.at(f, s1 - 0.22, -d0 - 0.22), kit.at(f, s1 - 0.22, -d1 + 0.22)];
   for (let i = 0; i < 4; i++) {
@@ -350,6 +352,21 @@ function roof(kit, block, [wing]) {
   }
 }
 
+// 경관조명: 구릿빛 처마와 꼭대기, 모서리를 따라 오르는 금빛 줄등
+function night(kit, block, wings) {
+  for (const wing of wings) {
+    kit.garden(wing, 0.6);
+    kit.crest(wing, "gold", { power: 0.55, size: 0.05, halo: 1.2 });
+    const top = kit.height(wing.levels) + 0.6;
+    for (const f of wing.faces) {
+      if (f.long > 2) kit.led(f, 0, kit.height(0) - 0.5, f.long, kit.height(0) - 0.5, 0.78, "gold", { power: 0.6, size: 0.04, halo: 1.1 });
+      if (f.long > 7 && !(f.dent & 1)) kit.led(f, 0.02, kit.height(0), 0.02, kit.height(wing.mass.along(f, -0.15)[0]?.[2]?.levels || 1) - 0.4, 0.5, "gold", { power: 0.4, size: 0.04, halo: 0.9 });
+    }
+    kit.bathe(wing, "gold", 0.4, { down: 1.2 });
+    kit.glow.spot([...wing.faces[0].a, top + 1.4], "red", { blink: 2.4 });
+  }
+}
+
 // ── 동을 넘나드는 구조: 1층 필로티, 물결 리브, 스카이브릿지 ──
 
 function marks(kit, blocks) {
@@ -396,5 +413,5 @@ export const pentas = {
   beds: planting,
   name: "pentas", of: "래미안원펜타스", visits: [["래미안 원펜타스 정원", 30, -214, 215]], skin: "slate", rail: { high: 0.55, tint: clear },
   floors: { 101: 29, 102: 28, 103: 29, 104: 28, 105: 32, 106: 33 }, story: T, plinth: 6.5, lift: 1.2,
-  cells, paints, plan, mass, trim, roof, marks,
+  cells, paints, plan, mass, trim, roof, night, marks,
 };

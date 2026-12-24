@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { soon, tier, upload } from "./tour-tier.js?v=20261225f";
-import { dress } from "./tour-air.js?v=20261225f";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225f";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225f";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225f";
-import { season } from "./tour-tree.js?v=20261225f";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225f";
+import { soon, tier, upload } from "./tour-tier.js?v=20261225q";
+import { dress } from "./tour-air.js?v=20261225q";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225q";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225q";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225q";
+import { season } from "./tour-tree.js?v=20261225q";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225q";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -221,8 +221,8 @@ if (water > .003) {
   wet += uSunColor * min(exp(-dot(lean, lean) / wide) * .05 / (wide * 22.) * (.04 + f), 3.) * (1. - uNight) * step(.01, uSun.y);
   if (uNight > .01) { // 건너편 불빛이 물에 길게 비친다
     float side = atan(m.x, m.z) * 60.;
-    float lamp = smoothstep(.62, .9, texture2D(uNoise, vec2(side * .021, .3)).r) * exp(-m.y * 9.);
-    wet += mix(vec3(1., .66, .34), vec3(.7, .85, 1.), step(.5, texture2D(uNoise, vec2(side * .013, .8)).g)) * lamp * uNight * .32;
+    float lamp = (smoothstep(.55, .9, texture2D(uNoise, vec2(side * .021, .3)).r) * .55 + smoothstep(.6, .9, texture2D(uNoise, vec2(side * .09, .57)).g) * 1.2) * exp(-m.y * 6.5) * (.6 + .8 * smoothstep(.3, .7, r.x * 4. + .5));
+    wet += mix(vec3(1., .66, .34), vec3(.7, .85, 1.), step(.5, texture2D(uNoise, vec2(side * .013, .8)).g)) * lamp * uNight * .62;
   }
   outgoingLight = mix(outgoingLight, wet, water);
 }`;

@@ -2,11 +2,12 @@
 // 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
 // 싸우고 겨누고 퀵보드를 타는 자세는 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225f";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225f";
-import { stride } from "./tour-gait.js?v=20261225f";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261225f";
-import { rgb } from "./tour-world.js?v=20261225f";
+import { air, dress } from "./tour-air.js?v=20261225q";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225q";
+import { stride } from "./tour-gait.js?v=20261225q";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261225q";
+import { soon } from "./tour-tier.js?v=20261225q";
+import { rgb } from "./tour-world.js?v=20261225q";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -15,8 +16,8 @@ export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0
 
 let kept = null;
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261225f", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225f", import.meta.url).href; }),
+  fetch(new URL("./tour/hero.bin?v=20261225q", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225q", import.meta.url).href; }),
 ]).then(([raw, picture]) => ({ ...unpack(raw), picture })).catch((e) => { kept = null; throw e; }));
 
 function unpack(raw) {
@@ -76,11 +77,11 @@ const HEAD = /* glsl */ `
 varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
 uniform sampler2D uSkin; uniform vec4 uHide; float hairy = 0., gloss = 0., flesh = 0., still = 0.;
 float seam(float d, float w, float px) { return 1. - smoothstep(w, w + px, abs(d)); }`;
-const HIDE = /* glsl */ `
+const hide = (gone) => /* glsl */ `
 int part = int(vPart + .5);
-if (uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)) discard; // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
+if (${gone}) discard;
 if ((part == 0 || part == 9) && abs(vRest.x) > .712 && (vRest.x > 0. ? uHide.x : uHide.y) > .5) discard; // 총을 쥔 손은 따로 그린다`;
-const COLOR = /* glsl */ `${HIDE}
+const COLOR = /* glsl */ `${hide("uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)")} // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
 vec3 p = vRest, c; p.y -= .02;
 float a = abs(p.x), px = length(fwidth(p)) * .6;
 if (part == 0) {
@@ -125,9 +126,9 @@ else if (part == 7) {
   float top = .033 + .008 * smoothstep(.09, .14, p.z);
   float y = vRest.y;
   c = ${rgb("#ECE8DF")};
-  if (y > top) c = y > .155 ? ${rgb("#22304F")} : ${rgb("#2A2D34")};
+  if (y > top) c = y > .15 ? ${rgb("#22304F")} : ${rgb("#2A2D34")};
   if (y > top && p.z > .085) c = ${rgb("#ECE8DF")};
-  c = mix(c, ${rgb("#D09A3E")}, seam(y - .155, .0035, px));
+  c = mix(c, ${rgb("#D09A3E")}, seam(y - .15, .0035, px));
   if (y > .07 && p.z > -.06 && p.z < .07 && abs(a - .122) < .024) c = mix(c, ${rgb("#ECE8DF")}, smoothstep(.34, .22, abs(fract((p.z - y * .8) * 48.) - .5))); // 끈
   if (y < .011) c = ${rgb("#22304F")};
 }
@@ -150,7 +151,7 @@ const LIGHT = `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(n
   float rim = smoothstep(.66, .74, 1. - max(dot(n, v), 0.)) * smoothstep(-.2, .3, facing) * (1. - still);
   outgoingLight += (diffuseColor.rgb * .9 + .02) * (uHorizon * .35 + uSunColor * .13 * shade) * rim; // 테두리에 걸리는 빛
   if (gloss > 1.5) outgoingLight += uSunColor * shade * .16 * smoothstep(.88, .92, dot(n, half_));
-  if (hairy > .5) { vec3 along = normalize(vec3(0., .55, 1.) - n * dot(n, vec3(0., .55, 1.))); float s = dot(along, half_); outgoingLight += (uSunColor * shade * .05 + uHorizon * .03) * vec3(1., .86, .74) * smoothstep(.9, .94, 1. - s * s + (vUv2.x - .6) * .12); } }`; // 머리에 띠처럼 걸리는 윤기
+  if (hairy > .5) { vec3 along = normalize(vec3(0., .55, 1.) - n * dot(n, vec3(0., .55, 1.))); float s = dot(along, half_); outgoingLight += (uSunColor * shade * .026 + uHorizon * .02) * vec3(1., .82, .68) * smoothstep(.945, .97, 1. - s * s + (vUv2.x - .6) * .12); } }`; // 머리에 띠처럼 걸리는 윤기
 
 const INK = /* glsl */ `part == 0 ? vec3(.10, .032, .02) : part == 3 || part == 2 ? vec3(.008, .005, .004) : part == 6 ? vec3(.035, .036, .05) : part == 7 ? vec3(.02, .02, .026) : vec3(.008, .009, .014)`;
 
@@ -170,7 +171,7 @@ export class Hero {
     this.values = new Float32Array(this.wide * 4);
     this.bones = new DataTexture(this.values, this.wide, 1, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    this.skin = new CanvasTexture(picture);
+    this.skin = soon(new CanvasTexture(picture));
     Object.assign(this.skin, { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
     this.sway = new Vector3();
     this.reset();
@@ -207,7 +208,7 @@ export class Hero {
           gl_Position.z += .0011 * gl_Position.w * clamp(3. / far, .2, 2.); // 살짝 뒤로 물려 안쪽의 잔선을 숨긴다
         }`,
       fragmentShader: `uniform float uNight; uniform vec4 uHide; varying vec3 vRest; flat varying float vPart; varying float vArm;
-        void main() { ${HIDE.replace("uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)", "uHide.z > .5")}
+        void main() { ${hide("uHide.z > .5")}
           if (part == 1) discard;
           gl_FragColor = vec4((${INK}) * (1. - .7 * uNight), 1.);
           #include <tonemapping_fragment>
@@ -240,7 +241,7 @@ export class Hero {
   // me를 움직인 뒤 dt마다 부른다
   move(me, dt) {
     if (this.was && Math.hypot(me.x - this.was.x, me.y - this.was.y) > 2 + me.speed * dt * 2) this.reset(); // 다른 곳으로 옮겨졌다. 퀵보드는 한 장면에 2m 넘게도 간다
-    const other = Math.max(me.ride > 0.02 ? 1 : 0, me.hands ? 1 : 0, me.kick ? 1 : 0, me.twist ? 1 : 0, me.fall || me.hurt || me.cower || me.fear ? 1 : 0);
+    const other = Math.max(me.ride > 0.02 ? 1 : 0, me.hands ? 1 : 0, me.kick ? 1 : 0, me.twist ? 1 : 0);
     this.own = Math.abs(this.own - other) < 0.004 ? other : drift(this.own, other, other ? 13 : 8, dt);
     this.grip = drift(this.grip, me.hands || me.ride > 0.5 ? 1 : 0, 16, dt);
     this.clock += dt;

@@ -104,7 +104,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour/<단지번호>.webp` | 상세 화면의 그림 단추 (1290×300) |
 | `tour/matter.webp`, `tour/leaves.webp`, `tour/clouds.webp` | 벽돌, 콘크리트 같은 재료, 잎과 잔가지, 구름 사진. [ambientCG](https://ambientcg.com)와 [Poly Haven](https://polyhaven.com)의 CC0 사진을 `python scripts\build_matter.py <작업 폴더>`로 묶은 것이다 |
 | `tour.js`, `tour-*.js`, `tour.css` | 3D 화면. 누를 때 처음 받는다 |
-| `tour-gait.js`, `tour-hero.js` | 사람의 걸음(보행 분석의 관절 각 곡선, 땅에 붙는 발, 몸의 쏠림)과 내가 조종하는 사람의 몸, 옷, 얼굴. 모델이나 동작 파일은 쓰지 않는다 |
+| `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
 
 단지를 더하는 순서:
@@ -126,6 +126,9 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
      나무, 걷는 사람, 가로등, 지도, 로비가 모두 그 길과 현관을 따른다.
    - `yard`: 문주, 폭포, 정자, 놀이터, 길처럼 마당에 놓을 것의 목록. 모양은 `tour-garden.js`, 놓는 일은 `tour-yard.js`가 한다. 단지 안으로 드는 찻길은
      `PLACES`의 `drives`에, 문주 앞의 포장은 `squares`에 적는다.
+   - `night`: 밤의 경관조명. `Kit`의 `crest`(꼭대기를 두른 줄등), `cage`(옥상 상자의 모서리), `bathe`(창 없는 벽을 훑는 빛), `led`(줄등 하나), `garden`(화단의
+     등)을 부른다. 빛깔과 붓은 `tour-glow.js`에 있고, 모두 한 덩어리로 그리므로 그림이나 그리는 횟수가 늘지 않는다. 이렇게 짓지 않은 이웃 단지는 같은 파일의
+     `SCHEMES`에 이름으로 적은 조명을 쓰고, 적지 않은 새 아파트는 저절로 정해진다.
    - `beds`: 동과 길을 따라 심는 관목 띠. 띠의 깊이 `deep`, 비워 두는 몫 `open`, 안쪽을 채우는 몫 `fill`, 네모나게 깎은 울타리의 몫 `trim`을 적는다.
      나무와 관목의 모양은 `tour-tree.js`와 `tour-shrub.js`에 있다. `visits`는 이동 메뉴의 "이웃 단지"에 오를 자리(이름, 동쪽 m, 북쪽 m, 볼 방위)다.
    - `PLACES`의 `yard`(가까이서 볼 땅의 네모)를 넓힐 때는 `build_tour.py`의 가장 촘촘한 격자(`SIDE` × 8m)가 그보다 넓어야 한다. 모자라면 발밑의 땅이

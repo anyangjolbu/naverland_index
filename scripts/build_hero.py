@@ -418,23 +418,23 @@ def clothes(cloud):
     tight, loose = top.soft(0.009), top.soft(0.02)
     wave = np.sin
     # 몸에 붙는 티
-    neck = np.sqrt((a / 0.094) ** 2 + ((y - 1.565) / 0.085) ** 2 + ((z - 0.0) / 0.125) ** 2) - 1
+    neck = np.sqrt((a / 0.135) ** 2 + ((y - 1.58) / 0.1) ** 2 + ((z + 0.02) / 0.15) ** 2) - 1
     d = tight - 0.0045 - 0.004 * ease(1.12, 1.0, y) - 0.0016 * wave(y * 95 + 14 * a + 6 * z) * ease(1.2, 1.08, y)
     sew(top, np.maximum.reduce([d, a - 0.335, 0.975 - y, -neck * 0.09]), TEE)
 
     # 앞을 연 짧은 재킷. 소매는 팔꿈치 위까지 걷었다
     waist = np.sqrt((a / 1.32) ** 2 + ((z + 0.012) / 0.98) ** 2) - (0.146 + 0.03 * ease(1.12, 0.9, y))  # 허리에서는 몸에 붙지 않고 곧게 떨어진다
-    d = melt(loose - 0.016, np.maximum(waist, y - 1.33), 0.05)
+    d = melt(np.minimum(loose - 0.016, tight - 0.015) - 0.004 * ease(1.42, 1.48, y), np.maximum(waist, y - 1.33), 0.05)
     fold = 0.0035 * wave(a * 120 + 22 * y) * ease(0.24, 0.31, a) + 0.004 * wave(y * 60 + 30 * a) * ease(1.12, 1.0, y) * ease(0.02, 0.1, np.abs(z))
     cuff = 0.0075 * ease(0.372, 0.378, a) + 0.004 * ease(0.955, 0.95, y)
     d = d - fold - cuff
-    ring = np.sqrt((a / 1.02) ** 2 + ((z + 0.028 + 0.35 * (y - 1.52)) / 1.0) ** 2) - (0.0905 + 0.2 * np.maximum(0, y - 1.53))
+    ring = np.sqrt((a / 0.93) ** 2 + ((z + 0.05 - 0.25 * (y - 1.52)) / 1.0) ** 2) - (0.1 + 0.2 * np.maximum(0, y - 1.53))
     d = melt(d, np.maximum(ring, 1.44 - y), 0.014)  # 세운 깃
 
     def cut(x, y, z):  # 앞을 열고, 소매와 아랫단과 깃의 끝을 자른다. 한 겹이라 안쪽은 안감이 된다
         a = np.abs(x)
         front = np.where(z > -0.01, 0.062 + 0.05 * ease(1.45, 0.95, y) - 0.02 * ease(1.47, 1.55, y) - a, -1)
-        return np.maximum.reduce([a - 0.416, 0.905 - y, front, np.where(a < 0.2, y - 1.562 + 0.3 * np.maximum(0, z) + 0.1 * a, -1)])
+        return np.maximum.reduce([a - 0.416, 0.905 - y, front, np.where(a < 0.15, y - 1.57 + 0.3 * np.maximum(0, z) - 0.6 * np.maximum(0, a - 0.1), -1)])
 
     sew(top, d, JACKET, 6, cut)
 
@@ -454,9 +454,9 @@ def clothes(cloud):
     f = foot
     y = f.y
     upper = melt(tube(f, (0.116, 0.07, -0.1), (0.126, 0.052, 0.062), 0.047, 0.041, 1.0), tube(f, (0.126, 0.05, 0.062), (0.124, 0.042, 0.098), 0.041, 0.03, 1.2), 0.03)
-    shaft = tube(f, (0.115, 0.1, -0.088), (0.115, 0.2, -0.092), 0.05, 0.055, 0.95, 1.05)
-    tongue = tube(f, (0.117, 0.13, -0.03), (0.116, 0.21, -0.035), 0.022, 0.02, 1.5, 0.7)
-    boot = np.maximum.reduce([melt(melt(upper, shaft, 0.045), tongue, 0.02), 0.012 - y, y - 0.205 - 0.12 * np.maximum(0, f.z + 0.06)])
+    shaft = tube(f, (0.115, 0.1, -0.086), (0.115, 0.17, -0.086), 0.046, 0.042, 0.95, 1.05)
+    tongue = tube(f, (0.117, 0.13, -0.03), (0.116, 0.175, -0.04), 0.022, 0.02, 1.5, 0.7)
+    boot = np.maximum.reduce([melt(melt(upper, shaft, 0.045), tongue, 0.02), 0.012 - y, y - 0.17 - 0.12 * np.maximum(0, f.z + 0.06)])
     plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.126, 0.02, 0.066), 0.053, 0.05), tube(f, (0.126, 0.02, 0.066), (0.124, 0.02, 0.102), 0.05, 0.036, 1.18))
     arch = 0.007 * ease(-0.075, -0.04, f.z) * ease(0.03, -0.01, f.z)
     sole = np.maximum.reduce([plan, y - 0.033 - 0.008 * ease(0.09, 0.14, f.z), arch - y + 0.001])
@@ -524,7 +524,7 @@ def face(body):
     round_ = p - [0, 1.655, -0.035]
     round_[:, 1] *= 0.55
     round_ /= np.linalg.norm(round_, axis=1)[:, None]
-    k = (ease(0.02, 0.055, p[:, 2]) * ease(1.555, 1.6, p[:, 1]) * ease(0.095, 0.07, np.abs(p[:, 0])) * 0.8)[:, None]
+    k = (ease(0.02, 0.055, p[:, 2]) * ease(1.55, 1.575, p[:, 1]) * ease(0.095, 0.07, np.abs(p[:, 0])) * (0.75 + 0.22 * ease(0.018, 0.034, np.abs(p[:, 0]))))[:, None]
     n = body["normal"] * (1 - k) + round_ * k
     body["normal"] = n / np.linalg.norm(n, axis=1)[:, None]
 

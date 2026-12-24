@@ -548,7 +548,7 @@ def test_no_shader_is_written_before_the_quality_is_known():
 
 def test_every_picture_goes_to_the_graphics_card_at_once():
     """What waits for the first frame goes up together with everything else, and a phone gives up."""
-    small = {"tour-body.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
+    small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
         handed = len(re.findall(r"\b(?:soon|still|finish)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
@@ -564,7 +564,7 @@ def test_a_lost_picture_is_noticed_from_the_first_moment():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    for path in (*CODE, "tour.css", "tour/107613.json", "vendor/three.js"):
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
         assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name
