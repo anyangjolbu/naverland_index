@@ -4,6 +4,8 @@ import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderM
 import { Air, air, TONE } from "./tour-air.js?v=20261225a";
 import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261225a";
 import { LOOSE, People } from "./tour-body.js?v=20261225a";
+import { Feet, stride } from "./tour-gait.js?v=20261225a";
+import { HERO } from "./tour-hero.js?v=20261225a";
 import { Fight } from "./tour-fight.js?v=20261225a";
 import { Folk } from "./tour-folk.js?v=20261225a";
 import { Gaze } from "./tour-gaze.js?v=20261225a";
@@ -22,7 +24,7 @@ import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tie
 import { buildTown } from "./tour-town.js?v=20261225a";
 import { Trace } from "./tour-trace.js?v=20261225a";
 import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225a";
-import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261225a";
+import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261225a";
 import { Words } from "./tour-word.js?v=20261225a";
 import { layYard } from "./tour-yard.js?v=20261225a";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225a";
@@ -250,14 +252,16 @@ class Tour {
     step("사람과 차를 부르는 중", () => {
       const schools = data.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((p) => unpack(p[0])));
       this.folk = new Folk(this.shape, this.footing, tier.folk, schools);
-      this.self = new People(5, 0.0175, 0.009); // 나와 바로 앞의 몇 사람. 멀어질수록 성긴 몸으로 그린다
+      this.hero = new People(1, 0, 0, HERO); // 나
+      this.feet = new Feet();
+      this.self = new People(4, 0.0175, 0.009); // 바로 앞의 몇 사람. 멀어질수록 성긴 몸으로 그린다
       this.crowd = new People(14, 0.03, 0.018);
       this.throng = new People(this.folk.list.length, ...LOOSE);
       this.board = new Board();
       this.signals = this.folk.signals = new Signals();
       this.cars = this.folk.cars = new Cars(this.shape, this.signals, this.garage, (x, y) => this.ground.kindAt(x, y) === 0);
       this.cars.mind(this.folk.zebras);
-      scene.add(...this.self.group, this.board.mesh, ...this.crowd.group, ...this.throng.group);
+      scene.add(...this.hero.group, ...this.self.group, this.board.mesh, ...this.crowd.group, ...this.throng.group);
       this.paths = new Paths(data, this.footing, this.site);
       this.nameAt = namer(data, this.shape, (flat) => unpack(flat));
       this.fight = new Fight(this, schools);
@@ -544,12 +548,13 @@ class Tour {
       rows[row].push(p);
       if (row === 2 && far < 75) shades++;
     }
-    this.self.draw([...(seen || walk ? [body] : []), ...rows[0]]);
+    this.hero.draw(seen || walk ? [body] : []);
+    this.self.draw(rows[0]);
     this.crowd.draw(rows[1]);
     this.throng.draw(rows[2], shades);
     this.board.draw(this.me, seen);
     this.fight.place(seen || (walk && this.first));
-    this.self.shadow.visible = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
+    this.hero.shadow.visible = this.self.shadow.visible = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
     this.marks.pillars.visible = !high && this.mode !== "home";
     if (sky.sun.shadow.needsUpdate) { const [box] = sky.sun.shadow.boxes; trees.castFrom(box.x, -box.z); }
     renderer.render(scene, camera);
@@ -602,9 +607,17 @@ class Tour {
       this.waits = false;
       if (this.dodge) { dir += this.dodge.side * 1.3; if ((this.dodge.left -= dt) < 0) this.dodge = null; } else speed = this.yield(k, dir, speed, dt);
     }
-    const grip = me.up ? 1.6 : this.riding ? (dir === null ? 5 : this.auto ? 9 : 3.6) : dir === null ? 13 : 9, x0 = me.x, y0 = me.y, aim = me.face;
-    me.vx = drift(me.vx, dir === null ? 0 : Math.sin(dir) * speed, grip, dt);
-    me.vy = drift(me.vy, dir === null ? 0 : Math.cos(dir) * speed, grip, dt);
+    const x0 = me.x, y0 = me.y, aim = me.face, wx = dir === null ? 0 : Math.sin(dir) * speed, wy = dir === null ? 0 : Math.cos(dir) * speed, was = Math.hypot(me.vx, me.vy);
+    if (me.up || this.riding) {
+      const grip = me.up ? 1.6 : dir === null ? 5 : this.auto ? 9 : 3.6;
+      me.vx = drift(me.vx, wx, grip, dt);
+      me.vy = drift(me.vy, wy, grip, dt);
+    } else { // 사람의 몸은 무겁다: 빨라지고 멈추는 데는 몇 걸음이 걸리고, 옆으로 꺾는 것은 그보다 빠르다
+      const ux = was > 0.3 ? me.vx / was : 0, uy = was > 0.3 ? me.vy / was : 0, dx = wx - me.vx, dy = wy - me.vy, on = dx * ux + dy * uy, brisk = this.fight.armed || this.fight.up > 0.02 ? 1.7 : 1, ahead = 1 - Math.exp(-(dir === null ? 7.5 : this.auto ? 8 : 5.5) * brisk * dt), aside = 1 - Math.exp(-(was > 0.3 ? 9 : 5.5 * brisk) * dt);
+      me.vx += ux * on * ahead + (dx - ux * on) * aside;
+      me.vy += uy * on * ahead + (dy - uy * on) * aside;
+      if (dir === null && was < 0.12) me.vx = me.vy = 0;
+    }
     if (Math.hypot(me.vx, me.vy) > 0.02 && footing.move(me, me.vx * dt, me.vy * dt) && at - (this.edged || 0) > 5000) { this.edged = at; this.hud.say("여기까지 둘러볼 수 있어요"); }
     if (me.touch) { // 차에 닿았다. 뛰거나 퀵보드로 들이받으면 차가 우그러진다
       const { car, nx, ny } = me.touch, v = Math.min(me.speed, -(me.vx * nx + me.vy * ny)), x = me.x - nx * BODY, y = me.y - ny * BODY;
@@ -616,7 +629,8 @@ class Tour {
     me.speed = drift(me.speed, went / Math.max(dt, 1e-3), 12, dt);
     const going = Math.hypot(me.vx, me.vy) > 0.3 ? Math.atan2(me.vx, me.vy) : null;
     const fixed = stance.face ?? (this.first && !this.auto && !this.riding ? view.heading : undefined), to = fixed ?? going; // 내 눈으로 볼 때는 몸이 늘 보는 쪽을 향한다
-    if (to !== null) me.face += gap(me.face, to) * (1 - Math.exp((fixed === undefined ? -11 : -20) * dt));
+    if (to === null || fixed !== undefined || this.riding) { this.spin = 0; if (to !== null) me.face += gap(me.face, to) * (1 - Math.exp((fixed === undefined ? -11 : -20) * dt)); }
+    else { const quick = mix(13, 9.5, Math.min(1, me.speed / 6)); this.spin = hold((this.spin || 0) + (quick * quick * gap(me.face, to) - 2 * quick * (this.spin || 0)) * dt, -9, 9); me.face += this.spin * dt; } // 몸은 서서히 돌기 시작해 서서히 멈춘다
     // 겨누는 동안에는 몸이 그쪽을 보고 발만 가는 쪽으로 딛는다. 뒤로 갈 때는 걸음을 거꾸로 돌린다
     const off = fixed === undefined || going === null ? 0 : -gap(me.face, going), back = Math.abs(off) > 1.75;
     me.side = drift(me.side, back ? off - Math.sign(off) * Math.PI : off, 12, dt);
@@ -637,6 +651,7 @@ class Tour {
     me.air = drift(me.air, me.up ? 1 : 0, 10, dt);
     this.place = under.place;
     me.roof = under.roof;
+    this.feet.move(me, dt, (x, y, h) => footing.floor(x, y, h, true).h, view.heading);
     if (this.auto) {
       this.stuck = me.speed < 0.6 && !this.waits ? (this.stuck || 0) + dt : 0;
       if (this.route && this.route.at > (this.tried?.at ?? -9) + 6) this.tried = null;

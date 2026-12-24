@@ -2,10 +2,11 @@
 // 총의 축: x는 왼쪽, y는 위, z는 총구 쪽. 원점은 엄지와 검지 사이가 닿는 손잡이 위쪽이다.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261225a";
-import { ELBOW, WRIST } from "./tour-body.js?v=20261225a";
+import { HERO } from "./tour-hero.js?v=20261225a";
 import { brick, melt, mold, tube } from "./tour-mold.js?v=20261225a";
 import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261225a";
 
+const { elbow: ELBOW, wrist: WRIST } = HERO.rig;
 export const MUZZLE = [0, 0.031, 0.18], PORT = [-0.013, 0.036, 0.08]; // 총구와 탄피가 나오는 곳
 export const GRIP = [-0.006, -0.04, -0.078], HOLD = [0.052, -0.072, -0.058]; // 쥔 손과 받친 손의 손목
 
@@ -95,7 +96,7 @@ const SKIN = { color: "diffuseColor.rgb *= mix(.9, 1.06, texture2D(uNoise, vAt.x
 
 // 쥔 손, 받친 손, 왼주먹, 오른주먹
 export function hands() {
-  const material = dress(new MeshLambertMaterial({ color: new Color("#D9A583") }), "hands", SKIN), left = fist();
+  const material = dress(new MeshLambertMaterial({ color: new Color("#C8987A") }), "hands", SKIN), left = fist();
   const right = { at: left.at.map((v, i) => (i % 3 ? v : -v)), normal: left.normal.map((v, i) => (i % 3 ? v : -v)), index: left.index.map((_, i, all) => all[i - (i % 3) + 2 - (i % 3)]) };
   return [gripHand(), holdHand(), left, right].map(({ at, normal, index }) => {
     const g = new BufferGeometry();

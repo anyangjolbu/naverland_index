@@ -6,16 +6,19 @@ import {
 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225a";
 import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225a";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225a";
 import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225a";
 import { rgb } from "./tour-world.js?v=20261225a";
 
-const BONES = 13, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발. 끝의 한 칸에는 숨길 곳을 적는다
-// 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다
-const SHOULDER = [0.185, 1.405, 0];
-export const ELBOW = [0.3, 1.175, -0.012], WRIST = [0.392, 0.985, 0.022];
-const LEAN = 0.455, UPPER = Math.hypot(...ELBOW.map((v, i) => v - SHOULDER[i])), FORE = Math.hypot(...WRIST.map((v, i) => v - ELBOW[i]));
-const PIVOT = [[0, 0.96, 0], [0, 1.1, 0], [0, 1.5, 0], SHOULDER, ELBOW, [-SHOULDER[0], SHOULDER[1], 0], [-ELBOW[0], ELBOW[1], ELBOW[2]], [0.09, 0.93, 0], [0.096, 0.51, 0.008], [0.1, 0.09, -0.02], [-0.09, 0.93, 0], [-0.096, 0.51, 0.008], [-0.1, 0.09, -0.02]];
-const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11];
+const BONES = 15, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. 끝의 한 칸에는 숨길 곳을 적는다
+const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // LEAN: 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다
+
+// 뼈대: 어깨, 팔꿈치, 손목의 자리를 주면 나머지는 누구나 같다
+export function rigOf(shoulder, elbow, wrist) {
+  const flip = ([x, y, z]) => [-x, y, z], leg = [[0.09, 0.93, 0], [0.096, 0.51, 0.008], [0.1, 0.09, -0.02]], toe = [0.102, 0.03, 0.105], long = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  return { shoulder, elbow, wrist, upper: long(shoulder, elbow), fore: long(elbow, wrist), pivot: [[0, 0.96, 0], [0, 1.1, 0], [0, 1.5, 0], shoulder, elbow, flip(shoulder), flip(elbow), ...leg, ...leg.map(flip), toe, flip(toe)] };
+}
+const FOLK = rigOf([0.185, 1.405, 0], [0.3, 1.175, -0.012], [0.392, 0.985, 0.022]), { shoulder: SHOULDER, elbow: ELBOW, wrist: WRIST } = FOLK;
 
 const made = new Map(); // 한 번 떠낸 몸은 그림자를 그릴 때 다시 쓴다
 
@@ -74,7 +77,7 @@ function carve(s, face) {
     }
     else if (k === 2) b = [0, 1, ease(1.0, 1.2, y)];
     else if (k === 5) b = [1, 1, 0];
-    else if (k === 4) b = [leg + 1, leg + 2, 1];
+    else if (k === 4) b = [leg + 2, right ? 14 : 13, ease(0.075, 0.135, z)];
     else b = y > 0.75 ? [0, leg, ease(0.96, 0.82, y) * ease(0, 0.05, a)] : y > 0.25 ? [leg, leg + 1, ease(0.57, 0.45, y)] : [leg + 1, leg + 2, ease(0.13, 0.07, y)];
     bone.set(b, i * 3);
   }
@@ -90,7 +93,7 @@ const less = (a, b) => a.map((v, i) => v - b[i]);
 export const spot = (m, [x, y, z]) => [m[0] * x + m[1] * y + m[2] * z + m[3], m[4] * x + m[5] * y + m[6] * z + m[7], m[8] * x + m[9] * y + m[10] * z + m[11]];
 
 // 뼈마다 돌린 각(x축, y축, z축, 떠낼 때 벌어져 있던 각)에서 행렬을 만든다
-function frame(angles, lift) {
+function frame(angles, lift, { pivot: PIVOT }) {
   const world = [];
   for (let b = 0; b < BONES; b++) {
     const [ax, ay, wide, lean = 0] = angles[b] || [0, 0, 0], az = wide - lean, [px, py, pz] = PIVOT[b];
@@ -116,7 +119,7 @@ function swing(m, pivot, at, v, w) {
 }
 
 // 손목을 goal로 가져간다. want(0~1)는 걷던 자세에서 그리로 옮겨 간 정도, pole은 팔꿈치가 향하는 쪽
-function reach(world, upper, { at: goal, want = 1, pole = [0.55, -1, -0.25] }) {
+function reach(world, upper, { at: goal, want = 1, pole = [0.55, -1, -0.25] }, { pivot: PIVOT, wrist: WRIST, upper: UPPER, fore: FORE }) {
   if (want < 0.002) return;
   const fore = upper + 1, s = upper === 3 ? 1 : -1, wrist = [WRIST[0] * s, WRIST[1], WRIST[2]], from = spot(world[1], PIVOT[upper]), elbow = spot(world[fore], PIVOT[fore]), hand = spot(world[fore], wrist);
   const to = goal.map((v, i) => mix(hand[i], v, want) - from[i]), far = Math.hypot(...to) || 1e-6, dir = to.map((v) => v / far), long = Math.min(far, (UPPER + FORE) * 0.996);
@@ -132,9 +135,33 @@ function reach(world, upper, { at: goal, want = 1, pole = [0.55, -1, -0.25] }) {
 const TOUCH = [[0, 0, 0.93, -0.125], [0, 0, 0.95, 0.12], [1, 0.14, 1.36, -0.08], [1, -0.14, 1.36, -0.08], [1, 0, 1.3, 0.135], [2, 0, 1.66, -0.13], [2, 0, 1.62, 0.11],
   ...[1, -1].flatMap((s) => { const arm = s > 0 ? 4 : 6, leg = s > 0 ? 8 : 11; return [[arm, 0.31 * s, 1.15, -0.05], [arm, 0.43 * s, 0.87, 0.06], [leg, 0.096 * s, 0.51, 0.07], [leg + 1, 0.1 * s, 0.005, -0.08], [leg + 1, 0.108 * s, 0.005, 0.18]]; })];
 
-function settle(world) {
-  const low = Math.min(...TOUCH.map(([b, ...at]) => spot(world[b], at)[1]));
+function settle(world, want) {
+  const low = Math.min(...TOUCH.map(([b, ...at]) => spot(world[b], at)[1])) * want;
   for (const m of world) m[7] -= low;
+}
+
+// 다리를 구부려 발목을 goal로 가져간다. want(0~1)는 자세의 각대로 둔 다리에서 옮겨 간 정도
+const across = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const bone = (h, d, h0, d0, pivot, at) => { // 뼈의 축 d0과 무릎이 접히는 축 h0을 d와 h로 돌린다
+  const n = across(h, d), n0 = across(h0, d0), r = [0, 1, 2].map((i) => [0, 1, 2].map((j) => h[i] * h0[j] + d[i] * d0[j] + n[i] * n0[j]));
+  return r.flatMap((row, i) => [...row, at[i] - dot(row, pivot)]);
+};
+const ankles = (goal, want, was) => goal.map((v, i) => mix(was[i], v, want));
+
+function tread(world, thigh, goal, want, rig) {
+  const { pivot } = rig, [P, K, A] = [pivot[thigh], pivot[thigh + 1], pivot[thigh + 2]], hip = spot(world[0], P), foot = world[thigh + 2], end = ankles([goal.x, goal.y, goal.z], want, spot(foot, A));
+  const L1 = Math.hypot(...less(K, P)), L2 = Math.hypot(...less(A, K)), to = less(end, hip), far = Math.hypot(...to) || 1e-6, dir = to.map((v) => v / far), long = Math.min(far, (L1 + L2) * 0.9985), a = (L1 ** 2 - L2 ** 2 + long ** 2) / (2 * long), out = Math.sqrt(Math.max(0, L1 ** 2 - a ** 2));
+  const yaw = goal.yaw * 0.7, was = [world[thigh][2], world[thigh][6], world[thigh][10]], ahead = [mix(was[0], Math.sin(yaw), want), mix(was[1], 0.25, want), mix(was[2], Math.cos(yaw), want)]; // 무릎은 발끝이 보는 쪽으로 굽는다
+  const h = unit(across(ahead, dir)), front = across(dir, h), knee = hip.map((v, i) => v + dir[i] * a + front[i] * out), ankle = hip.map((v, i) => v + dir[i] * long);
+  const rest = (from, till) => { const d = unit(less(till, from)), x = [1, 0, 0].map((v, i) => v - d[0] * d[i]); return [unit(x), d]; };
+  world[thigh] = bone(h, unit(less(knee, hip)), ...rest(P, K), P, hip);
+  world[thigh + 1] = bone(h, unit(less(ankle, knee)), ...rest(K, A), K, knee);
+  // 발은 땅에 맞춘다: 벌린 각 yaw, 기울기 pitch, 발끝이 꺾인 정도 toe
+  const cy = Math.cos(goal.yaw), sy = Math.sin(goal.yaw), turned = (p) => { const c = Math.cos(p), s = Math.sin(p); return [[cy, sy * s, sy * c], [0, c, -s], [-sy, cy * s, cy * c]]; };
+  const toward = (r, m) => { if (want > 0.999) return r; const x = unit(r.map((row, i) => mix(m[i * 4], row[0], want))), z0 = r.map((row, i) => mix(m[i * 4 + 2], row[2], want)), z = unit(z0.map((v, i) => v - x[i] * dot(z0, x))), y = across(z, x); return [0, 1, 2].map((i) => [x[i], y[i], z[i]]); };
+  const set = (b, r, at) => { world[b] = r.flatMap((row, i) => [...row, at[i] - dot(row, pivot[b])]); }, T = thigh === 7 ? 13 : 14, tip = world[T];
+  set(thigh + 2, toward(turned(-goal.pitch), foot), ankle);
+  set(T, toward(turned(-goal.pitch - goal.toe), tip), spot(world[thigh + 2], pivot[T]));
 }
 
 // 정해 둔 자세. 뼈 번호마다 [앞뒤, 좌우, 벌림]이고, 오른쪽은 왼쪽을 뒤집는다
@@ -156,44 +183,43 @@ const copy = (a) => Object.fromEntries(Object.entries(a).map(([b, v]) => [b, [..
 // 퀵보드에 선 자세: 두 발을 앞뒤로 딛고 손잡이를 잡는다
 const RIDE = [[0.12, -0.34, 0], [0.1, 0.26, 0], [-0.16, 0.08, 0], [-0.5, 0, -0.33], [-0.62, 0, 0], [-0.5, 0, 0.33], [-0.62, 0, 0], [-0.58, 0.12, -0.08], [0.42, 0, 0], [0.1, 0.2, 0], [-0.02, 0.1, 0.07], [0.42, 0, 0], [-0.44, 0.24, 0]];
 
-// 걸음: step은 두 걸음에 2π, speed는 m/s, air는 공중에 뜬 정도, ride는 퀵보드에 올라선 정도, bank는 기운 각
-function gait(step, speed, still, air = 0, ride = 0, bank = 0) {
-  const run = ease(2.1, 3.6, speed), go = Math.min(1, speed / 1.1), A = mix(0.4, 0.72, run) * go, a = {}, s = Math.sin(step), c = Math.cos(step);
-  const breath = Math.sin(still * 1.7) * 0.012, look = Math.sin(still * 0.37) * 0.35 * (1 - go);
-  const leg = (sin, cos) => { // 앞으로 나간 정도와 무릎
-    const swing = Math.max(0, Math.cos(Math.atan2(sin, cos) + 0.55));
-    const knee = (0.1 + mix(0.95, 1.75, run) * swing ** 1.4) * go + 0.03, thigh = -A * sin - mix(0.02, 0.16, run) * go;
-    return [thigh, knee, -(thigh + knee) * mix(0.75, 0.55, run) + Math.max(0, -sin) * 0.35 * go];
-  };
-  const [lt, lk, lf] = leg(s, c), [rt, rk, rf] = leg(-s, -c), bend = mix(0.22, 1.45, run), arm = mix(0.42, 0.78, run) * go;
-  a[0] = [mix(0.02, 0.1, run) * go, s * 0.09 * go, c * 0.025 * go];
-  a[1] = [mix(0.03, 0.14, run) * go + breath, -s * 0.2 * go, -c * 0.03 * go];
-  a[2] = [-mix(0.03, 0.16, run) * go - breath, s * 0.1 * go + look, 0];
-  a[3] = [arm * s + breath, 0, -0.34 + 0.08 * run]; a[4] = [-bend - 0.18 * Math.max(0, -s) * go, -0.42 * run, 0, LEAN];
-  a[5] = [-arm * s + breath, 0, 0.34 - 0.08 * run]; a[6] = [-bend - 0.18 * Math.max(0, s) * go, 0.42 * run, 0, -LEAN];
-  a[7] = [lt, 0, 0]; a[8] = [lk, 0, 0]; a[9] = [lf, 0, 0];
-  a[10] = [rt, 0, 0]; a[11] = [rk, 0, 0]; a[12] = [rf, 0, 0];
-  if (air > 0) {
-    const set = (b, v) => { a[b] = a[b].map((x, i) => (i < 3 ? mix(x, v[i], air) : x)); };
-    set(7, [-0.75, 0, 0]); set(8, [1.0, 0, 0]); set(10, [-0.15, 0, 0]); set(11, [0.7, 0, 0]); set(3, [-0.5, 0, 0.25]); set(5, [-0.3, 0, -0.25]);
+// 뛰어오를 때와 내려올 때의 팔다리
+const LEAP = { 3: [0.5, 0, 0.1], 4: [-0.9, 0, 0], 5: [-1.15, 0, -0.1], 6: [-1.2, 0, 0], 7: [-1.15, 0, 0], 8: [1.35, 0, 0], 9: [0.25, 0, 0], 10: [0.3, 0, 0], 11: [0.45, 0, 0], 12: [0.75, 0, 0] };
+const DROP = { 3: [-0.35, 0, 0.55], 4: [-0.75, 0, 0], 5: [-0.5, 0, -0.55], 6: [-0.75, 0, 0], 7: [-0.62, 0, 0.05], 8: [0.8, 0, 0], 9: [0.1, 0, 0], 10: [-0.18, 0, -0.05], 11: [0.55, 0, 0], 12: [0.2, 0, 0] };
+
+// 걸음 위에 뜬 몸(air)과 퀵보드에 선 몸(ride, bank는 기운 각)을 얹는다
+function gait(p) {
+  const { air = 0, ride = 0, bank = 0, lean, sink = 0, drop = 0, look = 0 } = p, own = p.luck[3] > 0.5, made = carriage(p.step, p.speed * (1 - ride), p.still, own), { angles: a, lift } = made, on = 1 - ride;
+  if (own) {
+    const [ahead, side] = lean ? lean.map((v) => v * on) : [0, 0];
+    a[0][0] += ahead * 0.75 - sink * 0.5 * on; a[0][2] += side * 0.8;
+    a[1][0] += ahead * 0.4 - sink * 1.3 * on; a[1][2] += side * 0.2;
+    a[2][0] += -ahead * 0.8 + sink * 1.1 * on; a[2][2] -= side * 0.65; a[2][1] += look * 0.62; a[1][1] += look * 0.3 * on;
+    a[3][2] -= sink * 1.2 * on; a[5][2] += sink * 1.2 * on;
+    lift[0] -= Math.sin(side) * 0.72; lift[2] += Math.sin(ahead) * 0.6; lift[1] += (sink + drop) * on - (1 - Math.cos(side)) * 0.9;
   }
-  // 두 발 가운데 낮은 쪽이 땅에 닿게 골반 높이를 맞춘다
-  const long = (thigh, knee) => 0.42 * Math.cos(thigh) + 0.42 * Math.cos(thigh + knee), drop = 0.84 - Math.max(long(lt, lk), long(rt, rk)), lift = [s * 0.012 * go, -drop * (1 - air) + mix(0, 0.045, run) * go * Math.abs(c), 0];
+  if (air > 0) {
+    const up = ease(-2.2, 2.6, p.vh || 0);
+    over(a, DROP, air * (1 - up * 0.999));
+    over(a, LEAP, air * up);
+    a[1][0] += air * mix(0.16, -0.05, up);
+    lift[1] = mix(lift[1], -0.02, air);
+  }
   if (ride > 0) {
-    const crouch = long(RIDE[7][0], RIDE[8][0]) - 0.84;
+    const long = (thigh, knee) => 0.42 * Math.cos(thigh) + 0.42 * Math.cos(thigh + knee), crouch = long(RIDE[7][0], RIDE[8][0]) - 0.84;
     RIDE.forEach((v, b) => { a[b] = a[b].map((x, i) => (i < 3 ? mix(x, v[i], ride) : x)); });
     a[0][2] += bank * ride;
     [-Math.sin(bank) * 1.1, crouch + 0.15 - (1 - Math.cos(bank)) * 1.1, -0.03].forEach((v, i) => { lift[i] = mix(lift[i], v, ride); });
   }
-  return { angles: a, lift };
+  return made;
 }
 
 // 사람 p의 지금 자세를 뼈마다의 행렬로 만든다. 걸음 위에 차례로 얹는 것들은 모두 0~1이다.
 // fall 쓰러진 정도(front면 엎어진다), rise 일어난 정도, cower 웅크림, fear 손을 듦, hurt 맞고 휘청임, kick 발차기(0.4까지 무릎을 들고 1에서 다 뻗는다),
 // aim 겨눔(tilt는 위아래 각), brace 발을 벌려 버팀, side는 보는 쪽에서 잰 걷는 쪽의 각, hands는 [왼손, 오른손]이 갈 자리
-function posed(p) {
+function posed(p, rig) {
   const { fall = 0, rise = 0, cower = 0, fear = 0, hurt = 0, kick = 0, aim = 0, tilt = 0, twist } = p, brace = (p.brace || 0) * Math.max(0, 1 - p.speed / 1.2) * (1 - (p.ride || 0));
-  const { angles: a, lift } = gait(p.step, p.speed * (1 - (p.ride || 0)), p.still, p.air || 0, p.ride, p.bank);
+  const { angles: a, lift, g, t } = gait(p), posing = Math.max(fall, cower, Math.min(1, kick * 2.5), brace);
   if (p.side) { // 골반은 가는 쪽으로, 가슴은 보는 쪽으로
     const s = p.side * (1 - (p.ride || 0));
     a[0][1] += s; a[1][1] -= s * 0.85; a[2][1] -= s * 0.15;
@@ -212,11 +238,18 @@ function posed(p) {
     over(a, rise ? keys[i] : keys[0], rise ? 1 : fall);
     if (rise) over(a, keys[i + 1] || stood, ease(0, 1, at - i));
   }
-  const world = frame(a, lift);
-  if (fall || cower || kick || brace) settle(world);
-  if (cower > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[2], [0.1 * s, 1.73, 0.02]), want: cower, pole: [0.8, -0.5, 0.7] });
-  if (fear > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[1], [0.3 * s, 1.76, 0.13]), want: fear, pole: [1, -0.4, 0.05] });
-  p.hands?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, hand); });
+  const world = frame(a, lift, rig), firm = (1 - posing) * (1 - (p.air || 0)) * (1 - (p.ride || 0)) * (1 - hurt * 0.6); // firm: 발이 땅을 따라가는 정도
+  if (posing) settle(world, posing);
+  if (firm > 0.002) {
+    const feet = p.feet || [0, 1].map((i) => { const s = i ? -1 : 1, { z, y, pitch, toe, down } = stepping(g, (t + i * 0.5) % 1), side = p.side || 0, x = NARROW(g) * s; return { x: Math.cos(side) * x + Math.sin(side) * z, z: Math.cos(side) * z - Math.sin(side) * x, y, pitch, toe, down, yaw: s * 0.1 * (1 - g.run) - side }; });
+    let low = 0; // 딛은 발에 다리가 닿지 않으면 골반이 내려온다
+    feet.forEach((f, i) => { if (!f.down) return; const [x, y, z] = spot(world[0], rig.pivot[i ? 10 : 7]), long = 0.8405 * 0.996, flat = Math.hypot(f.x - x, f.z - z); low = Math.max(low, y - f.y - Math.sqrt(Math.max(0.2, long * long - flat * flat))); });
+    if (low > 0) for (const m of world) m[7] -= Math.min(low, 0.16) * firm;
+    feet.forEach((f, i) => tread(world, i ? 10 : 7, f, firm, rig));
+  }
+  if (cower > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[2], [0.1 * s, 1.73, 0.02]), want: cower, pole: [0.8, -0.5, 0.7] }, rig);
+  if (fear > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[1], [0.3 * s, 1.76, 0.13]), want: fear, pole: [1, -0.4, 0.05] }, rig);
+  p.hands?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, hand, rig); });
   return world;
 }
 
@@ -299,17 +332,19 @@ export function flatShadow(name, uniforms = {}, head = "", move = "") {
 export const LOOSE = [0.046, 0.036]; // 멀리 있는 사람을 떠내는 칸
 
 export class People {
-  constructor(most, fine, face) {
+  // look: 옷과 몸이 따로 있는 사람(tour-hero.js). 주지 않으면 행인이다
+  constructor(most, fine, face, look = null) {
     this.most = most;
+    this.rig = look?.rig || FOLK;
     this.values = new Float32Array(WIDE * most * 4);
     this.frames = []; // 방금 그린 사람들의 뼈
     this.bones = new DataTexture(this.values, WIDE, most, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    const geometry = personGeometry(fine, face), uniforms = { uBones: { value: this.bones } };
-    const material = dress(new MeshLambertMaterial(), "people", {
+    const geometry = look ? look.geometry() : personGeometry(fine, face), uniforms = { uBones: { value: this.bones } };
+    const material = dress(new MeshLambertMaterial(), look ? "hero" : "people", {
       uniforms, vertexHead: PERSON_VERTEX_HEAD, vertex: PERSON_MOVE,
-      head: `varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;\n${SHORT}\n${FACE_HEAD}`, color: PERSON_COLOR,
-      light: `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .5;
+      head: `varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;\n${SHORT}\n${FACE_HEAD}\n${look?.head || ""}`, color: look?.color || PERSON_COLOR,
+      light: look?.light || `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .5;
         if (hairy > .5) { vec3 along = normalize(vec3(0., 1., 0.) - n * n.y); float s = dot(along, normalize(v + uSun)); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .3; } }`, // 머릿결을 가로지르는 윤기
     });
     const move = material.onBeforeCompile;
@@ -320,7 +355,7 @@ export class People {
     };
     this.herd = new Herd(geometry, material, most);
 
-    const flat = personGeometry(...LOOSE); // 그림자는 성긴 몸으로도 티가 나지 않는다
+    const flat = look ? look.geometry(true) : personGeometry(...LOOSE); // 그림자는 성긴 몸으로도 티가 나지 않는다
     flat.setAttribute("aLuck", this.herd.luck);
     this.shadow = new InstancedMesh(flat, flatShadow("people-shadow", uniforms, PERSON_VERTEX_HEAD, PERSON_MOVE), most);
     this.shadow.instanceMatrix = this.herd.mesh.instanceMatrix;
@@ -347,7 +382,7 @@ export class People {
   draw(list, shades = list.length) {
     this.herd.clear();
     this.frames = list.slice(0, this.most).map((p, i) => {
-      const world = posed(p), row = i * WIDE * 4;
+      const world = posed(p, this.rig), row = i * WIDE * 4;
       world.forEach((m, b) => this.values.set(m, row + b * 12));
       this.values.set(p.hide || NONE, row + BONES * 12);
       this.values[row + BONES * 12 + 3] = p.cry || 0; // 표정

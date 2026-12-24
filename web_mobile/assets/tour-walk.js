@@ -387,6 +387,3 @@ export function namer(data, shape, unpack) {
     return { spot: street || data.dong, area: "" };
   };
 }
-
-// 초마다 걸음이 얼마나 도는지. 두 걸음이 2π이고 보폭은 빠를수록 길다
-export const stride = (speed) => (speed / (speed < 2.2 ? 0.52 + speed * 0.17 : 0.7 + speed * 0.13)) * Math.PI;
