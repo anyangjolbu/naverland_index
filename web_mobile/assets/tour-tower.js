@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225b";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225b";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225b";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225b";
-import { trim } from "./tour-trim.js?v=20261225b";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225b";
+import { dress } from "./tour-air.js?v=20261225c";
+import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225c";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225c";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225c";
+import { trim } from "./tour-trim.js?v=20261225c";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225c";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 

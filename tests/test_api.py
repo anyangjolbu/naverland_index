@@ -494,7 +494,7 @@ def test_frozen_report_archive_immutability(tmp_path: Path):
 
 
 def test_a_phone_reports_how_the_walk_opened(tmp_path: Path) -> None:
-    report = {"version": "20261225b", "result": "lost", "level": 1, "at": "나무를 심는 중", "seconds": 12.4, "cause": "webgl context lost",
+    report = {"version": "20261225c", "result": "lost", "level": 1, "at": "나무를 심는 중", "seconds": 12.4, "cause": "webgl context lost",
               "steps": [["받는 중", 188], ["지도를 펴는 중", 514.6], ["x", "y"], "z"], "screen": "440x956@3", "name": "누구"}
     with TestClient(create_app(tmp_path / "app.db", start_scheduler=False)) as client:
         assert client.get("/api/tour/trace").json() == {"reports": []}

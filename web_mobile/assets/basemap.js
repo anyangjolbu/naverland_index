@@ -121,7 +121,7 @@ const BaseCanvas = L.Renderer.extend({
   },
   _draw() {
     this._frame = null;
-    if (this._map._animatingZoom && this._bounds) return; // 확대가 끝나면 다시 불린다
+    if (this.resting || (this._map._animatingZoom && this._bounds)) return; // 확대가 끝나면 다시 불린다
     L.Renderer.prototype._update.call(this);
     const { min } = this._bounds, size = this._bounds.getSize();
     const sharp = Math.min(3, window.devicePixelRatio || 1);
@@ -186,6 +186,9 @@ export function createBasemap(map, { base, near, onNear }) {
   }
 
   return {
+    /** 다른 화면이 앞을 다 가린 동안 그림을 비워 둔다. 폰에서는 이 한 장이 10MB를 넘는다. */
+    rest() { canvas.resting = true; canvas._container.width = canvas._container.height = 1; },
+    wake() { if (canvas.resting) { canvas.resting = false; canvas._update(); } },
     ready: load(base).then((raw) => {
       add(raw);
       map.on("zoomend", loadNear);

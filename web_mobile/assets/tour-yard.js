@@ -4,9 +4,9 @@
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
-} from "./tour-garden.js?v=20261225b";
-import { acroGate } from "./tour-mark.js?v=20261225b";
-import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225b";
+} from "./tour-garden.js?v=20261225c";
+import { acroGate } from "./tour-mark.js?v=20261225c";
+import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225c";
 
 const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)

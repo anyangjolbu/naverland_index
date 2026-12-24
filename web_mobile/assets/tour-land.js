@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { soon, tier, upload } from "./tour-tier.js?v=20261225b";
-import { dress } from "./tour-air.js?v=20261225b";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225b";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225b";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225b";
-import { season } from "./tour-tree.js?v=20261225b";
-import { bytes, inside, rgb } from "./tour-world.js?v=20261225b";
+import { soon, tier, upload } from "./tour-tier.js?v=20261225c";
+import { dress } from "./tour-air.js?v=20261225c";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225c";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225c";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225c";
+import { season } from "./tour-tree.js?v=20261225c";
+import { bytes, inside, rgb } from "./tour-world.js?v=20261225c";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -80,7 +80,7 @@ function roadGeometry({ grids: [g], side, sizes: [s], low, lies }, whole) {
 // ── 땅의 생김새 ─────────────────────────────────────────────
 
 // 땅 그림은 가까울수록 촘촘한 세 장을 겹친다: [서쪽 끝, 남쪽 끝, 한 변(m)], 색 그림과 종류 그림의 크기. 가장 촘촘한 장의 자리는 단지마다 다르다
-const sheetsOf = ({ yard }) => { const [fine, kinds] = tier.ground, far = tier.level > 1 ? 2048 : 1024; return [[yard, fine, kinds], [[-1228.8, -1228.8, 2457.6], far, 1024], [[-8192, -8192, 16384], far, 1024]]; };
+const sheetsOf = ({ yard }) => { const [fine, kinds] = tier.ground, far = tier.level > 2 ? 2048 : 1024; return [[yard, fine, kinds], [[-1228.8, -1228.8, 2457.6], far, 1024], [[-8192, -8192, 16384], far, 1024]]; };
 const LAY = 1024; // 포장의 결을 적은 그림의 크기
 
 const LAND = /* glsl */ `

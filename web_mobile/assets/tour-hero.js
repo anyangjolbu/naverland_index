@@ -1,9 +1,9 @@
 // 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 검은 반팔과 청바지, 짧게 친 머리.
 // 행인(tour-body.js)과 같은 뼈와 셰이더를 쓰고, 모양과 색만 여기서 정한다. 내려받는 모델 파일이 없다.
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { rigOf } from "./tour-body.js?v=20261225b";
-import { brick, ease, melt, mix, mold, tube } from "./tour-mold.js?v=20261225b";
-import { rgb } from "./tour-world.js?v=20261225b";
+import { rigOf } from "./tour-body.js?v=20261225c";
+import { brick, ease, melt, mix, mold, tube } from "./tour-mold.js?v=20261225c";
+import { rgb } from "./tour-world.js?v=20261225c";
 
 const SHOULDER = [0.21, 1.424, -0.006], ELBOW = [0.325, 1.194, -0.018], WRIST = [0.417, 1.004, 0.016];
 const rig = rigOf(SHOULDER, ELBOW, WRIST);
@@ -234,7 +234,7 @@ if (part < 2 || part == 6) {
     if (part == 0 && p.z > .03 && p.y > 1.52 && px < .012) c = heroFace(p, c, lock, vHide.w, px);
     if (part == 0) {
       hairy = heroHair(p, px);
-      float close = smoothstep(1.735, 1.655, p.y) * smoothstep(.06, .02, p.z); // 옆과 뒤는 살이 비친다
+      float close = smoothstep(1.715, 1.65, p.y) * smoothstep(.06, .02, p.z); // 옆과 뒤는 살이 비친다
       c = mix(c, mix(lock * (.5 + 1.1 * strand), mix(lock, c, .16 + .34 * smoothstep(1.69, 1.6, p.y)), close), hairy);
       gloss *= 1. - hairy;
     } else c *= mix(1., .68, smoothstep(.089, .083, abs(p.x)) * smoothstep(.018, .004, length(p.yz - vec2(1.642, -.001))));
@@ -242,7 +242,7 @@ if (part < 2 || part == 6) {
   }
 } else if (part == 2) {
   float neck = p.y > 1.4 ? .079 - length((p.xz - vec2(0., .004)) * vec2(.95, .94)) : -1.;
-  if (p.z < .0) neck = min(neck, p.y - 1.482 - .1 * p.z); // 목둘레
+  if (p.z < .0) neck = min(neck, .077 - length(p.xz + vec2(0., .012))); // 목둘레
   float cuff = dot(vec3(abs(p.x), p.yz) - vec3(${SHOULDER.map(f).join(", ")}), vec3(${U.map((v) => f(v / LONG)).join(", ")}));
   c = ${rgb("#4B5057")} * (.9 + .2 * lay.b) * (.96 + .08 * texture2D(uNoise, p.xy * 23.).a);
   c *= 1. - .3 * smoothstep(.0016, .0, abs(neck + .016)) - .35 * smoothstep(.006, .0, abs(cuff - ${f(SLEEVE - 0.075)})) * step(.2, abs(p.x));
@@ -271,6 +271,6 @@ diffuseColor.rgb = c;`;
 const LIGHT = `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), half_ = normalize(v + uSun);
   outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .45;
   outgoingLight += sunHit * gloss * (.035 * pow(max(dot(n, half_), 0.), 22.) + .02 * pow(max(dot(n, half_), 0.), 90.)); // 살갗의 옅은 윤기
-  if (hairy > .5) { vec3 along = normalize(vec3(0., .5, 1.) - n * dot(n, vec3(0., .5, 1.))); float s = dot(along, half_); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .35; } }`;
+  if (hairy > .5) { vec3 along = normalize(vec3(0., .5, 1.) - n * dot(n, vec3(0., .5, 1.))); float s = dot(along, half_); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .16; } }`;
 
 export const HERO = { rig, geometry, head: HEAD_CODE, color: COLOR, light: LIGHT };
