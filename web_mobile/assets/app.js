@@ -1948,7 +1948,7 @@ async function openVisit(no) {
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225a");
+    const { openTour } = await import("./tour.js?v=20261225b");
     await openTour(no, { name, place, area: state.area, deals });
   } catch {
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");
