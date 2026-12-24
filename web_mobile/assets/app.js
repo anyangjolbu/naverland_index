@@ -1,5 +1,5 @@
 import { mountReportTab } from "./report.js?v=20261222a";
-import { createBasemap } from "./basemap.js?v=20261225r";
+import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
 import { drawHistory } from "./history.js?v=20261222c";
@@ -1942,7 +1942,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261225r").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261225x").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1960,7 +1960,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225r");
+    const { openTour } = await import("./tour.js?v=20261225x");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {

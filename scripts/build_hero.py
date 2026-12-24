@@ -537,8 +537,8 @@ def tidy(q):
 
 # ── 동작 ────────────────────────────────────────────────────
 
-LOOPS = {"idle": ("Idle_Loop", 2, 0), "walk": ("Walk_Loop", 1, 1.3), "jog": ("Jog_Fwd_Loop", 1, 5.0), "sprint": ("Sprint_Loop", 1, 5.5)}
-ONCE = {"leap": ("Jump_Start", 1, 0), "fist": ("Punch_Jab", 3, 0)}
+LOOPS = {"idle": ("Idle_Loop", 2, 0), "walk": ("Walk_Loop", 1, 1.25), "jog": ("Jog_Fwd_Loop", 1, 5.34), "sprint": ("Sprint_Loop", 1, 5.81), "aim": ("Pistol_Idle_Loop", 3, 0)}
+ONCE = {"leap": ("Jump_Start", 1, 0), "fist": ("Punch_Jab", 3, 0), "jab": ("Punch_Jab", 1, 0), "cross": ("Punch_Cross", 1, 0)}
 
 
 def motion(gltf, bones):

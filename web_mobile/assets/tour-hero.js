@@ -1,13 +1,12 @@
 // 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 티에 짧은 재킷, 카고바지, 목이 높은 운동화.
 // 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
-// 싸우고 겨누고 퀵보드를 타는 자세는 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
+// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225r";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225r";
-import { stride } from "./tour-gait.js?v=20261225r";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261225r";
-import { soon } from "./tour-tier.js?v=20261225r";
-import { rgb } from "./tour-world.js?v=20261225r";
+import { air, dress } from "./tour-air.js?v=20261225x";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225x";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261225x";
+import { soon } from "./tour-tier.js?v=20261225x";
+import { rgb } from "./tour-world.js?v=20261225x";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -16,8 +15,8 @@ export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0
 
 let kept = null;
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261225r", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225r", import.meta.url).href; }),
+  fetch(new URL("./tour/hero.bin?v=20261225x", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225x", import.meta.url).href; }),
 ]).then(([raw, picture]) => ({ ...unpack(raw), picture })).catch((e) => { kept = null; throw e; }));
 
 function unpack(raw) {
@@ -63,19 +62,24 @@ const share = (speed) => { const run = ease(1.5, 3.4, speed), dash = ease(4.6, 7
 
 const BONES_HEAD = (n) => /* glsl */ `
 attribute vec4 aJoint, aWeight, aTag; attribute vec2 aUv;
-uniform sampler2D uBones; uniform vec4 uHide; uniform vec3 uSway;
+uniform sampler2D uBones; uniform vec4 uHide, uMood; uniform vec3 uSway; // uMood: 감은 눈, 찌푸림, 미소, 곁눈질
 varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
 mat4x3 boneAt(float b) { int o = int(b + .5) * 3; vec4 r0 = texelFetch(uBones, ivec2(o, 0), 0), r1 = texelFetch(uBones, ivec2(o + 1, 0), 0), r2 = texelFetch(uBones, ivec2(o + 2, 0), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
 mat4x3 skinAt() { return boneAt(aJoint.x) * aWeight.x + boneAt(aJoint.y) * aWeight.y + boneAt(aJoint.z) * aWeight.z + boneAt(aJoint.w) * aWeight.w; }
 uniform float uTime;`;
 const MOVE = /* glsl */ `
 vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
+if (rest_.z > .03 && rest_.y > 1.6 && rest_.y < 1.78) { // 눈썹과 입가의 표정
+  float s = sign(rest_.x), b = abs(rest_.x), brow = aTag.x * 255. > 1.5 && aTag.x * 255. < 2.5 ? 1. : 0.;
+  rest_.y += brow * uMood.y * mix(-.0055, .0015, smoothstep(.008, .055, b)); rest_.x -= brow * s * uMood.y * .002;
+  if (aTag.x < .002) { vec2 m = vec2(b - .026, rest_.y - 1.638) / vec2(.014, .01); float k = exp(-dot(m, m)) * uMood.z; rest_ += vec3(s * .0015, .0034, -.0008) * k; }
+}
 mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.); vRest = rest_; vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vArm = smoothstep(.2, .3, abs(rest_.x));
 { float k = aTag.y; k *= k; transformed += uSway * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(uSway) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`; // 옷자락과 머리카락은 늦게 따라온다
 
 const HEAD = /* glsl */ `
 varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
-uniform sampler2D uSkin; uniform vec4 uHide; float hairy = 0., gloss = 0., flesh = 0., still = 0.;
+uniform sampler2D uSkin; uniform vec4 uHide, uMood; float hairy = 0., gloss = 0., flesh = 0., still = 0.;
 float seam(float d, float w, float px) { return 1. - smoothstep(w, w + px, abs(d)); }`;
 const hide = (gone) => /* glsl */ `
 int part = int(vPart + .5);
@@ -91,14 +95,16 @@ if (part == 0) {
   if (p.y > 1.7 && a < .1) c = mix(c, ${rgb("#2A1E1A")}, smoothstep(1.735, 1.755, p.y + .35 * max(0., -p.z)) * .85); // 머리카락 밑의 두피
   flesh = 1.; gloss = 1.;
 } else if (part == 1) {
-  vec2 e = vUv2 - .5; float r = length(e);
+  vec2 e = vUv2 - .5, o = e; e.x -= uMood.w; float r = length(e);
   c = mix(vec3(.80, .78, .76), vec3(.52, .47, .47), smoothstep(.1, .24, r));
   vec3 iris = mix(${rgb("#8A5327")}, ${rgb("#2E160B")}, smoothstep(-.09, .08, e.y * -1.)); // 위는 그늘지고 아래는 맑다
   c = mix(c, iris, smoothstep(.112, .104, r));
   c = mix(c, vec3(.02, .012, .01), max(smoothstep(.048, .042, r), smoothstep(.09, .1, r) * smoothstep(.116, .108, r)));
   c = mix(c, vec3(1.3), smoothstep(.026, .02, length(e - vec2(.035, -.042))));
-  c *= mix(.55, 1., smoothstep(-.11, -.05, e.y));
-  still = 1.;
+  c *= mix(.55, 1., smoothstep(-.11, -.05, o.y));
+  float lid = o.y - mix(-.2, .1, uMood.x) - .9 * o.x * o.x; // 눈꺼풀이 위에서 내려온다
+  float shut = smoothstep(.006, -.006, lid); c = mix(c, vec3(.40, .22, .15), shut); flesh = shut; c = mix(c, vec3(.03, .015, .012), smoothstep(.022, .014, abs(lid)) * step(.02, uMood.x));
+  still = 1. - shut;
 } else if (part == 2) { c = ${rgb("#1C1310")}; still = .6; }
 else if (part == 3) { c = mix(${rgb("#100C0B")}, ${rgb("#34261F")}, smoothstep(.35, .8, vUv2.x)); hairy = 1.; }
 else if (part == 4) {
@@ -167,6 +173,7 @@ export class Hero {
     this.offset = rest.map((v, i) => (parent[i] < 0 ? v : less(v, rest[parent[i]])));
     this.finger = bones.map((name) => /^(index|middle|ring|pinky|thumb)/.test(name));
     this.fist = Array.from({ length: n }, (_, b) => this.key(clips.fist, 0, b));
+    this.limb = this.names.map((name) => /pelvis|thigh|calf|foot|ball/.test(name));
     this.wide = n * 3;
     this.values = new Float32Array(this.wide * 4);
     this.bones = new DataTexture(this.values, this.wide, 1, RGBAFormat, FloatType);
@@ -183,7 +190,8 @@ export class Hero {
       return g;
     };
     this.hide = { value: [0, 0, 0, 0] };
-    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uSkin: { value: this.skin } }, head = BONES_HEAD(n);
+    this.mood = { value: [0, 0, 0, 0] };
+    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin } }, head = BONES_HEAD(n);
     const material = dress(new MeshLambertMaterial(), "hero", { uniforms, vertexHead: head, vertex: MOVE, head: HEAD, color: COLOR, light: LIGHT }), move = material.onBeforeCompile;
     material.side = 2;
     material.onBeforeCompile = (s) => {
@@ -218,7 +226,7 @@ export class Hero {
     this.group = [this.herd.mesh, this.line, this.shadow, this.blob];
   }
 
-  reset() { Object.assign(this, { own: 0, clock: 0, up: 0, flown: 0, gone: 9, grip: 0, pace: 0, stand: 1, pins: [0, 1].map(() => ({ on: false, x: 0, y: 0, off: [0, 0] })), drag: [0, 0, 0], pull: [0, 0, 0], was: null }); this.sway?.set(0, 0, 0); }
+  reset() { Object.assign(this, { act: null, acting: 0, plant: 0, acted: null, from: null, done: "", since: 1, tick: 0, look: { wait: 2, shut: 0, turn: 1, to: 0 }, own: 0, clock: 0, up: 0, flown: 0, gone: 9, grip: 0, pace: 0, stand: 1, pins: [0, 1].map(() => ({ on: false, x: 0, y: 0, off: [0, 0] })), drag: [0, 0, 0], pull: [0, 0, 0], was: null }); this.sway?.set(0, 0, 0); }
 
   key({ spin, frames }, f, b) { const o = (hold(f, 0, frames - 1) * this.n + b) * 4; return [spin[o] / 32767, spin[o + 1] / 32767, spin[o + 2] / 32767, spin[o + 3] / 32767]; }
 
@@ -235,15 +243,19 @@ export class Hero {
   stride(speed) {
     if (speed < 0.02) return 0;
     const w = share(speed), long = GAITS.reduce((s, g, i) => s + this.clips[g].long * w[i], 0) * mix(0.72, 1, ease(0.3, 1.4, speed));
-    return mix((speed / long) * TURN, stride(speed), this.own);
+    return (speed / long) * TURN;
   }
 
   // me를 움직인 뒤 dt마다 부른다
   move(me, dt) {
     if (this.was && Math.hypot(me.x - this.was.x, me.y - this.was.y) > 2 + me.speed * dt * 2) this.reset(); // 다른 곳으로 옮겨졌다. 퀵보드는 한 장면에 2m 넘게도 간다
-    const other = Math.max(me.ride > 0.02 ? 1 : 0, me.hands ? 1 : 0, me.kick ? 1 : 0, me.twist ? 1 : 0);
+    const other = me.ride > 0.02 || me.kick ? 1 : 0;
     this.own = Math.abs(this.own - other) < 0.004 ? other : drift(this.own, other, other ? 13 : 8, dt);
-    this.grip = drift(this.grip, me.hands || me.ride > 0.5 ? 1 : 0, 16, dt);
+    this.grip = drift(this.grip, me.hands || me.ride > 0.5 || me.play ? 1 : 0, 16, dt);
+    if (me.play) this.act = me.play;
+    this.acting = drift(this.acting, me.play ? me.play.k : 0, me.play ? 22 : 9, dt);
+    this.plant = drift(this.plant, me.play && (me.play.f > 0 || this.stand > 0.5) && !me.up && me.ride < 0.02 ? 1 : 0, me.play?.f > 0 ? 20 : 9, dt); // 다리까지 그 동작을 하는 정도
+    this.feel(me, dt);
     this.clock += dt;
     this.pace = drift(this.pace, me.speed, 9, dt);
     this.stand = drift(this.stand, me.speed < 0.32 ? 1 : 0, 9, dt);
@@ -260,7 +272,19 @@ export class Hero {
       this.sway.set(...this.drag);
     }
     this.was = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, face: me.face };
-    this.fresh = dt;
+    this.fresh = this.tick = dt;
+  }
+
+  // 표정: 몇 초마다 눈을 깜빡이고 곁눈질한다. 싸울 때는 찌푸리고, 서 있을 때는 옅게 웃는다
+  feel(me, dt) {
+    const m = this.mood.value, f = this.look, hard = me.play || me.kick ? 1 : 0, busy = Math.min(1, me.speed / 6);
+    if ((f.wait -= dt) < 0) { f.shut = 0.16; f.wait = Math.random() < 0.18 ? 0.28 : 1.8 + Math.random() * 3.6; }
+    if ((f.turn -= dt) < 0) { f.turn = 1 + Math.random() * 2.6; f.to = hard || Math.random() < 0.55 ? 0 : (Math.random() - 0.5) * 0.09; }
+    f.shut = Math.max(0, f.shut - dt);
+    m[0] = Math.max(0.12 * hard, Math.min(1, Math.sin((f.shut / 0.16) * Math.PI) * 1.6));
+    m[1] = drift(m[1], Math.max(hard, busy * 0.45), 9, dt);
+    m[2] = drift(m[2], hard ? -0.9 : 0.75 * (1 - busy), 5, dt);
+    m[3] = drift(m[3], f.to, 26, dt);
   }
 
   // 걷고 뛰고 서고 뛰어오르는 동작을 섞는다
@@ -280,6 +304,16 @@ export class Hero {
       out.spin = out.spin.map((q, b) => blend(q, this.step.spin[b], small));
       out.move = out.move.map((v, j) => mix(v, this.step.move[j], small));
       out.down = this.step.down;
+    }
+    if (this.act && this.acting > 0.002) { // 주먹과 겨눔. 걸으면서는 허리 위만 한다
+      const clip = this.clips[this.act.name], s = this.sample(clip, clip.loop ? (this.clock / clip.time) * clip.frames : this.act.f * (clip.frames - 1), {}), k = this.acting, low = k * this.plant;
+      if (this.act.name !== this.done) { this.from = this.acted; this.done = this.act.name; this.since = 0; } // 다른 동작으로 넘어갈 때도 이어지게
+      const ease_ = Math.min(1, (this.since += this.tick) / 0.09);
+      if (this.from && ease_ < 1) { s.spin = s.spin.map((q, b) => blend(this.from.spin[b], q, ease_)); s.move = s.move.map((v, j) => mix(this.from.move[j], v, ease_)); }
+      this.acted = s;
+      out.spin = out.spin.map((q, b) => blend(q, s.spin[b], this.limb[b] ? low : k));
+      out.move = out.move.map((v, j) => mix(v, s.move[j], low));
+      out.down = out.down.map((v, j) => mix(v, s.down[j], low));
     }
     if (this.up > 0.002) {
       const clip = this.clips.leap, f = Math.min(LEAP[1] - 2, LEAP[0] + (this.flown / LEAP[2]) * (LEAP[1] - LEAP[0])), at = this.flown > 0 ? (this.last = f) : this.last ?? LEAP[1], s = this.sample(clip, at, {}), k = this.up;
@@ -303,11 +337,15 @@ export class Hero {
   }
 
   pose(p) {
-    const { at, parent, rest, n } = this, own = this.own, free = 1 - own, s = this.stroll(p), local = s.spin, near = (1 - this.up) * free;
+    const { at, parent, rest, n } = this, own = this.own, free = 1 - own, s = this.stroll(p), local = s.spin, near = (1 - this.up) * free, rooted = this.stand * (1 - this.acting * this.plant);
     let move = s.move;
     const frames = own > 0.001 ? posed(p, HERO.rig) : null;
     // 쏠림, 고개, 내려선 무릎은 동작 위에 얹는다
     const [ahead, side] = p.lean || [0, 0], sink = p.sink || 0, look = p.look || 0, add = (name, x, y, z) => { local[at[name]] = times(about(x, y, z), local[at[name]]); };
+    const sway = (p.side || 0) * (1 - this.stand) * free, [tx, ty, tz] = p.twist || [0, 0, 0], tilt = (p.tilt || 0) * (p.aim || 0); // 겨눈 채 옆으로 걸으면 골반만 가는 쪽으로 돈다
+    add("pelvis", 0, sway, 0);
+    add("spine_01", -0.42 * (p.aim || 0) * (1 - this.stand) * Math.min(1, this.pace / 4), -sway * 0.5, 0); // 뛰면서 겨눌 때는 가슴을 세운다
+    add("spine_02", -tilt * 0.3 + tz * own, -sway * 0.5 + (tx + ty) * own * 0.5, 0);
     add("pelvis", ahead * 0.8 - sink * 0.5, 0, side * 0.9);
     add("spine_02", ahead * 0.4 - sink * 1.1, look * 0.18, side * 0.15);
     add("spine_03", 0, look * 0.14, 0);
@@ -321,7 +359,7 @@ export class Hero {
         world[b] = f !== undefined ? turned[f] : name === "spine_01" ? blend(turned[0], turned[1], 0.35) : name === "spine_02" ? blend(turned[0], turned[1], 0.7) : name === "neck_01" ? blend(turned[1], turned[2], 0.5) : null;
         if (!world[b]) continue; // 손가락은 동작의 것을 쓴다
         const up = parent[b], q = up < 0 ? world[b] : times(back(world[up]), world[b]);
-        local[b] = blend(local[b], q, own);
+        local[b] = blend(local[b], q, own * (this.limb[b] ? 1 : /spine|neck|Head/.test(name) ? 0.45 : 0)); // 팔은 손이 갈 자리로 뻗는다
       }
       const hip = spot(frames[0], HERO.rig.pivot[0]);
       move = [mix(move[0], hip[0], own), mix(move[1], (hip[1] - 0.96) * 1.05, own), mix(move[2], hip[2], own)];
@@ -339,11 +377,11 @@ export class Hero {
       const thigh = at[`thigh_${s_}`], calf = at[`calf_${s_}`], foot = at[`foot_${s_}`], pin = this.pins[i], plan = p.feet?.[i], now = joint[foot], goal = [...now];
       let turn = null;
       if (near > 0.01 && plan) {
-        const moving = 1 - this.stand, [wx, wy] = out(now[0], now[2]), touch = s.down[i] < 0.035 && !p.up && moving > 0.3;
+        const moving = 1 - rooted, ball = joint[at[`ball_${s_}`]], [wx, wy] = out(ball[0], ball[2]), touch = s.down[i] < 0.0055 && !p.up && moving > 0.3;
         if (touch && !pin.on) { pin.x = wx + pin.off[0]; pin.y = wy + pin.off[1]; }
         pin.on = touch;
-        if (touch) { pin.off = [pin.x - wx, pin.y - wy]; const far = Math.hypot(...pin.off); if (far > 0.17) { pin.off = pin.off.map((v) => (v * 0.17) / far); pin.x = wx + pin.off[0]; pin.y = wy + pin.off[1]; } } else pin.off = pin.off.map((v) => v * Math.exp(-dt * 11));
-        const [gx, gz] = into(wx + pin.off[0], wy + pin.off[1]), rise = plan.y - 0.09, k = this.stand;
+        if (touch) { pin.off = [pin.x - wx, pin.y - wy]; const far = Math.hypot(...pin.off); if (far > 0.24) { pin.off = pin.off.map((v) => (v * 0.24) / far); pin.x = wx + pin.off[0]; pin.y = wy + pin.off[1]; } } else pin.off = pin.off.map((v) => v * Math.exp(-dt * 11));
+        const [bx, bz] = into(wx + pin.off[0], wy + pin.off[1]), gx = now[0] + bx - ball[0], gz = now[2] + bz - ball[2], rise = plan.y - 0.09, k = rooted;
         goal[0] = mix(now[0], mix(gx, plan.x, k), near); goal[2] = mix(now[2], mix(gz, plan.z - 0.03, k), near);
         goal[1] = now[1] - (sink + (p.drop || 0)) * near + mix(p.under?.[i] || 0, 0, k) * near;
         goal[1] = mix(goal[1], rest[foot][1] + rise, k * near);
@@ -355,7 +393,7 @@ export class Hero {
     // 다리가 닿지 않으면 골반이 내려온다
     const long = (Math.hypot(...this.offset[goals[0].calf]) + Math.hypot(...this.offset[goals[0].foot])) * 0.997;
     let low = 0;
-    if (near > 0.3) goals.forEach(({ thigh, goal }, i) => { if (this.stand < 0.5 && !this.pins[i].on) return; const h = joint[thigh], flat = Math.hypot(goal[0] - h[0], goal[2] - h[2]); low = Math.max(low, h[1] - goal[1] - Math.sqrt(Math.max(0.2, long * long - flat * flat))); });
+    if (near > 0.3) goals.forEach(({ thigh, goal }, i) => { if (rooted < 0.5 && !this.pins[i].on) return; const h = joint[thigh], flat = Math.hypot(goal[0] - h[0], goal[2] - h[2]); low = Math.max(low, h[1] - goal[1] - Math.sqrt(Math.max(0.2, long * long - flat * flat))); });
     if (low > 0) { move = [move[0], move[1] - Math.min(low, 0.2) * near, move[2]]; chain(); }
     for (const { thigh, calf, foot, ball, goal, turn } of goals) {
       const keep = [spin[foot], spin[ball]];
@@ -364,13 +402,13 @@ export class Hero {
       joint[ball] = plus(joint[foot], spun(spin[foot], this.offset[ball]));
     }
     // 두 손: 옮겨 온 자세의 손목이 있던 자리로 가져간다
-    if (frames && p.hands) ["l", "r"].forEach((s_, i) => {
-      const hand = p.hands[i], f = i ? 6 : 4;
+    if (p.hands || frames) ["l", "r"].forEach((s_, i) => {
+      const w = HERO.rig.wrist, hand = p.hands?.[i] || (frames && p.ride > 0.02 ? { at: spot(frames[i ? 6 : 4], [i ? -w[0] : w[0], w[1], w[2]]), want: p.ride } : null);
       if (!hand) return;
-      const w = HERO.rig.wrist, goal = spot(frames[f], [i ? -w[0] : w[0], w[1], w[2]]), wrist = at[`hand_${s_}`], was = joint[wrist];
-      this.bend(at[`upperarm_${s_}`], at[`lowerarm_${s_}`], wrist, was.map((v, j) => mix(v, goal[j], own * Math.min(1, hand.want))));
+      const goal = hand.at, k = Math.min(1, hand.want), wrist = at[`hand_${s_}`], was = joint[wrist];
+      this.bend(at[`upperarm_${s_}`], at[`lowerarm_${s_}`], wrist, was.map((v, j) => mix(v, goal[j], k)));
       const first = wrist + 1, q = spin[at[`lowerarm_${s_}`]];
-      spin[wrist] = blend(spin[wrist], q, own);
+      spin[wrist] = blend(spin[wrist], q, k);
       for (let b = first; b < n && this.finger[b]; b++) { spin[b] = times(spin[parent[b]], local[b]); joint[b] = plus(joint[parent[b]], spun(spin[parent[b]], this.offset[b])); }
     });
     for (let b = 0; b < n; b++) this.values.set(write(times(spin[b], this.lower[b]), joint[b], this.bind[b]), b * 12);

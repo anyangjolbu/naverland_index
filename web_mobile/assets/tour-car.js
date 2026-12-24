@@ -1,8 +1,8 @@
 // 3D 임장의 서울 자동차 8종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX).
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
 import { BufferAttribute, BufferGeometry, Color, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225r";
-import { trim } from "./tour-trim.js?v=20261225r";
+import { dress } from "./tour-air.js?v=20261225x";
+import { trim } from "./tour-trim.js?v=20261225x";
 
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
