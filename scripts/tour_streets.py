@@ -1003,7 +1003,8 @@ class Streets:
         edge = unary_union([self.town.buffer(2.1), *boxes]).simplify(0.15)
         flat: list[LineString] = [g.simplify(0.2) for p in polygons(edge) for g in map(LineString, (p.exterior.coords, *(r.coords for r in p.interiors)))]
         rims = unary_union(flat)
-        self.strolls = [g for line in flat for g in lines_of(line.difference(self.solid.buffer(0.9)).difference(self.fast.buffer(1)).difference(self.above.buffer(2)).intersection(Point(0, 0).buffer(700))) if g.length > 25]
+        walls, cars, over, around = self.solid.buffer(0.9), self.fast.buffer(1), self.above.buffer(2), Point(0, 0).buffer(700)
+        self.strolls = [g for line in flat for g in lines_of(line.difference(walls).difference(cars).difference(over).intersection(around)) if g.length > 25]
         longer = lambda a, b, by=2.6: LineString([(a[0] - (b[0] - a[0]) / math.dist(a, b) * by, a[1] - (b[1] - a[1]) / math.dist(a, b) * by), (b[0] + (b[0] - a[0]) / math.dist(a, b) * by, b[1] + (b[1] - a[1]) / math.dist(a, b) * by)])
         flat += [longer(w.a, w.b) for w in self.walks]
         # over the mouth of a side street without a zebra

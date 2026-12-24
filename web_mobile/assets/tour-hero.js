@@ -1,9 +1,9 @@
 // 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 검은 반팔과 청바지, 짧게 친 머리.
 // 행인(tour-body.js)과 같은 뼈와 셰이더를 쓰고, 모양과 색만 여기서 정한다. 내려받는 모델 파일이 없다.
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { rigOf } from "./tour-body.js?v=20261225g";
-import { brick, ease, melt, mix, mold, tube } from "./tour-mold.js?v=20261225g";
-import { rgb } from "./tour-world.js?v=20261225g";
+import { rigOf } from "./tour-body.js?v=20261225n";
+import { brick, ease, melt, mix, mold, tube } from "./tour-mold.js?v=20261225n";
+import { rgb } from "./tour-world.js?v=20261225n";
 
 const SHOULDER = [0.21, 1.424, -0.006], ELBOW = [0.325, 1.194, -0.018], WRIST = [0.417, 1.004, 0.016];
 const rig = rigOf(SHOULDER, ELBOW, WRIST);
