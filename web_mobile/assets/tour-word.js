@@ -3,30 +3,32 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224k";
+import { dress } from "./tour-air.js?v=20261224l";
 
 const LINE = 88, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
-const FONT = '700 52px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const SIZE = 52, FONT = `700 ${SIZE}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+const keyOf = ({ text, space }) => (space ? `${text}|${space}` : text);
 
 const tint = (hex) => { const { r, g, b } = new Color(hex); return [r, g, b]; };
 
 export class Words {
   // boards: [{text, x, y, h, nx, ny, tall, most, paper, ink, badge: [글자, 색], glow}]. (x, y, h)는 아랫변의 가운데다.
-  // paper가 null이면 바탕 없이 글자만, most는 가장 넓은 폭(m), glow는 밤에 켜지는 세기다
+  // paper가 null이면 바탕 없이 글자만, most는 가장 넓은 폭(m), glow는 밤에 켜지는 세기(2보다 크면 흰빛으로)다.
+  // space는 글자 사이를 벌리는 몫(글자 크기의 배수), turn이 있으면 (x, y, h)를 가운데로 오른쪽으로 눕혀 세로로 읽힌다
   constructor(boards) {
     this.cells = new Map();
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.font = FONT;
     let x = 0, row = 0;
-    const put = (text, wide) => {
-      if (this.cells.has(text)) return;
+    const put = (key, wide, look = {}) => {
+      if (this.cells.has(key)) return;
       if (x + wide > WIDE) { x = 0; row++; }
-      this.cells.set(text, { x, row, wide });
+      this.cells.set(key, { x, row, wide, text: key.replace(/^●/, ""), ...look });
       x += wide;
     };
     put("", 8); // 글자가 없는 바탕
-    for (const { text, badge } of boards) {
-      put(text, Math.ceil(Math.min(1016, ctx.measureText(text).width + PAD * 2)));
+    for (const { text, badge, space = 0 } of boards) {
+      put(keyOf({ text, space }), Math.ceil(Math.min(1016, ctx.measureText(text).width + SIZE * space * (text.length - 1) + PAD * 2)), { text, space });
       if (badge) put(`●${badge[0]}`, LINE);
     }
     canvas.width = WIDE;
@@ -35,7 +37,12 @@ export class Words {
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
     ctx.fillStyle = "#FFFFFF";
-    for (const [text, cell] of this.cells) ctx.fillText(text.startsWith("●") ? text.slice(1) : text, cell.x + cell.wide / 2, (cell.row + 0.5) * LINE + 3, cell.wide - 8);
+    for (const { text, x: left, row: line, wide, space } of this.cells.values()) {
+      const y = (line + 0.5) * LINE + 3;
+      if (!space) { ctx.fillText(text, left + wide / 2, y, wide - 8); continue; }
+      let at = left + PAD;
+      for (const c of text) { const w = ctx.measureText(c).width; ctx.fillText(c, at + w / 2, y); at += w + SIZE * space; }
+    }
     const { data } = ctx.getImageData(0, 0, WIDE, this.high), mask = new Uint8Array(WIDE * this.high);
     for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3];
     canvas.width = canvas.height = 1;
@@ -53,8 +60,8 @@ export class Words {
     const quad = (o, a, b, c, d, cell, front, back, sort, out) => {
       const n = at.length / 3, { x, row, wide } = this.cells.get(cell);
       for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-        const side = a + (b - a) * s;
-        at.push(o.x - o.ny * side + o.nx * out, o.h + c + (d - c) * t, -(o.y + o.nx * side + o.ny * out));
+        const u = a + (b - a) * s, v = c + (d - c) * t, side = o.turn ? v - o.tall / 2 : u, up = o.turn ? -u : v;
+        at.push(o.x - o.ny * side + o.nx * out, o.h + up, -(o.y + o.nx * side + o.ny * out));
         normal.push(o.nx, 0, -o.ny);
         uv.push((x + s * wide) / WIDE, ((row + 1 - t) * LINE) / this.high);
         ink.push(...front);
@@ -64,8 +71,8 @@ export class Words {
       index.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
     for (const b of boards) {
-      const cell = this.cells.get(b.text), badge = b.badge ? MARK : 0, wide = cell.wide + badge, k = Math.min(b.tall / LINE, (b.most || 99) / wide), left = (-wide / 2) * k, front = tint(b.ink || "#FFFFFF"), bare = b.paper === null, back = bare ? [0, 0, 0] : tint(b.paper || "#26445F");
-      quad(b, left + badge * k, -left, 0, LINE * k, b.text, front, back, bare ? 0 : 1, 0);
+      const key = keyOf(b), cell = this.cells.get(key), badge = b.badge ? MARK : 0, wide = cell.wide + badge, k = Math.min(b.tall / LINE, (b.most || 99) / wide), left = (-wide / 2) * k, front = tint(b.ink || "#FFFFFF"), bare = b.paper === null, back = bare ? [0, 0, 0] : tint(b.paper || "#26445F");
+      quad(b, left + badge * k, -left, 0, LINE * k, key, front, back, bare ? 0 : 1, 0);
       if (!badge) continue;
       if (!bare) quad(b, left, left + badge * k, 0, LINE * k, "", back, back, 1, 0);
       quad(b, left + 24 * k, left + 88 * k, 12 * k, 76 * k, `●${b.badge[0]}`, [1, 1, 1], tint(b.badge[1]), -1, 0.003);
@@ -96,6 +103,6 @@ function wordMaterial(map, high) {
       if (vPaper.a < -.5 && length(vSpot.xy) > 1.) discard;
       if (abs(vPaper.a) < .5 && mask < .5) discard;
       diffuseColor.rgb = abs(vPaper.a) < .5 ? vInk : mix(vPaper.rgb, vInk, mask);`,
-    light: `outgoingLight += diffuseColor.rgb * uNight * vSpot.z;`,
+    light: `outgoingLight += (vSpot.z > 1.99 ? vec3(1., .97, .92) * (vSpot.z - 1.) : diffuseColor.rgb * vSpot.z) * uNight;`,
   });
 }

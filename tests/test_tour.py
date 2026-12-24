@@ -112,6 +112,19 @@ def test_the_blocks_are_those_of_the_complex(park):
         assert max(w["levels"] for w in block["wings"]) == block["levels"]
 
 
+def test_the_wings_are_those_the_walls_were_written_for(park):
+    """tour-acro.js names the walls of a wing by their number: with another outline its words would land on other walls."""
+    corners_and_floors = {b["name"]: [(len(w["ring"]) // 2, w["levels"]) for w in b["wings"]] for b in park["blocks"]}
+    tower = lambda top: [(4, top - 1), (6, top - 1), (6, top - 1), (8, top - 1), (18, top)]
+    assert corners_and_floors["103"] == tower(35)
+    assert sorted(corners_and_floors["109"]) == corners_and_floors["114"] == tower(38)
+    assert {name: wings for name, wings in corners_and_floors.items() if name not in ("103", "109", "114")} == {
+        "100": [(24, 21), (6, 17), (21, 21)], "101": [(22, 22), (16, 26)], "102": [(49, 22)], "104": [(14, 32), (20, 16), (11, 33)],
+        "105": [(12, 31), (6, 3), (19, 20)], "106": [(24, 33), (14, 20)], "107": [(28, 13), (16, 19)], "108": [(14, 13), (18, 19)],
+        "110": [(12, 31), (12, 20), (6, 3)], "111": [(24, 22), (10, 14), (18, 14)], "112": [(24, 14), (16, 19)], "113": [(14, 13), (18, 19)],
+    }  # fmt: skip
+
+
 def open_floors(bay: dict, name: str) -> list[int]:  # 255 stands for a wall inside the building
     return [v for v in bay[name] if v != 255]
 
@@ -147,8 +160,18 @@ def test_every_block_has_a_door_that_is_free(park):
         x, y, nx, ny = block["door"]
         assert math.hypot(nx, ny) == pytest.approx(1, abs=0.02)
         for step in [(x + nx * d, y + ny * d) for d in (1, 2, 3)]:
-            assert not any(inside(step, ring) for ring in walls), block["name"]
             assert min(math.dist(step, tree) for tree in planted(park)) > 2, block["name"]
+        for step in [(x - ny * side + nx * d, y + nx * side + ny * d) for side in (-4.8, 0, 4.8) for d in (1, 3.4, 7)]:  # the lobby and the plants beside it
+            assert not any(inside(step, ring) for ring in walls), block["name"]
+
+
+def test_a_paved_way_leads_to_every_door(park):
+    ways = [unpack(line) for kind, _, line, level, *_ in park["roads"] if kind == "footway" and level == 0]
+    for block in park["blocks"]:
+        x, y, nx, ny = block["door"]
+        way = [line for line in ways if math.dist(line[0], (x + nx * 3, y + ny * 3)) < 0.2]
+        assert len(way) == 1, block["name"]
+        assert min(beside(tree, a, b) for tree in planted(park) for a, b in zip(way[0], way[0][1:])) > 2.3, block["name"]
 
 
 def test_no_tree_stands_in_a_building_or_an_underpass(park):
@@ -292,6 +315,29 @@ def test_the_files_offer_each_other_every_name_they_ask_for():
         for block, other in re.findall(r'import \{([^}]*)\} from "\./(tour[\w-]*\.js)', text):
             asked = {part.split(" as ")[0].strip() for part in block.split(",") if part.strip()}
             assert asked <= offered[other], (name, other, asked - offered[other])
+
+
+def test_the_walls_are_written_in_words_that_the_code_knows():
+    """A row of windows is a line of text, like "corner wide mid*2 _ stair:3.6@silver^o". An unknown word would stop the whole tour."""
+    text = CODE["tour-acro.js"]
+    named = lambda what: set(re.findall(r"^  (\w+): ", re.search(rf"^const {what} = {{$(.*?)^}};", text, re.M | re.S)[1], re.M))
+    cells, paints = named("cells") | {"_"}, named("paints")
+    assert len(cells) > 40 and len(paints) > 25
+    lines = re.findall(r'"([^"]*)"', re.sub(r"//.*", "", text[text.index("const GROUPS = ") : text.index("function plan(")]))
+    assert len(lines) > 180
+    for word in (word for line in lines for word in line.split()):
+        if re.fullmatch(r"=\d+|\^-?\d+|\|", word):  # floors of stone, from which floor on, the next stretch
+            continue
+        if word.startswith("#"):
+            assert word[1:] in paints, word
+            continue
+        found = re.fullmatch(r"((?:[a-z]\w*~?|_)(?:/[a-z]\w*~?)*)(?:\*\d+)?(?::[\d.]+)?(?:@(\w+))?(?:\^(?:[\d.]+|o))?", word)
+        assert found, word
+        assert {name.rstrip("~") for name in found[1].split("/")} <= cells, word
+        assert found[2] is None or found[2] in paints, word
+    clothes = re.findall(r'clothe\("(\w+)", (?:"(\w+)")?', text)
+    assert clothes and {name for name, _ in clothes} <= cells
+    assert {*re.findall(r'flat\("(\w+)"', text), *(color for _, color in clothes if color)} <= paints
 
 
 def test_every_mark_on_the_road_has_a_look():

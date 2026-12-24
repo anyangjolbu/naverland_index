@@ -109,7 +109,7 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   }
   const both = (draw, look, sort) => { draw(c, look); draw(k, sort); };
   const seen = (pts, extra = 10) => pts.some(([x, y]) => x > x0 - extra && x < x0 + span + extra && y > y0 - extra && y < y0 + span + extra);
-  const fine = px > 3, level = "rgb(90,0,0)"; // 걸어 다니는 곳만 자세히 그린다
+  const fine = px > 1.5, level = "rgb(90,0,0)"; // 걸어 다니는 곳만 자세히 그린다
 
   for (const [name, polygons] of shape.areas) {
     const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
@@ -120,10 +120,11 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
   const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30)), { tar, pave } = shape.street;
   const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service"), beyond = (r) => r.pts.some(([x, y]) => Math.hypot(x, y) > 950); // 가까운 길은 윤곽이 따로 있다
-  if (fine) { // 건물 둘레의 포장
-    for (const ring of own) both((ctx, look) => { trace(ctx, [ring]); ctx.strokeStyle = look; ctx.lineWidth = 6.4; ctx.setLineDash([]); ctx.stroke(); }, COLOR.walk, "rgb(0,255,0)");
-    for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => line(ctx, [[x, y], [x + nx * 9, y + ny * 9]], 7, look), COLOR.walk, "rgb(0,255,0)");
-  }
+  if (fine) for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => { // 현관 앞마당
+    trace(ctx, [[[-5.2, 0], [5.2, 0], [5.2, 8], [-5.2, 8]].map(([a, b]) => [x - ny * a + nx * b, y + nx * a + ny * b])]);
+    ctx.fillStyle = look;
+    ctx.fill();
+  }, COLOR.walk, "rgb(0,255,0)");
 
   const spread = (list, look, sort) => { for (const p of list) both((ctx, tone) => { ctx.fillStyle = tone; trace(ctx, p); ctx.fill("evenodd"); }, look, sort); };
   spread(pave, COLOR.walk, "rgb(0,255,0)");

@@ -2,8 +2,8 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
 } from "./vendor/three.js?v=188b";
-import { AIR, air } from "./tour-air.js?v=20261224k";
-import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224k";
+import { AIR, air } from "./tour-air.js?v=20261224l";
+import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224l";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -259,7 +259,7 @@ export class Marks {
 
 // 창 하나 폭의 거실. 창은 y = 0에 있고 방은 y < 0 쪽이다. 높이 0은 바닥
 export function buildRoom(wide) {
-  const pile = new Pile(1200), half = wide / 2, X = [1, 0], wall = paint("#DAD5CB", 0.05), floor = paint("#8E6C4C", 0.03), white = paint("#ECE9E2", 0.06), frame = paint("#4A4038"), cloth = paint("#CFC8BB", 0.04), sofa = paint("#77756F", 0.03), deep = 5.2, tall = 2.42;
+  const pile = new Pile(1200), half = wide / 2, X = [1, 0], wall = paint("#DAD5CB", 0.05), floor = paint("#8E6C4C", 0.03), white = paint("#ECE9E2", 0.06), frame = paint("#3A3E40"), cloth = paint("#CFC8BB", 0.04), sofa = paint("#77756F", 0.03), deep = 5.2, tall = 2.42;
   const from = pile.count;
   pile.box(0, -deep / 2, X, wide + 0.02, deep, -0.1, 0, floor);
   for (let k = 0; k < Math.floor(wide / 0.24); k++) pile.box(-half + 0.24 * (k + 1), -deep / 2, X, 0.008, deep, 0, 0.002, paint("#6E5238", 0.02));

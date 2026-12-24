@@ -1,8 +1,8 @@
 // 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러졌다가 일어나 달아난다.
 // 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
-import { dice, ease, mix } from "./tour-mold.js?v=20261224k";
-import { stride } from "./tour-walk.js?v=20261224k";
-import { inside } from "./tour-world.js?v=20261224k";
+import { dice, ease, mix } from "./tour-mold.js?v=20261224l";
+import { stride } from "./tour-walk.js?v=20261224l";
+import { inside } from "./tour-world.js?v=20261224l";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)

@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224k";
-import { ISLET } from "./tour-sight.js?v=20261224k";
-import { postsOf } from "./tour-town.js?v=20261224k";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224l";
+import { ISLET } from "./tour-sight.js?v=20261224l";
+import { postsOf } from "./tour-town.js?v=20261224l";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -20,7 +20,7 @@ export function brush({ x: mx, y: my, ux, uy, long, wide }, x, y) {
 }
 
 export class Footing {
-  constructor(shape, ground) {
+  constructor(shape, ground, porches = []) {
     this.ground = ground;
     this.movers = []; // 내 둘레의 차. tour-drive.js의 Cars.bodies
     this.cells = new Map();
@@ -30,11 +30,7 @@ export class Footing {
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
     for (const { ring, style, base, height } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1, base + height); else this.solid(ring, base + height); } // 지붕만 있는 곳은 기둥만 막는다
-    for (const { door: [x, y, nx, ny] } of blocks) { // 현관 앞 처마의 기둥과 바람막이
-      const at = (out, side) => [x + nx * out - ny * side, y + ny * out + nx * side];
-      this.ring([at(0, -2.5), at(0, 2.5), at(2.2, 2.5), at(2.2, -2.5)], -2, 3.3);
-      for (const s of [-2.9, 2.9]) this.wall(at(4.4, s), at(4.4, s), -2, 3.3, 0.14);
-    }
+    for (const { ring, tall } of porches) this.ring(ring, -2, tall); // 현관의 돌 문틀
     for (const [kind, polygons] of areas) if (kind === "works") for (const [ring] of polygons) if (near(ring) && Math.abs(bent(ring)) > 4000) this.ring(ring, -99, 8); // 공사장 가림막
     for (const polygon of water) for (const ring of polygon) if (near(ring)) this.ring(ring, -99, -6.6);
 

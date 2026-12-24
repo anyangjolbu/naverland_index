@@ -1,14 +1,14 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188b";
-import { air } from "./tour-air.js?v=20261224k";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224k";
-import { spot, WRIST } from "./tour-body.js?v=20261224k";
-import { Burst } from "./tour-burst.js?v=20261224k";
-import { season } from "./tour-tree.js?v=20261224k";
-import { ease, mix } from "./tour-mold.js?v=20261224k";
-import { Sound } from "./tour-sound.js?v=20261224k";
-import { inside } from "./tour-world.js?v=20261224k";
+import { air } from "./tour-air.js?v=20261224l";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224l";
+import { spot, WRIST } from "./tour-body.js?v=20261224l";
+import { Burst } from "./tour-burst.js?v=20261224l";
+import { season } from "./tour-tree.js?v=20261224l";
+import { ease, mix } from "./tour-mold.js?v=20261224l";
+import { Sound } from "./tour-sound.js?v=20261224l";
+import { inside } from "./tour-world.js?v=20261224l";
 
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];
@@ -322,10 +322,10 @@ export class Fight {
       if (tree) burst.chips(at, back, 8, { size: 0.014, tint: [0.42, 0.29, 0.17], speed: 2.6 }); else burst.sparks(at, n, 8);
       sound.play(tree ? "dirt" : "metal", spot, 0.8);
     } else if (what === "wall" || what === "roof") {
-      const { glass, out } = this.skin(hit), on = past(at, n, out);
-      burst.mark(on, n, glass ? 1 : 0, glass ? 0.2 : 0.075);
-      if (glass) burst.chips(on, back, 12, { size: 0.016, tint: [0.95, 1.05, 1.1], speed: 2.2 });
-      else { burst.smoke(on, back, 5, { size: 0.09, speed: 1.5, life: 0.9 }); burst.chips(on, back, 6, { size: 0.012, tint: [0.62, 0.59, 0.54] }); if (Math.random() < 0.3) burst.sparks(on, n, 4, { speed: 4 }); }
+      const glass = this.glazed(hit);
+      burst.mark(at, n, glass ? 1 : 0, glass ? 0.2 : 0.075);
+      if (glass) burst.chips(at, back, 12, { size: 0.016, tint: [0.95, 1.05, 1.1], speed: 2.2 });
+      else { burst.smoke(at, back, 5, { size: 0.09, speed: 1.5, life: 0.9 }); burst.chips(at, back, 6, { size: 0.012, tint: [0.62, 0.59, 0.54] }); if (Math.random() < 0.3) burst.sparks(at, n, 4, { speed: 4 }); }
       sound.play(glass ? "glass" : "wall", spot, glass ? 0.7 : 0.9);
       if (!glass && Math.random() < 0.25) sound.play("whine", spot, 0.6);
     } else {
@@ -344,19 +344,16 @@ export class Fight {
     for (let i = 0; i < 16 * (1.1 - bare); i++) { const a = Math.random() * 6.3, r = Math.sqrt(Math.random()) * tall * 0.24; this.burst.add(3, [ax + Math.cos(a) * r, ay + Math.sin(a) * r, Math.max(low + 0.5, base + tall * (0.45 + Math.random() * 0.35))], [Math.random() - 0.5, Math.random() - 0.5, 0], { size: 0.035 + Math.random() * 0.02, life: 3.6, tint: tint.map((c) => c * (0.8 + Math.random() * 0.5)), fall: 3.2, drag: 2.4, spin: 5 + Math.random() * 5, bounce: 0.01, wait: Math.random() * 0.5 }); }
   }
 
-  skin({ at: [x, y, h], n, wall }) { // 맞은 벽이 유리인지, 기둥이나 층 사이 띠처럼 얼마나 튀어나온 곳인지
-    const { towers, data, shape } = this.tour, [plinth, story] = data.floor;
-    if (!wall) return { glass: false, out: 0 };
+  glazed({ at: [x, y, h], n, wall }) { // 맞은 벽이 유리인지
+    const { towers, shape } = this.tour;
+    if (!wall) return false;
     for (const w of towers.walls) {
       if (w.nx * n[0] + w.ny * n[1] < 0.99 || Math.abs((x - w.a[0]) * w.nx + (y - w.a[1]) * w.ny) > 0.05) continue;
-      const s = -(x - w.a[0]) * w.ny + (y - w.a[1]) * w.nx, wide = w.long / w.bays, level = (h - plinth) / story, u = (s / wide) % 1, v = level - Math.floor(level);
-      if (s < 0 || s > w.long || level < -0.1) continue;
-      if (Math.min(u, 1 - u) * wide < 0.17) return { glass: false, out: 0.34 };
-      if (v < 0.1 || v > 0.98) return { glass: false, out: Math.round(level) % 4 ? 0.2 : 0.42 };
-      return { glass: u > 0.2 && u < 0.8 && v > 0.33 && v < 0.9, out: 0 };
+      const s = -(x - w.a[0]) * w.ny + (y - w.a[1]) * w.nx;
+      if (s >= 0 && s <= w.long) return towers.glassAt(w, s, h);
     }
     const b = shape.around.find((o) => o.ring.some(([a, c]) => a === wall.ax && c === wall.ay));
-    return { glass: !!b && (b.style === 6 && h - b.base < 2.6 ? Math.random() < 0.85 : h - b.base > 3.5 && Math.random() < 0.42), out: 0 };
+    return !!b && (b.style === 6 && h - b.base < 2.6 ? Math.random() < 0.85 : h - b.base > 3.5 && Math.random() < 0.42);
   }
 
   // ── 그리기 ────────────────────────────────────────────────

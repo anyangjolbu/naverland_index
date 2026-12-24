@@ -3,7 +3,7 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter,
   MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188b";
-import { AIR, air, dress } from "./tour-air.js?v=20261224k";
+import { AIR, air, dress } from "./tour-air.js?v=20261224l";
 
 const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.95, 0.42], left: [0.03, 0.95, 0.42] };
 
@@ -24,7 +24,7 @@ export function pourLight(shape, lamps, glows) {
     ctx.fillRect(cx - r * px, cy - r * px, r * px * 2, r * px * 2);
   };
   for (const { x, y, reach, power } of lamps) pool(x, y, reach, power);
-  for (const { door: [x, y, nx, ny] } of shape.blocks) pool(x + nx * 4, y + ny * 4, 12, 0.95);
+  for (const { door: [x, y, nx, ny] } of shape.blocks) pool(x + nx * 5.2, y + ny * 5.2, 12, 0.95);
   for (const [x, y, ux, uy, wide, tone] of glows) { // 가게와 간판에서 새어 나온 빛
     ctx.save();
     ctx.translate((x - box[0]) * px, size - (y - box[1]) * px);

@@ -1367,7 +1367,7 @@ function openSheet(complexNo) {
     </div>` : ""}
 
     ${VISITS.some((v) => v.no === l.complex_no) ? `<button id="sheet-visit" class="sheet-visit" aria-haspopup="dialog">
-      <img src="/mobile/assets/tour/${l.complex_no}.webp?v=20261224a" alt="">
+      <img src="/mobile/assets/tour/${l.complex_no}.webp?v=20261224l" alt="">
       <b>3D 임장</b><span>단지를 직접 걸어 보고<br>층마다 창밖을 내다봅니다</span>
     </button>` : ""}
 
@@ -1944,7 +1944,7 @@ async function openVisit(no, button) {
   }))).flat();
   button.classList.add("busy");
   try {
-    const { openTour } = await import("./tour.js?v=20261224k");
+    const { openTour } = await import("./tour.js?v=20261224l");
     openTour(no, { name, place, area: state.area, deals });
   } catch {
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");

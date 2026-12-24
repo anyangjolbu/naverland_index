@@ -1,10 +1,7 @@
-// 3D 임장의 움직이지 않는 세상: 단지, 다리, 지하보도, 현관, 난간.
+// 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
-import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, Group, Mesh, MeshLambertMaterial, NearestFilter,
-  RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector4,
-} from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224k";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188b";
+import { dress } from "./tour-air.js?v=20261224l";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -100,6 +97,15 @@ export class Pile {
   }
 }
 
+// 고리의 벽: 왼쪽 끝 a, 오른쪽 끝 b, 길이, 바깥 방향, 벽을 따라가는 방향, 안으로 꺾인 구석(1 왼쪽, 2 오른쪽)
+export function sides(ring) {
+  const n = ring.length, dent = ring.map((p, i) => { const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n]; return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) < -0.3; });
+  return ring.map((a, i) => {
+    const b = ring[(i + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long;
+    return { a, b, long, ux, uy, nx: uy, ny: -ux, dent: (dent[i] ? 1 : 0) + (dent[(i + 1) % n] ? 2 : 0) };
+  });
+}
+
 export const PILE_HEAD = `attribute vec4 aWall, aLook; varying vec4 vWall; flat varying vec4 vLook; varying vec3 vFace;`;
 export const PILE_VERTEX = `vWall = aWall; vLook = aLook; vFace = normal;`;
 export const PILE_FRAGMENT = `varying vec4 vWall; flat varying vec4 vLook; varying vec3 vFace;`;
@@ -115,156 +121,7 @@ vec3 throughGlass(vec3 c, float shine) { // 유리에 비친 하늘을 얹는다
   return mix(c, mix(behind, skyColor(normalize(r)) * .92, clamp(f, 0., 1.)), glass);
 }`;
 
-// ── 단지 ────────────────────────────────────────────────────
-
-const TOWER_HEAD = /* glsl */ `
-uniform sampler2D uCells, uMarks;
-uniform int uShow;
-uniform vec4 uPick;
-const float DEEP = 4.4;
-// 창 안쪽 방. 유리를 지난 시선이 벽, 천장, 바닥 가운데 먼저 닿는 곳의 색이다. at은 유리 위의 자리(m), size는 방의 폭과 높이
-vec3 room(vec2 at, vec2 size, vec3 ray, float luck, float on) {
-  vec3 to = 1. / (abs(ray) + 1e-4);
-  float tx = (ray.x > 0. ? size.x - at.x : at.x) * to.x, ty = (ray.y > 0. ? size.y - at.y : at.y) * to.y, tz = DEEP * to.z, t = min(min(tx, ty), tz);
-  vec3 hit = vec3(at, 0.) + ray * t;
-  vec3 c = t == ty ? (ray.y > 0. ? vec3(.78, .76, .72) : ${rgb("#9A7B5C")}) : mix(vec3(.74, .70, .64), vec3(.60, .62, .62), step(.6, luck)) * (t == tz ? .92 : .8);
-  if (t == tz && hit.x > size.x * .25 && hit.x < size.x * .7 && hit.y < 1.0 && luck > .35) c = vec3(.30, .27, .24) * (.6 + luck);
-  vec3 bulb = vec3(size.x * .5, size.y - .1, DEEP * .5) - hit;
-  float glow = on * (.55 + 1.1 / (.7 + dot(bulb, bulb)));
-  return c * (mix(vec3(1., .78, .52), vec3(.92, .95, 1.), step(.72, luck)) * glow * .62 + (uHorizon * .30 + uSunColor * .02) * exp(-hit.z * .42) * (1. - uNight * .9));
-}
-vec3 riverColor(float v) { return v < .5 ? ${rgb("#B9B1A4")} : mix(${rgb("#CFE0F2")}, ${rgb("#0F4FB4")}, pow(clamp(v / 120., 0., 1.), .8)); }
-vec3 sunColor(float v) { return v < .5 ? ${rgb("#8792A0")} : mix(${rgb("#F5E8CB")}, ${rgb("#E06A00")}, pow(clamp(v / 96., 0., 1.), .9)); }`;
-
-const TOWER_COLOR = /* glsl */ `
-int kind = int(vLook.w + .5);
-float far = distance(cameraPosition, vAt), painted = 0.;
-vec2 px = fwidth(vWall.xy);
-float stain = texture2D(uNoise, vWall.xy * .037).r, dust = texture2D(uNoise, vWall.xy * .61).g;
-vec3 ivory = ${rgb("#DDD3C2")}, bronze = ${rgb("#6A5746")}, sand = ${rgb("#BFAE95")}, stone = ${rgb("#A3988A")};
-vec3 skin = ivory;
-if (kind == 0) {
-  float wide = vWall.z / vLook.y, x = vWall.x / wide, y = (vWall.y - 2.5) / 3.1;
-  float wx = max(px.x / wide, 1e-4), wy = max(px.y / 3.1, 1e-4), blur = smoothstep(.2, .9, max(wx, wy));
-  float bay = vLook.x + floor(x), level = floor(y), type = hash(vec2(bay, 3.7));
-  vec2 f = vec2(fract(x), fract(y));
-  bool lives = y >= 0. && y < vLook.z;
-  vec4 hole = type < .56 ? vec4(.09, .91, .15, .94) : type < .87 ? vec4(.2, .8, .33, .9) : vec4(.36, .64, .42, .86);
-  float slab = band(y, 0., .125, wy), column = 1. - band(x, .085, .915, wx);
-  skin = mix(type < .56 ? sand : mix(ivory, sand, .55), ivory, max(slab, column));
-  if (type >= .56 && type < .87) skin = mix(skin, bronze, band(x, .2, .8, wx) * band(y, .15, .33, wy) * .75);
-  if (lives) {
-    float open = band(x, hole.x, hole.y, wx) * band(y, hole.z, hole.w, wy);
-    float sx = .05 / wide, sy = .05 / 3.1;
-    float pane = band(x, hole.x + sx, hole.y - sx, wx) * band(y, hole.z + sy, hole.w - sy, wy);
-    if (type < .56) pane *= 1. - band(x, .5 - sx * .6, .5 + sx * .6, wx) - band(x, .29 - sx * .3, .29 + sx * .3, wx) * .7;
-    skin = mix(skin, bronze * .55, open);
-    glass = clamp(pane, 0., 1.);
-    float luck = hash(vec2(bay * 1.31, level * 2.17)), on = mix(step(1. - uLit, hash(vec2(level * 1.3, bay * .7))), uLit, blur);
-    vec3 n = normalize(vFace), v = normalize(vAt - cameraPosition);
-    vec3 plain = vec3(.052, .055, .06) + vec3(1., .78, .52) * on * .5;
-    if (far < 190. && blur < 1.) {
-      vec3 along = vec3(n.z, 0., -n.x);
-      behind = room(vec2(f.x * wide, f.y * 3.1), vec2(wide, 2.95), vec3(dot(v, along), v.y, max(-dot(v, n), .02)), luck, on);
-      float drawn = .06 + .3 * hash(vec2(level * 3.1, bay * 2.3)), edge = min(f.x - hole.x, hole.y - f.x) / (hole.y - hole.x);
-      float cloth = smoothstep(drawn + .01, drawn - .01, edge) * step(.3, luck), fold = .82 + .18 * sin(f.x * wide * 42.);
-      behind = mix(behind, vec3(.66, .63, .57) * fold * ((uHorizon * .42 + uSunColor * .035) * (1. - uNight * .92) + vec3(1., .78, .54) * on * .34), cloth);
-      if (type < .56) behind = mix(behind, behind * .55 + uHorizon * .12 * (1. - uNight), band(y, hole.z, .43, wy) * .55); // 유리 난간
-      behind = mix(behind, plain, max(blur, smoothstep(120., 190., far)));
-    } else behind = plain;
-    if (uShow > 0) {
-      vec4 c = texelFetch(uCells, ivec2(int(bay), int(level)), 0) * 255., m = texelFetch(uMarks, ivec2(int(bay), int(level)), 0);
-      if (c.r < 254.5) {
-        vec3 tint = uShow == 1 ? riverColor(c.r) : uShow == 2 ? sunColor(c.g) : mix(ivory * .92, m.rgb, m.a);
-        float frame = 1. - band(x, .04, .96, wx) * band(y, .05, .95, wy);
-        skin = mix(skin, tint, .94) * (1. - frame * .3);
-        painted = uShow == 3 ? m.a : 1.;
-        glass *= .1;
-      }
-      if (uPick.z > .5 && abs(bay - uPick.x) < .5 && abs(level - uPick.y) < .5) { skin = vec3(1., .82, .2); painted = 1.; glass = 0.; }
-    }
-    if (level > vLook.z - 1.5) skin = mix(skin, bronze * 1.5, slab * .8);
-  } else if (y < 0.) { // 1층 아래의 돌벽
-    vec2 q = vec2(vWall.x / 1.2 + .5 * mod(floor(vWall.y / .6), 2.), vWall.y / .6);
-    skin = stone * (.9 + .2 * hash(floor(q))) * (1. - (1. - band(q.x, .008, .992, px.x / 1.2 + 1e-4) * band(q.y, .016, .984, px.y / .6 + 1e-4)) * .35 * exp(-far / 90.));
-  }
-} else if (kind == 2) skin = mix(${rgb("#A9A6A0")}, ${rgb("#8D8B86")}, stain); // 지붕
-else if (kind == 3) { // 꼭대기
-  float r = band(vWall.x / .9, .0, .5, px.x / .9 + 1e-4);
-  skin = mix(bronze * 1.25, ivory, r);
-  lamp = (.25 + .75 * r) * uNight * .5 * smoothstep(0., 9., vWall.y);
-} else if (kind == 4) skin = bronze;
-skin *= mix(.93, 1.05, stain) * mix(.96, 1.03, dust);
-if (kind != 2) skin *= mix(.74, 1., smoothstep(-.5, 4.5, vAt.y));
-diffuseColor.rgb = skin;`;
-
-export function buildTowers(data, shape) {
-  const [plinth, story] = data.floor, main = new Pile(12000), walls = [], group = new Group();
-  let bay = 0;
-  shape.blocks.forEach((block, b) => {
-    const relief = new Pile(6000);
-    block.wings.forEach(({ ring, top, levels, bays }, w) => {
-      ring.forEach((a, i) => {
-        const c = ring[(i + 1) % ring.length], long = Math.hypot(c[0] - a[0], c[1] - a[1]), n = bays[i]; // 벽마다의 창 수. 여기서 다시 세면 브라우저마다 반올림이 달라 아래의 값이 밀린다
-        main.wall(a, c, 0, top, [bay, n, levels, n ? 0 : 1]);
-        if (!n) return;
-        const ux = (c[0] - a[0]) / long, uy = (c[1] - a[1]) / long, nx = uy, ny = -ux;
-        walls.push({ block: b, wing: w, a, c, long, bays: n, first: bay, levels, top, nx, ny });
-        bay += n;
-        // 가까이서 올려다볼 때 보이는 기둥과 층 사이 띠
-        const strip = (from, to, low, high, out, look) => {
-          const p = (s, o) => [a[0] + ux * s + nx * o, a[1] + uy * s + ny * o];
-          relief.wall(p(from, out), p(to, out), low, high, look);
-          relief.wall(p(from, 0), p(from, out), low, high, look);
-          relief.wall(p(to, out), p(to, 0), low, high, look);
-          if (high < top - 0.1) relief.cap([p(from, 0), p(from, out), p(to, out), p(to, 0)], high, look);
-          relief.cap([p(from, 0), p(from, out), p(to, out), p(to, 0)], low, look, true);
-        };
-        const wide = long / n;
-        for (let k = 0; k <= n; k++) strip(Math.max(0, k * wide - 0.17), Math.min(long, k * wide + 0.17), plinth - 0.4, top, 0.34, [0, 0, 0, 1]);
-        for (let f = 0; f <= levels; f++) strip(0, long, plinth + f * story - 0.06, plinth + f * story + 0.3, f % 4 ? 0.2 : 0.42, [0, 0, 0, f === levels ? 4 : 1]);
-      });
-      main.cap(ring, top - 1.1, [0, 0, 0, 2]);
-      ring.forEach((a, i) => main.wall(ring[(i + 1) % ring.length], a, top - 1.1, top, [0, 0, 0, 1])); // 난간벽 안쪽
-    });
-    for (const { ring, top } of block.crown) main.prism(ring, Math.max(...block.wings.map((w) => w.top)) - 1.2, top, [0, 0, 0, 3], [0, 0, 0, 2]);
-    block.relief = relief;
-  });
-  // 칸마다 한강이 보이는 각도와 햇빛 시간: 가로가 칸, 세로가 층
-  const floors = Math.max(...walls.map((w) => w.levels)), cells = new Uint8Array(bay * floors * 4).fill(255);
-  const { river, sun, run } = Object.fromEntries(Object.entries(data.cells).map(([k, v]) => [k, bytes(v)]));
-  let from = 0;
-  for (const wall of walls) {
-    wall.cell = from;
-    for (let k = 0; k < wall.bays; k++) for (let f = 0; f < wall.levels; f++, from++) cells.set([river[from], sun[from]], (f * bay + wall.first + k) * 4);
-  }
-  if (from !== river.length) throw new Error("창의 수가 자료와 다르다");
-  const sheet = (values) => {
-    const texture = new DataTexture(values, bay, floors, RGBAFormat);
-    texture.magFilter = texture.minFilter = NearestFilter;
-    texture.needsUpdate = true;
-    return texture;
-  };
-  const marks = sheet(new Uint8Array(bay * floors * 4));
-  const uniforms = { uCells: { value: sheet(cells) }, uMarks: { value: marks }, uShow: { value: 0 }, uPick: { value: new Vector4() } };
-  const material = dress(new MeshLambertMaterial(), "towers", {
-    uniforms, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS + TOWER_HEAD, color: TOWER_COLOR,
-    light: `outgoingLight = throughGlass(outgoingLight, .1) + diffuseColor.rgb * (lamp + painted * uNight * .5);`,
-  });
-  const body = new Mesh(main.geometry(), material);
-  body.castShadow = body.receiveShadow = true;
-  group.add(body);
-  shape.blocks.forEach((block) => {
-    const mesh = new Mesh(block.relief.geometry(), material);
-    mesh.receiveShadow = true;
-    mesh.castShadow = false;
-    block.relief = mesh;
-    group.add(mesh);
-  });
-  return { group, walls, uniforms, marks, floors, bays: bay, values: { river, sun, run } };
-}
-
-// ── 다리, 지하보도, 현관 ────────────────────────────────────
+// ── 다리, 지하보도, 난간 ────────────────────────────────────
 
 // 비치는 정도: 면이 하늘과 해를 되비춘다
 const GLOSS = /* glsl */ `
@@ -376,20 +233,6 @@ export function buildTunnels(pile, shape, ground) {
   }
 }
 
-export function buildDoors(pile, shape) {
-  const bronze = paint("#4E4137"), stone = paint("#B7AB99"), light = paint("#FFDDAA", 1.9), glass = paint("#5C6468", 0.5);
-  for (const { door } of shape.blocks) {
-    const [x, y, nx, ny] = door, dir = [-ny, nx], at = (out, side = 0) => [x + nx * out - ny * side, y + ny * out + nx * side];
-    pile.box(...at(1.1), dir, 5, 2.2, 0, 3.2, stone);
-    pile.box(...at(2.24), dir, 2.6, 0.12, 0.12, 2.6, glass);
-    for (const s of [-1.34, 0, 1.34]) pile.box(...at(2.3, s), dir, 0.09, 0.1, 0.1, 2.68, bronze);
-    pile.box(...at(2.3), dir, 2.8, 0.1, 2.6, 2.72, bronze);
-    pile.box(...at(2.4), dir, 6.4, 4.6, 3.2, 3.62, bronze, true);
-    for (const s of [-1.6, 0, 1.6]) pile.box(...at(3.4, s), dir, 0.5, 0.5, 3.12, 3.19, light, true);
-    for (const s of [-2.9, 2.9]) pile.box(...at(4.4, s), dir, 0.26, 0.26, 0, 3.2, bronze);
-  }
-}
-
 export function buildRails(pile, shape, ground) {
   const wall = paint("#BDBAB1"), pipe = paint("#7F8A8C");
   for (const line of shape.rails) {
@@ -409,51 +252,3 @@ export const across = ({ pts }, x, y) => { // 지하보도 가운데 줄에서 �
   const a = pts[0], b = pts[pts.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (l * l);
   return t < 0 || t > 1 ? 1e9 : ((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / l;
 };
-
-// 벽 위쪽에 붙이는 동 번호판과 현관의 작은 번호판
-export function buildSigns(shape, towers) {
-  const { blocks } = shape, columns = 4, rows = Math.ceil(blocks.length / columns), canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = rows * 128;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#54463A";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#FBF3E2";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = '800 104px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-  blocks.forEach((b, i) => ctx.fillText(b.name, (i % columns) * 256 + 128, Math.floor(i / columns) * 128 + 70));
-  const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  const at = [], normal = [], uv = [], index = [];
-  const board = (i, x, y, h, nx, ny, wide) => {
-    const n = at.length / 3, tall = wide / 2, u = (i % columns) / columns, v = 1 - Math.floor(i / columns) / rows;
-    for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { // 바깥에서 볼 때 왼쪽 아래부터
-      at.push(x - (ny * a * wide) / 2, h + b * tall, -(y + (nx * a * wide) / 2));
-      normal.push(nx, 0, -ny);
-      uv.push(u + (a > 0 ? 1 / columns : 0), v - (b ? 0 : 1 / rows));
-    }
-    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  };
-  blocks.forEach(({ door: [x, y, nx, ny], wings }, i) => {
-    board(i, x + nx * 4.72, y + ny * 4.72, 3.66, nx, ny, 1.7);
-    const best = Math.max(...wings.map((w) => w.top)), used = [];
-    const wide = towers.walls.filter((w) => w.block === i && w.top > best - 14 && w.long > 5).sort((a, b) => b.long - a.long);
-    for (const w of wide) {
-      if (used.length === 4) break;
-      if (used.some((o) => o.nx * w.nx + o.ny * w.ny > 0.5)) continue;
-      used.push(w);
-      const size = Math.min(8, w.long * 0.75);
-      board(i, (w.a[0] + w.c[0]) / 2 + w.nx * 0.5, (w.a[1] + w.c[1]) / 2 + w.ny * 0.5, w.top - size / 2 - 0.4, w.nx, w.ny, size);
-    }
-  });
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
-  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
-  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
-  geometry.setIndex(index);
-  const mesh = new Mesh(geometry, dress(new MeshLambertMaterial({ map }), "signs", { light: `outgoingLight += diffuseColor.rgb * uNight * .9;` }));
-  mesh.receiveShadow = true;
-  return mesh;
-}

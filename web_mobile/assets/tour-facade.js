@@ -1,11 +1,12 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188b";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261224k";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261224l";
 
 const WIDE = 1024, TALL = 256, HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실
-const HOME = 0, GRILLE = 1, SHOP = 2, WORK = 3, STAIR = 4, STAINED = 5, OPEN = 6, CLASS = 7;
+export const HOME = 0, GRILLE = 1, STAIR = 4;
+const SHOP = 2, WORK = 3, STAINED = 5, OPEN = 6, CLASS = 7;
 
 // 외벽 무늬 하나: 폭과 층 높이(m), 창 [왼쪽, 오른쪽, 아래, 위, 안쪽, 깊이, 생김새], 끊어도 되는 자리, 칠을 달리하는 곳
 const w = (x0, x1, y0, y1, inner = HOME, deep = 0.16, look = {}) => ({ x0, x1, y0, y1, inner, deep, look });
@@ -209,11 +210,7 @@ vec3 withGlass(vec3 c, vec3 hit) {
   return mix(c, g, glass);
 }`;
 
-export const FACADE_HEAD = /* glsl */ `
-${MATTER_GLSL}
-${PANE}
-uniform sampler2DArray uFacade;
-uniform sampler2D uBays, uHoles, uPalette;
+export const INDOORS = /* glsl */ `
 float within(vec2 p, vec4 r, float soft) {
   vec2 a = smoothstep(vec2(-soft), vec2(soft), p - r.xz), b = smoothstep(vec2(-soft), vec2(soft), r.yw - p);
   return a.x * a.y * b.x * b.y;
@@ -268,6 +265,13 @@ vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float f
   vec3 night = bulb * on * uNight;
   return mix(room + night * .30 * (.6 + .6 * q.y), linen * (day + night * .42), cloth);
 }`;
+
+export const FACADE_HEAD = /* glsl */ `
+${MATTER_GLSL}
+${PANE}
+uniform sampler2DArray uFacade;
+uniform sampler2D uBays, uHoles, uPalette;
+${INDOORS}`;
 
 export const FACADE_COLOR = /* glsl */ `
 int row = int(vLook.x + .5);

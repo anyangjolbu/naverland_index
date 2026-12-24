@@ -58,7 +58,7 @@ class Place:
     lng: float
     site: str  # OpenStreetMap id of the grounds
     levels: dict[tuple[str, str], int] = field(default_factory=dict)  # (grounds, block) -> floors the map does not have
-    floors: dict[str, int] = field(default_factory=dict)  # OpenStreetMap id of a piece of a building -> floors the map has wrong
+    floors: dict[str, int] = field(default_factory=dict)  # OpenStreetMap id of a piece of a building, or of the building for what is left without its pieces -> floors the map has wrong
     dong: str = ""
     station: str = ""
     line: tuple[str, ...] = ()  # the metro line: name, sign, colour
@@ -84,7 +84,8 @@ PLACES = {
     "107613": Place(
         "아크로리버파크", 37.50632, 126.99402, "w412614475",
         levels={("w412477947", str(n)): v for n, v in {101: 32, 102: 32, 103: 31, 104: 30, 105: 35, 106: 35}.items()},
-        floors={"w543323180": 31},  # half of 110, 20 on the map: 105 has the same outline, homes and height, and 31 floors there
+        # counted on aerial pictures: the south wings of 105 and 110 have 31 floors, the north wings of 105 and 106 are as high as that of 110, the piece between the wings of 111 as the low one
+        floors={"w543323177": 31, "w543323179": 31, "r7766717": 20, "w543646528": 20, "r7770398": 14},
         dong="반포동", station="신반포", line=("9호선", "9", "#B79A5B"), exits=("1", "2", "3", "4"), booth="2",
         river_gate="반포안내센터 나들목", embankment="올림픽대로", underpass="신반포지하보차도", fountain="달빛무지개분수",
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
@@ -248,7 +249,7 @@ def blocks(found: dict[str, list], place: Place) -> list[dict]:
     """The blocks of the complex, each as the prisms of its wings and what stands on the roof."""
     site = next(shape(p) for i, _, p in found["areas"] if i == place.site).buffer(3)
     prepare(site)
-    whole = [(t, shape(p)) for _, t, p in found["areas"] if t.get("building") == "apartments" and "building:part" not in t]
+    whole = [({**t, "id": i}, shape(p)) for i, t, p in found["areas"] if t.get("building") == "apartments" and "building:part" not in t]
     whole = [(t, s) for t, s in whole if t.get("name", "").isdigit() and site.contains(s.representative_point())]
     parts = [(place.floors.get(i) or int(number(t.get("building:levels")) or 0), shape(p)) for i, t, p in found["areas"] if "building:part" in t]
     # An outline may leave out a tower of its block: what stands on the grounds outside every outline goes to the block next to it
@@ -261,7 +262,7 @@ def blocks(found: dict[str, list], place: Place) -> list[dict]:
         mine = [(levels, s) for levels, s in parts if levels and s.intersection(outline).area > 0.6 * s.area]
         top_level = max([int(tags["building:levels"]), *(levels for levels, _ in mine)])
         rest = outline.difference(unary_union([s for _, s in mine]).buffer(0.05)) if mine else outline
-        mine += [(int(tags["building:levels"]), piece) for piece in pieces(rest.buffer(-0.3).buffer(0.3)) if piece.area > 12]
+        mine += [(place.floors.get(tags["id"]) or int(tags["building:levels"]), piece) for piece in pieces(rest.buffer(-0.3).buffer(0.3)) if piece.area > 12]
         wings = [Prism(ring_of(piece, 0.15), round(height_of(levels) + 1.2, 1), levels) for levels, s in mine for piece in pieces(s)]
         # Lift rooms and the crown: up to the registered height, set back from the walls of the highest wings
         register, highest = float(tags["height"]), max(wings, key=lambda w: (w.levels, Polygon(w.ring).area))
@@ -775,7 +776,7 @@ def dug(x: float, y: float, ground: Ground, under: list[dict]) -> bool:
 def at_door(x: float, y: float, door: list[float]) -> bool:
     """Whether something would stand in the way at the entrance of a block, below its canopy or just before it."""
     dx, dy = x - door[0], y - door[1]
-    return -1 < dx * door[2] + dy * door[3] < 9 and abs(dy * door[2] - dx * door[3]) < 4.6
+    return -1 < dx * door[2] + dy * door[3] < 9 and abs(dy * door[2] - dx * door[3]) < 5.8
 
 
 def bridges(found: dict[str, list]) -> list[dict]:
@@ -830,6 +831,33 @@ def doors(own: list[dict], lines) -> None:
                 if best is None or far < best[0]:
                     best = far, (x0 + x1) / 2, (y0 + y1) / 2, nx, ny
         b["door"] = [round(v, 2) for v in best[1:]]
+
+
+def approaches(own: list[dict], around: list[dict], lines, net: Streets) -> list[tuple[str, float, list, int, bool]]:
+    """A paved way from the square before each door to the path or street next to it. Rows like those of the footways."""
+    ways = [LineString(p) for k, _, p, level, *_ in lines if level == 0 and k in ("footway", "path", "pedestrian", "service", "residential")]
+    ways = [w for w in ways if w.distance(Point(0, 0)) < 400]
+    solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]] + [Polygon(b["ring"]) for b in around if b["far"] < 400])
+    prepare(solid)
+    out = []
+    for b in own:
+        x, y, nx, ny = b["door"]
+        front, found = Point(x + nx * 7, y + ny * 7), []
+        for w in ways:
+            if w.distance(front) < 45:
+                for s in np.arange(0, w.length + 0.5):
+                    to = w.interpolate(s)
+                    long = front.distance(to)
+                    ahead = ((to.x - front.x) * nx + (to.y - front.y) * ny) / max(long, 0.1)
+                    found.append((long * (1.5 - 0.5 * ahead), long, to))
+        to = next((to for _, long, to in sorted(found, key=lambda f: f[0]) if long < 0.5 or solid.distance(LineString([front, to])) > 2), None)
+        if to is None:
+            print("no way to the door of", b["name"])
+            continue
+        for part in lines_of(LineString([(x + nx * 3, y + ny * 3), front, to]).difference(net.town)):
+            if part.length > 1:
+                out.append(("footway", 3.2, list(part.coords), 0, False))
+    return out
 
 
 def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
@@ -970,12 +998,15 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     points, pairs = net.web(found)
     say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
     lines, areas = roads(net) + footways(found, net), greens(found, place.site)
+    doors(own, lines)
+    steps = approaches(own, around, lines, net)
     under = tunnels(found, place, ground)
     trees = plant(found, place, shapes, around, lines, areas, river, ground, under, net)
+    lines += steps
     say(f"{len(trees)} trees, {len(lines)} roads and paths, {len(areas)} areas")
 
-    doors(own, lines)
-    trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) for x, y, _ in trees]]
+    entries = unary_union([LineString(p).buffer(2.5) for _, _, p, *_ in steps])
+    trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) and not contains_xy(entries, x / 10, y / 10) for x, y, _ in trees]]
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
 
     return {

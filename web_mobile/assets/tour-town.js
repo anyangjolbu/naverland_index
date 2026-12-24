@@ -1,11 +1,11 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224k";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261224k";
-import { matter } from "./tour-matter.js?v=20261224k";
-import { buildOldMall } from "./tour-old.js?v=20261224k";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224k";
+import { dress } from "./tour-air.js?v=20261224l";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261224l";
+import { matter } from "./tour-matter.js?v=20261224l";
+import { buildOldMall } from "./tour-old.js?v=20261224l";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261224l";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 
@@ -29,15 +29,6 @@ const NEW = ["new1", "new2", "new3", "new4"], OLD = ["old1", "old2", "old3"], VI
 const pickOf = (list, luck) => list[Math.floor(luck * list.length) % list.length];
 
 export const dice = (seed) => { let s = (seed * 48271 + 11) % 2147483647; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
-
-// 고리의 벽: 왼쪽 끝 a, 오른쪽 끝 b, 길이, 바깥 방향, 벽을 따라가는 방향, 안으로 꺾인 구석(1 왼쪽, 2 오른쪽)
-function sides(ring) {
-  const n = ring.length, dent = ring.map((p, i) => { const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n]; return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) < -0.3; });
-  return ring.map((a, i) => {
-    const b = ring[(i + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long;
-    return { a, b, long, ux, uy, nx: uy, ny: -ux, dent: (dent[i] ? 1 : 0) + (dent[(i + 1) % n] ? 2 : 0) };
-  });
-}
 
 class Walls extends Pile {
   // units: 벽 양 끝이 무늬의 몇 번째 폭인지, floors: 아래와 위가 몇 층째인지

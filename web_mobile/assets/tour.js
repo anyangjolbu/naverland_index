@@ -1,27 +1,29 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
-import { Air, air, TONE } from "./tour-air.js?v=20261224k";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224k";
-import { LOOSE, People } from "./tour-body.js?v=20261224k";
-import { Fight } from "./tour-fight.js?v=20261224k";
-import { Folk } from "./tour-folk.js?v=20261224k";
-import { Gaze } from "./tour-gaze.js?v=20261224k";
-import { groundOf, layLand } from "./tour-land.js?v=20261224k";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261224k";
-import { Lamps, pourLight } from "./tour-life.js?v=20261224k";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224k";
-import { furnish, Kits } from "./tour-props.js?v=20261224k";
-import { Board } from "./tour-ride.js?v=20261224k";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261224k";
-import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224k";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224k";
-import { hangSigns } from "./tour-signs.js?v=20261224k";
-import { buildTown } from "./tour-town.js?v=20261224k";
-import { Grass, season, Trees } from "./tour-tree.js?v=20261224k";
-import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224k";
-import { Words } from "./tour-word.js?v=20261224k";
-import { buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224k";
+import { Air, air, TONE } from "./tour-air.js?v=20261224l";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224l";
+import { LOOSE, People } from "./tour-body.js?v=20261224l";
+import { Fight } from "./tour-fight.js?v=20261224l";
+import { Folk } from "./tour-folk.js?v=20261224l";
+import { Gaze } from "./tour-gaze.js?v=20261224l";
+import { groundOf, layLand } from "./tour-land.js?v=20261224l";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261224l";
+import { Lamps, pourLight } from "./tour-life.js?v=20261224l";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224l";
+import { furnish, Kits } from "./tour-props.js?v=20261224l";
+import { Board } from "./tour-ride.js?v=20261224l";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261224l";
+import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224l";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224l";
+import { hangSigns } from "./tour-signs.js?v=20261224l";
+import { buildTown } from "./tour-town.js?v=20261224l";
+import { Grass, season, Trees } from "./tour-tree.js?v=20261224l";
+import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224l";
+import { Words } from "./tour-word.js?v=20261224l";
+import { buildTowers } from "./tour-tower.js?v=20261224l";
+import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224l";
+import { acro } from "./tour-acro.js?v=20261224l";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -30,6 +32,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 const drift = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)); // b로 부드럽게 다가간다
 const gap = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)); // 두 방향 사이의 짧은 쪽 각
 const pause = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });
+const storeysAt = ({ wall, bay }) => { const s = ((bay + 0.5) / wall.bays) * wall.long; return wall.tops.find(([to]) => s <= to)?.[1] || wall.levels; }; // 벽의 그 칸에서 맨 위층. 꼭대기가 물러난 자리는 벽의 층수보다 낮다
 const middle = (ring) => ring.reduce(([a, b], [x, y]) => [a + x / ring.length, b + y / ring.length], [0, 0]);
 const lighten = ({ isInstancedMesh, geometry }) => { // 그래픽 카드로 넘긴 뒤에는 꼴의 사본을 버린다. 폰의 메모리가 150MB쯤 준다
   if (!geometry || isInstancedMesh) return;
@@ -72,7 +75,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
   history.pushState({ tour: no }, ""); // 뒤로 가기는 3D 화면만 닫는다
   window.addEventListener("popstate", shut);
   try {
-    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224j`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style(), fetchMatter(), lettering()]);
+    const [data] = await Promise.all([fetch(new URL(`./tour/${no}.json?v=20261224l`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), style(), fetchMatter(), lettering()]);
     if (gone) return;
     tour = new Tour(root, data, { area, deals, leave });
     await tour.build(load, () => gone);
@@ -87,7 +90,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
 }
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224k", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261224l", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -143,15 +146,15 @@ class Tour {
       scene.add(...this.signs.meshes);
     });
     step(`${data.name}를 세우는 중`, () => {
-      this.towers = buildTowers(data, this.shape);
+      this.towers = buildTowers(data, this.shape, renderer, acro);
       this.boards = boardsOf(data, this.shape, this.ground, pile);
-      for (const make of [buildBridges, buildQuay, buildTunnels, buildDoors, buildRails]) make(pile, this.shape, this.ground);
+      for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
       const stuff = new Mesh(pile.geometry(), stuffMaterial());
       stuff.castShadow = stuff.receiveShadow = true;
       this.jets = new Jets(this.shape);
       this.marks = new Marks(this.shape, this.ground);
-      scene.add(this.towers.group, stuff, buildSigns(this.shape, this.towers), this.jets.mesh, ...this.marks.group);
-      this.footing = new Footing(this.shape, this.ground);
+      scene.add(this.towers.group, stuff, this.jets.mesh, ...this.marks.group);
+      this.footing = new Footing(this.shape, this.ground, this.towers.porches);
     });
     step("나무를 심는 중", () => {
       const { footing, shape, ground } = this;
@@ -162,13 +165,13 @@ class Tour {
       scene.add(...this.trees.group, this.grass.herd.mesh);
     });
     step("거리를 꾸미는 중", () => {
-      const { footing, shape, ground } = this, kits = new Kits(), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits), words = new Words([...this.boards, ...kits.boards]);
+      const { footing, shape, ground } = this, kits = new Kits(), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits), words = new Words([...this.boards, ...kits.boards, ...this.towers.boards]);
       for (const w of props.walls) footing.wall(...w);
       for (const p of props.posts) footing.post(...p);
       this.fronts = props.fronts;
       pourLight(shape, props.lamps, this.signs.glows);
       this.lamps = new Lamps(props.lamps, props.lenses);
-      scene.add(...kits.meshes(words), words.mesh(this.boards), ...this.lamps.group);
+      scene.add(...kits.meshes(words), words.mesh([...this.boards, ...this.towers.boards]), ...this.lamps.group);
     });
     step("사람과 차를 부르는 중", () => {
       const schools = data.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((p) => unpack(p[0])));
@@ -381,7 +384,6 @@ class Tour {
     sky.follow(at.x + (at.vx || 0) * 0.5, -at.y - (at.vy || 0) * 0.5); // 빠를 때는 곧 지나갈 앞쪽의 그림자를 미리 만든다
     if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); this.land.follow(eye.x, eye.y, above > 40); }
     this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 16, (x, y) => this.footing.sunk(x, y));
-    for (const [i, b] of this.blocks.entries()) this.shape.blocks[i].relief.visible = Math.hypot(b.at[0] - eye.x, b.at[1] - eye.y) < 270;
     const walk = this.mode === "walk", seen = walk ? !this.hidden : high, body = this.fight.pose();
     if (walk && this.hidden) this.me.hide[2] = body.hide[2] = this.first && (this.fight.armed || this.fight.up > 0.02) ? 1 : 2; // 내 눈으로 볼 때는 두 팔과 그림자만 남는다
     const ahead = [Math.sin(eye.heading), Math.cos(eye.heading)], rows = [[], [], []];
@@ -636,7 +638,7 @@ class Tour {
     const spots = this.spotsOf(block);
     let i = 0;
     if (spot) { i = spots.findIndex((s) => s.wall === spot.wall && s.bay === spot.bay); if (i < 0) { spots.unshift({ ...spot, heading: Math.atan2(spot.wall.nx, spot.wall.ny), name: sideOf(Math.atan2(spot.wall.nx, spot.wall.ny)) }); i = 0; } }
-    const most = spots[i].wall.levels, to = hold(floor || Math.round(most * 0.7), 1, most);
+    const most = storeysAt(spots[i]), to = hold(floor || Math.round(most * 0.7), 1, most);
     this.home = { block, spots, spot: i, floor: to, at: ride ? 1 : to, ride, heading: this.facing(spots[i], to), pitch: -0.05, zoom: 1 };
     this.setRoom();
     this.hud.sheet(null);
@@ -674,7 +676,7 @@ class Tour {
   }
 
   lift(by, smooth = false) {
-    const { home } = this, most = home.spots[home.spot].wall.levels;
+    const { home } = this, most = storeysAt(home.spots[home.spot]);
     home.part = smooth ? (home.part || 0) + by : by;
     if (Math.abs(home.part) < 1) return;
     home.floor = hold(home.floor + Math.trunc(home.part), 1, most);
@@ -684,7 +686,7 @@ class Tour {
 
   homeCard(light = false) {
     const { home, hud } = this, s = home.spots[home.spot], { river, sun, run } = this.cell(s, home.floor), block = this.blocks[home.block], card = hud.$(".tour-card");
-    const html = homeHtml({ title: `${block.name} ${home.floor}층`, floor: home.floor, most: s.wall.levels, spots: home.spots.map((o) => `${o.name}향${this.cell(o, home.floor).river >= 10 ? " · 한강" : ""}`), spot: home.spot, river, view: this.data.view, sun, run, deals: this.dealLine(home.block, home.floor) });
+    const html = homeHtml({ title: `${block.name} ${home.floor}층`, floor: home.floor, most: storeysAt(s), spots: home.spots.map((o) => `${o.name}향${this.cell(o, home.floor).river >= 10 ? " · 한강" : ""}`), spot: home.spot, river, view: this.data.view, sun, run, deals: this.dealLine(home.block, home.floor) });
     if (!light || card.hidden) { hud.card(html); return; }
     const next = document.createElement("div"); // 층 막대를 끄는 동안에는 막대와 단추를 그대로 둔다
     next.innerHTML = html;
@@ -850,9 +852,10 @@ class Tour {
       if (t < 0.5 || t > best) continue;
       const s = ((ox + dx * t - wall.a[0]) * (wall.c[0] - wall.a[0]) + (oy + dy * t - wall.a[1]) * (wall.c[1] - wall.a[1])) / wall.long, high = oh + dh * t;
       if (s < 0 || s > wall.long || high < -1 || high > wall.top) continue;
+      const bay = Math.min(wall.bays - 1, Math.floor((s / wall.long) * wall.bays)), level = Math.floor((high - plinth) / story), most = storeysAt({ wall, bay });
+      if (level > most) continue;
       best = t;
-      const bay = Math.min(wall.bays - 1, Math.floor((s / wall.long) * wall.bays)), level = Math.floor((high - plinth) / story);
-      hit = level >= 0 && level < wall.levels ? { wall, bay, floor: level + 1 } : { wall };
+      hit = level >= 0 && level < most ? { wall, bay, floor: level + 1 } : { wall };
     }
     if (hit) return hit;
     if (dh > -0.02) return null;
@@ -935,7 +938,7 @@ class Tour {
     if (name === "spot" && home) {
       home.spot = +value;
       const s = home.spots[home.spot];
-      home.floor = Math.min(home.floor, s.wall.levels);
+      home.floor = Math.min(home.floor, storeysAt(s));
       home.heading = this.facing(s, home.floor);
       this.blend = { from: { ...this.eye }, t: 0, time: 0.9 };
       this.setRoom();
