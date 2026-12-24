@@ -498,7 +498,8 @@ function raise(style, blocks, renderer, size, glow) {
         const f = faces[i], seed = seedOf(i), tops = mass.along(f, -0.15);
         if (style.stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", style.stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
         const strips = [...(foots ? kit.foot(f, foots[i], style.stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
-        f.blank = f.long > 3 && !strips.some((t) => t.low >= 4 && t.to - t.from > 0.6 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed))) && !strips.some((t) => t.to - t.from > f.long * 0.2 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed))); // 창 없는 옆벽
+        const windows = strips.filter((t) => t.to - t.from > 0.6 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed)));
+        f.blank = f.long > 3 && !windows.some((t) => t.low >= 4) && windows.reduce((sum, t) => sum + t.to - t.from, 0) < f.long * 0.2; // 창 없는 옆벽
         style.trim?.(kit, f, { tops, lift, strips });
         walls.push({ block: b, wing: w, a: f.a, c: f.b, long: f.long, bays: f.bays, first: f.first, levels, top, nx: f.nx, ny: f.ny, plinth, story, tops: tops.map(([, to, piece]) => [to, piece?.levels ?? 0]), strips });
       });

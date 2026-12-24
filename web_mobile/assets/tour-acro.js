@@ -85,7 +85,7 @@ const paints = {
   grey: { wall: "#B4BBC0", alt: "#747A7E", frame: "#3A3E40", glass: "#7F9F9E", shine: 0.2, gloss: 0.06, wear: 0.08, print: 0.22 },
   tan: { wall: "#B4BBC0", alt: "#CDB898", frame: "#3A3E40", glass: "#7F9F9E", shine: 0.2, gloss: 0.06, wear: 0.08, print: 0.22 },
   silver: { wall: "#AAB3BA", frame: "#33383A", glass: "#6E8A90", shine: 0.2, gloss: 0.08, wear: 0.05, print: 0.12 },
-  lit: { wall: "#E7E6E2", wear: 0.05, print: 0.2, lamp: 1.5 }, // 밤에 벽을 훑어 올리는 조명
+  lit: { wall: "#E7E6E2", wear: 0.05, print: 0.2, lamp: 0.8 }, // 밤에 벽을 훑어 올리는 조명
   dark: { wall: "#5E676C", frame: "#2B2F31", glass: "#6E8A90", shine: 0.22, gloss: 0.08, wear: 0.05, print: 0.12 },
   stone: { wall: "#524F4D", skin: GRANITE, alt: "#403E3C", altSkin: GRANITE, frame: "#2B2F31", glass: "#7F9F9E", shine: 0.2, gloss: 0.12, altGloss: 0.1, wear: 0.06, print: 0.3 },
   sky: { wall: "#6F8A9B", skin: SHEET, alt: "#C6CCCF", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.38, altGloss: 0.15, wear: 0.03, print: 0 },
