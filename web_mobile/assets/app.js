@@ -1454,7 +1454,7 @@ function openSheet(complexNo) {
   const visit = document.getElementById("sheet-visit");
   if (visit.hidden) townOf(l).then((spot) => { // 3D로 만든 동네에 있는 단지만
     visit.hidden = !spot;
-    visit.addEventListener("click", () => openVisit(VISITS[0].no, { name: l.complex_name, place: [l.district, l.dong].filter(Boolean).join(" "), ...spot }));
+    visit.addEventListener("click", () => openVisit(VISITS[0].no, { name: l.name, place: [l.district, l.dong].filter(Boolean).join(" "), ...spot }));
   }); else visit.addEventListener("click", () => openVisit(l.complex_no));
 
   document.querySelectorAll("#sheet-range-tabs [data-range]").forEach((btn) => {

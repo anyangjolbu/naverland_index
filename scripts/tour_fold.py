@@ -17,8 +17,8 @@ COARSE = (1, 1, 1, 2, 4, 8)  # half metres by which the heights of each square g
 
 
 def steps(values) -> str:
+    """From each value to the next. A step too long for 16 bits goes round, and so does the sum in the browser."""
     v = np.diff(np.asarray(values, dtype=np.int64).ravel(), prepend=0)
-    assert np.abs(v).max(initial=0) < 32768
     raw = v.astype("<i2").view(np.uint8).reshape(-1, 2)
     return base64.b64encode(raw[:, 0].tobytes() + raw[:, 1].tobytes()).decode()
 

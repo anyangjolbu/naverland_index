@@ -101,6 +101,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | 파일 (`web_mobile/assets/`) | 내용 |
 |---|---|
 | `tour/<단지번호>.json` | 동, 둘레 건물, 상가, 길, 땅, 나무, 창마다의 조망과 햇빛 |
+| `tour/t/` | 자료만으로 만든 동네. 아래의 "자료만으로 만든 동네"를 본다 |
 | `tour/<단지번호>.webp` | 상세 화면의 그림 단추 (1290×300) |
 | `tour/matter.webp`, `tour/leaves.webp`, `tour/clouds.webp` | 벽돌, 콘크리트 같은 재료, 잎과 잔가지, 구름 사진. [ambientCG](https://ambientcg.com)와 [Poly Haven](https://polyhaven.com)의 CC0 사진을 `python scripts\build_matter.py <작업 폴더>`로 묶은 것이다 |
 | `tour.js`, `tour-*.js`, `tour.css` | 3D 화면. 누를 때 처음 받는다 |
@@ -139,6 +140,25 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
    빼면 간판 없이 만들어진다.
 6. 그림 단추에 쓸 `.webp`를 만들고 `app.js`의 `VISITS`에 단지를 더한다.
 7. `tests/test_tour.py`를 돌린다. 지도에서 동의 일부가 빠지면 층수가 맞지 않아 여기서 걸린다.
+
+#### 자료만으로 만든 동네
+
+서울을 800m 네모(구역)로 나눠, 단지를 따로 짓지 않은 곳도 자료만으로 만든다. 구역은 아크로리버파크를 `0_0`으로 하여 동쪽과 북쪽으로 센다. `0_0`은 위의
+`107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다. 화면은 한 번에 한 구역만 세우고,
+가장자리에 다가가면 옆 구역을 미리 받아 이어서 연다(`tour-tiles.js`).
+
+건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
+땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 화면 아래에 두 출처를 함께 적는다.
+
+1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
+2. `pip install osmium shapely pillow brotli pyshp pyproj`
+3. `python scripts\build_region.py register <작업 폴더> <받은 zip>`: 건물을 한 번 읽어 둔다. 1분쯤 걸린다.
+4. `python scripts\build_region.py cut south-korea.osm.pbf <구> <작업 폴더>`: 지도에서 구와 그 둘레를 잘라 낸다.
+5. `python scripts\build_region.py <구> <작업 폴더> <상가 자료.zip> --jobs 4`: 구역을 만든다. 한 구역에 30초쯤, 작업 하나에 메모리 2GB쯤 든다.
+   `--only=1,-3`처럼 적으면 그 구역만 만든다. 이미 만든 구역은 건너뛴다.
+6. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지를 본다.
+
+자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.
 
 ### 3D 화면의 무게
 

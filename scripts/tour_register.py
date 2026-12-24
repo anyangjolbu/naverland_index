@@ -23,6 +23,9 @@ KINDS = {  # the first two figures of the use: the kind of building as OpenStree
 }  # fmt: skip
 
 
+NEW = r"디에이치|[래레]미안|아크로|자이|푸르지오|힐스테이트|롯데캐슬|[e이]편한|더샵|아이파크|센트레빌|SK ?뷰|써밋|르엘|호반|포레|파크|재건축|재개발|정비"
+
+
 def collect(files: list[Path], frame: one.Frame, reach: tuple[float, float, float, float], out: Path) -> int:
     """Every building within reach (metres in the frame), as shapes and their tags."""
     import shapefile
@@ -82,6 +85,38 @@ def tags_of(row: tuple, area: float) -> dict[str, str]:
     return {"building": kind, **tags}
 
 
+def renewed(areas: list, shapes: np.ndarray, floors: np.ndarray, size: np.ndarray) -> tuple[list, set[int], set[int], set[int]]:
+    """The grounds that were built over after the register was drawn: their buildings on the map are right, and the register still has the old ones.
+    Gives the grounds, the buildings of the map to keep, the grounds that lie bare, and those buildings of the register that are gone."""
+    grounds = [(n, one.shape(p)) for n, (_, t, p) in enumerate(areas) if "building" not in t and (t.get("landuse") == "construction" or t.get("landuse") == "residential" and t.get("name"))]
+    blocks = [n for n, (_, t, _) in enumerate(areas) if t.get("building") in one.HOMES]
+    drawn = np.array([one.shape(areas[n][2]) for n in blocks], dtype=object)
+    inside, old, tree = shapely.STRtree(shapely.point_on_surface(drawn)), shapely.STRtree(shapely.point_on_surface(shapes)), shapely.STRtree(shapes)
+    found, keep, bare, gone = [], set(), set(), set()
+    for n, ground in grounds:
+        tags = areas[n][1]
+        there, stale = inside.query(ground, "contains"), old.query(ground, "contains")
+        if tags["landuse"] == "construction":
+            gone.update(stale.tolist())
+            continue
+        if ground.area < 9000 or not len(stale):
+            continue
+        if len(there) >= 2:
+            same = 0  # blocks that both have
+            for block in drawn[there]:
+                k = tree.query(block, "intersects")
+                both = shapely.area(shapely.intersection(shapes[k], block))
+                same += len(k) > 0 and (both / (size[k] + block.area - both)).max() > 0.35
+            if same < 0.4 * len(there):
+                found.append(n)
+                keep.update(blocks[k] for k in there)
+                gone.update(stale.tolist())
+        elif re.search(NEW, tags["name"]) and floors[stale].max() < 6 and len(stale) > 8:
+            bare.add(n)
+            gone.update(stale.tolist())
+    return found, keep, bare, gone
+
+
 def merge(areas: list, path: Path) -> list:
     """The areas of the map with the buildings of the register. Both in metres from the same point."""
     shapes, rows = pickle.loads(path.read_bytes())
@@ -102,6 +137,10 @@ def merge(areas: list, path: Path) -> list:
     a, b = a[covered], b[covered]
     kept[a[(floors[a] < floors[b]) | (floors[a] == floors[b]) & ((size[a] < size[b]) | (size[a] == size[b]) & (a > b))]] = False
 
+    fresh, stay, bare, gone = renewed(areas, reg, floors, size)
+    print(len(fresh), "complexes newer than the register:", ", ".join(areas[n][1]["name"] for n in fresh))
+    print("bare:", ", ".join(areas[n][1]["name"] for n in bare))
+    kept[list(gone)] = False
     town = [n for n, (_, t, _) in enumerate(areas) if t.get("building", "no") != "no"]
     known = np.array([one.shape(areas[n][2]) for n in town], dtype=object)
     drop = set()
@@ -112,7 +151,7 @@ def merge(areas: list, path: Path) -> list:
         share = common[(a == n) & kept[b]]
         whole, levels = known[n].area, one.number(mine.get("building:levels")) or 0
         deep = old[share > 0.4 * size[old]]
-        if share.sum() < 0.35 * whole:
+        if town[n] in stay or share.sum() < 0.35 * whole:
             continue
         if mine.get("building") in one.HOMES and levels > 7 and (not len(deep) or floors[deep].max() < 6):  # built after the register was drawn
             kept[deep] = False
@@ -129,11 +168,16 @@ def merge(areas: list, path: Path) -> list:
             if not floors[best] and levels:
                 tags[best] |= {k: mine[k] for k in ("building:levels", "height") if k in mine}
 
-    renewed = [one.shape(p) for _, t, p in areas if "building" not in t and t.get("landuse") == "construction"]
-    if renewed:
-        spot = shapely.point_on_surface(reg)
-        kept[shapely.STRtree(spot).query(renewed, "contains")[1]] = False  # cleared
-    out = [o for n, o in enumerate(areas) if n not in drop]
+    out = []
+    for n, (i, t, p) in enumerate(areas):
+        if n in stay and not t.get("building:levels"):  # nobody has counted them: as high as such complexes are
+            t = {**t, "building:levels": str(21 + int(one.shape(p).area * 7) % 9)}
+        if n in stay:
+            t = {"start_date": "2020", **t}
+        if n in bare:  # the site is drawn with what is being built there
+            t = {**t, "landuse": "construction"}
+        if n not in drop:
+            out.append((i, t, p))
     for n in np.flatnonzero(kept):
         out.append((f"r{n}", tags[n], [(list(reg[n].exterior.coords), [])]))
     return out
