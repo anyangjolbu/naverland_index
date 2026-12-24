@@ -1,5 +1,5 @@
 import { mountReportTab } from "./report.js?v=20261222a";
-import { createBasemap } from "./basemap.js?v=20261223b";
+import { createBasemap } from "./basemap.js?v=20261225b";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
 import { drawHistory } from "./history.js?v=20261222c";
@@ -1948,9 +1948,11 @@ async function openVisit(no) {
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225a");
-    await openTour(no, { name, place, area: state.area, deals });
+    const { openTour } = await import("./tour.js?v=20261225b");
+    basemap.rest(); // 임장이 쓸 메모리를 비운다
+    await openTour(no, { name, place, area: state.area, deals, closed: basemap.wake });
   } catch {
+    basemap.wake();
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");
   }
   wait.remove();

@@ -473,7 +473,7 @@ def test_what_people_shout_fits_in_a_bubble():
 def test_every_level_of_quality_has_all_its_numbers():
     rows = re.search(r"const TIERS = \[\n(.*?)\n\];", CODE["tour-tier.js"], re.S)[1]
     levels = [dict(re.findall(r"(\w+): (\[[^\]]*\]|[\w.]+)", re.sub(r"//.*", "", row))) for row in re.findall(r"\{(.*?)\n  \}", rows, re.S)]
-    assert len(levels) == 3 and len({tuple(level) for level in levels}) == 1
+    assert len(levels) == 4 and len({tuple(level) for level in levels}) == 1
     asked = set(re.findall(r"\btier\.(\w+)", "".join(text for name, text in CODE.items() if name != "tour-tier.js"))) - {"level", "js"}
     assert asked == set(levels[0])
     for key in ("shadow", "matter", "tree", "glow", "letter", "folk", "cars"):

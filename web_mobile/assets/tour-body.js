@@ -4,10 +4,10 @@ import {
   BufferAttribute, BufferGeometry, DataTexture, EqualStencilFunc, FloatType, IncrementStencilOp, InstancedMesh, KeepStencilOp, MeshLambertMaterial,
   NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225a";
-import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225a";
-import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225a";
-import { rgb } from "./tour-world.js?v=20261225a";
+import { air, dress } from "./tour-air.js?v=20261225b";
+import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225b";
+import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225b";
+import { rgb } from "./tour-world.js?v=20261225b";
 
 const BONES = 13, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발. 끝의 한 칸에는 숨길 곳을 적는다
 // 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다

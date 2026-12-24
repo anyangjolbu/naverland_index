@@ -21,6 +21,7 @@
   -webkit-touch-callout: none;
 }
 body.tour-on { overflow: hidden; }
+body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화면이 그래픽 메모리를 붙들지 않게 */
 .tour [hidden] { display: none !important; }
 .tour button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 .tour button:focus-visible, .tour input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
