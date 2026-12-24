@@ -71,7 +71,7 @@ def fold(model: dict) -> dict:
     near = max([near, *(row[0] + 1 for key in ("labels", "shops") for row in model[key])])
     uses = {i: use for i, use, _ in model["dress"]}
     out["dress"] = [row for row in model["dress"] if row[0] < near]
-    out["around"], out["far"] = model["around"][:near], fold_far([[ring, height, uses.get(i) or look, base] for i, (ring, height, look, base) in enumerate(model["around"]) if i >= near])
+    out["around"], out["far"] = model["around"][:near], fold_far([[ring, height, uses.get(i) or look, base] for i, (ring, height, look, base, *_) in enumerate(model["around"]) if i >= near])
     trees = unpacked(model["trees"]).reshape(-1, 3)
     trees = trees[curve(trees[:, 0], trees[:, 1])]
     out["trees"] = [steps(trees[:, k]) for k in range(3)]

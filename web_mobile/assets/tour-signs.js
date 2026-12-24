@@ -39,6 +39,9 @@ const ICON_OF = {
   꽃: "flower", "시계·귀금속": "gem", 헬스: "barbell", "요가·필라테스": "barbell", 태권도: "barbell", 한식: "fork", 분식: "fork", 음식점: "fork", 양식: "fork", 일식: "fork", 슈퍼마켓: "basket", "채소·과일": "basket", 반찬: "basket", 음악: "note", 치킨: "beer", 주점: "beer", 안경: "glasses", "입시·교과": "book", 서점: "book", 문구: "book", 스터디카페: "book",
 };
 
+// 글자 그림을 몇 배로 담을지. 상가가 많은 동네에서는 줄이 수백 개라, 그래픽 카드가 받는 가장 긴 그림(16384)과 폰의 메모리를 넘지 않게 줄인다
+const fits = (rows) => [1, 0.75, 0.625, 0.5, 0.375, 0.25].find((s) => s <= tier.letter && rows * CELL * s <= 16384 && (tier.level > 2 || rows * CELL * WIDE * s * s < 27e6)) || 0.25;
+
 // 둘레 SPREAD 화소 안에서 글자의 가장자리까지 얼마나 먼지 그래픽 칩으로 잰다: 먼저 위아래로, 다음에 좌우로
 const NEAREST = (body) => /* glsl */ `
 uniform sampler2D uFrom;
@@ -101,7 +104,7 @@ class Letters {
     const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false };
     const from = new CanvasTexture(canvas), half = new WebGLRenderTarget(WIDE, STRIP * CELL, { ...plain, format: RGFormat });
     Object.assign(from, { flipY: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-    const scale = tier.letter, cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+    const scale = fits(rows), cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
     const eye = new OrthographicCamera(), geometry = cover(), pass = (fragmentShader, map) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: map }, uBelow: { value: 0 }, uScale: { value: scale } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
     const down = pass(DOWN, from), across = pass(ACROSS, half.texture);
     out.scissorTest = true;

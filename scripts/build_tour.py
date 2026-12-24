@@ -438,7 +438,7 @@ def neighbours(found: dict[str, list], place: Place, own, trade: dict) -> list[d
             if len(ring) >= 3 and Polygon(ring).area > 20:
                 look = next((k for k, s in grown if far < 1100 and s.contains(at)), 0) if kind in HOMES else next((k for k, (name, *_) in enumerate(place.looks, 1) if name == tags.get("name")), 0)
                 looks_like = style(tags, height)
-                out.append({"ring": ring, "height": round(height, 1), "style": looks_like, "use": use(tags, looks_like, bool(here)), "far": far, "name": tags.get("name", ""), "levels": int(levels or 0), "at": (at.x, at.y), "look": look, "shops": here or []})  # fmt: skip
+                out.append({"ring": ring, "height": round(height, 1), "style": looks_like, "use": use(tags, looks_like, bool(here)), "far": far, "name": tags.get("name", ""), "levels": int(levels or 0), "at": (at.x, at.y), "look": look, "luck": int(area * 100) % 997, "shops": here or []})  # fmt: skip
                 here = None  # one set of signs, on the first piece
     return sorted(out, key=lambda b: b["far"])
 
@@ -1269,7 +1269,7 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
             for b in own
         ],
         "cells": {k: pack(np.array(v, dtype=np.uint8)) for k, v in values.items()},
-        "around": [[tenths(b["ring"]), round(b["height"] * 10), b["style"], round(float(h) * 10)] for b, h in zip(around, base)],
+        "around": [[tenths(b["ring"]), round(b["height"] * 10), b["style"], round(float(h) * 10), *([b["luck"]] if place.tile else [])] for b, h in zip(around, base)],
         "dress": [[i, b["use"], b["look"]] for i, b in enumerate(around) if b["use"] or b["look"]],
         "looks": [list(look) for look in place.looks],
         "labels": [[i, b["name"].replace("동", "")] for i, b in enumerate(around) if b["look"] and b["name"].replace("동", "").isdigit()],

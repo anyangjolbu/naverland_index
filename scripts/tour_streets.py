@@ -1050,7 +1050,7 @@ class Streets:
             if tags.get("footway") == "sidewalk" and self.town.distance(way.interpolate(0.5, normalized=True)) < 12:
                 continue
             if zebra and way.distance(self.town) < 0.1:
-                if not self.yard.contains(way.centroid):
+                if math.dist(line[0], line[-1]) > 0.5 and not self.yard.contains(way.centroid):
                     flat.append(longer(line[0], line[-1], 1.5))
                 continue
             for part in lines_of(way.difference(self.town).difference(self.fast)):

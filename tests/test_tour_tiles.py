@@ -61,7 +61,7 @@ def test_a_tile_can_be_walked(name):
     model = unfold(folded)
     count = len(model["around"])
     assert all(0 <= row[0] < len(folded["around"]) for key in ("dress", "labels", "shops") for row in model[key])
-    assert {style for _, _, style, _ in model["around"]} <= KINDS and all(len(ring) >= 6 and tall > 0 for ring, tall, *_ in model["around"]), count
+    assert {row[2] for row in model["around"]} <= KINDS and all(len(ring) >= 6 and tall > 0 for ring, tall, *_ in model["around"]), count
     at, pairs = numbers(model["paths"][0]).reshape(-1, 2) / 10, numbers(model["paths"][1], "<u2").reshape(-1, 2)
     assert len(at) > 1 and len(pairs) and pairs.max() < len(at) and (pairs[:, 0] != pairs[:, 1]).all()
     x, y, _ = model["start"]

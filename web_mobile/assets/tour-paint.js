@@ -81,7 +81,7 @@ export function shapes(data) {
     areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map((ring) => unpack(ring)))]),
     roads: data.roads.map(([kind, width, pts, level, oneway, lanes = 1, avenue = 0]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway, lanes, avenue })),
     street: streetOf(data.street), yard: data.yard,
-    around: data.around.map(([ring, height, style, base], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look }; }),
+    around: data.around.map(([ring, height, style, base, luck], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look, luck: luck ?? i }; }),
     bridges: rings(data.bridges),
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), clear: t.clear ?? (t.car ? 4.2 : 2.9), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다

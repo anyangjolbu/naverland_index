@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import math
 import pickle
 import re
@@ -39,7 +40,7 @@ from tour_fold import packed
 STEP = 800  # metres from one tile to the next
 HOME = "107613"  # the model of tile 0,0
 MARGIN = 6500  # metres of the surroundings that a model needs
-OUT = one.OUT / "t"
+OUT = Path(os.environ.get("TOUR_TILES") or one.OUT / "t")  # another folder to build in while this one is being released
 HERE = Path(__file__).resolve().parent
 BASE = one.Frame(one.PLACES[HOME].lat, one.PLACES[HOME].lng)
 CODES = {  # file names are the numbers of the districts, for not every library can open a Korean name on Windows
@@ -132,6 +133,30 @@ class Region:
         }
 
 
+def needed(areas: list, spots: list[tuple[int, int]]) -> list:
+    """Without the buildings that no tile of the district draws: most of them, and each worker holds the whole list."""
+    middle = np.array(spots, dtype=float) * STEP
+    out, small = [], []
+    for o in areas:
+        ring = o[2][0][0]
+        if o[1].get("building", "no") == "no" or len(o[2]) > 1:
+            out.append(o)
+            continue
+        size = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:]))) / 2
+        reach = next((metres for metres, least in SMALL if size < least), None)
+        if reach is None:
+            out.append(o)
+        else:
+            small.append((o, *ring[0], reach + 60))
+    if small:
+        x, y, reach = np.array([s[1:] for s in small]).T
+        seen = np.zeros(len(small), dtype=bool)
+        for a, b in middle:
+            seen |= np.hypot(x - a, y - b) < reach
+        out += [s[0] for s, k in zip(small, seen) if k]
+    return out
+
+
 def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place:
     """What build_tour.py wants to be told by hand, as far as the map has it."""
     lat, lng = BASE.back(i * STEP, j * STEP)
@@ -206,7 +231,7 @@ def main() -> None:
     kept = todo.work / f"{CODES[todo.district]}.pickle"
     if not kept.exists():
         found = one.read(todo.work / f"{CODES[todo.district]}.osm.pbf", BASE)
-        kept.write_bytes(pickle.dumps(found | {"areas": tour_register.merge(found["areas"], todo.work / "register.pickle")}))
+        kept.write_bytes(pickle.dumps(found | {"areas": needed(tour_register.merge(found["areas"], todo.work / "register.pickle"), tiles_of(todo.district))}))
     stores = todo.work / f"{CODES[todo.district]}.shops" if todo.shops else None
     if stores and not stores.exists():
         x0, y0, x1, y1 = outline(todo.district).bounds

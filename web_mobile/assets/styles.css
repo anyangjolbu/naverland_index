@@ -504,6 +504,7 @@ a {
 /* Real Interactive Map (Self-Hosted Leaflet 1.9.4) */
 .map-card { overflow: hidden; }
 .map-viewport {
+  isolation: isolate; /* 지도 위의 단추가 단지 화면을 뚫고 나오지 않게 */
   position: relative;
   width: 100%;
   height: 248px;
