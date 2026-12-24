@@ -1,9 +1,9 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 글자와 화살표, 점자블록, 길가의 콘크리트 도랑, 맨홀, 빗물받이, 가로수 보호판.
 // 어디에 무엇이 있는지는 단지 자료(street)에 있다. 여기서는 땅에 얇게 덮는 면을 만들고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않게 한다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224j";
-import { dice } from "./tour-mold.js?v=20261224j";
-import { rgb } from "./tour-world.js?v=20261224j";
+import { dress } from "./tour-air.js?v=20261224k";
+import { dice } from "./tour-mold.js?v=20261224k";
+import { rgb } from "./tour-world.js?v=20261224k";
 
 const GRID = 8, HALF = 512; // 가장 촘촘한 땅의 칸(m)과 그 땅의 절반
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);

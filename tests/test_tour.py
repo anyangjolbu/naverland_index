@@ -308,6 +308,26 @@ def test_no_shader_uses_a_name_that_the_language_keeps_for_itself():
     assert {name: found for name, text in CODE.items() if (found := re.findall(pattern, text))} == {}
 
 
+def test_every_attribute_a_shader_reads_is_given():
+    """A shader reads zeros from one that is not, and says nothing."""
+    asked = {name for text in CODE.values() for names in re.findall(r"\battribute \w+ ([\w, ]+);", text) for name in names.split(", ")}
+    given = set(re.findall(r'(?<=")a[A-Z]\w*(?=")|\ba[A-Z]\w*(?=: )', "".join(CODE.values())))
+    assert "aDentA" in asked and asked - given == set()
+
+
+def test_every_car_has_all_its_numbers():
+    kinds = CODE["tour-car.js"].count("often:")
+    soft, engine = re.search(r"const SOFT = \[([^\]]+)\], ENGINE = \[(.+?)\];", CODE["tour-drive.js"]).groups()
+    tops = CODE["tour-drive.js"].split("const TOPS = [")[1].split("\n];")[0]
+    assert len(soft.split(",")) == engine.count("[") == len(re.findall(r"^  \[\[", tops, re.M)) == kinds
+
+
+def test_nothing_knocks_the_hero_over():
+    """People in the street fall and get up; the one who is played stays on their feet, and cars break instead."""
+    assert re.search(r"\bp\.fall\b", CODE["tour-folk.js"])
+    assert {name: found for name, text in CODE.items() if (found := re.findall(r"\bme\.(?:fall|rise|down)\b|\btumble\(", text))} == {}
+
+
 def test_the_pictures_have_a_square_for_every_material():
     script = (ROOT / "scripts" / "build_matter.py").read_text(encoding="utf-8")
     packed = re.findall(r'^    \("(\w+)", [\d.]+, [\d.]+, [\d.]+\),$', script, re.M)

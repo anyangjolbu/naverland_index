@@ -94,7 +94,7 @@ export class Sound {
   dispose() { this.ctx?.close().catch(() => {}); this.ctx = null; }
 }
 
-const ECHO = { shot: 0.9, crash: 0.3, horn: 0.45, metal: 0.35, glass: 0.35, wall: 0.25, shell: 0.05 };
+const ECHO = { shot: 0.9, crash: 0.3, smash: 0.5, horn: 0.45, metal: 0.35, glass: 0.35, wall: 0.25, shell: 0.05 };
 const some = (a, b) => a + Math.random() * (b - a);
 // 낮은 울림은 휴대폰 스피커로 거의 안 들리므로 200Hz 위의 소리를 넉넉히 섞는다
 const MAKE = {
@@ -118,6 +118,14 @@ const MAKE = {
   fall(s, t, out) { s.tone(out, t, { from: 150, to: 52, sweep: 0.09, gain: 0.6, down: 0.05 }); s.hiss(out, t, { from: 760, to: 200, sweep: 0.1, gain: 2, up: 0.004, down: 0.045 }); s.hiss(out, t + 0.09, { from: 900, to: 280, sweep: 0.08, gain: 1.2, up: 0.004, down: 0.035 }); },
   bump(s, t, out) { s.hiss(out, t, { from: 900, to: 260, sweep: 0.06, gain: 2, up: 0.003, down: 0.028 }); },
   crash(s, t, out) { MAKE.kick(s, t, out); for (const f of [830, 1310, 2140]) s.tone(out, t + 0.01, { type: "triangle", from: f * some(0.97, 1.03), gain: 0.16, down: 0.07 }); s.hiss(out, t + 0.02, { type: "bandpass", from: 3100, q: 0.8, gain: 0.9, down: 0.05 }); },
+  smash(s, t, out) { // 차가 우그러지는 소리: 둔탁하게 받히고, 철판이 접히고, 유리가 쏟아진다
+    s.tone(out, t, { from: 170, to: 44, sweep: 0.12, gain: 1.1, down: 0.08 });
+    s.hiss(out, t, { from: 2600, to: 240, sweep: 0.16, gain: 3, down: 0.06 });
+    for (let i = 0; i < 6; i++) s.hiss(out, t + 0.02 + i * some(0.025, 0.045), { type: "bandpass", from: some(700, 2600), q: 1.6, gain: 1.5 / (1 + i * 0.4), down: some(0.012, 0.03) });
+    for (const f of [410, 870, 1390, 2230]) s.tone(out, t + some(0, 0.05), { type: "triangle", from: f * some(0.95, 1.05), to: f * 0.86, sweep: 0.2, gain: 0.16, down: 0.1 });
+    for (let i = 0; i < 12; i++) s.tone(out, t + 0.06 + some(0, 0.55), { from: some(2700, 7200), gain: some(0.03, 0.1), down: some(0.015, 0.05) });
+    s.hiss(out, t + 0.07, { type: "highpass", from: 3400, gain: 0.8, up: 0.01, down: 0.09 });
+  },
   wall(s, t, out) { s.hiss(out, t, { type: "bandpass", from: 2100, to: 900, sweep: 0.05, q: 0.8, gain: 2.2, down: 0.018 }); for (let i = 0; i < 5; i++) s.hiss(out, t + 0.05 + i * some(0.03, 0.06), { type: "bandpass", from: some(1500, 3800), q: 2, gain: 0.4, down: 0.006 }); },
   metal(s, t, out) { for (const [f, g] of [[1720, 0.2], [2650, 0.17], [4180, 0.13], [6120, 0.07]]) s.tone(out, t, { from: f * some(0.94, 1.06), gain: g, down: 0.07 }); s.hiss(out, t, { type: "highpass", from: 2600, gain: 0.7, down: 0.012 }); },
   whine(s, t, out) { s.tone(out, t + 0.01, { from: some(2600, 3400), to: some(700, 1000), sweep: 0.4, gain: 0.13, up: 0.01, down: 0.13 }); }, // 튕겨 나가는 총알

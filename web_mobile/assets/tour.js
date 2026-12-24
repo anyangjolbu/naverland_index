@@ -1,27 +1,27 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
-import { Air, air, TONE } from "./tour-air.js?v=20261224j";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224j";
-import { LOOSE, People } from "./tour-body.js?v=20261224j";
-import { Fight } from "./tour-fight.js?v=20261224j";
-import { Folk } from "./tour-folk.js?v=20261224j";
-import { Gaze } from "./tour-gaze.js?v=20261224j";
-import { groundOf, layLand } from "./tour-land.js?v=20261224j";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261224j";
-import { Lamps, pourLight } from "./tour-life.js?v=20261224j";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224j";
-import { furnish, Kits } from "./tour-props.js?v=20261224j";
-import { Board } from "./tour-ride.js?v=20261224j";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261224j";
-import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224j";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224j";
-import { hangSigns } from "./tour-signs.js?v=20261224j";
-import { buildTown } from "./tour-town.js?v=20261224j";
-import { Grass, season, Trees } from "./tour-tree.js?v=20261224j";
-import { Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224j";
-import { Words } from "./tour-word.js?v=20261224j";
-import { buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224j";
+import { Air, air, TONE } from "./tour-air.js?v=20261224k";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224k";
+import { LOOSE, People } from "./tour-body.js?v=20261224k";
+import { Fight } from "./tour-fight.js?v=20261224k";
+import { Folk } from "./tour-folk.js?v=20261224k";
+import { Gaze } from "./tour-gaze.js?v=20261224k";
+import { groundOf, layLand } from "./tour-land.js?v=20261224k";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261224k";
+import { Lamps, pourLight } from "./tour-life.js?v=20261224k";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224k";
+import { furnish, Kits } from "./tour-props.js?v=20261224k";
+import { Board } from "./tour-ride.js?v=20261224k";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261224k";
+import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224k";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224k";
+import { hangSigns } from "./tour-signs.js?v=20261224k";
+import { buildTown } from "./tour-town.js?v=20261224k";
+import { Grass, season, Trees } from "./tour-tree.js?v=20261224k";
+import { BODY, Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224k";
+import { Words } from "./tour-word.js?v=20261224k";
+import { buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224k";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -87,7 +87,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
 }
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224j", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261224k", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -206,7 +206,7 @@ class Tour {
 
   ready() {
     const { shape, data } = this, [x, y, side] = data.start, face = side * RAD;
-    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, down: 0, fall: 0, rise: 0, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
+    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
     this.view = { heading: face, pitch: 0.09, far: 3.9, back: 1, lean: 0, gap: 3.9, zoom: 1, near: 1 }; // lean: 총을 들어 어깨 뒤로 다가선 정도, gap: 눈에서 나까지, zoom: 1인칭에서 당겨 보는 배율, near: 단추를 누르고 있는 동안 더 당기는 몫
     this.pivot = { ...this.me };
     this.eye = { x: 0, y: 0, h: 900, heading: 0, pitch: -Math.PI / 2, fov: 60 };
@@ -340,19 +340,12 @@ class Tour {
     this.tell();
   }
 
-  // 차에 밀리고, 받히고, 실려 간다
+  // 차에 밀리고, 실려 간다. 세게 받히면 나는 그대로 서 있고 차가 부서진다
   jostle() {
     const { me, view, fight } = this, [spun, blow] = this.cars.press(me, this.footing);
     me.face += spun;
     view.heading += spun;
-    if (blow) { this.tumble(blow.x, blow.y, Math.min(5.5, 1.4 + blow.v * 0.28)); fight.bump(blow.car, 1); }
-  }
-
-  // 차에 받히거나 퀵보드로 들이받으면 넘어져 미끄러졌다가 일어난다. 자동으로 가던 길은 일어나서 이어 간다
-  tumble(vx, vy, up) {
-    const { me } = this;
-    if (me.down) return;
-    Object.assign(me, { down: 0.01, rise: 0, vx, vy, vh: up, up: true, on: null, front: Math.sin(me.face) * vx + Math.cos(me.face) * vy > 0 });
+    if (blow) fight.wreck(blow.car, blow.x, blow.y, blow.v / 12);
   }
 
   // 다리 위 차는 다리 높이, 지하차도 안은 바닥 높이에서 시작해 디딜 곳을 찾는다
@@ -435,7 +428,7 @@ class Tour {
   // ── 걷기 ──────────────────────────────────────────────────
 
   walk(dt) {
-    const { me, view, pad, footing, pivot } = this, want = me.down ? { x: 0, y: 0, power: 0 } : pad.want(), look = pad.take("moved"), tilt = pad.take("turned"), at = performance.now(), pinch = pad.take("pinch"), armed = this.fight.armed;
+    const { me, view, pad, footing, pivot } = this, want = pad.want(), look = pad.take("moved"), tilt = pad.take("turned"), at = performance.now(), pinch = pad.take("pinch"), armed = this.fight.armed;
     view.near = drift(view.near, pad.sight && this.first ? (armed ? 1.5 : 2.6) : 1, 13, dt);
     const zoom = this.first ? view.zoom * view.near : 1; // 당겨 볼수록 시선도 천천히 돈다
     view.heading += (look.x * 0.0042) / zoom + tilt.x;
@@ -443,12 +436,6 @@ class Tour {
     if (this.first) view.zoom = hold(view.zoom / pinch, 1, 6); else view.far = hold(view.far * pinch, 1.9, 8);
     if (pad.sight && armed) this.fight.heat = Math.max(this.fight.heat, 0.4);
     pad.take("pan");
-    if (me.down) { // 넘어져 미끄러지고, 잠깐 누웠다가 일어난다
-      me.down += dt;
-      me.fall = Math.min(1, me.down / 0.42);
-      me.rise = hold((me.down - 1.5) / 1.5, 0, 1);
-      if (me.rise === 1) me.down = me.fall = me.rise = 0;
-    }
     const stance = this.fight.move(dt); // 때리거나 겨눌 때 몸이 볼 쪽(face)과 걸음이 느려지는 몫(slow)
     let dir = null, speed = 0;
     if (want.power) {
@@ -456,34 +443,34 @@ class Tour {
       const p = want.power;
       dir = view.heading + Math.atan2(want.x, want.y);
       speed = (p < 0.4 ? mix(1.4, 5.6, (p - 0.16) / 0.24) : mix(4.4, 7.4, p)) * (this.riding ? BOARD : stance.slow ?? 1); // 살짝 밀 때만 천천히 움직인다
-    } else if (this.auto && this.route && !me.down) {
+    } else if (this.auto && this.route) {
       const { pts, at: i } = this.route, reach = this.riding ? [16, 12, 9, 6, 4, 3, 2].filter((k) => k <= 4 + me.speed * 0.2) : [4, 3, 2], k = i + reach.find((k) => pts[i + k] && footing.clear(me.x, me.y, me.h + 0.6, pts[i + k][0], pts[i + k][1], pts[i + k][2] + 0.6, true) === 1) || Math.min(pts.length - 1, i + 1), to = pts[k];
       dir = Math.atan2(to[0] - me.x, to[1] - me.y);
       speed = this.riding ? this.glide() : 6.8;
       this.waits = false;
       if (this.dodge) { dir += this.dodge.side * 1.3; if ((this.dodge.left -= dt) < 0) this.dodge = null; } else speed = this.yield(k, dir, speed, dt);
     }
-    const grip = me.down ? (me.up ? 0.4 : 3.4) : me.up ? 1.6 : this.riding ? (dir === null ? 5 : this.auto ? 9 : 3.6) : dir === null ? 13 : 9, x0 = me.x, y0 = me.y, aim = me.face;
+    const grip = me.up ? 1.6 : this.riding ? (dir === null ? 5 : this.auto ? 9 : 3.6) : dir === null ? 13 : 9, x0 = me.x, y0 = me.y, aim = me.face;
     me.vx = drift(me.vx, dir === null ? 0 : Math.sin(dir) * speed, grip, dt);
     me.vy = drift(me.vy, dir === null ? 0 : Math.cos(dir) * speed, grip, dt);
     if (Math.hypot(me.vx, me.vy) > 0.02 && footing.move(me, me.vx * dt, me.vy * dt) && at - (this.edged || 0) > 5000) { this.edged = at; this.hud.say("여기까지 둘러볼 수 있어요"); }
-    if (me.touch) { // 차에 닿았다. 퀵보드로 들이받으면 나가떨어진다
-      const { car, nx, ny } = me.touch, v = -(me.vx * nx + me.vy * ny);
+    if (me.touch) { // 차에 닿았다. 뛰거나 퀵보드로 들이받으면 차가 우그러진다
+      const { car, nx, ny } = me.touch, v = Math.min(me.speed, -(me.vx * nx + me.vy * ny)), x = me.x - nx * BODY, y = me.y - ny * BODY;
       me.touch = null;
-      if (v > 9 && !me.down) { this.tumble(nx * v * 0.22, ny * v * 0.22, Math.min(5, 2 + v * 0.05)); this.fight.bump(car, Math.min(1, v / 40)); } else if (v > 4) this.fight.bump(car, 0.15);
+      if (v > 5 && this.time > (this.rammed || 0)) { this.rammed = this.time + 0.5; this.cars.ram(car, x, y, nx, ny, v); this.fight.wreck(car, x, y, v / 40); }
     }
     const went = Math.hypot(me.x - x0, me.y - y0);
     this.walked += went;
     me.speed = drift(me.speed, went / Math.max(dt, 1e-3), 12, dt);
     const going = Math.hypot(me.vx, me.vy) > 0.3 ? Math.atan2(me.vx, me.vy) : null;
-    const fixed = stance.face ?? (this.first && !this.auto && !this.riding && !me.down ? view.heading : undefined), to = fixed ?? going; // 내 눈으로 볼 때는 몸이 늘 보는 쪽을 향한다
+    const fixed = stance.face ?? (this.first && !this.auto && !this.riding ? view.heading : undefined), to = fixed ?? going; // 내 눈으로 볼 때는 몸이 늘 보는 쪽을 향한다
     if (to !== null) me.face += gap(me.face, to) * (1 - Math.exp((fixed === undefined ? -11 : -20) * dt));
     // 겨누는 동안에는 몸이 그쪽을 보고 발만 가는 쪽으로 딛는다. 뒤로 갈 때는 걸음을 거꾸로 돌린다
     const off = fixed === undefined || going === null ? 0 : -gap(me.face, going), back = Math.abs(off) > 1.75;
     me.side = drift(me.side, back ? off - Math.sign(off) * Math.PI : off, 12, dt);
     if (this.riding && went < Math.hypot(me.vx, me.vy) * dt * 0.8) { me.vx = (me.x - x0) / Math.max(dt, 1e-3); me.vy = (me.y - y0) / Math.max(dt, 1e-3); } // 부딪히면 속도를 잃는다
     me.turn = Math.PI - me.face;
-    me.ride = drift(me.ride, this.riding && !me.down ? 1 : 0, 10, dt);
+    me.ride = drift(me.ride, this.riding ? 1 : 0, 10, dt);
     me.bank = drift(me.bank, this.riding ? hold((gap(aim, me.face) / Math.max(dt, 1e-3)) * me.speed * 0.012, -0.42, 0.42) : 0, 7, dt); // 도는 쪽으로 몸을 기울인다
     me.step += stride(me.speed) * dt * (back ? -1 : 1);
     me.still += dt;
@@ -499,7 +486,7 @@ class Tour {
     this.place = under.place;
     me.roof = under.roof;
     if (this.auto) {
-      this.stuck = me.speed < 0.6 && !this.waits && !me.down ? (this.stuck || 0) + dt : 0;
+      this.stuck = me.speed < 0.6 && !this.waits ? (this.stuck || 0) + dt : 0;
       if (this.route && this.route.at > (this.tried?.at ?? -9) + 6) this.tried = null;
       if (this.stuck > 0.45 && !this.dodge) { // 나무나 사람에 걸리면 번갈아 옆으로 비켜 본다
         const count = (this.tried?.count || 0) + 1;
@@ -520,15 +507,15 @@ class Tour {
     pivot.x = drift(pivot.x, me.x, 20 + 30 * fast, dt);
     pivot.y = drift(pivot.y, me.y, 20 + 30 * fast, dt);
     pivot.h = drift(pivot.h, me.h, 11, dt);
-    const H = view.heading, P = view.pitch, sin = Math.sin(H), cos = Math.cos(H), flat = Math.cos(P), lying = (me.fall || 0) * (1 - (me.rise || 0));
+    const H = view.heading, P = view.pitch, sin = Math.sin(H), cos = Math.cos(H), flat = Math.cos(P);
     if (this.first) {
       this.hidden = true;
       const bob = Math.abs(Math.sin(me.step)) * 0.028 * Math.min(1, me.speed / 1.4);
-      return { x: me.x + Math.sin(me.face) * 0.1, y: me.y + Math.cos(me.face) * 0.1, h: pivot.h + 1.6 + 0.15 * me.ride + bob - 1.28 * lying, heading: H, pitch: P, fov: (2 / RAD) * Math.atan(Math.tan((((this.wide ? 58 : 76) + 14 * fast) * RAD) / 2) / (view.zoom * view.near)) };
+      return { x: me.x + Math.sin(me.face) * 0.1, y: me.y + Math.cos(me.face) * 0.1, h: pivot.h + 1.6 + 0.15 * me.ride + bob, heading: H, pitch: P, fov: (2 / RAD) * Math.atan(Math.tan((((this.wide ? 58 : 76) + 14 * fast) * RAD) / 2) / (view.zoom * view.near)) };
     }
     // 어깨 너머에서 본다. 벽이 가로막으면 그만큼 다가선다
     const lean = view.lean = drift(view.lean, this.fight.armed ? 1 : 0, 7, dt); // 총을 들면 어깨 바로 뒤로 다가선다
-    const side = mix(this.wide ? 0.55 : 0.24, this.wide ? 0.66 : 0.5, lean), up = pivot.h + 1.6 - 0.8 * lying, s = footing.clear(pivot.x, pivot.y, up, pivot.x + cos * side, pivot.y - sin * side, up) < 1 ? 0 : side;
+    const side = mix(this.wide ? 0.55 : 0.24, this.wide ? 0.66 : 0.5, lean), up = pivot.h + 1.6, s = footing.clear(pivot.x, pivot.y, up, pivot.x + cos * side, pivot.y - sin * side, up) < 1 ? 0 : side;
     const px = pivot.x + cos * s, py = pivot.y - sin * s, far = mix(view.far, Math.min(view.far, this.riding ? 3.7 : 2.8), lean) * (1 + 0.3 * fast), tx = px - sin * flat * far, ty = py - cos * flat * far, th = up - Math.sin(P) * far;
     const free = footing.clear(px, py, up, tx, ty, th), near = free < 1 ? Math.max(0.1, free - 0.28 / far) : 1;
     view.back = free < view.back ? near : drift(view.back, near, 4, dt);
@@ -811,7 +798,7 @@ class Tour {
     let spot = [x, y];
     if (footing.blocked(x, y, 0.5) || over(x, y).h < -8) spot = this.paths.at[this.paths.nearest(x, y)];
     const from = this.standHigh(...spot);
-    Object.assign(me, { x: spot[0], y: spot[1], h: from, vx: 0, vy: 0, vh: 0, up: false, speed: 0, down: 0, fall: 0, rise: 0, on: null });
+    Object.assign(me, { x: spot[0], y: spot[1], h: from, vx: 0, vy: 0, vh: 0, up: false, speed: 0, on: null });
     footing.movers = [];
     footing.move(me, 0.01, 0);
     if (face !== undefined) me.face = face;
@@ -913,7 +900,7 @@ class Tour {
     const { me, hud, mode, home } = this;
     if (!me || (mode === "fly" && name !== "close")) return;
     this.pad.touched = performance.now();
-    if (name === "jump" && mode === "walk" && !me.up && !me.down) { me.up = true; me.vh = 4.3; if (me.on) { me.vx += me.on.ux * me.on.go; me.vy += me.on.uy * me.on.go; me.on = null; } } // 달리는 차에서 뛰면 그 빠르기로 날아간다
+    if (name === "jump" && mode === "walk" && !me.up) { me.up = true; me.vh = 4.3; if (me.on) { me.vx += me.on.ux * me.on.go; me.vy += me.on.uy * me.on.go; me.on = null; } } // 달리는 차에서 뛰면 그 빠르기로 날아간다
     if (name === "eye" && mode === "walk") { this.first = !this.first; this.view.zoom = 1; hud.first(this.first); if (!this.first && this.gaze.tilting) this.act("lean"); else if (this.first && !this.gaze.desk && !this.leant && !this.hinted) { this.hinted = true; hud.say("자이로를 누르면 폰을 돌리는 대로 둘러봐요", 3600); } this.blend = { from: { ...this.eye }, t: 0, time: 0.35 }; }
     if (name === "gun" && mode === "walk") this.fight.arm();
     if ((name === "fists" || name === "draw") && mode === "walk" && this.fight.armed !== (name === "draw")) this.fight.arm();

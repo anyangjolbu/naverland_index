@@ -1,6 +1,6 @@
 // 3D 임장에서 튀고 번지는 것: 총구의 불, 날아간 빛줄기, 불꽃, 먼지, 유리와 잎 조각, 탄피, 벽에 남은 자국.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, ShaderMaterial } from "./vendor/three.js?v=188b";
-import { AIR, air, dress } from "./tour-air.js?v=20261224j";
+import { AIR, air, dress } from "./tour-air.js?v=20261224k";
 
 const SMOKE = 0, STREAK = 1, FLASH = 2, FLAKE = 3, STAR = 4; // 뿌연 것, 빛줄기, 총구의 불, 조각, 맞은 자리의 번쩍임
 const some = (a, b) => a + Math.random() * (b - a);
@@ -89,6 +89,11 @@ export class Burst {
 
   chips(at, n, many, { size = 0.018, tint, speed = 3, life = 1.1, fall = 9.5, bounce = 0.25, drag = 0.4 } = {}) {
     for (let i = 0; i < many; i++) this.add(FLAKE, at, around(n, 0.75).map((x) => x * some(0.25, 1) * speed), { size: size * some(0.5, 1.4), life: life * some(0.7, 1.4), tint: tint.map((c) => c * some(0.75, 1.2)), fall, bounce, drag, spin: some(-14, 14) });
+  }
+
+  // 부서진 차에서 피어오르는 김이나 검은 연기
+  fume(at, black, big = 1) {
+    this.add(SMOKE, at, [some(-0.1, 0.5), some(-0.2, 0.3), some(0.9, 1.5)], { size: some(0.1, 0.17) * big, grow: some(0.35, 0.6) * big, life: some(1.5, 2.3), tint: black ? [0.07, 0.066, 0.062] : [0.9, 0.92, 0.95], cover: black ? 0.66 : 0.5, drag: 0.35, fall: -0.15, spin: some(-0.7, 0.7) });
   }
 
   // 총구에서 d 쪽으로 터지는 불과 옅은 연기. big은 불의 크기

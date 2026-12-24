@@ -3,7 +3,7 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224j";
+import { dress } from "./tour-air.js?v=20261224k";
 
 const LINE = 88, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
 const FONT = '700 52px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';

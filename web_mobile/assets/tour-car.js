@@ -1,8 +1,8 @@
 // 3D 임장의 서울 자동차 8종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX).
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
 import { BufferAttribute, BufferGeometry, Color, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224j";
-import { trim } from "./tour-trim.js?v=20261224j";
+import { dress } from "./tour-air.js?v=20261224k";
+import { trim } from "./tour-trim.js?v=20261224k";
 
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -1468,9 +1468,29 @@ const VERTEX_HEAD = /* glsl */ `
 attribute vec2 aPart;
 attribute vec3 aWheel;
 attribute vec4 aLuck;
+attribute vec4 aDentA, aDentB, aDentC; // 우그러진 자리: 왼쪽, 앞, 맞은 높이(0이면 사람 몸 전체에 받힌 것), 깊이(m)
 varying vec3 vRest, vRestNorm, vFace, vViewLoc, vWheelInfo;
 varying vec2 vPart;
-flat varying vec4 vLuck;
+varying float vCrush;
+flat varying vec4 vLuck, vDent;
+
+vec4 crush(vec3 p, vec4 d) { // 그 자리가 점 p를 민 만큼(xyz)과 구겨진 정도(w)
+  vec2 q = d.xy / HALF, w = smoothstep(.72, 1., abs(q)) * sign(q), n = -w / max(length(w), .01), r = p.xz - d.xy;
+  float into = dot(r, n), off = abs(dot(r, vec2(-n.y, n.x))), wide = .2 + d.w * .8, zone = .35 + d.w * 2., nose = abs(n.y) * smoothstep(.12, .4, d.w);
+  float deep = pow(max(0., 1. - max(into, 0.) / zone), 1.4), near = mix(exp(-max(off - .2, 0.) / wide), 1., .42 * nose);
+  float high = d.z > 0. ? exp(-pow((p.y - d.z) / (.16 + d.w * .7), 2.)) : 1. - smoothstep(1.5, 2.3, p.y), a = near * deep * high;
+  float fold = sin(3.1416 * clamp(into / zone, 0., 1.)) * near * high * smoothstep(.55, .85, p.y) * nose; // 보닛이 접혀 솟는다
+  float ripple = sin(off * 19. + into * 8. + d.x * 9.) * sin(into * 27. + p.y * 13.) * .05 * a * smoothstep(.1, .45, d.w);
+  return vec4(n.x * (d.w * a - ripple), d.w * .5 * fold - .1 * d.w * a * step(p.y, .5), n.y * (d.w * a - ripple), max(a, fold * .8) * smoothstep(0., .3, d.w));
+}
+
+vec3 dented(vec3 p, inout float worn) {
+  vec4 a = crush(p, aDentA);
+  if (aDentB.w > 0.) { vec4 b = crush(p, aDentB); a = vec4(a.xyz + b.xyz, max(a.w, b.w)); }
+  if (aDentC.w > 0.) { vec4 b = crush(p, aDentC); a = vec4(a.xyz + b.xyz, max(a.w, b.w)); }
+  worn = a.w;
+  return p + a.xyz;
+}
 `;
 
 const VERTEX_BODY = /* glsl */ `
@@ -1497,6 +1517,19 @@ if (aPart.x > 1.5 && aPart.x < 3.5 && aWheel.z > 0.001) {
   }
   transformed = wc + lp;
 }
+vCrush = 0.;
+vDent = aDentB.w > aDentA.w ? aDentB : aDentA;
+if (aDentC.w > vDent.w) vDent = aDentC;
+if (aDentA.w > 0. && abs(aPart.x - 13.) > .5) { // 탄 사람(part 13)은 그대로 둔다
+  if (aPart.x > 1.5 && aPart.x < 3.5) { vec3 hub = vec3(aWheel.x, aWheel.z, aWheel.y); transformed.xz += (dented(hub, vCrush) - hub).xz * .8; vCrush = 0.; }
+  else {
+    float skip;
+    vec3 at = dented(transformed, vCrush), t = normalize(abs(rNorm.y) < .8 ? vec3(-rNorm.z, 0., rNorm.x) : vec3(0., rNorm.z, -rNorm.y)), b = cross(rNorm, t);
+    vec3 n = cross(dented(transformed + t * .05, skip) - at, dented(transformed + b * .05, skip) - at);
+    rNorm = normalize(n + rNorm * 1e-6);
+    transformed = at;
+  }
+}
 vec3 ax = vec3(1.0, 0.0, 0.0), ay = vec3(0.0, 1.0, 0.0), az = vec3(0.0, 0.0, 1.0);
 vec4 wPos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -1515,7 +1548,8 @@ vViewLoc = vec3(dot(ax, wView), dot(ay, wView), dot(az, wView));
 const FRAG_HEAD = /* glsl */ `
 varying vec3 vRest, vRestNorm, vFace, vViewLoc, vWheelInfo;
 varying vec2 vPart;
-flat varying vec4 vLuck;
+varying float vCrush;
+flat varying vec4 vLuck, vDent;
 float cCoat = 0.0, cMetal = 0.0, cGlass = 0.0, cRough = 0.5;
 vec3 cEmit = vec3(0.0), cTint = vec3(1.0);
 
@@ -1611,6 +1645,16 @@ float busNumber(vec2 uv, float pick, float k) { // k: 글자 높이의 역수
   return h;
 }
 
+vec3 lot(vec2 id) { return fract(sin(vec3(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)), dot(id, vec2(73.1, 52.2)))) * 4375.85); }
+
+// 금이 간 유리. p는 맞은 곳에서 잰 자리(m)
+float web(vec2 p, float seed) {
+  float r = length(p), a = (atan(p.y, p.x) / 6.2832 + .5) * 15.;
+  vec3 k = lot(vec2(floor(a), seed));
+  float ray = abs(fract(a) - .2 - .6 * k.x) * r * .42, ring = abs(fract(r * (3. + 3. * k.z) + k.y + (fract(a) - .5) * (k.z - .5)) - .5) * .22;
+  return max(aaStroke(ray, .005) * step(r, .5 + k.z), aaStroke(ring, .0035) * .6 * step(.35, k.x)) * exp(-r * 1.2);
+}
+
 vec3 cabinHint(vec3 pt, vec3 vd, vec3 rn, int k) {
   vec3 dir = normalize(vd);
   vec3 res = vec3(0.015);
@@ -1666,6 +1710,11 @@ highp vec3 pt = vRest;
 grain = max(length(dFdx(vRest)), length(dFdy(vRest)));
 vec3 rn = normalize(vRestNorm);
 bent = normalize(vFace);
+vec2 creased = vec2(pt.z + pt.y * .5, pt.x - pt.y * .8);
+if (vCrush > .004) { // 구겨진 철판: 접힌 면마다 다른 쪽을 본다
+  creased = creased * 3.6 + (texture2D(uNoise, creased * .22).rg - .5) * 2.2;
+  bent = normalize(bent + ((lot(floor(creased)) - .5) * .62 + (lot(floor(creased.yx * 2.3 + 7.)) - .5) * .34) * min(vCrush * 1.5, 1.));
+}
 int part = int(floor(vPart.x + 0.5));
 float sh = clamp(vPart.y, 0.0, 1.0);
 float pick = vLuck.x;
@@ -2579,6 +2628,24 @@ if (part == 0 || part == 11) {
   cCoat = 0.88; cRough = 0.08;
 }
 
+if (vDent.w > .02) { // 벗겨진 칠, 금 간 유리, 꺼진 등
+  if (cGlass > .5 && kind != 7) {
+    vec2 q = vDent.xy / HALF;
+    bool side = abs(rn.x) > .5;
+    float same = side ? step(.8, q.x * sign(rn.x)) : step(.8, q.y * sign(rn.z)), high = vDent.z > 0. ? vDent.z : kind == 6 ? 1.5 : 1.12;
+    vec2 g = side ? vec2(pt.z - vDent.y, pt.y - high) : vec2(pt.x - vDent.x * .8, (pt.y - high) * (kind > 4 ? 1. : 2.1));
+    float crack = web(g, pick * 5.) * same * smoothstep(.1, .3, vDent.w), turn = atan(g.y, g.x) * 3.5, hole = side ? same * step(length(g), (vDent.w - .3) * 4. * (.55 + .9 * mix(lot(vec2(floor(turn), pick)).x, lot(vec2(mod(floor(turn) + 1., 22.), pick)).x, abs(fract(turn) - .5) * 2.))) : 0.; // 조각조각 떨어져 나간 옆유리
+    col = mix(mix(col, vec3(.55, .6, .63), crack), vec3(.012), hole);
+    cGlass *= 1. - max(crack, hole);
+    cCoat *= 1. - max(crack * .7, hole);
+  } else if (vCrush > .004 && part != 2 && part != 3) {
+    vec2 edge = abs(fract(creased) - .5); // 접힌 금을 따라 칠이 벗겨진다
+    float torn = texture2D(uNoise, vec2(pt.z * .5 + pt.y, pt.x * .5 + pt.y) * .9).g, scar = smoothstep(.46, .5, max(edge.x, edge.y)) * smoothstep(.5, .9, vCrush + (torn - .5) * .8), bare = smoothstep(1.12, 1.2, vCrush + (torn - .5) * .8);
+    col = mix(col * (1. - .18 * smoothstep(.1, .8, vCrush)), vec3(.16, .16, .165), max(scar * .45, bare * .7));
+    cCoat *= 1. - max(scar, bare) * .8;
+  }
+  cEmit *= 1. - smoothstep(.25, .5, vCrush);
+}
 diffuseColor.rgb = col;
 `;
 
@@ -2617,10 +2684,11 @@ const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) =>
 export function carMaterial(kind, bodies) {
   const used = new Set(bodies.flatMap((g) => Array.from(g.attributes.aPart.array).filter((_, i) => i % 2 === 0).map(Math.round)));
   const own = (code) => trim(code, (name, op, n) => (name === "kind" || name === "k" ? SAME[op](kind, n) : name === "part" && op === "==" && !used.has(n) ? false : null));
+  const [long, wide] = CARS[kind].size, half = `vec2(${(wide / 2).toFixed(3)}, ${(long / 2).toFixed(3)})`;
   return dress(new MeshLambertMaterial(), `car${kind}`, {
-    vertexHead: VERTEX_HEAD,
+    vertexHead: `const vec2 HALF = ${half};\n${VERTEX_HEAD}`,
     vertex: VERTEX_BODY,
-    head: `const int kind = ${kind};\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
+    head: `const int kind = ${kind};\nconst vec2 HALF = ${half};\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });
