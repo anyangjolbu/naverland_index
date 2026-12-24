@@ -1,0 +1,235 @@
+// 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
+// 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
+import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188b";
+import { dress } from "./tour-air.js?v=20261224e";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261224e";
+import { matter } from "./tour-matter.js?v=20261224e";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224e";
+
+const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
+
+// 건물 한 채를 이루는 무늬: 남쪽 벽, 북쪽 벽, 옆벽, 1층, 꼭대기 난간의 높이, 아랫단에 돌을 붙인 층수
+const KITS = {
+  modern: { front: "modern", back: "modernBack", side: "gable", foot: "hall", crown: 1.7, stone: 3 },
+  curtain: { front: "curtain", back: "modern", side: "modernBack", foot: "hall", crown: 2.4, stone: 3 },
+  painted: { front: "painted", back: "paintedBack", side: "gable", foot: "hall", crown: 1.5, stone: 2 },
+  slab: { front: "slab", back: "slabBack", crown: 0.9 },
+  office: { front: "office", foot: "shop", crown: 1.2 },
+  glass: { front: "glass", foot: "hall", crown: 1.6 },
+  market: { front: "market", foot: "shop", crown: 1 },
+  arcade: { front: "market", foot: "shop", crown: 0.9 },
+  mall: { front: "mall", foot: "mall", crown: 1.2 },
+  villa: { front: "villa", crown: 0.9 },
+  school: { front: "school", back: "schoolBack", side: "schoolBack", crown: 0.9 },
+  church: { front: "church", crown: 0.9 },
+  works: { front: "frame", crown: 0 },
+};
+const NEW = ["new1", "new2", "new3", "new4"], OLD = ["old1", "old2", "old3"], VILLA = ["brick1", "brick2", "brick3", "villa1", "villa2", "tile"];
+const pickOf = (list, luck) => list[Math.floor(luck * list.length) % list.length];
+
+export const dice = (seed) => { let s = (seed * 48271 + 11) % 2147483647; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
+
+// 고리의 벽: 왼쪽 끝 a, 오른쪽 끝 b, 길이, 바깥 방향, 벽을 따라가는 방향, 안으로 꺾인 구석(1 왼쪽, 2 오른쪽)
+function sides(ring) {
+  const n = ring.length, dent = ring.map((p, i) => { const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n]; return (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]) < -0.3; });
+  return ring.map((a, i) => {
+    const b = ring[(i + 1) % n], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long;
+    return { a, b, long, ux, uy, nx: uy, ny: -ux, dent: (dent[i] ? 1 : 0) + (dent[(i + 1) % n] ? 2 : 0) };
+  });
+}
+
+class Walls extends Pile {
+  // units: 벽 양 끝이 무늬의 몇 번째 폭인지, floors: 아래와 위가 몇 층째인지
+  pane({ a: [ax, ay], b: [bx, by], long, nx, ny, dent }, low, high, [row, color, seed, foot], units = [0, long / 7], floors = [0, 1]) {
+    const look = [row, color, seed + dent * 2, foot], p = (x, y, h, u, v, s) => this.point(x, h, y, nx, 0, ny, u, v, s, long, look);
+    this.quad(p(ax, ay, low, units[0], floors[0], 0), p(bx, by, low, units[1], floors[0], long), p(bx, by, high, units[1], floors[1], long), p(ax, ay, high, units[0], floors[1], 0));
+  }
+
+  block(x, y, dir, long, deep, low, high, look, bottom = false) { // 창 없는 네모 기둥과 그 지붕
+    const [cos, sin] = dir, corner = (s, t) => [x + (cos * s * long) / 2 - (sin * t * deep) / 2, y + (sin * s * long) / 2 + (cos * t * deep) / 2], ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    for (const side of sides(ring)) this.pane(side, low, high, look);
+    this.cap(ring, high, [ROOF, look[1], look[2], look[3]]);
+    if (bottom) this.cap(ring, low, look, true);
+  }
+}
+
+// 긴 방향을 따라 step(m)마다 건물의 한가운데를 짚는다: [x, y, 그 자리의 폭]
+function spine(ring, step) {
+  const walls = sides(ring), { ux, uy } = walls.reduce((a, b) => (b.long > a.long ? b : a)), [ox, oy] = ring[0], out = [];
+  const along = ring.map(([x, y]) => (x - ox) * ux + (y - oy) * uy), from = Math.min(...along), to = Math.max(...along), n = Math.max(1, Math.round((to - from) / step));
+  for (let k = 0; k < n; k++) {
+    const s = from + ((to - from) * (k + 0.5)) / n, hits = [];
+    for (const { a, b } of walls) {
+      const p = (a[0] - ox) * ux + (a[1] - oy) * uy - s, q = (b[0] - ox) * ux + (b[1] - oy) * uy - s;
+      if (p < 0 !== q < 0) { const t = p / (p - q), x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; hits.push((x - ox) * -uy + (y - oy) * ux); }
+    }
+    hits.sort((p, q) => p - q);
+    let best = null;
+    for (let i = 0; i + 1 < hits.length; i += 2) if (!best || hits[i + 1] - hits[i] > best[1] - best[0]) best = [hits[i], hits[i + 1]];
+    if (best) { const m = (best[0] + best[1]) / 2; out.push([ox + ux * s - uy * m, oy + uy * s + ux * m, best[1] - best[0]]); }
+  }
+  return { points: out, dir: [ux, uy], long: to - from };
+}
+
+const areaOf = (ring) => Math.abs(ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) / 2);
+
+// 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]
+function costume({ ring, height, style, look }, looks, luck) {
+  if (look) return looks[look - 1].slice(1);
+  const pick = luck(), area = areaOf(ring);
+  if (style === 1) return ["modern", pickOf(NEW, pick)];
+  if (style === 2) return height > 44 ? ["painted", pickOf(OLD, pick)] : ["slab", pickOf(OLD, pick)];
+  if (style === 3) return pick < 0.62 ? ["glass", pickOf(["blue", "green", "dark"], luck())] : ["office", pickOf(["granite", "dark", "tile"], luck())];
+  if (style === 4) return ["school", pickOf(["school1", "school2", "school3"], pick)];
+  if (style === 5) return ["church", pickOf(["chapel1", "chapel2"], pick)];
+  if (style === 6) return height > 24 ? ["office", pickOf(["granite", "tile", "dark"], pick)] : ["market", pickOf(["market", "tile", "granite", "brick3"], pick)];
+  if (height > 24) return ["office", pickOf(["tile", "granite", "brick1"], pick)];
+  return area > 420 && height > 10 ? ["market", pickOf(["tile", "market", "brick1"], pick)] : ["villa", pickOf(VILLA, pick)];
+}
+
+// 벽마다 층을 나눠 붙인다. 돌려주는 값은 1층 위가 시작하는 높이와 한 층의 높이로, 간판을 달 자리를 잡을 때 쓴다
+function raise(pile, b, i, looks) {
+  const luck = dice(i + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck), kit = KITS[kitName], seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
+  const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
+  const look = (row, tint = color) => [row, tint, seed, base], out = { kit: kitName, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
+  for (const side of sides(ring)) {
+    const south = side.ny < -0.35, north = side.ny > 0.35, blank = side.long < 2.4;
+    const row = blank ? null : south || (side.long > 17 && !north) ? kit.front : north && kit.back ? kit.back : !north && kit.side ? kit.side : kit.front;
+    let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kitName === "villa" ? "villa" : kit.front)) : kit.foot;
+    if (foot === "hall" && row === kit.side && kit.side !== kit.front && side.long < 17) foot = null;
+    pile.pane(side, low, foot ? base : base + 0.5, look(STONE));
+    if (foot) {
+      const tall = short ? height - 0.6 : storyOf(foot);
+      if (blank) pile.pane(side, y, y + tall, look(STONE)); else pile.pane(side, y, y + tall, look(ROW[foot]), fit(foot, side.long, seed), [0, 1]);
+      y += tall;
+    } else y += 0.5;
+    const end = top - (short ? 0.6 : kit.crown), story = storyOf(kit.front), n = Math.max(1, Math.round((end - y) / story));
+    if (end - y > 1.2) {
+      const each = (end - y) / n, stone = Math.min(n, kit.stone || 0);
+      if (blank) pile.pane(side, y, end, look(PLAIN));
+      else {
+        const units = fit(row, side.long, seed), many = kitName === "church" ? 1 : n;
+        if (stone) pile.pane(side, y, y + each * stone, look(ROW[row], color + LOWER), units, [0, stone]);
+        if (stone < n) pile.pane(side, y + each * stone, end, look(ROW[row]), units, [stone, many]);
+      }
+      if (foot) Object.assign(out, { first: y, story: each, n });
+    }
+    if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN));
+    pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
+    out.walls.push(side);
+  }
+  pile.cap(ring, roof, look(ROOF));
+  return { ...out, roof, look, luck };
+}
+
+// 지붕 위: 계단실과 승강기 기계실, 물탱크, 실외기
+function crown(pile, stuff, b, { kit, roof, look, luck }) {
+  const { points, dir } = spine(b.ring, kit === "slab" ? 30 : 26), room = look(PLAIN), trim = look(TRIM);
+  if (kit === "villa" || kit === "arcade" || kit === "market") {
+    const [x, y, wide] = points[Math.floor(luck() * points.length)] || [0, 0, 0];
+    if (wide > 5) {
+      pile.block(x, y, dir, 3.6, Math.min(3.4, wide - 2), roof, roof + 2.7, room);
+      const tank = paint(luck() < 0.6 ? "#D8B43C" : "#4C86B8"), [tx, ty] = [x + dir[0] * 3.6 - dir[1] * 0.4, y + dir[1] * 3.6 + dir[0] * 0.4];
+      if (inside(tx, ty, b.ring)) { stuff.rod([tx, ty, roof], [tx, ty, roof + 0.5], 0.62, 0.62, paint("#8E9092"), 4); stuff.rod([tx, ty, roof + 0.5], [tx, ty, roof + 1.9], 0.72, 0.72, tank, 10); stuff.rod([tx, ty, roof + 1.9], [tx, ty, roof + 2.15], 0.72, 0.2, tank, 10); }
+    }
+  } else if (kit !== "church" && kit !== "works") for (const [x, y, wide] of points) {
+    if (wide < 6) continue;
+    const deep = Math.min(wide - 3.4, kit === "modern" || kit === "curtain" ? 8 : 5.4), long = kit === "modern" || kit === "curtain" ? 10 : 6.4, tall = kit === "school" ? 2.8 : 4.4;
+    pile.block(x, y, dir, long, deep, roof, roof + tall, room);
+    if (kit === "modern" || kit === "curtain") pile.block(x, y, dir, long + 1.6, deep + 1.6, roof + tall, roof + tall + 0.5, trim, true);
+  }
+  if (["office", "market", "arcade", "mall", "glass"].includes(kit)) for (const [x, y, wide] of spine(b.ring, 5).points) { // 옥상에 줄지어 놓인 실외기
+    if (wide < 5 || luck() < 0.35) continue;
+    const s = (luck() - 0.5) * (wide - 3), u = x - dir[1] * s, v = y + dir[0] * s;
+    if (inside(u, v, b.ring)) machine(stuff, u, v, roof, dir, 1 + luck() * 0.8);
+  }
+}
+
+// 에어컨 실외기
+function machine(stuff, x, y, h, dir, size = 1) {
+  const long = 0.86 * size, tall = 0.7 + 0.5 * size, body = paint("#D3D2CC"), dark = paint("#4B4D4E");
+  stuff.box(x, y, dir, long, 0.36, h + 0.1, h + 0.1 + tall, body);
+  for (const s of [-1, 1]) stuff.box(x - dir[1] * 0.185 * s, y + dir[0] * 0.185 * s, dir, long * 0.72, 0.02, h + 0.1 + tall * 0.22, h + 0.1 + tall * 0.88, dark);
+}
+
+// 교회 종탑과 밤에 붉게 켜지는 십자가
+function steeple(pile, stuff, b, { look, roof, walls }) {
+  const front = walls.filter((w) => w.long > 5).sort((p, q) => p.ny * 20 - p.long * 0.2 - (q.ny * 20 - q.long * 0.2))[0] || walls[0], m = [(front.a[0] + front.b[0]) / 2 - front.nx * 2.6, (front.a[1] + front.b[1]) / 2 - front.ny * 2.6], dir = [front.ux, front.uy], top = b.base + b.height + 7.5;
+  pile.block(...m, dir, 4.4, 4.4, roof, top, look(PLAIN));
+  pile.block(...m, dir, 5, 5, top, top + 0.5, look(TRIM), true);
+  const dark = paint("#4C5358"), neon = paint("#F0402F", 1.5);
+  for (const [s, t] of [[-1.4, -1.4], [1.4, -1.4], [1.4, 1.4], [-1.4, 1.4]]) stuff.box(m[0] + dir[0] * s - dir[1] * t, m[1] + dir[1] * s + dir[0] * t, dir, 0.4, 0.4, top + 0.5, top + 3.2, paint("#CFC7B8"));
+  stuff.rod([...m, top + 3.2], [...m, top + 9.4], 3, 0.12, dark, 4);
+  stuff.box(...m, dir, 0.24, 0.24, top + 9.2, top + 12.6, neon);
+  stuff.box(...m, dir, 1.9, 0.24, top + 11.1, top + 11.36, neon, true);
+}
+
+// 기둥 위에 지붕만 있는 곳. 밑으로 지나다닐 수 있다
+export const postsOf = (ring) => { const [cx, cy] = ring.reduce(([a, b], [x, y]) => [a + x / ring.length, b + y / ring.length], [0, 0]); return ring.filter((p, i) => { const q = ring[(i + 1) % ring.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 2.4; }).map(([x, y]) => { const l = Math.hypot(cx - x, cy - y) || 1; return [x + ((cx - x) / l) * 0.5, y + ((cy - y) / l) * 0.5]; }); };
+
+function shelter(stuff, { ring, base, height }) {
+  const steel = paint("#8B9092"), top = base + height, sheet = paint("#D9DCDB");
+  stuff.prism(ring, top - 0.32, top, paint("#6F7679"), sheet);
+  stuff.cap(ring, top - 0.32, paint("#B9BDBC"), true);
+  for (const [x, y] of postsOf(ring)) stuff.rod([x, y, base - 0.4], [x, y, top - 0.3], 0.09, 0.09, steel, 8);
+}
+
+// 짓고 있는 단지. 어디까지 올라갔는지는 알 수 없어 골조를 있을 법하게 세운다
+function framework(pile, stuff, ring, ground) {
+  const luck = dice(Math.round(areaOf(ring))), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), turn = sides(ring).reduce((a, b) => (b.long > a.long ? b : a)), dir = [turn.ux, turn.uy], cross = [-turn.uy, turn.ux], [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], reach = Math.hypot(Math.max(...xs) - cx, Math.max(...ys) - cy), seed = 0.4;
+  const spots = [];
+  for (let s = -Math.ceil(reach / 74); s <= reach / 74; s++) for (let t = -Math.ceil(reach / 62); t <= reach / 62; t++) {
+    const x = cx + dir[0] * (s * 74 + (t % 2) * 26) + cross[0] * t * 62, y = cy + dir[1] * (s * 74 + (t % 2) * 26) + cross[1] * t * 62, long = 30 + luck() * 16, deep = 13, n = 2 + Math.floor(luck() * luck() * 26);
+    const corner = (a, b) => [x + dir[0] * a + cross[0] * b, y + dir[1] * a + cross[1] * b], plan = [corner(-long / 2, -deep / 2), corner(long / 2, -deep / 2), corner(long / 2, deep / 2), corner(-long / 2, deep / 2)];
+    if (Math.hypot(x, y) > 1500 || ![...plan, corner(-long / 2 - 9, 0), corner(long / 2 + 9, 0)].every(([u, v]) => inside(u, v, ring))) continue;
+    const base = ground.at(x, y), look = [ROW.frame, PAINT.works, seed, base], top = base + n * 3;
+    for (const side of sides(plan)) pile.pane(side, base - 1, top, look, fit("frame", side.long, 0), [0, n]);
+    pile.cap(plan, top, [ROOF, PAINT.works, 0.9, base]);
+    for (let a = -long / 2 + 0.6; a < long / 2; a += 3.7) for (const b of [-deep / 2 + 0.4, 0, deep / 2 - 0.4]) { const [u, v] = corner(a, b); stuff.box(u, v, dir, 0.5, 0.5, top, top + 1.1 + luck() * 1.6, paint("#A9A59C")); } // 꼭대기에 이어 올릴 기둥
+    pile.block(x, y, dir, 6.5, 6, top, top + 4.6, [PLAIN, PAINT.works, seed, base]);
+    const net = paint(luck() < 0.5 ? "#4E8F78" : "#3E6F9E"), from = Math.max(base, top - 9); // 위쪽 몇 층을 두른 안전망
+    for (const side of sides(plan)) { const { a, b, nx, ny } = side, out = ([u, v]) => [u + nx * 0.7, v + ny * 0.7]; stuff.wall(out(a), out(b), from, top + 1, net); stuff.wall(out(b), out(a), from, top + 1, net); }
+    spots.push([x, y, top, long]);
+  }
+  return spots;
+}
+
+// 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
+export function buildTown(data, shape, ground, renderer, stuff) {
+  const near = new Walls(60000), far = new Walls(90000), plans = new Map();
+  shape.around.forEach((b, i) => {
+    const away = Math.hypot(...b.ring[0]);
+    if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }
+    const plan = raise(away < NEAR ? near : far, b, i, data.looks);
+    if (away < NEAR) { plans.set(i, plan); crown(near, stuff, b, plan); if (plan.kit === "church") steeple(near, stuff, b, plan); }
+    else if (b.height > 24 && away < 4200) { // 먼 건물은 지붕의 기계실만 얹어 윤곽을 만든다
+      const { points, dir } = spine(b.ring, 40);
+      for (const [x, y, wide] of points) if (wide > 7) far.block(x, y, dir, 9, wide * 0.55, plan.roof, b.base + b.height + 3.4, plan.look(PLAIN));
+    }
+  });
+  const sites = shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).flatMap((ring) => framework(near, stuff, ring, ground));
+  // 지도에서 건물을 받아 온 범위 밖의 먼 동네는 있을 법한 크기의 상자로 어림해 채운다
+  const luck = dice(7), SPAN = 130, EDGE = 2560;
+  for (let i = -47; i <= 47; i++) for (let j = -47; j <= 47; j++) {
+    const a = luck(), b = luck(), c = luck(), d = luck(), x = (i + 0.2 + a * 0.6) * SPAN, y = (j + 0.2 + b * 0.6) * SPAN, away = Math.hypot(x, y);
+    if (away < EDGE || away > 6100 || [2, 3].includes(ground.farKind(x, y))) continue;
+    const base = ground.at(x, y), turn = Math.sin(Math.round(x / 700) * 3.1 + Math.round(y / 700) * 5.7) * 3, tall = base > 34 ? 8 + c * 7 : c < 0.42 ? 38 + d * 48 : 9 + d * 16, high = tall > 30;
+    for (const k of high ? [-32, 32] : [-26, 0, 26]) {
+      const px = x - Math.sin(turn) * k, py = y + Math.cos(turn) * k;
+      if ([2, 3].includes(ground.farKind(px, py))) continue;
+      const long = high ? 46 : 34, deep = high ? 13 : 17, dir = [Math.cos(turn), Math.sin(turn)], corner = (s, t) => [px + (dir[0] * s * long) / 2 - (dir[1] * t * deep) / 2, py + (dir[1] * s * long) / 2 + (dir[0] * t * deep) / 2], ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+      const top = base + tall * (0.9 + luck() * 0.2), row = high ? (c < 0.2 ? "painted" : "slab") : "villa", color = PAINT[high ? pickOf([...NEW, ...OLD], a) : pickOf(VILLA, b)], look = [ROW[row], color, a * 0.96 + 0.02, base], n = Math.round((top - base) / storyOf(row));
+      sides(ring).forEach((side, s) => far.pane(side, base - 8, top, s % 2 && high ? [ROW.gable, ...look.slice(1)] : look, fit(s % 2 && high ? "gable" : row, side.long, 0), [-2, n]));
+      far.cap(ring, top, [ROOF, ...look.slice(1)]);
+    }
+  }
+  const facades = facadeUniforms(renderer), material = dress(new MeshLambertMaterial(), "town", { uniforms: { ...facades, ...matter }, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + FACADE_HEAD, color: FACADE_COLOR, light: FACADE_LIGHT });
+  const meshes = [near, far].map((pile, i) => {
+    const mesh = new Mesh(pile.geometry(), material);
+    mesh.castShadow = mesh.receiveShadow = i === 0;
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+  meshes[0].userData.textures = Object.values(facades).map((u) => u.value);
+  return { meshes, plans, sites };
+}

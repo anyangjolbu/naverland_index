@@ -2,9 +2,10 @@
 // 모든 재질이 air의 값을 같이 쓰므로 여기만 바꾸면 세상 전체의 시각이 바뀐다.
 // 세계의 축: x는 동쪽, y는 위, z는 남쪽. 단위는 m.
 import {
-  Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, BufferGeometry, BufferAttribute,
+  CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3,
-} from "./vendor/three.js?v=188";
+} from "./vendor/three.js?v=188b";
+import { cover } from "./tour-matter.js?v=20261224e";
 
 const RAD = Math.PI / 180;
 
@@ -23,28 +24,29 @@ function sunAt([year, month, day], minute, lat, lng) {
   };
 }
 
-// 해 높이(도)마다: 하늘 꼭대기, 지평선, 해 둘레, 햇빛 색과 세기, 하늘빛 세기, 땅에서 되비치는 색, 노출
+// 해 높이(도)마다: 하늘 꼭대기, 지평선, 해 둘레, 햇빛 색과 세기, 하늘빛 세기, 땅에서 되비치는 색, 노출, 구름의 그늘진 쪽
 const HOURS = [
-  [-16, "#050A18", "#1C2438", "#000000", "#8EA8DC", 0.2, 0.55, "#16181F", 1.7],
-  [-8, "#0D1A38", "#39415E", "#2B1510", "#8EA8DC", 0.14, 0.85, "#1E2028", 1.5],
-  [-3, "#25406C", "#B28A84", "#A34A28", "#E08A60", 0.0, 1.35, "#4A4340", 1.25],
-  [1, "#42648F", "#E7BC92", "#F0843C", "#FF8A4A", 0.7, 1.75, "#6E5F52", 1.08],
-  [6, "#4577AE", "#E6D2B4", "#C98448", "#FFB576", 2.1, 2.0, "#8A7B6A", 0.98],
-  [16, "#3D77BC", "#CEDBE2", "#6E5238", "#FFDDB4", 3.3, 2.2, "#9C917F", 0.92],
-  [32, "#326FBE", "#BDD3E6", "#3A322A", "#FFF0DA", 3.9, 2.3, "#A69B8A", 0.9],
-  [70, "#2A66B8", "#B6D0E8", "#2C2824", "#FFF7EA", 4.2, 2.4, "#ABA090", 0.88],
+  [-16, "#050A18", "#1C2438", "#000000", "#8EA8DC", 0.2, 0.55, "#16181F", 1.7, "#0B1020"],
+  [-8, "#0D1A38", "#39415E", "#2B1510", "#8EA8DC", 0.14, 0.85, "#1E2028", 1.5, "#1A2136"],
+  [-3, "#25406C", "#B28A84", "#A34A28", "#E08A60", 0.0, 1.35, "#4A4340", 1.25, "#544C5C"],
+  [1, "#42648F", "#E7BC92", "#F0843C", "#FF8A4A", 0.9, 1.6, "#6E5F52", 1.12, "#7C7480"],
+  [6, "#4677AC", "#E2D0B6", "#C98448", "#FFB576", 2.9, 1.7, "#867868", 1.04, "#8F92A0"],
+  [16, "#3F76B6", "#CAD8E1", "#6E5238", "#FFDDB4", 4.4, 1.75, "#92887A", 0.98, "#A2ABBA"],
+  [32, "#336DB4", "#BBD0E2", "#3A322A", "#FFF0DA", 5.2, 1.8, "#9A9184", 0.94, "#A8B3C3"],
+  [70, "#2B64AE", "#B4CCE2", "#2C2824", "#FFF7EA", 5.6, 1.85, "#9E968A", 0.92, "#AAB6C6"],
 ];
 
 export const air = {
   uSun: { value: new Vector3(0, 1, 0) }, uSunColor: { value: new Color() }, uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() },
   uNight: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 1 / 7000 }, uNoise: { value: null },
   uLamps: { value: null }, uLampBox: { value: new Vector3(0, 0, 1) },
+  uClouds: { value: null }, uCloudLit: { value: new Color() }, uCloudDim: { value: new Color() }, uCover: { value: 1 }, uSunTurn: { value: 0 },
 };
 
 export const AIR = /* glsl */ `
-uniform vec3 uSun, uSunColor, uZenith, uHorizon, uGlow, uLampBox;
-uniform float uNight, uLit, uTime, uHaze;
-uniform sampler2D uNoise, uLamps;
+uniform vec3 uSun, uSunColor, uZenith, uHorizon, uGlow, uLampBox, uCloudLit, uCloudDim;
+uniform float uNight, uLit, uTime, uHaze, uCover, uSunTurn;
+uniform sampler2D uNoise, uLamps, uClouds;
 varying vec3 vAt;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // 0~1이 되풀이되는 칸에서 a~b가 차지하는 몫. 화소보다 잘아지면 저절로 평균이 되어 멀리서 자글거리지 않는다
@@ -60,6 +62,30 @@ vec3 skyColor(vec3 d) {
   c += uGlow * (pow(s, 5.) * .34 * pow(1. - up, 3.) + pow(s, 48.) * .5);
   return c * (1. - .45 * smoothstep(0., -.25, d.y));
 }
+// 사진에서 얻은 구름. 돌려주는 값은 구름의 색과 짙기다
+vec4 cloudAt(vec3 d, float blur) {
+  float up = max(d.y, 0.), turn = (atan(d.x, -d.z) - uSunTurn) * .1591549 + .5 + uTime * .00001;
+  vec2 q = vec2(turn, asin(clamp(up, 0., 1.)) * .6366198);
+  vec2 c = textureLod(uClouds, q, blur).rg;
+  float lit = c.g * c.g * 1.25, s = max(dot(d, uSun), 0.);
+  vec3 tint = mix(uCloudDim, uCloudLit, smoothstep(.12, 1.05, lit)) * mix(.8, 1.12, lit);
+  tint = mix(uHorizon, tint, smoothstep(0., .16, up)) + uGlow * pow(s, 8.) * .8;
+  return vec4(tint, c.r * uCover * smoothstep(.0, .05, up));
+}
+vec3 skyWhole(vec3 d, float blur) {
+  vec4 c = cloudAt(d, blur);
+  return mix(skyColor(d), c.rgb, c.a);
+}
+// 높이 high(m)의 창에 비치는 바깥. 위로는 하늘과 구름, 아래로는 건너편 건물들의 어스름한 윤곽이다
+vec3 mirrored(vec3 r, float high) {
+  float turn = atan(r.x, r.z) * 5.2, cell = floor(turn), f = fract(turn);
+  float roof = max(.05 + .42 * hash(vec2(cell, 3.)) * step(.12, f) + .12 * hash(vec2(floor(turn * 2.3), 8.)) - high * .0042, .015);
+  vec3 sky = skyWhole(normalize(vec3(r.x, max(abs(r.y), .015), r.z)), 1.5);
+  vec3 town = uHorizon * mix(.26, .5, hash(vec2(cell, 5.))) * (.8 + .2 * step(.45, fract(r.y * 46.))) + uSunColor * .018 * hash(vec2(cell, 7.));
+  town += vec3(1., .74, .45) * uNight * step(.84, hash(floor(vec2(turn * 15., r.y * 95.)))) * .16;
+  float below = smoothstep(roof + .012, roof - .012, r.y);
+  return mix(sky, mix(town, uHorizon * .2 * (1. - uNight * .8), smoothstep(.02, -.3, r.y)), below);
+}
 vec3 airOver(vec3 c) {
   vec3 v = vAt - cameraPosition;
   float far = length(v);
@@ -70,12 +96,14 @@ vec3 lampLight() {
   if (uNight < .01) return vec3(0.);
   vec2 q = (vec2(vAt.x, -vAt.z) - uLampBox.xy) / uLampBox.z;
   if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return vec3(0.);
-  float l = textureLod(uLamps, q, 0.).r;
-  return vec3(1., .7, .4) * l * l * uNight * 2.6 * (1. - smoothstep(2.5, 9., vAt.y));
+  vec3 l = textureLod(uLamps, q, 0.).rgb;
+  return l * l * uNight * 2.6 * (1. - smoothstep(2.5, 9., vAt.y));
 }
 `;
 
-// 재질에 하늘, 안개, 가로등 빛을 붙인다. color는 빛을 받기 전 색, light는 빛을 받은 뒤의 색을 손본다
+// 재질에 하늘, 안개, 가로등 빛을 붙인다. color는 빛을 받기 전 색, light는 빛을 받은 뒤의 색을 손본다.
+// color에서 정해 둘 수 있는 값: bent(결이 기운 면의 방향), open(하늘빛이 드는 정도), sunny(햇빛이 드는 정도).
+// light에서 sunHit는 그늘까지 셈한 햇빛의 세기다
 export function dress(material, name, { uniforms = {}, vertexHead = "", vertex = "", head = "", color = "", light = "" } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, air, uniforms);
@@ -89,8 +117,10 @@ export function dress(material, name, { uniforms = {}, vertexHead = "", vertex =
         #endif
         vAt = (modelMatrix * placed).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${AIR}\n${head}`)
+      .replace("#include <common>", `#include <common>\n${AIR}\nvec3 bent = vec3(0.);\nfloat open = 1., sunny = 1.;\n${head}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${color}`)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (dot(bent, bent) > .01) normal = normalize((viewMatrix * vec4(bent, 0.)).xyz);")
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= open;\nreflectedLight.directDiffuse *= sunny;\nvec3 sunHit = reflectedLight.directDiffuse / max(diffuseColor.rgb * RECIPROCAL_PI, vec3(1e-3));")
       .replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * lampLight();\n${light}\noutgoingLight = airOver(outgoingLight);\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => name;
@@ -183,38 +213,36 @@ void main() {
   if (uNight > .3) {
     vec2 g = vec2(atan(d.z, d.x) * 90., d.y * 130.);
     float s = hash(floor(g)), near = length(fract(g) - .5);
-    c += step(.985, s) * smoothstep(.22, .0, near) * (uNight - .3) * smoothstep(.12, .5, up) * .55;
+    c += step(.9955, s) * smoothstep(.2, .0, near) * (uNight - .3) * smoothstep(.15, .6, up) * .4;
     vec3 m = normalize(vec3(.55, .62, .56));
     c += vec3(.95, .93, .85) * smoothstep(.99985, .99992, dot(d, m)) * 1.6 * uNight + vec3(.3, .33, .42) * pow(max(dot(d, m), 0.), 260.) * .5 * uNight;
   }
-  // 구름
-  vec2 q = d.xz / (up + .16) * .055 + vec2(uTime * .00035, 0.);
-  float puff = texture2D(uNoise, q).r * .62 + texture2D(uNoise, q * 2.7 + .31).g * .28 + texture2D(uNoise, q * 7.1 + .7).b * .13;
-  float cloud = smoothstep(.5, .8, puff) * smoothstep(.015, .2, up);
+  vec4 cloud = cloudAt(d, 0.);
   float s = max(dot(d, uSun), 0.);
-  vec3 lit = mix(uHorizon * 1.15, vec3(1.), .35) * (.55 + .45 * (1. - uNight)) + uGlow * pow(s, 6.) * 1.2;
-  c = mix(c, lit * (1. - uNight * .86), cloud * .72);
+  c = mix(c, cloud.rgb, cloud.a);
   // 해
   float disc = smoothstep(.99994, .99998, dot(d, uSun));
-  c += uSunColor * (disc * 9. + pow(s, 3000.) * .3 + pow(s, 320.) * .022) * (1. - cloud * .8) * (1. - uNight);
+  c += uSunColor * (disc * 9. + pow(s, 3000.) * .3 + pow(s, 320.) * .022) * (1. - cloud.a * .8) * (1. - uNight);
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 export class Air {
-  constructor(scene, renderer, data, shadowSize) {
+  // clouds: 구름 그림
+  constructor(scene, renderer, data, shadowSize, clouds) {
     this.renderer = renderer;
     this.place = data;
     air.uNoise.value = noise();
+    const puffs = air.uClouds.value = new CanvasTexture(clouds);
+    puffs.wrapS = RepeatWrapping;
+    puffs.flipY = false; // 그림의 첫 줄이 지평선이다
     this.sun = new SunLight(0xffffff, 3);
     this.sun.shadow.dispose();
     this.sun.shadow = new StillShadow(shadowSize);
     this.sun.castShadow = true;
     this.fill = new HemisphereLight(0xffffff, 0x888888, 1);
-    const cover = new BufferGeometry();
-    cover.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.sky = new Mesh(cover, new ShaderMaterial({
+    this.sky = new Mesh(cover(), new ShaderMaterial({
       uniforms: { ...air },
       vertexShader: `varying vec3 vDir; varying vec3 vAt;
         void main() {
@@ -246,6 +274,10 @@ export class Air {
     air.uGlow.value.copy(color(3));
     air.uSunColor.value.copy(color(4)).multiplyScalar(day ? value(5) : 0);
     air.uNight.value = Math.min(1, Math.max(0, (2 - high) / 9));
+    air.uSunTurn.value = azimuth;
+    // 구름의 해 받는 쪽은 햇빛 색, 그늘진 쪽은 하늘빛이 감돈다
+    air.uCloudDim.value.copy(color(9));
+    air.uCloudLit.value.copy(color(4)).lerp(new Color(0xffffff), 0.35).multiplyScalar(Math.max(0.05, Math.min(1.25, 0.2 + value(5) * 0.24)) * (1 - air.uNight.value * 0.75)).add(color(2).multiplyScalar(0.12));
     const clock = minute / 60;
     air.uLit.value = air.uNight.value * (clock > 23 || clock < 5 ? 0.2 : clock > 22 ? 0.42 : 0.6);
     // 밤에는 달이 비춘다
@@ -254,6 +286,7 @@ export class Air {
     this.sun.color.copy(color(4));
     this.sun.intensity = value(5);
     this.fill.color.copy(color(1).lerp(color(2), 0.72)).lerp(new Color(0xffffff), 0.22 * (1 - air.uNight.value));
+    this.fill.color.add(new Color(0.27, 0.225, 0.19).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
     this.fill.groundColor.copy(color(7));
     this.fill.intensity = value(6);
     this.renderer.toneMappingExposure = value(8);
@@ -277,6 +310,7 @@ export class Air {
 
   dispose() {
     air.uNoise.value?.dispose();
+    air.uClouds.value?.dispose();
     air.uLamps.value?.dispose();
     this.sun.dispose();
     this.sky.geometry.dispose();

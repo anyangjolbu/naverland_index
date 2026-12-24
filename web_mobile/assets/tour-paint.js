@@ -53,12 +53,13 @@ export function shapes(data) {
     const b = ring[(i + 1) % ring.length], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (long > most) { most = long; turn = [(b[0] - a[0]) / long, (b[1] - a[1]) / long]; }
   });
+  const dress = new Map(data.dress.map(([i, ...rest]) => [i, rest])); // 교회(5), 상가(6), 지붕만 있는 곳(7)과 따로 정해 둔 생김새
   return {
     blocks, turn,
     water: data.water.map((p) => p.map(unpack)),
     areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map(unpack))]),
     roads: data.roads.map(([kind, width, pts, level, oneway]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway })),
-    around: data.around.map(([ring, height, style, base]) => ({ ring: unpack(ring), height: height / 10, style, base: base / 10 })),
+    around: data.around.map(([ring, height, style, base], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look }; }),
     bridges: rings(data.bridges),
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line) })),

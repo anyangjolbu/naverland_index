@@ -1,7 +1,9 @@
 """Builds the model behind the 3D 임장 screen: web_mobile/assets/tour/<complex>.json
 
     pip install osmium shapely pillow                              (needed only here, not by the server)
-    python scripts/build_tour.py south-korea.osm.pbf 107613        extract: https://download.geofabrik.de/asia/south-korea.html
+    python scripts/build_tour.py south-korea.osm.pbf 107613 shops.zip
+                                                                   extract: https://download.geofabrik.de/asia/south-korea.html
+                                                                   shops: https://www.data.go.kr/data/15083033/fileData.do
 
 Cutting the surroundings out of the extract takes two or three minutes. The cut is kept next to it as
 <extract>.<complex>.cut.pickle, so running again to change the model takes under a minute. Delete it for new data.
@@ -11,14 +13,17 @@ What is in the model:
   * the ground, with the river bed, the riverside park and the hills on the horizon
   * for every window bay on every floor: how many degrees of the river can be seen, and how long the sun shines in on
     the shortest day. Other buildings are counted, trees, noise barriers and balconies are not.
+  * the names of the shops in the buildings nearby and the floor each is on, for the signs. Without shops.zip there are none.
 
 Map data (c) OpenStreetMap contributors, ODbL: the screen has to say so. Hills: SRTM (NASA, USGS), from the open terrain
-tiles on AWS.
+tiles on AWS. Shops: 소상공인시장진흥공단 상가(상권)정보, open data without restrictions on use.
 """
 
 from __future__ import annotations
 
 import base64
+import csv
+import io
 import json
 import math
 import pickle
@@ -27,6 +32,7 @@ import re
 import sys
 import time
 import urllib.request
+import zipfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -61,6 +67,7 @@ class Place:
     start: tuple[int, int, int] = (0, 0, 0)  # where a visit begins: metres east and north of the middle, degrees to look
     spots: tuple = ()  # places by the river to walk to: name, note, metres east and north, degrees to look
     sights: tuple = ()  # more names to read from the windows: name, metres east and north, height
+    looks: tuple = ()  # how the walls of a neighbouring complex or building look: name on the map, windows, colours (see tour-town.js)
 
 
 PLACES = {
@@ -73,6 +80,12 @@ PLACES = {
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
         spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 131, 520, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
         sights=(("세빛섬", 171, 684, 18), ("서래섬", -396, 165, 4), ("반포대교", 230, 850, 14), ("잠수교", 330, 610, -2), ("동작대교", -1010, 640, 16), ("한남대교", 1750, 2080, 14)),
+        looks=(
+            ("래미안원베일리", "curtain", "onebailey"), ("래미안원펜타스", "modern", "pentas"), ("신반포센트럴자이", "modern", "xi"), ("반포 힐스테이트", "modern", "hillstate"),
+            ("래미안 퍼스티지", "painted", "firstige"), ("반포푸르지오", "painted", "prugio"), ("신반포2차", "slab", "shin2"),
+            ("신반포상가", "arcade", "arcade"), ("원베일리 스퀘어", "mall", "mall"), ("래미안퍼스티지중심상가", "mall", "mall2"), ("래미안퍼스티지신반포역상가", "office", "granite"),
+            ("반포성당", "church", "chapel1"), ("남서울교회", "church", "chapel1"), ("신반포교회", "church", "chapel2"), ("남서울교회 비전센터", "office", "brick1"),
+        ),
     ),
 }
 
@@ -240,6 +253,8 @@ def blocks(found: dict[str, list], place: Place) -> list[dict]:
     return out
 
 
+HOMES = ("apartments", "residential")
+SCHOOLS = ("school", "university", "college", "kindergarten")
 LOW = {  # floors of buildings the map gives no height for
     "school": 5, "university": 5, "kindergarten": 2, "church": 4, "house": 2, "detached": 2, "roof": 1, "garage": 1, "garages": 1,
     "service": 1, "commercial": 5, "retail": 3, "office": 8, "apartments": 12, "dormitory": 5, "hospital": 8, "hotel": 12,
@@ -250,24 +265,38 @@ def style(tags: dict, height: float) -> int:
     """0 plain, 1 newer apartments, 2 older apartments, 3 glass, 4 school."""
     kind = tags.get("building", "")
     year = number(tags.get("start_date")) or 0
-    if kind in ("apartments", "residential", "dormitory"):
+    if kind in (*HOMES, "dormitory"):
         return 1 if height > 48 or year >= 2004 else 2
     if kind in ("office", "hotel", "hospital") or (height > 34 and kind in ("commercial", "retail", "yes")):
         return 3
-    return 4 if kind in ("school", "university", "college", "kindergarten") else 0
+    return 4 if kind in SCHOOLS else 0
 
 
-def neighbours(found: dict[str, list], place: Place, own) -> list[dict]:
+def use(tags: dict, style: int, has_shops: bool) -> int:
+    """What the style does not say: 5 church, 6 shops, 7 a roof on posts. Otherwise 0."""
+    kind = tags.get("building", "")
+    if kind == "roof":
+        return 7
+    if kind in ("church", "cathedral", "chapel") or tags.get("amenity") == "place_of_worship":
+        return 5
+    return 6 if (style == 0 and kind in ("commercial", "retail")) or (style in (0, 3) and has_shops) else 0
+
+
+def neighbours(found: dict[str, list], place: Place, own, trade: dict) -> list[dict]:
     """Buildings around the complex. The further away, the bigger one has to be."""
+    grown = [(k + 1, shape(p)) for i, t, p in found["areas"] for k, (name, *_) in enumerate(place.looks) if "building" not in t and re.sub(r"\s*아파트$", "", t.get("name", "")) == name]
     grounds = {i: shape(p) for i, _, p in found["areas"] if i in {g for g, _ in place.levels}}
     luck = random.Random(7)
     out = []
-    for _, tags, polygons in found["areas"]:
-        if "building" not in tags or tags["building"] == "no":
-            continue
-        outline = shape(polygons)
-        if outline.is_empty or outline.intersects(own):
-            continue
+    buildings = [(t, shape(p)) for _, t, p in found["areas"] if t.get("building", "no") != "no"]
+    buildings = [(t, s) for t, s in buildings if not s.is_empty and not s.intersects(own)]
+    owner: dict[int, list] = defaultdict(list)  # the shops go to the building closest to where the list puts them
+    open_to = [(n, s) for n, (t, s) in enumerate(buildings) if t["building"] not in (*HOMES, *SCHOOLS, "church", "roof") and s.distance(Point(0, 0)) < 900]
+    for spot, found_here in trade.items():
+        n, gap = min(((n, s.distance(Point(spot))) for n, s in open_to), key=lambda o: o[1])
+        if gap < 12:
+            owner[n] += found_here
+    for n, (tags, outline) in enumerate(buildings):
         at, area = outline.representative_point(), outline.area
         far = math.hypot(at.x, at.y)
         kind = tags["building"]
@@ -275,7 +304,10 @@ def neighbours(found: dict[str, list], place: Place, own) -> list[dict]:
         for (grounds_id, block), floors in place.levels.items():
             if tags.get("name") == block and grounds[grounds_id].contains(at):
                 levels = floors
+        here = sorted(owner[n], key=lambda s: (s[1], s[2] == 0, s[0])) if n in owner else None  # by floor, estate agents last
         height = number(tags.get("height")) or (levels * (FLOOR + 0.05) + 2 if levels else None)
+        if height is None and here and len(here) > 5:  # as high as the highest shop
+            height = max(floor for _, floor, _ in here) * 3.6 + 1.7
         if height is None:
             floors = LOW.get(kind) or (3 if area < 180 else 4 if area < 500 else 5)
             height = floors * 3.3 + (luck.uniform(-1.5, 2.5) if far > 700 else 1)
@@ -285,8 +317,76 @@ def neighbours(found: dict[str, list], place: Place, own) -> list[dict]:
         for piece in pieces(outline):
             ring = ring_of(piece, slack)
             if len(ring) >= 3 and Polygon(ring).area > 20:
-                out.append({"ring": ring, "height": round(height, 1), "style": style(tags, height), "far": far, "name": tags.get("name", ""), "levels": int(levels or 0), "at": (at.x, at.y)})  # fmt: skip
+                look = next((k for k, s in grown if far < 1100 and s.contains(at)), 0) if kind in HOMES else next((k for k, (name, *_) in enumerate(place.looks, 1) if name == tags.get("name")), 0)
+                looks_like = style(tags, height)
+                out.append({"ring": ring, "height": round(height, 1), "style": looks_like, "use": use(tags, looks_like, bool(here)), "far": far, "name": tags.get("name", ""), "levels": int(levels or 0), "at": (at.x, at.y), "look": look, "shops": here or []})  # fmt: skip
+                here = None  # one set of signs, on the first piece
     return sorted(out, key=lambda b: b["far"])
+
+
+# ── shops ───────────────────────────────────────────────────────────────────
+
+TRADES = tuple(  # part of the trade in the open list, the small line on the sign, and the kind of sign (see tour-signs.js)
+    (word, label, kind)
+    for kind, words in enumerate((
+        "부동산 중개=부동산",
+        "동물병원 치과 한의원 피부/비뇨기과=피부·비뇨기과 내과/소아과=내과·소아과 외과_의원=외과 이비인후과 안과 신경/정신과=신경·정신과 산부인과 의원",
+        "약국",
+        "독서실/스터디=스터디카페 입시·교과 미술학원=미술 음악학원=음악 외국어학원=외국어 예술/스포츠=예술·스포츠 교육기관=교육",
+        "백반/한정식=한식 분식 칼국수 간이_음식점=음식점 일식 중국집=중화요리 베트남식=베트남_음식 찌개류=탕·찌개 횟집=회 구이/찜=구이 부침개=전 경양식=양식",
+        "카페 빵/도넛=베이커리 떡/한과=떡·한과 토스트=토스트·샌드위치 아이스크림",
+        "미용실=헤어 네일숍=네일 피부_관리실=피부_관리 체형/비만=체형_관리 마사지 화장품",
+        "여성_의류=여성복 기타_의류=의류 신발 가방 액세서리=잡화 한복",
+        "의류/이불=옷수선 세탁소=세탁",
+        "슈퍼마켓 정육점=정육 채소/과일=채소·과일 반찬 건강보조식품=건강식품 곡물=쌀·잡곡",
+        "편의점",
+        "요가/필라테스=요가·필라테스 태권도 레크리에이션_교육=스포츠_교육 헬스장=헬스 골프 당구장=당구 테니스장=테니스 종합_스포츠=스포츠",
+        "꽃집=꽃 시계/귀금속=시계·귀금속 문구/회화용품=문구 서점 안경 장난감=완구 예술품=갤러리 사진촬영=사진 인테리어 침구 주방 핸드폰=휴대폰 가전제품=가전 철물 주류_소매=주류 복권 가발 애완동물=애견용품 자전거 전기용품=조명 컴퓨터 기념품",
+        "치킨 피자 요리_주점=주점",
+    ))
+    for word, label in (w.replace("_", " ").split("=") if "=" in w else (w.replace("_", " "),) * 2 for w in ((words,) if kind == 0 else words.split(" ")))
+)
+BRANDS = {"씨유": "CU", "지에스25뉴한강": "GS25", "지에스25": "GS25", "파리바게트": "파리바게뜨", "세븐": "세븐일레븐", "세븐반포래미안": "세븐일레븐", "세븐반포3호점주": "세븐일레븐", "롯데쇼핑롯데슈퍼": "롯데슈퍼", "카페라움": "카페 라움", "한강르네상스반포": "GS25"}
+PLACES_IN_NAMES = r"(?:신|뉴)?(?:반포|래미안|원베일리|퍼스티지|고속|잠원|서초)"
+
+
+def sign(name: str, branch: str) -> str:
+    """What the sign of a shop would say: the list runs names, branches and owners together."""
+    name = re.sub(r"\(.*?\)|주식회사|^\d층|^엘에스네트웍스", "", name).strip()
+    if branch.startswith(("반포", "초지", "잠원")):
+        name = re.sub(r"(?<=.)신주?$", "", name)  # 이마트24신 + 반포점
+    short = re.sub(rf"\s*{PLACES_IN_NAMES}[가-힣0-9 ]*점$", "", name)
+    short = re.sub(r"(?<=[가-힣A-Z0-9]{2})\s*(?:반포)?(?:래미안)?원베일리$", "", short) if not short.startswith("원베일리") else short
+    name = short if len(short) > 1 else name
+    name = BRANDS.get(name, name)
+    name = re.sub(r"(공인중개사)사무소$", r"\1", name)
+    return re.sub(r"\s+", " ", name).strip()
+
+
+def shops(path: Path | None, frame: Frame) -> tuple[dict[tuple[float, float], list], str]:
+    """Shops within 750 m that have a sign on the street: where the building is -> [name, floor, trade]. And the month of the list."""
+    out: dict[tuple[float, float], list] = defaultdict(list)
+    if path is None:
+        return out, ""
+    with zipfile.ZipFile(path) as pack:
+        korean = lambda name: name if "서울" in name else name.encode("cp437", "ignore").decode("cp949", "ignore")
+        file = next(i for i in pack.infolist() if "서울" in korean(i.filename))
+        year, month = re.search(r"(20\d\d)(\d\d)", korean(file.filename)).groups()
+        for row in csv.DictReader(io.TextIOWrapper(pack.open(file), encoding="utf-8", errors="replace")):
+            x, y = frame.xy(float(row["위도"]), float(row["경도"]))
+            if math.hypot(x, y) > 750:
+                continue
+            name, trade = sign(row["상호명"], row["지점명"]), row["상권업종소분류명"]
+            kind = next((k for k, (word, *_) in enumerate(TRADES) if word in trade), None)
+            if kind is None or not 2 <= len(name) <= 14 or re.search(r"\d{3}|없음|출장|24시|법인|입주자|매점$|부설|교회$|^프반포|르네상스반포카페", name):  # numbers may be telephone numbers
+                continue
+            text = row["층정보"].strip()
+            floor = int(text) if text.isdigit() and int(text) < 12 else -1 if text.startswith(("B", "지")) else 0
+            out[round(x, 1), round(y, 1)].append([name, floor or (2 if TRADES[kind][2] in (1, 3, 11) else 1), kind])
+    for at, found in out.items():
+        seen: set[str] = set()
+        out[at] = [s for s in found if not (s[0] in seen or seen.add(s[0]))]
+    return out, f"{year}년 {int(month)}월"
 
 
 # ── what can be seen, and the sun ───────────────────────────────────────────
@@ -809,7 +909,19 @@ def flat(geometry) -> list[list[list[int]]]:
     return [[tenths(line.coords[:-1]) for line in (p.exterior, *p.interiors)] for p in pieces(geometry)]
 
 
-def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
+def street_things(found: dict[str, list]) -> dict[str, list]:
+    """Traffic lights, bus stops, shared bicycles and garage entrances where the map has them."""
+    near = [(t, at) for t, at in found["points"] if math.hypot(*at) < 900]
+    spot = lambda at: [round(at[0], 1), round(at[1], 1)]
+    return {
+        "signals": [spot(at) for t, at in near if t.get("highway") == "traffic_signals"],
+        "stops": [[*spot(at), t.get("name", "")] for t, at in near if t.get("highway") == "bus_stop"],
+        "bikes": [[*spot(at), t.get("name", "")] for t, at in near if t.get("amenity") == "bicycle_rental"],
+        "gates": [[*spot(at), t["name"]] for t, at in near if t.get("amenity") == "parking_entrance" and t.get("name")],
+    }
+
+
+def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | None = None) -> dict:
     place, start = PLACES[complex_no], time.time()
     say = lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True)
     frame = Frame(place.lat, place.lng)
@@ -818,7 +930,8 @@ def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
     river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area)
     river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
     islands = floats(found, river)
-    around = neighbours(found, place, unary_union([shapes, *(i["shape"] for i in islands)]))
+    stores, listed = shops(trade, frame)
+    around = neighbours(found, place, unary_union([shapes, *(i["shape"] for i in islands)]), stores)
     say(f"{len(own)} blocks with {sum(b['homes'] for b in own)} homes, {len(around)} buildings around")
     river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])  # the river goes on below them
     ground = Ground(found, place, frame, river, tile_heights(place, folder / "terrain"))
@@ -850,6 +963,13 @@ def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
         ],
         "cells": {k: pack(np.array(v, dtype=np.uint8)) for k, v in values.items()},
         "around": [[tenths(b["ring"]), round(b["height"] * 10), b["style"], round(float(h) * 10)] for b, h in zip(around, base)],
+        "dress": [[i, b["use"], b["look"]] for i, b in enumerate(around) if b["use"] or b["look"]],
+        "looks": [list(look) for look in place.looks],
+        "labels": [[i, b["name"].replace("동", "")] for i, b in enumerate(around) if b["look"] and b["name"].replace("동", "").isdigit()],
+        "trades": [[label, kind] for _, label, kind in TRADES],
+        "shops": [[i, b["shops"]] for i, b in enumerate(around) if b["shops"]],
+        "listed": listed,
+        "street": street_things(found),
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
         "ground": {"side": SIDE, "sizes": RINGS, "heights": grids},
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
@@ -875,11 +995,11 @@ def build(found: dict[str, list], complex_no: str, folder: Path) -> dict:
 
 
 def main() -> None:
-    if len(sys.argv) != 3 or sys.argv[2] not in PLACES:
+    if len(sys.argv) not in (3, 4) or sys.argv[2] not in PLACES:
         raise SystemExit(__doc__)
     pbf, complex_no = Path(sys.argv[1]), sys.argv[2]
     place = PLACES[complex_no]
-    model = build(load(pbf, complex_no, Frame(place.lat, place.lng)), complex_no, pbf.parent)
+    model = build(load(pbf, complex_no, Frame(place.lat, place.lng)), complex_no, pbf.parent, Path(sys.argv[3]) if len(sys.argv) > 3 else None)
     OUT.mkdir(exist_ok=True)
     out = OUT / f"{complex_no}.json"
     out.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

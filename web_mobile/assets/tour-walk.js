@@ -1,7 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224c";
-import { ISLET } from "./tour-sight.js?v=20261224c";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224e";
+import { ISLET } from "./tour-sight.js?v=20261224e";
+import { postsOf } from "./tour-town.js?v=20261224e";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, BODY = 0.34, STEP = 0.75, TALL = 1.7, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -18,7 +19,7 @@ export class Footing {
     const { blocks, around, areas, water, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring } of wings) this.solid(ring);
-    for (const { ring } of around) if (near(ring)) this.solid(ring);
+    for (const { ring, style } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1); else this.solid(ring); } // 지붕만 있는 곳은 기둥만 막는다
     for (const { door: [x, y, nx, ny] } of blocks) { // 현관 앞 처마의 기둥과 바람막이
       const at = (out, side) => [x + nx * out - ny * side, y + ny * out + nx * side];
       this.ring([at(0, -2.5), at(0, 2.5), at(2.2, 2.5), at(2.2, -2.5)], -2, 3.3);

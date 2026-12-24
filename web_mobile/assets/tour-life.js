@@ -4,9 +4,9 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, EqualStencilFunc, IncrementStencilOp,
   InstancedBufferAttribute, InstancedMesh, KeepStencilOp, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, RGBAFormat,
   ShaderMaterial, ShadowMaterial, FloatType,
-} from "./vendor/three.js?v=188";
-import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224c";
-import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224c";
+} from "./vendor/three.js?v=188b";
+import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224e";
+import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224e";
 
 function dice(seed) { // 늘 같은 순서가 나오는 주사위
   return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -378,7 +378,8 @@ const keepUp = (first) => (s) => { first(s); s.fragmentShader = s.fragmentShader
 
 // ── 가로등과 의자 ───────────────────────────────────────────
 
-export function buildStreet(shape, ground, solid) {
+// glows: 가게 앞을 밝히는 간판 [x, y, 벽을 따라가는 방향 x, y, 폭, 색]
+export function buildStreet(shape, ground, solid, glows) {
   const lamps = [], seats = [], luck = dice(13);
   const FOOT = new Set(["footway", "pedestrian", "path", "cycleway"]), CAR = new Set(["residential", "tertiary", "secondary", "primary"]);
   const sunk = (x, y) => shape.tunnels.some((t) => Math.abs(across(t, x, y)) < t.half + 1);
@@ -388,9 +389,9 @@ export function buildStreet(shape, ground, solid) {
     let rest = 6;
     pts.slice(1).forEach((b, i) => {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-      for (; rest < l; rest += foot ? 22 : 30) {
-        const side = luck() < 0.5 ? -1 : 1, off = (width / 2 + (foot ? 0.45 : 0.9)) * side, x = a[0] + ux * rest - uy * off, y = a[1] + uy * rest + ux * off;
-        if (Math.hypot(x, y) > 640 || solid(x, y, 1) || sunk(x, y) || [0, 3].includes(ground.kindAt(x, y)) || lamps.some((o) => Math.hypot(o.x - x, o.y - y) < (foot ? 15 : 22))) continue;
+      for (let k = 0; rest < l; k++, rest += foot ? 22 : width > 13 ? 15 : 28) { // 넓은 길에는 양쪽에 번갈아 세운다
+        const side = foot || width <= 13 ? (luck() < 0.5 ? -1 : 1) : k % 2 ? 1 : -1, off = (width / 2 + (foot ? 0.45 : 0.9)) * side, x = a[0] + ux * rest - uy * off, y = a[1] + uy * rest + ux * off;
+        if (Math.hypot(x, y) > (foot ? 640 : 940) || solid(x, y, 1) || sunk(x, y) || [0, 3].includes(ground.kindAt(x, y)) || lamps.some((o) => Math.hypot(o.x - x, o.y - y) < (foot ? 15 : 22))) continue;
         lamps.push({ x, y, h: ground.at(x, y), tall: foot ? 3.7 : 7.4, turn: Math.atan2(uy * side, ux * side) });
         const s = 7, sx = a[0] + ux * (rest + s) + uy * (width / 2 + 0.55) * side, sy = a[1] + uy * (rest + s) - ux * (width / 2 + 0.55) * side;
         if (foot && luck() < 0.45 && ground.kindAt(sx, sy) === 2 && !solid(sx, sy, 1.2) && !sunk(sx, sy)) seats.push({ x: sx, y: sy, h: ground.at(sx, sy), dir: [ux, uy], face: side });
@@ -416,7 +417,7 @@ export function buildStreet(shape, ground, solid) {
   mesh.receiveShadow = mesh.castShadow = true;
 
   // 불빛이 닿는 바닥을 그린 그림
-  const canvas = document.createElement("canvas"), size = 1024, box = [-660, -660, 1320], px = size / box[2];
+  const canvas = document.createElement("canvas"), size = 2048, box = [-960, -960, 1920], px = size / box[2];
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#000";
@@ -424,14 +425,30 @@ export function buildStreet(shape, ground, solid) {
   ctx.globalCompositeOperation = "lighter";
   const pool = (x, y, r, power) => {
     const cx = (x - box[0]) * px, cy = size - (y - box[1]) * px, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * px);
-    g.addColorStop(0, `rgba(255,255,255,${power})`);
-    g.addColorStop(0.45, `rgba(255,255,255,${power * 0.42})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
+    g.addColorStop(0, `rgba(255,213,161,${power})`);
+    g.addColorStop(0.45, `rgba(255,213,161,${power * 0.42})`);
+    g.addColorStop(1, "rgba(255,213,161,0)");
     ctx.fillStyle = g;
     ctx.fillRect(cx - r * px, cy - r * px, r * px * 2, r * px * 2);
   };
-  for (const { x, y, tall } of lamps) pool(x, y, tall > 5 ? 17 : 11, tall > 5 ? 0.85 : 0.95);
+  for (const { x, y, tall, turn } of lamps) tall > 5 ? pool(x + Math.sin(turn) * 2.5, y - Math.cos(turn) * 2.5, 22, 0.92) : pool(x, y, 11, 0.95);
   for (const { door: [x, y, nx, ny] } of shape.blocks) pool(x + nx * 4, y + ny * 4, 12, 0.95);
+  for (const [x, y, ux, uy, wide, tone] of glows) { // 가게와 간판에서 새어 나온 빛
+    ctx.save();
+    ctx.translate((x - box[0]) * px, size - (y - box[1]) * px);
+    ctx.transform(ux, -uy, uy, ux, 0, 0);
+    ctx.scale(wide * 0.8 * px, 5.5 * px);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, a] of [[0, 0.44], [0.4, 0.24], [1, 0]]) { g.addColorStop(at, `rgba(255,236,210,${a})`); }
+    ctx.fillStyle = g;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = tone;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.55, 0, 7);
+    ctx.fill();
+    ctx.restore();
+  }
   const map = new CanvasTexture(canvas);
   map.minFilter = LinearFilter;
   map.generateMipmaps = false;

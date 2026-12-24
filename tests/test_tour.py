@@ -15,6 +15,7 @@ from server.config import WEB_MOBILE_DIR
 from server.main import create_app
 
 ASSETS = WEB_MOBILE_DIR / "assets"
+ROOT = WEB_MOBILE_DIR.parent
 CODE = {p.name: p.read_text(encoding="utf-8") for p in sorted(ASSETS.glob("tour*.js"))}
 
 
@@ -161,6 +162,37 @@ def test_one_can_walk_from_the_station_to_the_river(park):
     assert park["tunnels"][0]["car"] == 0  # the way under the riverside road
 
 
+def test_the_shops_are_in_buildings_that_are_drawn(park):
+    assert sum(len(shops) for _, shops in park["shops"]) > 400
+    assert len({at for at, _ in park["shops"]}) == len(park["shops"])
+    uses = {at: use for at, use, _ in park["dress"]}
+    for at, shops in park["shops"]:
+        _, height, style, _ = park["around"][at]
+        assert style not in (1, 2, 4) and uses.get(at) == 6, (at, style)  # homes, schools, churches and roofs on posts have no shop signs
+        for name, floor, trade in shops:
+            assert name.strip() == name and 0 < len(name) <= 24, name
+            assert floor == -1 or 1 <= floor <= height / 10 / 2.4 + 1, (name, floor, height)
+            assert 0 <= trade < len(park["trades"])
+
+
+def test_no_phone_number_got_into_the_data(park):
+    names = [name for _, shops in park["shops"] for name, *_ in shops]
+    assert [n for n in names if len(re.sub(r"\D", "", n)) >= 7] == []
+
+
+def test_every_named_building_has_a_costume_that_the_code_knows(park):
+    town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]
+    kits = set(re.findall(r"^  (\w+): \{ front:", town, re.M))
+    paints = set(re.findall(r'^  (\w+): \["#', facade, re.M))
+    assert {kit for _, kit, _ in park["looks"]} <= kits and {paint for *_, paint in park["looks"]} <= paints
+    looks = {at: look for at, _, look in park["dress"] if look}
+    assert set(looks.values()) == set(range(1, len(park["looks"]) + 1))
+    assert {use for _, use, _ in park["dress"]} == {0, 5, 6, 7}  # church, shops, a roof on posts; 0: the style says it all
+    for at, number in park["labels"]:
+        assert re.fullmatch(r"\d{1,3}", number) and at in looks
+    assert {kind for _, kind in park["trades"]} <= set(range(14))
+
+
 # ── the code ────────────────────────────────────────────────────────────────
 
 
@@ -187,6 +219,26 @@ def test_the_library_has_every_name_and_every_place_that_the_code_builds_on():
     assert "MIT" in three
 
 
+def test_no_shader_uses_a_name_that_the_language_keeps_for_itself():
+    """Such a shader does not compile, and the browser only says so on the console."""
+    kept = "active asm cast class common double enum extern external filter fixed flat goto half input interface long namespace noinline output partition public resource sample short sizeof static superp template this typedef union unsigned using volatile"
+    pattern = rf"\b(?:float|int|bool|[iub]?vec[234]|mat[234]|Skin) (?:\w+(?: = [^;,]*)?, )*({kept.replace(' ', '|')})\b"
+    assert {name: found for name, text in CODE.items() if (found := re.findall(pattern, text))} == {}
+
+
+def test_the_pictures_have_a_square_for_every_material():
+    script = (ROOT / "scripts" / "build_matter.py").read_text(encoding="utf-8")
+    packed = re.findall(r'^    \("(\w+)", [\d.]+, [\d.]+, [\d.]+\),$', script, re.M)
+    named = re.search(r"export const MATTER = \{([^}]*)\}", CODE["tour-matter.js"])[1].split(",")
+    assert [int(n.split(":")[1]) for n in named] == list(range(len(packed)))
+    for list_name in ("SPAN", "RISE"):
+        assert len(re.search(rf"const {list_name} = \[([^\]]*)\]", CODE["tour-matter.js"])[1].split(",")) == len(packed)
+    head = (ASSETS / "tour" / "matter.webp").read_bytes()[:30]
+    assert head[12:16] == b"VP8 "
+    wide, high = struct.unpack("<2H", head[26:30])
+    assert (wide, high) == (4 * 512, 2 * 512 * math.ceil(len(packed) / 4))
+
+
 def test_every_button_does_something():
     buttons = set(re.findall(r'data-do="(\w+)"', "".join(CODE.values())))
     handled = set(re.findall(r'name === "(\w+)"', CODE["tour.js"])) | {"close"}
@@ -196,9 +248,10 @@ def test_every_button_does_something():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    for path in ("tour.js", "tour.css", "tour/107613.json", "tour/107613.webp", "vendor/three.js"):
+    for path in (*CODE, "tour.css", "tour/107613.json", "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
-    assert client.get("/mobile/assets/tour/107613.webp").headers["content-type"] == "image/webp"
+    for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
+        assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name
     app = client.get("/mobile/assets/app.js").text
     for number in re.findall(r'\{ no: "(\d+)"', app):
         assert (ASSETS / "tour" / f"{number}.json").exists() and (ASSETS / "tour" / f"{number}.webp").exists()

@@ -3,9 +3,9 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector3, Vector4,
-} from "./vendor/three.js?v=188";
-import { dress } from "./tour-air.js?v=20261224c";
-import { paintGround } from "./tour-paint.js?v=20261224c";
+} from "./vendor/three.js?v=188b";
+import { dress } from "./tour-air.js?v=20261224e";
+import { paintGround } from "./tour-paint.js?v=20261224e";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -296,105 +296,6 @@ vec3 throughGlass(vec3 c, float shine) { // 유리에 비친 하늘을 얹는다
   r.y = abs(r.y) + .03;
   return mix(c, mix(behind, skyColor(normalize(r)) * .92, clamp(f, 0., 1.)), glass);
 }`;
-
-// ── 둘레 건물 ───────────────────────────────────────────────
-
-const TOWN_COLOR = /* glsl */ `
-int style = int(vLook.x + .5);
-float seed = vLook.y, far = distance(cameraPosition, vAt), detail = exp(-far / 220.);
-vec3 skin;
-if (vLook.w > .5) { // 지붕
-  skin = seed < .42 && vLook.z < 40. ? mix(${rgb("#6F9A7C")}, ${rgb("#7FA08A")}, hash(vec2(seed, 2.))) : mix(${rgb("#A7A59E")}, ${rgb("#8F8E89")}, hash(vec2(seed, 5.)));
-  skin *= mix(.82, 1.1, texture2D(uNoise, vWall.xy * .045).r);
-} else {
-  float pick = hash(vec2(seed, 9.)), wide = vWall.z, tall = vWall.w;
-  float bayWide = 3.5, story = 3.15;
-  vec4 hole = vec4(.18, .82, .3, .8);
-  vec3 trim = vec3(0.);
-  if (style == 1) {
-    skin = pick < .4 ? ${rgb("#DAD4C8")} : pick < .7 ? ${rgb("#D3D2CE")} : ${rgb("#CDBFA9")};
-    trim = pick < .5 ? ${rgb("#7E7468")} : ${rgb("#8C8F93")};
-    hole = vec4(.08, .92, .2, .88);
-  } else if (style == 2) {
-    skin = pick < .55 ? ${rgb("#DCD6CA")} : pick < .8 ? ${rgb("#D2CBBB")} : ${rgb("#CFC4B4")};
-    trim = pick < .4 ? ${rgb("#B49B7C")} : pick < .7 ? ${rgb("#93A3A6")} : ${rgb("#A98F86")};
-    hole = vec4(.03, .97, .36, .92);
-  } else if (style == 3) {
-    skin = pick < .5 ? ${rgb("#8C959C")} : ${rgb("#A8A9A6")};
-    trim = ${rgb("#5C656C")};
-    bayWide = 1.8; story = 3.9;
-    hole = vec4(.05, .95, .1, .94);
-  } else if (style == 4) {
-    skin = pick < .5 ? ${rgb("#C39A78")} : ${rgb("#D8CDB8")};
-    trim = ${rgb("#A5765A")};
-    bayWide = 4.4; story = 3.6;
-    hole = vec4(.1, .9, .3, .82);
-  } else {
-    skin = pick < .3 ? ${rgb("#A5755E")} : pick < .5 ? ${rgb("#C9BBA2")} : pick < .7 ? ${rgb("#B3B0A9")} : pick < .88 ? ${rgb("#D9D4CA")} : ${rgb("#8E6F5F")};
-    trim = skin * .8;
-  }
-  if (style == 1 || style == 2) if (wide < 14.5) hole = vec4(.36, .64, .42, .82); // 아파트 옆벽에는 창이 적다
-  float bays = max(1., floor(wide / bayWide + .5)), floors = max(1., floor(tall / story + .2));
-  vec2 g = vec2(vWall.x / wide * bays, vWall.y / tall * floors), w = max(fwidth(vWall.xy) * vec2(bays / wide, floors / tall), 1e-4);
-  float blur = smoothstep(.25, 1.1, max(w.x, w.y));
-  vec2 cell = floor(g);
-  float grid = band(g.x, hole.x, hole.y, w.x) * band(g.y, hole.z, hole.w, w.y);
-  if (wide < 2.2) grid = 0.;
-  skin *= mix(.88, 1.08, texture2D(uNoise, vWall.xy * .021 + seed).g);
-  if (style == 1) { skin = mix(skin, trim, band(g.x / 4., .0, .1, w.x / 4.) * .85); skin = mix(skin, skin * .8, band(g.y, .0, .07, w.y)); }
-  if (style == 2) skin = mix(skin, trim, step(tall - 2.2, vWall.y) * .7);
-  if (style == 4) skin = mix(skin, trim, band(g.y, .0, .16, w.y) * .7);
-  if (style == 3) skin = mix(skin, trim, band(g.y, .94, 1., w.y));
-  glass = grid;
-  behind = mix(vec3(.035, .042, .05), vec3(.2, .19, .17), step(.72, hash(cell + seed * 31.)) * (1. - blur) * .6);
-  if ((style == 0 || style == 3) && vWall.y < 3.7 && tall > 6.) { // 1층 가게와 간판
-    float shop = floor(vWall.x / 5.2), sx = fract(vWall.x / 5.2), bright = hash(vec2(shop, seed * 77.));
-    glass = band(vWall.x / 5.2, .05, .95, w.x) * step(.35, vWall.y) * step(vWall.y, 2.75);
-    behind = vec3(.09, .08, .07) + vec3(.5, .42, .3) * uNight * step(.35, bright) * .9;
-    vec3 sign = bright < .2 ? ${rgb("#B5382E")} : bright < .38 ? ${rgb("#2D5F9E")} : bright < .52 ? ${rgb("#2F7D53")} : bright < .66 ? ${rgb("#D9A32B")} : bright < .84 ? ${rgb("#ECE9E1")} : ${rgb("#33373B")};
-    float board = step(2.85, vWall.y) * step(vWall.y, 3.55) * step(.04, sx) * step(sx, .96);
-    skin = mix(skin, sign, board * detail * .9);
-    lamp += board * uNight * detail * .8 * step(.3, bright);
-  }
-  float crowd = hash(floor(cell / vec2(3., 2.)) + seed * 19.); // 창이 화소보다 작아지면 몇 집을 묶어 듬성듬성 밝힌다
-  float lit = mix(step(1. - uLit, hash(cell * 1.7 + seed * 57.)), uLit * crowd * crowd * 1.1, blur);
-  behind += mix(vec3(1., .74, .44), vec3(.8, .9, 1.), step(.7, hash(cell + seed * 13.)) * (1. - blur)) * lit * .62;
-  skin *= mix(.72, 1., smoothstep(0., 5., vWall.y));
-}
-diffuseColor.rgb = skin;`;
-
-export function buildTown(data, shape, ground) {
-  const near = new Pile(40000), far = new Pile(90000);
-  shape.around.forEach(({ ring, base, height, style }, i) => {
-    const [x, y] = ring[0], pile = Math.hypot(x, y) < 1000 ? near : far, seed = ((i * 0.6180339) % 1) + 0.001;
-    // 언덕의 건물은 땅속에서부터 올린다
-    pile.prism(ring, base - (base > 6 ? 10 : 1), base + height, [style, seed, height, 0], [style, seed, height, 1]);
-  });
-  // 지도에서 건물을 받아 온 범위 밖의 먼 동네는 있을 법한 크기의 상자로 어림해 채운다
-  let seed = 7;
-  const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), SPAN = 130, EDGE = 2560;
-  for (let i = -47; i <= 47; i++) for (let j = -47; j <= 47; j++) {
-    const a = luck(), b = luck(), c = luck(), d = luck(), x = (i + 0.2 + a * 0.6) * SPAN, y = (j + 0.2 + b * 0.6) * SPAN, away = Math.hypot(x, y);
-    if (away < EDGE || away > 6100 || [2, 3].includes(ground.farKind(x, y))) continue;
-    const base = ground.at(x, y), turn = Math.sin(Math.round(x / 700) * 3.1 + Math.round(y / 700) * 5.7) * 3, tall = base > 34 ? 8 + c * 7 : c < 0.42 ? 38 + d * 48 : 9 + d * 16;
-    for (const k of tall > 30 ? [-32, 32] : [-26, 0, 26]) {
-      const px = x - Math.sin(turn) * k, py = y + Math.cos(turn) * k;
-      if ([2, 3].includes(ground.farKind(px, py))) continue;
-      far.box(px, py, [Math.cos(turn), Math.sin(turn)], tall > 30 ? 46 : 34, tall > 30 ? 13 : 17, base - 8, base + tall * (0.9 + luck() * 0.2), [tall > 30 ? 1 : 0, a * 0.98 + 0.01, tall, 0], false, [0, a, tall, 1]);
-    }
-  }
-  const material = dress(new MeshLambertMaterial(), "town", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS, color: TOWN_COLOR,
-    light: `outgoingLight = throughGlass(outgoingLight, .16) + diffuseColor.rgb * lamp;`,
-  });
-  return [near, far].map((pile, i) => {
-    const mesh = new Mesh(pile.geometry(), material);
-    mesh.castShadow = i === 0;
-    mesh.receiveShadow = i === 0;
-    mesh.frustumCulled = false;
-    return mesh;
-  });
-}
 
 // ── 단지 ────────────────────────────────────────────────────
 

@@ -370,7 +370,7 @@ export function placesHtml(groups, picked) {
   const all = groups.flatMap((g) => g.list), now = all.find((p) => p.id === picked);
   return `<header><h2>어디로 갈까요</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
   <canvas class="tour-plan"></canvas>
-  <div class="tour-scroll">${groups.map(({ title, list, chips }) => `<h3>${safe(title)}</h3>${chips
+  <div class="tour-scroll">${groups.map(({ title, hint, list, chips }) => `<h3>${safe(title)}${hint ? `<small>${safe(hint)}</small>` : ""}</h3>${chips
     ? `<div class="tour-chips num">${list.map((p) => `<button data-place="${p.id}" class="${p.id === picked ? "on" : ""}">${safe(p.short || p.name)}</button>`).join("")}</div>`
     : list.map((p) => row(p, picked)).join("")}`).join("")}</div>
   <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${metres(now.long)} · 걸어서 ${minutes(now.long)}분</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;

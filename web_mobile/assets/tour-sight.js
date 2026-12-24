@@ -3,9 +3,9 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, MeshLambertMaterial,
   ShaderMaterial, SRGBColorSpace,
-} from "./vendor/three.js?v=188";
-import { AIR, air, dress } from "./tour-air.js?v=20261224c";
-import { GLASS, inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, stuffMaterial } from "./tour-world.js?v=20261224c";
+} from "./vendor/three.js?v=188b";
+import { AIR, air, dress } from "./tour-air.js?v=20261224e";
+import { GLASS, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, stuffMaterial } from "./tour-world.js?v=20261224e";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -118,7 +118,8 @@ export class Jets {
 
 // ── 멀리 선 타워와 공사장 ───────────────────────────────────
 
-export function buildFar(data, shape, ground) {
+// sites: 짓고 있는 건물의 자리 [x, y, 꼭대기 높이, 길이]. 그 옆에 타워크레인을 세운다
+export function buildFar(data, shape, ground, sites) {
   const pile = new Pile(9000), white = paint("#D9D8D2", 0.1), grey = paint("#9A9C9C"), red = paint("#B5473A", 0.25);
   for (const [, x, y, foot, height, look] of data.landmarks) {
     if (look === "tower") { // N서울타워
@@ -146,17 +147,8 @@ export function buildFar(data, shape, ground) {
         }
       }
     });
-    let left = Math.round(size / 26000);
-    for (let tries = 0; left > 0 && tries < 200; tries++) {
-      const x = box[0] + luck() * (box[2] - box[0]), y = box[1] + luck() * (box[3] - box[1]);
-      if (![[0, 0], [30, 0], [0, 30], [-30, -30]].every(([a, b]) => inside(x + a, y + b, ring))) continue;
-      left--;
-      crane(pile, x, y, ground.at(x, y), 46 + luck() * 34, luck() * 6.3, luck() < 0.55 ? paint("#D9A02A", 0.02) : paint("#C9CBC8", 0.02));
-      const core = 7 + luck() * 26;
-      pile.box(x + 16, y + 9, [0.9, 0.43], 13, 9, ground.at(x, y) - 1, ground.at(x, y) + core, paint("#A9A59B"));
-      pile.box(x + 16, y + 9, [0.9, 0.43], 30, 13, ground.at(x, y) - 1, ground.at(x, y) + core * 0.62, paint("#B5B1A6"));
-    }
   }
+  sites.forEach(([x, y, top], i) => { if (i % 2 === 0) crane(pile, x + 6, y - 11, ground.at(x, y), top - ground.at(x, y) + 16 + luck() * 12, luck() * 6.3, luck() < 0.55 ? paint("#D9A02A", 0.02) : paint("#C9CBC8", 0.02)); });
   const mesh = new Mesh(pile.geometry(), stuffMaterial());
   mesh.frustumCulled = false;
   return mesh;
