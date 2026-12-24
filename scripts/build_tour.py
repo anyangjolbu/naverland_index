@@ -53,6 +53,27 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web_mobile" / "assets" / "tour"
 
 
+WATER, PARK, BANK = -11.0, -5.5, 3.0
+
+
+@dataclass(frozen=True)
+class Dip:
+    """A street below the ground, from where it leaves the surface to where it is back."""
+
+    name: str
+    line: tuple  # metres east and north, height of the floor; None is the height of the ground there
+    half: float
+    marks: tuple = ()  # lines on the floor: metres to the right of its middle, 1 for yellow, 1 for dashes
+    car: int = 1  # 0 for a way on foot
+    clear: float = 4.2  # from the floor to the ceiling
+    wall: str = ""  # the colour of its bricks, plain concrete without
+    sign: str = ""  # over the way in
+
+    @property
+    def way(self) -> LineString:
+        return LineString([p[:2] for p in self.line])
+
+
 @dataclass(frozen=True)
 class Place:
     name: str
@@ -77,6 +98,12 @@ class Place:
     groves: tuple = ()  # metres east and north of a point in each park that is thick with trees
     avenues: tuple[Avenue, ...] = ()  # main roads with bus lanes in the middle
     zones: tuple[SchoolZone, ...] = ()  # streets with a red coat; a primary school gets one by itself
+    banks: tuple = ()  # raised ground under a road: metres to its edge, then points (metres east and north, height). It falls one metre in two beside them
+    pits: tuple = ()  # low ground: metres east and north of its middle, metres around it, height
+    dips: tuple[Dip, ...] = ()  # more streets that go below others
+    landings: tuple = ()  # where a bridge ends on the raised ground: its name, a point there, the direction over the river
+    lawns: tuple = ()  # planted ground the map leaves out: its kind, points around it. The streets are cut out of it
+    moves: tuple = ()  # points of the map that leave no room for what is built between them: from where, to where
     flyovers: tuple[Flyover, ...] = ()  # elevated roads in the middle of a street
     boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
     fountain: str = ""  # jets along a bridge
@@ -108,6 +135,30 @@ PLACES = {
                 signals=(("구반포역", 393, 401), ("신반포역 사거리", 903, 949), ("신반포로19길", 1174, 1204), ("반포대로", 1454, 1503)), words=("고속/터미널", "이수/교차로"),
             ),
         ),
+        # 반포대로 climbs to the bridge on raised ground, with the ramps of the riverside road beside it. Heights from photographs
+        banks=(
+            (25, (505, 170, 0), (495, 200, 0.2), (484, 230, 0.7), (472, 260, 1.5), (456, 301, 2.9), (445.5, 333, 4.3), (434, 360, 5.8), (426, 381, 6.9), (417.5, 400, 7.7), (412.5, 412, 8), (410.5, 417, 8)),
+            (4.5, (403.6, 412.2, 8), (402, 398, 8), (395, 388, 7.9), (380, 382.4, 7.3), (272.6, 321.5, 3.3)),
+            (4.5, (392.5, 385, 7.8), (398.6, 376.4, 7.5), (398.7, 368.1, 6.6), (393, 364.2, 6), (365, 344.7, 3.5)),
+            (4.5, (427, 326.4, 4), (418.5, 339.9, 4), (408, 346.7, 3.9), (387, 351.7, 3.7), (365, 344.7, 3.5), (273.5, 299.3, 3)),
+            (4.5, (417, 422.4, 8), (430.6, 415.2, 8), (448.2, 417.3, 7.4), (468.7, 429.1, 6.4), (569.6, 484.8, 3.2)),
+            (4.5, (448.2, 417.3, 7.4), (442.2, 409.3, 7.6), (446, 402.1, 7.5), (457, 396.5, 7.2)),
+            (4.5, (427.9, 399.5, 7.9), (443, 398, 7.6), (457, 396.5, 7.2), (472.6, 402.8, 6.3), (561, 451, 3.2)),
+            (4.5, (458.3, 333.3, 4.3), (455.2, 356.8, 5.5), (456.2, 377.3, 6.4), (465.3, 396.7, 6.6), (472.6, 402.8, 6.3)),
+        ),
+        pits=((382, 481.5, 21, PARK),),  # the roundabout under the bridge
+        dips=(
+            Dip("잠수교 가는 길", ((469.9, 264.6, None), (463.3, 282.2, 0.6), (447, 323.6, -1.9), (388.8, 465.8, PARK)), 4.3, marks=((0, 1, 0),), clear=5.2, wall="#5C4037", sign="잠수교"),
+            Dip("잠수교 보행로", ((469.2, 284.5, None), (452.9, 325.9, 0.2), (396.2, 464.8, PARK)), 1.7, car=0, clear=2.9, wall="#5C4037"),
+            Dip("올림픽대로", ((270, 305, None), (382.7, 370.3, 2), (454.7, 407.7, 2), (575, 473.6, None)), 8.9, marks=((-3.3, 0, 1), (0, 0, 1), (3.3, 0, 1))),
+        ),
+        lawns=(("garden", ((454, 268), (441, 301), (439, 313), (425, 365), (418.5, 392), (428, 398), (446, 359), (458, 333), (478, 284), (484, 268))),),
+        landings=(("반포대교", (411, 413), (-0.342, 0.94)),),
+        moves=(
+            ((483.5, 219.6), (485.1, 222)), ((469, 259.5), (471.5, 260.4)), ((460.8, 281.3), (463.3, 282.2)), ((444.7, 322.8), (452.8, 309)), ((475.1, 261.4), (476.9, 262)), ((461.5, 294.7), (465.1, 295)), ((449.7, 324.6), (452.9, 325.9)), ((397.7, 456.3), (395.6, 466.2)),
+            ((390.4, 383.3), (389.5, 385.6)), ((393.5, 383.1), (392.5, 385)), ((382, 379), (380, 382.4)), ((363.1, 347.8), (365, 344.7)),
+            ((455.5, 399.1), (457, 396.5)), ((462.9, 402.3), (465, 398.8)), ((470.5, 406.5), (472.6, 402.8)), ((559.9, 452.7), (561, 451)),
+        ),
         flyovers=(
             # from photographs: as high as a bus needs over the crossroads, piers for eight spans, walls below the two ramps
             Flyover("강남터미널고가도로", "반포대로", (529.6, 106.2), 504, slopes=((0, 0), (90, 0.0376), (180, 0.0376), (250, 0), (301, 0), (361, -0.048), (424, -0.048), (504, 0)), open=(214, 377)),
@@ -131,7 +182,6 @@ LANDMARKS = [
 ]  # fmt: skip
 
 # Heights in metres above the ground of the complex
-WATER, PARK, BANK = -11.0, -5.5, 3.0
 # The heights in the building register go up 3.1 m per floor in every block, with 2.5 m below the first floor
 FLOOR, PLINTH, EYE = 3.1, 2.5, 1.5
 BAY = 3.4  # metres of wall per window
@@ -614,6 +664,7 @@ class Ground:
     def __init__(self, found: dict[str, list], place: Place, frame: Frame, river, tiles):
         self.frame, self.tiles = frame, tiles
         self.river = river
+        self.banks, self.pits = place.banks, place.pits
         lines = [LineString(p) for t, p, _ in found["lines"] if t.get("name") == place.embankment and not t.get("tunnel")]
         self.wall = unary_union([s for s in lines if s.distance(Point(0, 0)) < 2300])
         self.south = self._riverside(river)
@@ -641,6 +692,19 @@ class Ground:
             h = np.where(road < 60, np.maximum(h, BANK * (1 - step(road, 15, 27))), h)
             h = np.where(low, BANK + (PARK - BANK) * step(road, 15, 42), h)
             out[near] = h
+        for x0, y0, wide, low in self.pits:
+            d = np.hypot(x - x0, y - y0)
+            out = np.where(d < wide + 10, np.minimum(out, low + (out - low) * step(d, wide, wide + 10)), out)
+        for half, *line in self.banks:
+            for k, ((ax, ay, ah), (bx, by, bh)) in enumerate(zip(line, line[1:])):
+                long = math.dist((ax, ay), (bx, by))
+                ux, uy = (bx - ax) / long, (by - ay) / long
+                s, aside = (x - ax) * ux + (y - ay) * uy, np.abs((y - ay) * ux - (x - ax) * uy)
+                t = np.clip(s, 0, long)
+                over = np.abs(s - t)
+                last = (s < 0) & (k == 0) | (s > long) & (k == len(line) - 2)  # the ends are cut square, the corners are round
+                away = np.where(last, np.hypot(np.maximum(aside - half, 0), over), np.maximum(np.hypot(aside, over) - half, 0))
+                out = np.maximum(out, np.where(away < 20, ah + (bh - ah) * t / long - away * 0.5, -99))
         shore = distance(spots, self.river.boundary)
         wet = contains_xy(self.river, x, y)
         cell = np.where(far < 1100, 10, np.where(far < 2300, 24, 70))
@@ -653,7 +717,7 @@ SIDE = 176  # cells along each square; the finest one has to reach beyond the ya
 
 
 def squares(ground: Ground) -> list[str]:
-    """Heights in half metres on nested squares. Between two of them the finer one follows the coarser."""
+    """Heights on nested squares, in centimetres on the finest and in half metres on the others. Between two of them the finer one follows the coarser."""
     out = []
     for size in RINGS:
         line = (np.arange(SIDE + 1) - SIDE / 2) * size
@@ -662,7 +726,7 @@ def squares(ground: Ground) -> list[str]:
         if size != RINGS[-1]:
             for edge in (h[0], h[-1], h[:, 0], h[:, -1]):
                 edge[1::2] = (edge[:-1:2] + edge[2::2]) / 2
-        out.append(pack(np.round(h * 2).astype("<i2")))
+        out.append(pack(np.round(h * (100 if size == RINGS[0] else 2)).astype("<i2")))
     return out
 
 
@@ -802,7 +866,7 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     scatter(groves.buffer(-2), 62, 6, 11.5, 4.8)
     scatter(others.difference(groves).buffer(-2).intersection(Point(0, 0).buffer(620)), 330, 6, 12, 7.5)
     out += net.trees(luck)  # along the streets
-    return np.round(np.array([t for t in out if not dug(t[0], t[1], ground, under)]) * 10).astype("<i2")
+    return np.round(np.array([t for t in out if not dug(t[0], t[1], ground, under) and all(dip.way.distance(Point(t[:2])) > dip.half + 0.8 for dip in place.dips)]) * 10).astype("<i2")
 
 
 def dug(x: float, y: float, ground: Ground, under: list[dict]) -> bool:
@@ -812,7 +876,7 @@ def dug(x: float, y: float, ground: Ground, under: list[dict]) -> bool:
             length = math.dist(a, b)
             ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
             along, aside = (x - a[0]) * ux + (y - a[1]) * uy, (y - a[1]) * ux - (x - a[0]) * uy
-            if 0 <= along <= length and abs(aside) < t["half"] + 1.2 and float(ground.at(np.array([x]), np.array([y]))[0]) < high + (low - high) * along / length + (4.4 if t["car"] else 3.1):
+            if 0 <= along <= length and abs(aside) < t["half"] + 1.2 and float(ground.at(np.array([x]), np.array([y]))[0]) < high + (low - high) * along / length + (t.get("clear", 4.2 if t["car"] else 2.9) + 0.2):
                 return True
     return False
 
@@ -823,14 +887,19 @@ def at_door(x: float, y: float, door: list[float]) -> bool:
     return -1 < dx * door[2] + dy * door[3] < 9 and abs(dy * door[2] - dx * door[3]) < 5.8
 
 
-def bridges(found: dict[str, list]) -> list[dict]:
+def bridges(found: dict[str, list], place: Place) -> list[dict]:
     """Decks over the river, with the height of the road and how fast it climbs at the ends."""
-    decks = {"반포대교": (8.0, 2.4), "잠수교": (-5.9, 1.4), "동작대교": (8.5, 2.6), "한남대교": (8.5, 2.6)}
+    decks = {"반포대교": (8.0, 1.6), "잠수교": (-5.9, 1.4), "동작대교": (8.5, 2.6), "한남대교": (8.5, 2.6)}
     out = []
     for _, tags, polygons in found["areas"]:
         if tags.get("man_made") == "bridge" and tags.get("name") in decks:
             top, thick = decks[tags["name"]]
-            for piece in pieces(shape(polygons)):
+            whole = shape(polygons)
+            for name, (x, y), (ux, uy) in place.landings:
+                if name == tags["name"]:
+                    corner = lambda s, o: (x + ux * s - uy * o, y + uy * s + ux * o)
+                    whole = whole.intersection(Polygon([corner(0, -300), corner(3000, -300), corner(3000, 300), corner(0, 300)]))
+            for piece in pieces(whole):
                 out.append({"name": tags["name"], "ring": ring_of(piece, 0.4), "top": top, "thick": thick})
     return out
 
@@ -955,6 +1024,14 @@ def spurs(gates: list[dict], around: list[dict], lines, net: Streets) -> list[tu
     return out
 
 
+def moved(found: dict[str, list], place: Place) -> dict[str, list]:
+    """The map, with a few of its points put a little further apart."""
+    def to(p):
+        return next((b for a, b in place.moves if math.dist(a, p) < 0.3), p)
+
+    return {**found, "lines": [(t, [to(p) for p in line] if place.moves and math.hypot(*line[0]) < 2000 else line, n) for t, line, n in found["lines"]]}
+
+
 def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
     """Ways below the ground: the line of the floor with its heights, and half the width."""
 
@@ -977,6 +1054,10 @@ def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
         ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
         points = [(a[0] - ux * ramp, a[1] - uy * ramp), a, b, (b[0] + ux * ramp, b[1] + uy * ramp)]
         out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": place.underpass_half, "car": 1})
+    for dip in place.dips:
+        points = [p[:2] for p in dip.line]
+        floor = [round(float(ground.at(np.array([p[0]]), np.array([p[1]]))[0]), 2) if p[2] is None else p[2] for p in dip.line]
+        out.append({"name": dip.name, "line": points, "floor": floor, "half": dip.half, "car": dip.car, "marks": dip.marks, "clear": dip.clear, "wall": dip.wall, "sign": dip.sign})
     return out
 
 
@@ -1059,7 +1140,7 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
         "posts": [[*spot((x, y)), turn((nx, ny)), junction, group] for x, y, nx, ny, junction, group in net.posts],
         "lights": [[name, round(x, 1), round(y, 1)] for name, x, y in net.junctions],
         "stops": [[*spot((x, y)), turn((ux, uy)), name] for x, y, ux, uy, name in net.shelters],
-        "drives": [[bus, speed, share, fine(pts), [[round(s * 10), junction, group] for s, junction, group in gates], *(d for d in deck if d)] for bus, speed, share, pts, gates, *deck in net.drives],
+        "drives": [[bus, speed, share, fine(pts), [[round(s * 10), junction, group] for s, junction, group in gates], *([deck, [part[0], round(part[1] * 10), round(part[2] * 10)] if part else []] if deck or part else [])] for bus, speed, share, pts, gates, deck, part in net.drives],
         "flyovers": [{"name": p.name, "line": fine(line.coords), "rise": [round(h * 100) for h in rise], "half": p.half, "rim": p.rim, "thick": p.thick, "open": p.open, "piers": [round(s, 1) for s in net.piers(p, line)]} for p, line, rise in net.flyovers],
         "strolls": [tenths(line.coords) for line in net.strolls],
         "boards": [[*spot(b.at(s, side * (b.plan.half + 0.95))), turn(b.way(s) if side > 0 else tuple(-v for v in b.way(s))), list(lines)] for name, s, side, lines in net.place.boards for b in net.avenues if b.plan.name == name],
@@ -1070,6 +1151,7 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
 
 def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | None = None) -> dict:
     place, start = PLACES[complex_no], time.time()
+    found = moved(found, place)
     repave(found)
     say = lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True)
     frame = Frame(place.lat, place.lng)
@@ -1092,10 +1174,12 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     x0, y0, side = place.yard
     tagged = [(t, shape(p)) for _, t, p in found["areas"] if "building" not in t and min(math.hypot(*c) for c in p[0][0]) < 1500]
     solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]] + [Polygon(b["ring"]) for b in around if b["far"] < 1200 and b["use"] != 7])
-    net = Streets(found, place, tagged, solid, (x0, y0, x0 + side, y0 + side))
+    decks = bridges(found, place)
+    net = Streets(found, place, tagged, solid, (x0, y0, x0 + side, y0 + side), [Polygon(b["ring"]) for b in decks])
     points, pairs = net.web(found)
     say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
     lines, areas = roads(net) + footways(found, net), greens(found, place.site)
+    areas += [(kind, piece) for kind, points in place.lawns for piece in pieces(Polygon(points).difference(net.tar.buffer(1.2)))]
     doors(own, lines)
     gates = entries(around, place)
     steps = approaches(own, around, lines, net) + spurs(gates, around, lines, net)
@@ -1130,11 +1214,11 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
         "yard": place.yard,
         "street": street_things(found, net),
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
-        "ground": {"side": SIDE, "sizes": RINGS, "heights": grids},
+        "ground": {"side": SIDE, "sizes": RINGS, "units": [100] + [2] * (len(RINGS) - 1), "heights": grids},
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
         "areas": [[k, flat(s)] for k, s in areas],
         "roads": [[k, round(w * 10), tenths(p), level, int(oneway), *(int(v) for v in more)] for k, w, p, level, oneway, *more in lines],
-        "bridges": [{**b, "ring": tenths(b["ring"])} for b in bridges(found)],
+        "bridges": [{**b, "ring": tenths(b["ring"])} for b in decks],
         "trees": pack(trees),
         "exits": {ref: [round(x, 1), round(y, 1), turn((ux, uy))] for ref, (x, y, ux, uy) in net.exits.items()},
         "dong": place.dong, "station": place.station, "line": place.line, "booth": place.booth, "start": place.start, "spots": place.spots, "sights": place.sights,
