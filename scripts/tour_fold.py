@@ -66,7 +66,7 @@ def bare(values) -> str:
 def fold(model: dict) -> dict:
     out = dict(model)
     ground = model["ground"]
-    out["ground"] = {**ground, "heights": [fold_ground(h, ground["side"], unit) for h, unit in zip(ground["heights"], COARSE)], "units": COARSE}
+    out["ground"] = {**ground, "heights": [fold_ground(h, ground["side"], unit) for h, unit in zip(ground["heights"], COARSE)], "steps": COARSE}
     near = next((i for i, (ring, *_) in enumerate(model["around"]) if math.hypot(ring[0], ring[1]) > FAR * 10), len(model["around"]))
     near = max([near, *(row[0] + 1 for key in ("labels", "shops") for row in model[key])])
     uses = {i: use for i, use, _ in model["dress"]}
@@ -93,7 +93,7 @@ def unfold(model: dict) -> dict:
     add = lambda text: (np.cumsum(plain(text)) & 0xFFFF).astype(np.uint16).astype("<i2").astype(np.int64)
     out, side = dict(model), model["ground"]["side"] + 1
     text = lambda values: base64.b64encode(np.asarray(values).astype("<i2").tobytes()).decode()
-    out["ground"] = {**model["ground"], "heights": [text(np.cumsum(add(h).reshape(side, side), axis=0) * unit) for h, unit in zip(model["ground"]["heights"], model["ground"]["units"])]}
+    out["ground"] = {**model["ground"], "heights": [text(np.cumsum(add(h).reshape(side, side), axis=0) * unit) for h, unit in zip(model["ground"]["heights"], model["ground"]["steps"])]}
     around, at = list(model["around"]), 0
     if model["far"]:
         corners, x, y, dx, dy, height, look, base = (f(c) for f, c in zip((plain, add, add, plain, plain, plain, plain, add), model["far"]))

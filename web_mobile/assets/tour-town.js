@@ -9,6 +9,7 @@ import { buildOldMall } from "./tour-old.js?v=20261225n";
 import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225n";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
+const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
 
 // 건물 한 채를 이루는 무늬: 남쪽 벽, 북쪽 벽, 옆벽, 1층, 꼭대기 난간의 높이, 아랫단에 돌을 붙인 층수
 const KITS = {
@@ -83,7 +84,7 @@ function costume({ ring, height, style, look }, looks, luck) {
 }
 
 // 벽마다 층을 나눠 붙인다. 돌려주는 값은 1층 위가 시작하는 높이와 한 층의 높이로, 간판을 달 자리를 잡을 때 쓴다
-function raise(pile, b, i, looks) {
+function raise(pile, b, i, looks, whole = true) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 뺀다
   const luck = dice(i + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck), kit = KITS[kitName], seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
   const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
   const look = (row, tint = color) => [row, tint, seed, base], out = { kit: kitName, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
@@ -92,12 +93,12 @@ function raise(pile, b, i, looks) {
     const row = blank ? null : south || (side.long > 17 && !north) ? kit.front : north && kit.back ? kit.back : !north && kit.side ? kit.side : kit.front;
     let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kitName === "villa" ? "villa" : kit.front)) : kit.foot;
     if (foot === "hall" && row === kit.side && kit.side !== kit.front && side.long < 17) foot = null;
-    pile.pane(side, low, foot ? base : base + 0.5, look(STONE));
+    if (whole || base > 14) pile.pane(side, low, foot || !whole ? base : base + 0.5, look(STONE));
     if (foot) {
       const tall = short ? height - 0.6 : storyOf(foot);
       if (blank) pile.pane(side, y, y + tall, look(STONE)); else pile.pane(side, y, y + tall, look(ROW[foot]), fit(foot, side.long, seed), [0, 1]);
       y += tall;
-    } else y += 0.5;
+    } else if (whole) y += 0.5;
     const end = top - (short ? 0.6 : kit.crown), story = storyOf(kit.front), n = Math.max(1, Math.round((end - y) / story));
     if (end - y > 1.2) {
       const each = (end - y) / n, stone = Math.min(n, kit.stone || 0);
@@ -110,7 +111,7 @@ function raise(pile, b, i, looks) {
       if (foot) Object.assign(out, { first: y, story: each, n });
     }
     if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN));
-    pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
+    if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
     out.walls.push({ ...side, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
   pile.cap(ring, roof, look(ROOF));
@@ -123,14 +124,14 @@ const lightUp = (glow, b, plan, hats, near) => { if (glow && modern(b, plan)) li
 
 // 지붕 위: 계단실과 승강기 기계실, 물탱크, 실외기. 돌려주는 것은 경관조명을 켤 옥탑들이다
 function crown(pile, stuff, b, { kit, roof, look, luck }) {
-  const hats = [];
+  const hats = [], close = Math.hypot(...b.ring[0]) < CLOSE;
   const { points, dir } = spine(b.ring, kit === "slab" ? 30 : 26), room = look(PLAIN), trim = look(TRIM);
   if (kit === "villa" || kit === "arcade" || kit === "market") {
     const [x, y, wide] = points[Math.floor(luck() * points.length)] || [0, 0, 0];
     if (wide > 5) {
       pile.block(x, y, dir, 3.6, Math.min(3.4, wide - 2), roof, roof + 2.7, room);
       const tank = paint(luck() < 0.6 ? "#D8B43C" : "#4C86B8"), [tx, ty] = [x + dir[0] * 3.6 - dir[1] * 0.4, y + dir[1] * 3.6 + dir[0] * 0.4];
-      if (inside(tx, ty, b.ring)) { stuff.rod([tx, ty, roof], [tx, ty, roof + 0.5], 0.62, 0.62, paint("#8E9092"), 4); stuff.rod([tx, ty, roof + 0.5], [tx, ty, roof + 1.9], 0.72, 0.72, tank, 10); stuff.rod([tx, ty, roof + 1.9], [tx, ty, roof + 2.15], 0.72, 0.2, tank, 10); }
+      if (inside(tx, ty, b.ring)) if (!close) stuff.rod([tx, ty, roof], [tx, ty, roof + 2.1], 0.7, 0.7, tank, 4); else { stuff.rod([tx, ty, roof], [tx, ty, roof + 0.5], 0.62, 0.62, paint("#8E9092"), 4); stuff.rod([tx, ty, roof + 0.5], [tx, ty, roof + 1.9], 0.72, 0.72, tank, 10); stuff.rod([tx, ty, roof + 1.9], [tx, ty, roof + 2.15], 0.72, 0.2, tank, 10); }
     }
   } else if (kit !== "church" && kit !== "works") for (const [x, y, wide] of points) {
     if (wide < 6) continue;
@@ -139,7 +140,7 @@ function crown(pile, stuff, b, { kit, roof, look, luck }) {
     if (kit !== "school") hats.push({ walls: boxOf(x, y, dir, long, deep), low: roof, high: roof + tall });
     if (kit === "modern" || kit === "curtain") pile.block(x, y, dir, long + 1.6, deep + 1.6, roof + tall, roof + tall + 0.5, trim, true);
   }
-  if (["office", "market", "arcade", "mall", "glass"].includes(kit)) for (const [x, y, wide] of spine(b.ring, 5).points) { // 옥상에 줄지어 놓인 실외기
+  if (close && ["office", "market", "arcade", "mall", "glass"].includes(kit)) for (const [x, y, wide] of spine(b.ring, 5).points) { // 옥상에 줄지어 놓인 실외기
     if (wide < 5 || luck() < 0.35) continue;
     const s = (luck() - 0.5) * (wide - 3), u = x - dir[1] * s, v = y + dir[0] * s;
     if (inside(u, v, b.ring)) machine(stuff, u, v, roof, dir, 1 + luck() * 0.8);
@@ -209,7 +210,7 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow 
       plans.set(i, plan);
       return;
     }
-    const plan = raise(away < NEAR ? near : far, b, i, data.looks);
+    const plan = raise(away < NEAR ? near : far, b, i, data.looks, away < 650);
     if (away < NEAR) { plans.set(i, plan); lightUp(glow, b, plan, crown(near, stuff, b, plan), true); if (plan.kit === "church") steeple(near, stuff, b, plan); }
     else if (b.height > 24 && away < 4200) { // 먼 건물은 지붕의 기계실만 얹어 윤곽을 만든다
       const { points, dir } = spine(b.ring, 40);

@@ -428,7 +428,7 @@ def neighbours(found: dict[str, list], place: Place, own, trade: dict) -> list[d
             height = floors * 3.3 + (luck.uniform(-1.5, 2.5) if far > 700 else 1)
         if far > 900 and area < 90 or far > 1500 and area < 260 and height < 25 or far > 2600 and area < 700 and height < 40 or far > 4300 and height < 62 or far > 6200:
             continue
-        slack = 0.3 if far < 700 else 1.2 if far < 1600 else 3.0
+        slack = 0.3 if far < (350 if place.tile else 700) else 0.8 if far < 700 else 1.2 if far < 1600 else 3.0
         for piece in pieces(outline):
             ring = ring_of(piece, slack)
             for more in (0.3, 1.0, None):  # a narrow neck can close when the corners are rounded
@@ -761,8 +761,8 @@ RINGS = (8, 16, 32, 64, 128, 256)  # metres between the points of each square, o
 SIDE = 176  # cells along each square; the finest one has to reach beyond the yard on every side
 
 
-def squares(ground: Ground) -> list[str]:
-    """Heights on nested squares, in centimetres on the finest and in half metres on the others. Between two of them the finer one follows the coarser."""
+def squares(ground: Ground, unit: int) -> list[str]:
+    """Heights on nested squares, in parts of a metre on the finest and in half metres on the others. Between two of them the finer one follows the coarser."""
     out = []
     for size in RINGS:
         line = (np.arange(SIDE + 1) - SIDE / 2) * size
@@ -771,7 +771,7 @@ def squares(ground: Ground) -> list[str]:
         if size != RINGS[-1]:
             for edge in (h[0], h[-1], h[:, 0], h[:, -1]):
                 edge[1::2] = (edge[:-1:2] + edge[2::2]) / 2
-        out.append(pack(np.round(h * (100 if size == RINGS[0] else 2)).astype("<i2")))
+        out.append(pack(np.round(h * (unit if size == RINGS[0] else 2)).astype("<i2")))
     return out
 
 
@@ -1228,7 +1228,8 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     values = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place) if own else {"river": [], "sun": [], "run": []}
     say(f"{len(values['river'])} windows")
 
-    grids = squares(ground)
+    unit = 10 if place.tile else 100  # a tile may hold a mountain, and ten centimetres fold up smaller
+    grids = squares(ground, unit)
     base = ground.at(np.array([b["at"][0] for b in around]), np.array([b["at"][1] for b in around]))
     say("ground")
     x0, y0, side = place.yard
@@ -1274,7 +1275,7 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
         "yard": place.yard,
         "street": street_things(found, net),
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
-        "ground": {"side": SIDE, "sizes": RINGS, "units": [100] + [2] * (len(RINGS) - 1), "heights": grids},
+        "ground": {"side": SIDE, "sizes": RINGS, "units": [unit] + [2] * (len(RINGS) - 1), "heights": grids},
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
         "areas": [[k, flat(s)] for k, s in areas],
         "roads": [[k, round(w * 10), tenths(p), level, int(oneway), *(int(v) for v in more)] for k, w, p, level, oneway, *more in lines],

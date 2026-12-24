@@ -99,7 +99,7 @@ def cut(pbf: Path, district: str, work: Path) -> None:
                 out.add(o)
 
 
-SMALL = ((900, 90), (1500, 260), (2600, 700))  # beyond so many metres, smaller buildings are not drawn. As in build_tour.neighbours
+SMALL = ((400, 45), (900, 90), (1300, 260), (2300, 700))  # beyond so many metres, smaller buildings are not drawn. Stricter than build_tour.neighbours: quarters of small houses have thousands of them
 
 
 class Region:

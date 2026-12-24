@@ -93,7 +93,7 @@ export function unfold(data) {
   ground.heights = ground.heights.map((h, k) => {
     const out = steps(h);
     for (let i = wide; i < out.length; i++) out[i] += out[i - wide];
-    return text(out.map((v) => v * ground.units[k]));
+    return text(out.map((v) => v * ground.steps[k]));
   });
   if (far.length) {
     const [corners, x, y, dx, dy, height, look, base] = [bare(far[0]), steps(far[1]), steps(far[2]), bare(far[3]), bare(far[4]), bare(far[5]), bare(far[6]), steps(far[7])];

@@ -43,7 +43,7 @@ def inside(x, y, ring) -> bool:
 def height(model, k, x, y) -> float:
     side, size = model["ground"]["side"], model["ground"]["sizes"][k]
     grid = numbers(model["ground"]["heights"][k]).reshape(side + 1, side + 1)
-    return grid[round(y / size + side / 2), round(x / size + side / 2)] / 2
+    return grid[round(y / size + side / 2), round(x / size + side / 2)] / model["ground"]["units"][k]
 
 
 def test_the_list_names_the_files():

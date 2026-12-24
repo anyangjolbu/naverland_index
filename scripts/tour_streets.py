@@ -243,14 +243,14 @@ class Room:
         return float(np.percentile(left, 40)), float(np.percentile(right, 40))
 
 
-def fit(kind: str, left: float, right: float) -> tuple[float, float]:
+def fit(kind: str, left: float, right: float, most: float = 2.0) -> tuple[float, float]:
     """The width of the carriageway and how far its middle lies to the right of the line on the map."""
     normal = WIDTH[kind]
     if left > 20 or right > 20:  # open on one side
         near = min(left, right)
         half = min(normal * 0.6, near - 2) if near < 20 else normal * 0.6
         return max(normal * 0.85, 2 * half), 0.0
-    shift = max(-2.0, min(2.0, (right - left) / 2))
+    shift = max(-most, min(most, (right - left) / 2))
     pavement = max(2.0, min(4.2, 0.16 * (left + right)))
     return max(normal * 0.85, min(20.0, 2 * (min(left + shift, right - shift) - pavement))), shift
 
@@ -481,10 +481,12 @@ class Streets:
                 continue
             for tags, line in chain(rows):
                 s = LineString(line)
-                free = self._alley(kind, s) if self.place.tile and not level else 0
+                free = self._alley(kind, s) if self.place.tile and not level else None
                 if free:
+                    free, shift = free
+                    s = aside(s, shift).simplify(0.12)
                     self.alleys.append(s)
-                    self.streets.append(Street("service", s.simplify(0.12), free, level, oneway, name))
+                    self.streets.append(Street("service", s, free, level, oneway, name))
                     continue
                 width, shift = self._wide(kind, name, tags, s, level, oneway)
                 self.streets.append(Street(kind, aside(s, shift).simplify(0.12), width, level, oneway, name))
@@ -560,14 +562,14 @@ class Streets:
         if kind in FAST or level or told or line.distance(Point(0, 0)) > REACH or kind in ("service", "living_street") or oneway:
             return min(20.0, told or self.place.widths.get(name) or WIDTH[kind]), 0.0
         near = line.intersection(Point(0, 0).buffer(REACH + 40))
-        return fit(kind, *self.room.sides(max(lines_of(near), key=lambda p: p.length, default=line)))
+        return fit(kind, *self.room.sides(max(lines_of(near), key=lambda p: p.length, default=line)), 4.0 if self.place.tile else 2.0)  # the lines of the map are a few metres off the houses of the register
 
-    def _alley(self, kind: str, line: LineString) -> float:
-        """The width of a street between walls that has no room for pavements, or 0."""
+    def _alley(self, kind: str, line: LineString) -> tuple[float, float] | None:
+        """The width of a street between walls that has no room for pavements, and how far its middle lies to the right of the line."""
         if kind not in ("residential", "unclassified", "living_street", "service") or line.distance(Point(0, 0)) > REACH or line.length < 8:
-            return 0
+            return None
         left, right = self.room.sides(line)
-        return max(2.8, min(2 * min(left, right) + 1.2, left + right) - 0.7) if left + right < 9.5 else 0
+        return (max(2.8, left + right - 0.7), max(-4.0, min(4.0, (right - left) / 2))) if left + right < 11.6 else None
 
     def _dips(self, street: Street) -> bool:
         """Whether it is the covered part of an underpass that is built."""
@@ -1055,6 +1057,7 @@ class Streets:
                 flat.append(part)
                 ends += [(part.coords[0], part), (part.coords[-1], part)]
         for way in self.alleys:
+            way = LineString([longer(*way.coords[:2]).coords[0], *way.coords[1:-1], longer(*way.coords[-2:]).coords[1]])  # moved aside, it may end short of the next
             for part in lines_of(way.difference(self.town).difference(self.fast)):
                 flat.append(part)
                 ends += [(part.coords[0], part), (part.coords[-1], part)]
