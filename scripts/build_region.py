@@ -1,6 +1,7 @@
 """Builds a whole district for the 3D 임장, tile by tile: web_mobile/assets/tour/t/<tile>.json.br and the list of them, tiles.json
 
-    pip install osmium shapely pillow brotli
+    pip install osmium shapely pillow brotli duckdb
+    python scripts/build_region.py buildings work                            once: every building of Seoul that Overture Maps has, about a minute
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
 
@@ -8,6 +9,10 @@ The tiles are squares of STEP metres, counted from 아크로리버파크, which 
 makes with its hand-written facades. A model reaches beyond its square on every side, so the one next door takes over
 before the detail ends. Districts can be built one by one or at the same time: a tile on a border belongs to the district
 that has most of it, and the list is put together from what each district wrote.
+
+OpenStreetMap has the complexes and the big buildings of Seoul, but in many quarters hardly any of the houses between them.
+Those come from the buildings of East Asia that Shi et al. drew from satellite pictures (CC BY 4.0, doi:10.5281/zenodo.8174931),
+as Overture Maps hands them out. They have no heights, and some have been torn down since, so the map wins wherever it knows better.
 
 A tile that is there already is left alone unless --only names it, so a build that was stopped goes on where it was.
 """
@@ -25,11 +30,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 import build_tour as one
 from tour_fold import packed
+from tour_streets import WIDTH as ROADS
 
 STEP = 800  # metres from one tile to the next
 HOME = "107613"  # the model of tile 0,0
@@ -94,6 +100,49 @@ def cut(pbf: Path, district: str, work: Path) -> None:
                 out.add(o)
 
 
+RELEASE = "2026-12-16.0"  # of Overture Maps
+SMALL = ((900, 90), (1500, 260), (2600, 700))  # beyond so many metres, smaller buildings are not drawn. As in build_tour.neighbours
+
+
+def fetch_buildings(work: Path) -> None:
+    import duckdb
+
+    base = duckdb.connect()
+    base.execute("install httpfs; load httpfs; install spatial; load spatial; set s3_region = 'us-west-2'")
+    base.execute(
+        f"""copy (select sources[1].dataset as source, ST_AsWKB(geometry) as shape, bbox.xmin as x0, bbox.ymin as y0, bbox.xmax as x1, bbox.ymax as y1
+        from read_parquet('s3://overturemaps-us-west-2/release/{RELEASE}/theme=buildings/type=building/*.parquet')
+        where bbox.xmin > 126.7 and bbox.xmax < 127.25 and bbox.ymin > 37.37 and bbox.ymax < 37.76 and sources[1].dataset <> 'OpenStreetMap') to '{(work / "buildings.parquet").as_posix()}' (format parquet)"""
+    )
+
+
+def houses(found: dict[str, list], work: Path) -> list[Polygon]:
+    """The buildings that the map lacks, in metres from tile 0,0."""
+    import duckdb
+    import shapely
+
+    xy = np.array([p for _, p in found["points"]])
+    (south, west), (north, east) = BASE.back(*xy.min(axis=0)), BASE.back(*xy.max(axis=0))
+    rows = duckdb.sql(f"select shape from '{(work / 'buildings.parquet').as_posix()}' where x0 > {west} and x1 < {east} and y0 > {south} and y1 < {north}").fetchall()
+    all_ = shapely.from_wkb([bytes(r[0]) for r in rows])
+    all_ = shapely.transform(all_, lambda c: np.column_stack([(c[:, 0] - BASE.lng) * BASE.kx, (c[:, 1] - BASE.lat) * BASE.ky]))
+    all_ = shapely.get_parts(shapely.make_valid(all_))
+    all_ = all_[(shapely.get_type_id(all_) == 3) & (shapely.area(all_) > 25)]
+    known = [(t, one.shape(p)) for _, t, p in found["areas"]]
+    built = [s for t, s in known if t.get("building", "no") != "no"]
+    homes = [s for t, s in known if t.get("building") == "apartments"]
+    tree = shapely.STRtree(homes)
+    # a complex that was built after the picture was taken, or is being built now: what stood there before is gone
+    renewed = [s for t, s in known if "building" not in t and (t.get("landuse") == "construction" or t.get("landuse") == "residential" and len(tree.query(s, "contains")) > 2)]
+    gone = shapely.STRtree(all_).query([s.buffer(1) for s in built] + renewed + [s for t, s in known if t.get("natural") == "water"], "intersects")[1]
+    ways = [LineString(line).buffer(2) for t, line, _ in found["lines"] if t.get("highway") in ROADS and not t.get("tunnel") and not t.get("bridge")]
+    gone = np.concatenate([gone, shapely.STRtree(all_).query(ways, "intersects")[1]])
+    crowd = np.bincount(tree.query(all_, "dwithin", 30)[0], minlength=len(all_))  # among the blocks of a complex without an outline
+    kept = np.ones(len(all_), dtype=bool)
+    kept[gone] = False
+    return list(all_[kept & (crowd < 2)])
+
+
 class Region:
     """All that the map has, in metres from tile 0,0, with the box round each thing to find it quickly."""
 
@@ -107,13 +156,20 @@ class Region:
                 xy = np.array(points(o))
                 rows[n] = *xy.min(axis=0), *xy.max(axis=0)
             self.boxes[kind] = rows
+        more = found.get("houses", [])
+        self.houses = np.array([(*h.representative_point().coords[0], h.area) for h in more]).reshape(-1, 3)
 
     def around(self, x: float, y: float, reach: float = MARGIN) -> dict[str, list]:
         """What lies within reach, in metres from x, y."""
         move = lambda line: [(a - x, b - y) for a, b in line]
         near = {k: np.flatnonzero((b[:, 0] < x + reach) & (b[:, 2] > x - reach) & (b[:, 1] < y + reach) & (b[:, 3] > y - reach)) for k, b in self.boxes.items()}
+        far = np.hypot(self.houses[:, 0] - x, self.houses[:, 1] - y)
+        seen = far < reach
+        for metres, least in SMALL:
+            seen &= (far < metres) | (self.houses[:, 2] >= least)
+        more = [("s", {"building": "yes"}, [(move(self.found["houses"][n].exterior.coords), [])]) for n in np.flatnonzero(seen)]
         return {
-            "areas": [(i, t, [(move(outer), [move(h) for h in holes]) for outer, holes in p]) for i, t, p in (self.found["areas"][n] for n in near["areas"])],
+            "areas": more + [(i, t, [(move(outer), [move(h) for h in holes]) for outer, holes in p]) for i, t, p in (self.found["areas"][n] for n in near["areas"])],
             "lines": [(t, move(p), nodes) for t, p, nodes in (self.found["lines"][n] for n in near["lines"])],
             "points": [(t, (p[0] - x, p[1] - y)) for t, p in (self.found["points"][n] for n in near["points"])],
         }
@@ -177,6 +233,9 @@ def main() -> None:
     if sys.argv[1:2] == ["cut"]:
         cut(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
         return
+    if sys.argv[1:2] == ["buildings"]:
+        fetch_buildings(Path(sys.argv[2]))
+        return
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("district", choices=CODES)
     ask.add_argument("work", type=Path)
@@ -187,7 +246,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     kept = todo.work / f"{CODES[todo.district]}.pickle"
     if not kept.exists():
-        kept.write_bytes(pickle.dumps(one.read(todo.work / f"{CODES[todo.district]}.osm.pbf", BASE)))
+        found = one.read(todo.work / f"{CODES[todo.district]}.osm.pbf", BASE)
+        kept.write_bytes(pickle.dumps(found | {"houses": houses(found, todo.work)}))
     stores = todo.work / f"{CODES[todo.district]}.shops" if todo.shops else None
     if stores and not stores.exists():
         x0, y0, x1, y1 = outline(todo.district).bounds

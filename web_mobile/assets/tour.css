@@ -232,6 +232,9 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-load.next h1 { font-size: 30px; }
 .tour-load.next .tour-bar { margin-top: 14px; }
 .tour.plain[data-mode="drone"] .tour-show { display: none; }
+.tour-credit.more { display: none; }
+.tour.plain .tour-credit { transform: translateX(-100%); }
+.tour.plain .tour-credit.more { display: block; transform: none; white-space: nowrap; }
 @keyframes tour-drift { from { transform: scale(0.8); opacity: 0; } 12% { opacity: 1; } to { transform: scale(1); } }
 .tour-load-text { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 26px calc(var(--bottom) + 40px); }
 .tour-load small { font-size: 15px; font-weight: 800; color: var(--amber); }

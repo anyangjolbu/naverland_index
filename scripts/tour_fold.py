@@ -86,6 +86,29 @@ def fold(model: dict) -> dict:
     return out
 
 
+def unfold(model: dict) -> dict:
+    """What the browser does with it, for the tests. The buildings far away and the outer ground come back rounded."""
+    raw = lambda text: np.frombuffer(base64.b64decode(text), dtype=np.uint8).reshape(2, -1)
+    plain = lambda text: (raw(text)[0].astype(np.uint16) | raw(text)[1].astype(np.uint16) << 8).astype("<i2").astype(np.int64)
+    add = lambda text: (np.cumsum(plain(text)) & 0xFFFF).astype(np.uint16).astype("<i2").astype(np.int64)
+    out, side = dict(model), model["ground"]["side"] + 1
+    text = lambda values: base64.b64encode(np.asarray(values).astype("<i2").tobytes()).decode()
+    out["ground"] = {**model["ground"], "heights": [text(np.cumsum(add(h).reshape(side, side), axis=0) * unit) for h, unit in zip(model["ground"]["heights"], model["ground"]["units"])]}
+    around, at = list(model["around"]), 0
+    if model["far"]:
+        corners, x, y, dx, dy, height, look, base = (f(c) for f, c in zip((plain, add, add, plain, plain, plain, plain, add), model["far"]))
+        for i, n in enumerate(corners):
+            legs = np.column_stack([dx[at : at + n - 1], dy[at : at + n - 1]]) * 10
+            around.append([[int(x[i]) * 10, int(y[i]) * 10, *legs.ravel().tolist()], int(height[i]) * 10, int(look[i]), int(base[i]) * 10])
+            at += n - 1
+    out["around"] = around
+    out["trees"] = text(np.column_stack([add(t) for t in model["trees"]]))
+    px, py, one, two = add(model["paths"][0]), add(model["paths"][1]), add(model["paths"][2]), plain(model["paths"][3])
+    pairs = np.column_stack([one, one + two])
+    out["paths"] = [text(np.column_stack([px, py])), base64.b64encode((pairs & 0xFFFF).astype("<u2").tobytes()).decode()]
+    return out
+
+
 def packed(model: dict) -> bytes:
     import brotli
 

@@ -213,7 +213,7 @@ const PAGE = `
   <div class="tour-legend" hidden></div>
   <div class="tour-card" hidden></div>
   <p class="tour-say" role="status"></p>
-  <a class="tour-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+  <a class="tour-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><a class="tour-credit more" href="https://doi.org/10.5281/zenodo.8174931" target="_blank" rel="noopener noreferrer">건물 일부 Shi 외 (CC BY)</a>
 </div>
 <div class="tour-sheet" hidden><div class="tour-sheet-back" data-do="shut"></div><section role="dialog" aria-modal="true"></section></div>
 <div class="tour-fade"></div>`;

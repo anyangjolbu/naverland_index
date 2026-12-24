@@ -1,0 +1,101 @@
+"""The tiles of the 3D walk that scripts/build_region.py makes: every one can be opened, stood in and left for the next."""
+
+import base64
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+brotli = pytest.importorskip("brotli")
+np = pytest.importorskip("numpy")
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from tour_fold import fold, unfold  # noqa: E402
+
+TILES = ROOT / "web_mobile" / "assets" / "tour" / "t"
+LIST = json.loads((TILES / "tiles.json").read_text(encoding="utf-8"))
+KINDS = set(range(8))
+
+
+def read(name: str) -> dict:
+    return json.loads(brotli.decompress((TILES / f"{name}.json.br").read_bytes()))
+
+
+def numbers(text: str, kind: str = "<i2"):
+    return np.frombuffer(base64.b64decode(text), dtype=kind).astype(int)
+
+
+def corners(ring):
+    return np.cumsum(np.array(ring).reshape(-1, 2), axis=0) / 10
+
+
+def inside(x, y, ring) -> bool:
+    odd = False
+    for (ax, ay), (bx, by) in zip(ring, np.roll(ring, -1, axis=0)):
+        if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay):
+            odd = not odd
+    return odd
+
+
+def height(model, k, x, y) -> float:
+    side, size = model["ground"]["side"], model["ground"]["sizes"][k]
+    grid = numbers(model["ground"]["heights"][k]).reshape(side + 1, side + 1)
+    return grid[round(y / size + side / 2), round(x / size + side / 2)] / 2
+
+
+def test_the_list_names_the_files():
+    assert LIST["step"] == 800 and LIST["home"] == "107613" and "0_0" not in LIST["tiles"]
+    assert {p.name.removesuffix(".json.br") for p in TILES.glob("*.br")} == set(LIST["tiles"])
+    for name, row in LIST["tiles"].items():
+        assert name == "{}_{}".format(*row["at"]) and row["dong"].split()[0].endswith("구") and row["name"]
+
+
+@pytest.mark.parametrize("name", LIST["tiles"])
+def test_a_tile_can_be_walked(name):
+    assert (TILES / f"{name}.json.br").stat().st_size < 700_000
+    folded = read(name)
+    assert folded["tile"] == 1 and folded["folded"] == 1 and not folded["blocks"]
+    model = unfold(folded)
+    count = len(model["around"])
+    assert all(0 <= row[0] < len(folded["around"]) for key in ("dress", "labels", "shops") for row in model[key])
+    assert {style for _, _, style, _ in model["around"]} <= KINDS and all(len(ring) >= 6 and tall > 0 for ring, tall, *_ in model["around"]), count
+    at, pairs = numbers(model["paths"][0]).reshape(-1, 2) / 10, numbers(model["paths"][1], "<u2").reshape(-1, 2)
+    assert len(at) > 1 and len(pairs) and pairs.max() < len(at) and (pairs[:, 0] != pairs[:, 1]).all()
+    x, y, _ = model["start"]
+    assert np.hypot(*(at - [x, y]).T).min() < 1.5
+    near = [corners(ring) for ring, *_ in model["around"] if abs(ring[0]) < 2500 and abs(ring[1]) < 2500]
+    assert not any(inside(x, y, ring) for ring in near)
+    reach = model["ground"]["side"] * 8 / 2
+    assert reach > 540 + 60
+
+
+@pytest.mark.parametrize("name", LIST["tiles"])
+def test_the_ground_goes_on_in_the_next_tile(name):
+    i, j = LIST["tiles"][name]["at"]
+    here = None
+    for di, dj in ((1, 0), (0, 1)):
+        if f"{i + di}_{j + dj}" not in LIST["tiles"]:
+            continue
+        here = here or unfold(read(name))
+        there = unfold(read(f"{i + di}_{j + dj}"))
+        steps = [abs(height(here, 0, 400 * di + s * dj, 400 * dj + s * di) - height(there, 0, -400 * di + s * dj, -400 * dj + s * di)) for s in range(-400, 401, 80)]
+        assert max(steps) <= 1.0, (name, di, dj, steps)
+
+
+def test_folding_keeps_what_is_near():
+    model = json.loads((TILES.parent / "107613.json").read_text(encoding="utf-8"))
+    back = unfold(json.loads(json.dumps(fold(model))))
+    near = len(fold(model)["around"])
+    assert back["around"][:near] == model["around"][:near]
+    assert back["ground"]["heights"][:3] == model["ground"]["heights"][:3]
+    rows = lambda m: sorted(map(tuple, numbers(m["trees"]).reshape(-1, 3).tolist()))
+    assert rows(back) == rows(model)
+
+    def ways(m):
+        at, pairs = numbers(m["paths"][0]).reshape(-1, 2).tolist(), numbers(m["paths"][1], "<u2").reshape(-1, 2).tolist()
+        return sorted(tuple(sorted((tuple(at[a]), tuple(at[b])))) for a, b in pairs)
+
+    assert ways(back) == ways(model)
