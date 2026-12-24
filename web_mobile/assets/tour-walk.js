@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225e";
-import { ISLET } from "./tour-sight.js?v=20261225e";
-import { postsOf } from "./tour-town.js?v=20261225e";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225g";
+import { ISLET } from "./tour-sight.js?v=20261225g";
+import { postsOf } from "./tour-town.js?v=20261225g";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -54,16 +54,17 @@ export class Footing {
       for (const house of houses) this.solid(house);
     }
 
-    this.tunnels = tunnels.flatMap(({ name, pts, floor, half, car }) => pts.slice(1).map((b, i) => {
+    this.tunnels = tunnels.flatMap(({ name, pts, floor, half, clear }) => pts.slice(1).map((b, i) => {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear: car ? 4.2 : 2.9 };
+      return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear };
     }));
+    this.cuts = cutsOf({ tunnels }, ground);
     for (const t of this.tunnels) {
       const n = Math.ceil(t.l / 1.5);
       for (let k = 0; k < n; k++) for (const o of [-t.half, t.half]) {
         const at = (s) => [t.a[0] + t.ux * s - t.uy * o, t.a[1] + t.uy * s + t.ux * o], p = at((t.l * k) / n), q = at((t.l * (k + 1)) / n);
         const f = t.from + ((t.to - t.from) * (k + 0.5)) / n, h = ground.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
-        if (Math.abs(h - f) > 0.35) this.wall(p, q, f - 1, h > f + t.clear ? f + t.clear : h + 0.95);
+        if (Math.abs(h - f) > 0.35) this.wall(p, q, f - 1, this.bare((p[0] + q[0] + t.uy * Math.sign(o)) / 2, (p[1] + q[1] - t.ux * Math.sign(o)) / 2) ? h + 0.95 : f + t.clear);
       }
     }
     // 올림픽대로 난간. 지하보도 안에서는 머리 위로 지나간다
@@ -110,11 +111,13 @@ export class Footing {
 
   under(t, x, y) { // 지하보도의 바닥 높이. 그 폭 안이 아니면 null
     const s = (x - t.a[0]) * t.ux + (y - t.a[1]) * t.uy, o = (x - t.a[0]) * -t.uy + (y - t.a[1]) * t.ux;
-    return s >= 0 && s <= t.l && Math.abs(o) <= t.half ? t.from + ((t.to - t.from) * s) / t.l : null;
+    return s >= -0.6 && s <= t.l + 0.6 && Math.abs(o) <= t.half ? t.from + ((t.to - t.from) * Math.max(0, Math.min(t.l, s))) / t.l : null; // 꺾이는 곳의 바깥쪽이 벌어지지 않게 조금 넘긴다
   }
 
+  bare(x, y) { return cutAt(this.cuts, x, y); }
+
   sunk(x, y) { // 지하보도로 내려가느라 도려낸 땅인지
-    return this.tunnels.some((t) => { const f = this.under(t, x, y); return f !== null && this.ground.at(x, y) < f + t.clear; });
+    return !!this.bare(x, y);
   }
 
   along(x, y) { // 지도의 길이 지나는 높이. 지하보도의 가운데 줄에 있으면 그 바닥이다
@@ -137,8 +140,8 @@ export class Footing {
       const f = this.under(t, x, y);
       if (f === null) continue;
       offer(f, t.name);
-      if (land < f + t.clear) land = null; // 도려낸 땅
-      else if (h < f + t.clear - 1) roof = f + t.clear;
+      if (this.bare(x, y)) land = null; // 도려낸 땅
+      else if (h < f + t.clear - 1) roof = Math.min(roof, f + t.clear);
       if (land === null) break;
     }
     if (land !== null) offer(land, "land");

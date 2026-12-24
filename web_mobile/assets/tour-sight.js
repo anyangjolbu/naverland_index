@@ -2,8 +2,8 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225e";
-import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261225e";
+import { AIR, air } from "./tour-air.js?v=20261225g";
+import { cutsOf, paint, Pile, stuffMaterial } from "./tour-world.js?v=20261225g";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -145,6 +145,10 @@ export function boardsOf(data, shape, ground, pile) {
     if (roofed.length) for (const [{ u, x, y, f }, sign, text] of [[roofed[0], -1, "반포한강공원 나들목"], [roofed[roofed.length - 1], 1, `${data.name} 방면`]]) {
       boards.push({ text, x: x + u[0] * sign * 0.45, y: y + u[1] * sign * 0.45, h: f + 3.0, nx: u[0] * sign, ny: u[1] * sign, tall: 0.62, most: 4.6, paper: "#1F5C45" });
     }
+  }
+  for (const t of shape.tunnels) if (t.sign) { // 지하차도 어귀의 보에 건 초록 표지
+    const c = cutsOf({ tunnels: [t] }, ground).find((c, i, all) => c.to < c.l - 0.1 || !all.some((o) => o.i === c.i + 1));
+    if (c) boards.push({ text: t.sign, x: c.a[0] + c.ux * (c.to - 0.45), y: c.a[1] + c.uy * (c.to - 0.45), h: c.low + c.fall * c.to + t.clear + 0.16, nx: -c.ux, ny: -c.uy, tall: 0.8, most: 4, paper: "#1F5C45" });
   }
   // 이름이 알려진 둘레 건물은 가장 긴 벽 위쪽에 이름을 건다
   const used = new Set();

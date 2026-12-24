@@ -1,10 +1,10 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 글자와 화살표, 점자블록, 길가의 콘크리트 도랑, 맨홀, 빗물받이, 가로수 보호판.
 // 어디에 무엇이 있는지는 단지 자료(street)에 있다. 여기서는 땅에 얇게 덮는 면을 만들고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않게 한다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188c";
-import { soon } from "./tour-tier.js?v=20261225e";
-import { dress } from "./tour-air.js?v=20261225e";
-import { dice } from "./tour-mold.js?v=20261225e";
-import { rgb } from "./tour-world.js?v=20261225e";
+import { soon } from "./tour-tier.js?v=20261225g";
+import { dress } from "./tour-air.js?v=20261225g";
+import { dice } from "./tour-mold.js?v=20261225g";
+import { cutAt, cutsOf, rgb } from "./tour-world.js?v=20261225g";
 
 const GRID = 8; // 가장 촘촘한 땅의 칸(m). 칸의 금은 이 수의 배수 자리에 있다
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
@@ -227,7 +227,7 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
     const px = x - mid[0], py = y - mid[1];
     return Math.abs(px * t[0] + py * t[1]) < half + pad && Math.abs(px * v[0] + py * v[1]) < (to - from) / 2 + 1;
   });
-  const sunk = (x, y) => shape.tunnels.some(({ pts, half, car }) => car && pts.slice(1).some((q, i) => { const p = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, s = (x - p[0]) * ux + (y - p[1]) * uy; return s > 0 && s < l && Math.abs((x - p[0]) * uy - (y - p[1]) * ux) < half + 0.5; }));
+  const cuts = cutsOf(shape, ground).filter((c) => c.car), sunk = (x, y) => !!cutAt(cuts, x, y, 0.5);
   const curbs = ground.curbs.map(({ pts }) => new Line(pts)); // 줄이 나아가는 쪽의 왼쪽이 찻길이다
 
   for (const line of curbs) for (const [a, b] of runs(line, (s) => { const { x, y } = line.spot(s, -0.9); return seen(x, y) && main(x, y) && !sunk(x, y); }, 1, 2)) paint.strip(line, a, b, -0.27, 0.54, PAINT.gutter, true); // 길가의 콘크리트 도랑
@@ -328,7 +328,7 @@ function arrow(paint, x, y, u, kind) {
 }
 
 function paintMaterial(words) {
-  return dress(new MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }), "road-paint", {
+  return dress(new MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -24 }), "road-paint", {
     uniforms: { uWords: { value: words } },
     vertexHead: "attribute vec3 aMark; varying vec2 vMark; flat varying float vSort;",
     vertex: "vMark = aMark.xy; vSort = aMark.z;",
