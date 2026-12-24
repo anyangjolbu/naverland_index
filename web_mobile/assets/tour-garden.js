@@ -2,11 +2,11 @@
 // kit = { solid, glass, water, rock, leaf, boards }, at = { x, y, h, u: [ux, uy], n: [nx, ny] } (u는 오른쪽, n은 앞 = u의 왼쪽).
 // 만든 것마다 walls(막히는 선), posts(기둥: x, y, 반지름, 높이), decks(딛는 곳: 고리, 높이), lights(x, y, 높이, 세기), trees(소나무: x, y, 키), keep(나무와 풀을 비울 고리)를 돌려준다.
 import { DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225n";
+import { dress } from "./tour-air.js?v=20261225q";
 import {
   add, block, board, card, cross, dice, dot, empty, keepBox, led, lerp, metal, mix3, mul, pane, place, put, RAD, rect, size, slab, stone, sub, TAU, tint, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261225n";
-import { paint, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225n";
+} from "./tour-solid.js?v=20261225q";
+import { paint, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225q";
 
 function boulder(pile, center, rx, ry, rz, yaw, look, rng, { lon = 10, lat = 6, sharp = 0.24, flat = 0.24, crag = 0.14, moss = null } = {}) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -1513,11 +1513,11 @@ export function playground(kit, at, { kind = 0 } = {}) {
 
   const palettes = [
     // 0: 숲속 목재 캐빈 (세이지 그린 + 따뜻한 오트밀 + 테라코타)
-    { pad: "#C6BDAE", pad2: "#8EA08E", accent: "#B46D55", wood: "#9A7250", roof: "#677D6D", slide: "#C27556", steel: "#43484D", rope: "#C4B79C" },
+    { pad: "#6F8F69", pad2: "#C98F48", accent: "#B46D55", wood: "#9A7250", roof: "#677D6D", slide: "#C27556", steel: "#43484D", rope: "#C4B79C" },
     // 1: 모던 피라미드 네트·웨이브 (슬레이트 블루 + 모래 베이지 + 차콜)
-    { pad: "#C5C5C1", pad2: "#7E94A2", accent: "#5A768A", wood: "#8D684B", roof: "#526B7E", slide: "#668599", steel: "#3C4148", rope: "#C9C2B3" },
+    { pad: "#4F7C99", pad2: "#D3A23F", accent: "#5A768A", wood: "#8D684B", roof: "#526B7E", slide: "#668599", steel: "#3C4148", rope: "#C9C2B3" },
     // 2: 스카이 타워·스파이럴 (테라코타 클레이 + 웜그레이 + 딥슬레이트, 사진 02 놀이터3 톤!)
-    { pad: "#C9B0A1", pad2: "#A66553", accent: "#54768A", wood: "#956D4D", roof: "#4B687C", slide: "#BA6F55", steel: "#3D4145", rope: "#C6BAA4" },
+    { pad: "#A9573F", pad2: "#4A7D84", accent: "#54768A", wood: "#956D4D", roof: "#4B687C", slide: "#BA6F55", steel: "#3D4145", rope: "#C6BAA4" },
   ];
   const pal = palettes[k];
   const padLook = paint(pal.pad), pad2Look = paint(pal.pad2), accentLook = paint(pal.accent);

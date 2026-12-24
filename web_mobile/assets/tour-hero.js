@@ -2,12 +2,12 @@
 // 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
 // 싸우고 겨누고 퀵보드를 타는 자세는 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225n";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225n";
-import { stride } from "./tour-gait.js?v=20261225n";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261225n";
-import { soon } from "./tour-tier.js?v=20261225n";
-import { rgb } from "./tour-world.js?v=20261225n";
+import { air, dress } from "./tour-air.js?v=20261225q";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225q";
+import { stride } from "./tour-gait.js?v=20261225q";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261225q";
+import { soon } from "./tour-tier.js?v=20261225q";
+import { rgb } from "./tour-world.js?v=20261225q";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -16,8 +16,8 @@ export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0
 
 let kept = null;
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261225n", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225n", import.meta.url).href; }),
+  fetch(new URL("./tour/hero.bin?v=20261225q", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225q", import.meta.url).href; }),
 ]).then(([raw, picture]) => ({ ...unpack(raw), picture })).catch((e) => { kept = null; throw e; }));
 
 function unpack(raw) {

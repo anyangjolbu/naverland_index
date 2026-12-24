@@ -1271,9 +1271,9 @@ class Streets:
         for bus, speed, share, pts, deck, dives, climbs in ((*row, 0, False, False)[:7] for row in out):
             line = LineString(pts).simplify(0.12)
             part = ()  # from where to where it runs below or above other streets: the number of the bridge, or -1 for an underpass
-            for which, area in [(-1, a) for a in below if dives] + [(k + 1, a) for k, a in enumerate(self.bridges) if climbs]:
+            for which, area in [(-1, a) for a in below if dives] + [(k + 1, a.buffer(1.6)) for k, a in enumerate(self.bridges) if climbs]:  # the outer lanes run on the edge that the map gives a bridge
                 inside = line.intersection(area)
-                if inside.length > (30 if which < 0 else 60) and (not part or inside.length < part[3]):  # one bridge above another: the smaller one is below
+                if inside.length > (30 if which < 0 else 60) and (not part or inside.length > part[3]):  # one bridge above another: that which carries the lane from end to end
                     along = [line.project(Point(c)) for piece in lines_of(inside) for c in (piece.coords[0], piece.coords[-1])]
                     part = which, round(min(along), 1), round(max(along), 1), inside.length
             gates = []

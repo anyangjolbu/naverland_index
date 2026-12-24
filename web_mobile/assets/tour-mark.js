@@ -1,8 +1,8 @@
 // 3D 임장의 단지 문주와 스카이브릿지. 첫 인자는 kit = { solid, glass, boards }이고, at = { x, y, h, u, n }에서 u는 단지 안쪽, n은 오른쪽이다.
 import {
-  add, block, board, card, chamferRect, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261225n";
-import { paint } from "./tour-world.js?v=20261225n";
+  add, block, board, card, chamferRect, cross, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sub, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
+} from "./tour-solid.js?v=20261225q";
+import { paint } from "./tour-world.js?v=20261225q";
 
 // 경비실과 차단기(공통 부속)
 function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {
@@ -128,6 +128,177 @@ export function acroGate(kit, at, { car = 13, name = "ACRO RIVER PARK" } = {}) {
   barrierGate(kit, walls, F, 2.3, -half - 0.28, 1, half - 0.7);
   barrierGate(kit, walls, F, 2.3, half + 0.28, -1, half - 0.7);
   return { walls, lights, keep: [[-deep / 2 - 1.5, spanL - 1], [6.5, spanL - 1], [6.5, spanR + 1], [-deep / 2 - 1.5, spanR + 1]].map(([a, b]) => xy(F.P(a, b))) };
+}
+
+// ── 래미안 원베일리의 문주 ──────────────────────────────────
+
+// 신반포로19길의 정문. 흰 띠가 물 위에서 솟아 S자로 굽어 들어가 단지 길 옆에 내려앉고, 거기서부터 세로살 벽이 길을 따라 낮아진다.
+// at은 길 가장자리이고 띠는 길의 왼쪽(flip이면 오른쪽)에 놓인다. way는 길의 폭, wings는 띠 쪽과 건너편 벽의 길이
+export function oneGate(kit, at, { flip = false, way = 7, wings = [14, 12], run = 2.2 } = {}) {
+  const p = kit.solid, g = kit.glass, F = place(at), { U, N } = F, walls = [], lights = [], f = flip ? -1 : 1, P = (a, b, z = 0) => F.P(a, b * f, z);
+  const white = metal("#ECEEEB"), under = paint("#E6D3B8", 0.4), warm = led("#FFE0A8", 1.45), granite = stone("#878B8E"), coping = stone("#A3A7A9"), water = pane("#7CA6B2"), string = paint("#DDE8EA", 0.5);
+
+  // 띠가 지나는 길: 앞으로 run만큼 곧게 가다가 안으로 꺾고 다시 되꺾는다. way는 그 자리에서 나아가는 방위
+  const plan = [], turn = 78 * RAD, R = 2.6;
+  let a = 0, b = -run - 8.35, h = 0;
+  const go = (long, bend, n) => { for (let i = 0; i < n; i++) { h += bend / n / 2; a += (Math.sin(h) * long) / n; b += (Math.cos(h) * long) / n; h += bend / n / 2; plan.push([a, b, h]); } };
+  plan.push([a, b, h]);
+  go(run, 0, 3); go(R * turn, turn, 9); go(1.2, 0, 2); go(R * turn, -turn, 9); go(0.3, 0, 1);
+  const first = plan[0], last = plan[plan.length - 1], spots = [], high = (t) => lerp(5.35, 4.35, t * t * (3 - 2 * t)), leg = [2.0, 1.7];
+  const spot = (x, y, z, h) => spots.push({ p: P(x, y, z), D: add(mul(U, Math.sin(h)), mul(N, Math.cos(h) * f)) });
+  spot(0, first[1] - leg[0], 0.5, 0);
+  for (let i = 0; i < 9; i++) { const c = (i / 9) * (Math.PI / 2); spot(0, first[1] - leg[0] * Math.cos(c), high(0) - leg[0] * (1 - Math.sin(c)), 0); }
+  plan.forEach(([x, y, h], i) => spot(x, y, high(i / (plan.length - 1)), h));
+  for (let i = 1; i <= 9; i++) { const c = (i / 9) * (Math.PI / 2); spot(last[0], last[1] + leg[1] * Math.sin(c), high(1) - leg[1] * (1 - Math.cos(c)), last[2]); }
+  spot(last[0], last[1] + leg[1], 0, last[2]);
+  const frames = spots.map(({ p: q, D }, i) => {
+    const before = spots[Math.max(0, i - 1)].p, after = spots[Math.min(spots.length - 1, i + 1)].p, T = unit(sub(after, before)), Y = [-D[1], D[0], 0];
+    return { p: q, T, Y, X: unit(cross(T, Y)) };
+  });
+  const thick = (t) => lerp(1.12, 0.84, t), deep = 2.8;
+  sweep(p, frames, (k, t) => chamferRect(thick(t), deep, 0.14), white);
+  sweep(p, frames, (k, t) => [[-thick(t) / 2 - 0.008, deep / 2 - 0.3], [-thick(t) / 2 - 0.008, 0.3 - deep / 2]], under, { caps: 0, open: true });
+  for (const s of [-1, 1]) sweep(p, frames, (k, t) => [[-0.045, -0.05], [0.045, -0.05], [0.045, 0.05], [-0.045, 0.05]].map(([x, y]) => [x - thick(t) / 2 - 0.012, y + s * (deep / 2 - 0.2)]), warm);
+  board(kit, P(-deep / 2 - 0.05, first[1] + 1.2, high(0) - 0.4), mul(U, -1), 0.8, "ONE BAILEY", { ink: "#4A5158", most: 5.4, glow: 1.35 });
+
+  // 띠 아래의 수조. 천장에서 물줄기가 실처럼 떨어진다
+  const from = first[1] - leg[0] - 0.75, to = -5.1, mid = (from + to) / 2, long = to - from;
+  block(p, F, 0.15, mid * f, 0, 3.5, long, 0.5, granite, 1.1, 5, 2);
+  block(p, F, 0.15, mid * f, 0.5, 3.6, long + 0.1, 0.07, coping, 1.12, 5, 3);
+  const poolB = first[1] + run / 2 + 0.25, poolW = run + 1.7;
+  card(g, rect(P(0.15, poolB, 0.6), U, N, 2.5, poolW, 0.8, 4), UP, water);
+  for (const s of [-1, 1]) for (let i = 0; i < 13; i++) { const q = [0.15 + s * 0.95, poolB + (i / 12 - 0.5) * (poolW - 1)]; tube(p, [P(q[0], q[1], 0.6), P(q[0], q[1], high(0.1) - 0.55)], 0.007, string, 3, { ends: 0 }); }
+  wallBox(walls, F, 0.15, mid * f, 3.5, long);
+  const pillar = [1.0, to - 0.75];
+  tube(p, [P(...pillar, 0.57), P(...pillar, 3.9), P(...pillar, 4.45)], [0.34, 0.34, 0.6], white, 16, { ends: 0 });
+  wallBox(walls, F, last[0], (last[1] + leg[1]) * f, deep, 0.9);
+
+  // 길 양옆의 세로살 벽. 안으로 갈수록 낮아진다
+  const wing = (b, s0, s1, z0, z1) => {
+    const n = Math.round((s1 - s0) / 0.46), top = (s) => lerp(z0, z1, (s - s0) / (s1 - s0));
+    slab(p, [P(s0, b, top(s0) - 0.62), P(s1, b, top(s1) - 0.4), P(s1, b, top(s1)), P(s0, b, top(s0))], mul(N, 0.42 * f), white);
+    slab(p, [P(s0, b, 0), P(s1, b, 0), P(s1, b, 0.16), P(s0, b, 0.16)], mul(N, 0.42 * f), coping);
+    for (let i = 0; i <= n; i++) { const s = lerp(s0 + 0.1, s1 - 0.1, i / n); block(p, F, s, (b + 0.21) * f, 0.16, 0.09, 0.3, top(s) - 0.6, white, 0, 1, 0); }
+    card(g, [P(s0, b + 0.32, 0.16), P(s1, b + 0.32, 0.16), P(s1, b + 0.32, top(s1) - 0.4), P(s0, b + 0.32, top(s0) - 0.6)], N, pane("#9DB4BC"));
+    walls.push([xy(P(s0, b + 0.21)), xy(P(s1, b + 0.21))], [xy(P(s1, b + 0.21)), xy(P(s0, b + 0.21))]);
+  };
+  if (wings[0]) wing(-1.0, last[0] + deep / 2 - 0.05, last[0] + wings[0], 3.7, 1.3);
+  if (wings[1]) wing(way + 0.6, last[0] + 2.5, last[0] + 2.5 + wings[1], 2.6, 1.2);
+  lights.push([...P(0, first[1] + 1, 4.6), 0.8], [...P(last[0], last[1], 3.7), 0.7]);
+  return { walls, lights, keep: [[-6, from - 0.8], [last[0] + deep / 2 + 0.6, from - 0.8], [last[0] + deep / 2 + 0.6, 0], [-1, way + 1], [-6, way + 1]].map(([a, b]) => xy(P(a, b))) };
+}
+
+// 신반포로 쪽 중앙로 어귀의 문. 흰 띠 하나가 물이 있는 보행문과 넓은 길을 이어서 넘는다
+export function oneArch(kit, at, { car = 11 } = {}) {
+  const p = kit.solid, g = kit.glass, F = place(at), { U, N } = F, walls = [], lights = [];
+  const ribbon = metal("#ECEEEB"), innerFace = metal("#DFE1DE"), seam = paint("#989CA0"), plinth = stone("#4D5055");
+  const warmLed = led("#FFE0A8", 1.45), innerWash = paint("#E8CCA0", 0.56), basinStone = stone("#5D6167"), basinTop = stone("#787C82");
+  const waterTint = pane("#7CA6B2"), curtainTint = pane("#C2DCE6");
+  const half = car / 2, deep = 3.6, thick = 1.06, out = mul(U, -1);
+
+  const leftFoot = -half - 8.4, midPier = -half - 0.55, rightFoot = half + 3.1;
+  const hLeft = 5.1, hMid = 4.72, hRight = 5.82;
+
+  // 매끈하게 이어진 쌍아치 백색 리본 경로
+  const pts = [];
+  const push = (b, z) => pts.push(F.P(0, b, z));
+  push(leftFoot, 0.22);
+  push(leftFoot, 2.65);
+  for (let i = 1; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2);
+    push(leftFoot + (1 - Math.cos(a)) * 2.25, 2.65 + Math.sin(a) * (hLeft - 2.65));
+  }
+  const leftTopEnd = leftFoot + 2.25, rightTopStart = rightFoot - 2.35;
+  const topN = 24;
+  for (let i = 1; i <= topN; i++) {
+    const t = i / topN, b = lerp(leftTopEnd, rightTopStart, t);
+    let z;
+    if (b < midPier) {
+      const s = Math.max(0, Math.min(1, (b - (leftTopEnd + 2.2)) / (midPier - (leftTopEnd + 2.2))));
+      z = lerp(hLeft, hMid, 0.5 - 0.5 * Math.cos(s * Math.PI));
+    } else {
+      const s = Math.max(0, Math.min(1, (b - midPier) / 4.8));
+      z = lerp(hMid, hRight, 0.5 - 0.5 * Math.cos(s * Math.PI));
+    }
+    push(b, z);
+  }
+  for (let i = 1; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2);
+    push(rightTopStart + Math.sin(a) * 2.35, 2.8 + Math.cos(a) * (hRight - 2.8));
+  }
+  push(rightFoot, 0.22);
+
+  const frames = planeFrames(pts, U); // +X = 바깥(위), -X = 안쪽(아래)
+  sweep(p, frames, chamferRect(thick, deep, 0.16), ribbon, { caps: 3 });
+
+  // 안쪽 천장(-X) 법선이 아래/안쪽을 향하도록 감아 아치 전체에 고른 따뜻한 간접 반사광을 깐다
+  sweep(p, frames, [[-thick / 2 - 0.008, deep / 2 - 0.28], [-thick / 2 - 0.008, -(deep / 2 - 0.28)]], innerWash, { caps: 0, open: true });
+
+  // 안쪽 테두리(-X 쪽)를 바닥 끝부터 끝까지 끊김 없이 감싸는 따뜻한 선형 LED
+  const ledX = -thick / 2 - 0.016;
+  for (const s of [-1, 1]) {
+    const rimPts = frames.map(({ p: q, X, Y }, i) => sum(q, mul(X, ledX), mul(Y, s * (deep / 2 - 0.2)), i === 0 || i === frames.length - 1 ? [0, 0, 0.06] : [0, 0, 0]));
+    sweep(p, planeFrames(rimPts, U), [[-0.048, -0.058], [0.048, -0.058], [0.048, 0.058], [-0.048, 0.058]], warmLed, { caps: 3 });
+  }
+  for (let k = 3; k < frames.length - 3; k += 5) {
+    const { p: q, X, Y, T } = frames[k];
+    for (const s of [-1, 1]) card(p, rect(sum(q, mul(Y, s * (deep / 2 + 0.006))), X, T, thick - 0.32, 0.022), mul(Y, s), seam);
+  }
+
+  for (const [b, w] of [[leftFoot, 1.24], [rightFoot, 1.24]]) {
+    block(p, F, 0, b, 0, deep + 0.28, w, 0.28, plinth, 0.12, 2, 2);
+    wallBox(walls, F, 0, b, deep + 0.2, w);
+  }
+  // 단지 안쪽으로 부드럽게 뻗는 원베일리 특유의 곡선 백색 유도벽 + 상단 간접 LED
+  for (const [b, sign] of [[leftFoot, 1], [rightFoot, -1]]) {
+    block(p, F, deep / 2 + 2.1, b, 0, 4.2, 0.56, 1.18, ribbon, 0.08, 1, 2);
+    card(p, rect(F.P(deep / 2 + 2.1, b + sign * 0.29, 1.04), U, UP, 4.0, 0.065), mul(N, sign), warmLed);
+    wallBox(walls, F, deep / 2 + 2.1, b, 4.2, 0.58);
+  }
+  block(p, F, 0, midPier, 0, deep - 0.35, 0.96, 0.28, plinth, 0.26, 2, 2);
+  block(p, F, 0, midPier, 0.28, deep - 0.52, 0.82, hMid - 0.78, innerFace, 0.3, 2, 0);
+  for (const s of [-1, 1]) {
+    card(p, rect(F.P(s * (deep / 2 - 0.25), midPier - 0.42, (hMid - 0.42) / 2), U, UP, 0.08, hMid - 0.85), mul(N, -1), warmLed);
+    card(p, rect(F.P(s * (deep / 2 - 0.25), midPier + 0.42, (hMid - 0.42) / 2), U, UP, 0.08, hMid - 0.85), N, warmLed);
+  }
+  wallBox(walls, F, 0, midPier, deep - 0.3, 0.98);
+
+  // 왼쪽 보행 아치 안의 화강석 수조 + 원형 백색 기둥 + 수막
+  const poolC = leftFoot + 2.4, poolW = 3.25, poolD = 2.65, poolH = 0.52;
+  block(p, F, 0, poolC, 0, poolD, poolW, poolH, basinStone, 0.94, 4, 2);
+  block(p, F, 0, poolC, poolH, poolD + 0.18, poolW + 0.18, 0.1, basinTop, 0.98, 4, 3);
+  card(g, rect(F.P(0, poolC, poolH + 0.04), U, N, poolD - 0.4, poolW - 0.4, 0.72, 3), UP, waterTint);
+  wallBox(walls, F, 0, poolC, poolD + 0.14, poolW + 0.14);
+
+  const colB = poolC + poolW / 2 - 0.46, dropTop = hLeft - thick / 2 + 0.01;
+  tube(p, [F.P(0, colB, poolH), F.P(0, colB, dropTop)], [0.33, 0.31], ribbon, 14, { ends: 0 });
+  tube(p, [F.P(0, colB, poolH), F.P(0, colB, poolH + 0.14)], 0.42, innerFace, 14, { ends: 2 });
+
+  const slotB = poolC - 0.18, slotW = poolW - 0.78, slotD = poolD - 0.88;
+  card(p, rect(F.P(0, slotB, dropTop - 0.008), U, N, slotD + 0.32, slotW + 0.32, 0.56, 4), [0, 0, -1], warmLed);
+  card(p, rect(F.P(0, slotB, dropTop - 0.018), U, N, slotD, slotW, 0.44, 4), [0, 0, -1], paint("#2A353B"));
+  const ring = rect(F.P(0, slotB, poolH + 0.05), U, N, slotD - 0.06, slotW - 0.06, 0.44, 4);
+  ring.forEach((q0, i) => {
+    const q1 = ring[(i + 1) % ring.length], q2 = add(q1, [0, 0, dropTop - poolH - 0.06]), q3 = add(q0, [0, 0, dropTop - poolH - 0.06]);
+    card(g, [q0, q1, q2, q3], unit(cross(sub(q1, q0), UP)), curtainTint);
+    for (const f of [0.33, 0.67]) {
+      const m0 = mix3(q0, q1, f), m1 = add(m0, [0, 0, dropTop - poolH - 0.06]);
+      tube(p, [m0, m1], 0.008, paint("#E2EFF2", 0.82), 3, { ends: 0 });
+    }
+  });
+
+  board(kit, F.P(-deep / 2 - 0.05, leftFoot + 3.5, hLeft - 0.36), out, 0.72, "RAEMIAN", { paper: null, ink: "#4A5158", most: 5.8, glow: 1.3 });
+  board(kit, F.P(-deep / 2 - 0.05, 1.0, hRight - 0.4), out, 0.86, "ONE BAILEY", { paper: null, ink: "#4A5158", most: 10.6, glow: 1.35 });
+
+  lights.push(
+    [...F.P(0, poolC, dropTop - 0.1), 0.84],
+    [...F.P(0, midPier - 1.8, hLeft - 0.5), 0.72],
+    [...F.P(0, -3.0, hRight - 0.5), 0.88],
+    [...F.P(0, 3.0, hRight - 0.5), 0.88],
+    [...F.P(0, half + 1.3, hRight - 0.7), 0.7],
+  );
+  const keep = [[-3.4, leftFoot - 1.2], [6.8, leftFoot - 1.2], [6.8, rightFoot + 1.2], [-3.4, rightFoot + 1.2]].map(([a, b]) => xy(F.P(a, b)));
+  return { walls, lights, keep };
 }
 
 // ── 래미안 원베일리 스카이브릿지 ─────────────────────────
