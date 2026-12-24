@@ -2,9 +2,9 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, InstancedMesh, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188b";
-import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224f";
-import { brick, dice, ease, Herd, melt, mix, mold } from "./tour-mold.js?v=20261224f";
-import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224f";
+import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224g";
+import { brick, dice, ease, Herd, melt, mix, mold } from "./tour-mold.js?v=20261224g";
+import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224g";
 
 // ── 나무 ────────────────────────────────────────────────────
 
@@ -346,7 +346,7 @@ export function buildStreet(shape, ground, solid, glows) {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       for (let k = 0; rest < l; k++, rest += foot ? 22 : width > 13 ? 15 : 28) { // 넓은 길에는 양쪽에 번갈아 세운다
         const side = foot || width <= 13 ? (luck() < 0.5 ? -1 : 1) : k % 2 ? 1 : -1, off = (width / 2 + (foot ? 0.45 : 0.9)) * side, x = a[0] + ux * rest - uy * off, y = a[1] + uy * rest + ux * off;
-        if (Math.hypot(x, y) > (foot ? 640 : 940) || solid(x, y, 1) || sunk(x, y) || [0, 3].includes(ground.kindAt(x, y)) || lamps.some((o) => Math.hypot(o.x - x, o.y - y) < (foot ? 15 : 22))) continue;
+        if (Math.hypot(x, y) > (foot ? 640 : 940) || solid(x, y, 1) || sunk(x, y) || [0, 3, 4].includes(ground.kindAt(x, y)) || lamps.some((o) => Math.hypot(o.x - x, o.y - y) < (foot ? 15 : 22))) continue;
         lamps.push({ x, y, h: ground.at(x, y), tall: foot ? 3.7 : 7.4, turn: Math.atan2(uy * side, ux * side) });
         const s = 7, sx = a[0] + ux * (rest + s) + uy * (width / 2 + 0.55) * side, sy = a[1] + uy * (rest + s) - ux * (width / 2 + 0.55) * side;
         if (foot && luck() < 0.45 && ground.kindAt(sx, sy) === 2 && !solid(sx, sy, 1.2) && !sunk(sx, sy)) seats.push({ x: sx, y: sy, h: ground.at(sx, sy), dir: [ux, uy], face: side });

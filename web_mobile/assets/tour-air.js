@@ -5,7 +5,7 @@ import {
   CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { cover } from "./tour-matter.js?v=20261224f";
+import { cover } from "./tour-matter.js?v=20261224g";
 
 const RAD = Math.PI / 180;
 
@@ -209,6 +209,15 @@ ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, from) + `
       shadow = mix(shadow, getShadow(shadowMap, sunLightShadow.shadowMapSize, sunLightShadow.shadowIntensity, sunLightShadow.shadowBias * .4, sunLightShadow.shadowRadius, close), inner);
     ` + chunk.slice(to);
 
+// 빛의 세기를 화면의 밝기로 옮기는 곡선. 사진처럼 밝은 곳은 서서히 바래고 그늘은 뭉개지지 않는 AgX에 대비와 채도를 조금 더했다
+export const TONE = 5; // three.js의 CustomToneMapping
+const curves = ShaderChunk.tonemapping_pars_fragment, film = curves.slice(curves.indexOf("vec3 AgXToneMapping("), curves.indexOf("vec3 NeutralToneMapping("));
+const own = film.replace("vec3 AgXToneMapping(", "vec3 CustomToneMapping(").replace("color = agxDefaultContrastApprox( color );", `color = pow(max(agxDefaultContrastApprox(color), 0.), vec3(1.2));
+	float grey = dot(color, vec3(.2126, .7152, .0722));
+	color = max(grey + 1.26 * (color - grey), 0.);`);
+if (!own.includes("grey")) throw new Error("three.js에서 밝기 곡선을 못 찾았다");
+ShaderChunk.tonemapping_pars_fragment = curves.replace("vec3 CustomToneMapping( vec3 color ) { return color; }", own);
+
 const SKY = /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -295,7 +304,7 @@ export class Air {
     this.fill.color.add(new Color(0.27, 0.225, 0.19).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
     this.fill.groundColor.copy(color(7));
     this.fill.intensity = value(6);
-    this.renderer.toneMappingExposure = value(8);
+    this.renderer.toneMappingExposure = value(8) * 1.5;
     this.altitude = high;
     this.azimuth = ((azimuth / RAD) % 360 + 360) % 360;
     if (shade) this.shadows();

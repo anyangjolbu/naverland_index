@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224f";
-import { ISLET } from "./tour-sight.js?v=20261224f";
-import { postsOf } from "./tour-town.js?v=20261224f";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224g";
+import { ISLET } from "./tour-sight.js?v=20261224g";
+import { postsOf } from "./tour-town.js?v=20261224g";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, BODY = 0.34, STEP = 0.75, TALL = 1.7, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -120,7 +120,7 @@ export class Footing {
 
   // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
   floor(x, y, h) {
-    let land = this.ground.at(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
+    let land = this.ground.foot(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
     const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
     for (const t of this.tunnels) {
       const f = this.under(t, x, y);

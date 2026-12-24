@@ -39,6 +39,17 @@ function pixels(picture, x, y, w, h) {
   return data;
 }
 
+// 묶은 그림을 줄여 담을 때 이웃 칸의 색이 가장자리로 번진다. 밝기는 그대로 두고 색만 조금 안쪽에서 가져온다
+function clean(d) {
+  const RIM = 5, last = CELL - 1, into = (v) => Math.min(last - RIM, Math.max(RIM, v)), light = (i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 + 1;
+  for (let j = 0; j < CELL; j++) for (let u = 0; u < CELL; u++) {
+    if (j >= RIM && j <= last - RIM && u === RIM) u = last - RIM + 1;
+    const i = (j * CELL + u) * 4, from = (into(j) * CELL + into(u)) * 4, k = Math.min(1.6, Math.max(0.5, light(i) / light(from)));
+    for (let c = 0; c < 3; c++) d[i + c] = Math.min(255, d[from + c] * k);
+  }
+  return d;
+}
+
 const linear = Float32Array.from({ length: 256 }, (_, v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
 function finish(texture, anisotropy) {
@@ -56,7 +67,7 @@ export async function loadMatter(renderer) {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const skin = new Uint8Array(size * 4 * many), grain = new Uint8Array(size * 2 * many), mean = [];
   for (let k = 0; k < many; k++) {
-    const x = (k % COLUMNS) * CELL, y = Math.floor(k / COLUMNS) * CELL, color = pixels(solid, x, y, CELL, CELL), high = pixels(solid, x, y + rows * CELL, CELL, CELL);
+    const x = (k % COLUMNS) * CELL, y = Math.floor(k / COLUMNS) * CELL, color = clean(pixels(solid, x, y, CELL, CELL)), high = pixels(solid, x, y + rows * CELL, CELL, CELL);
     const tall = new Float32Array(size), sum = [0, 0, 0];
     for (let i = 0; i < size; i++) tall[i] = high[i * 4];
     for (let j = 0, i = 0; j < CELL; j++) {

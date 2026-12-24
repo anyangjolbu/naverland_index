@@ -219,6 +219,27 @@ def test_the_library_has_every_name_and_every_place_that_the_code_builds_on():
     assert "MIT" in three
 
 
+def test_the_files_offer_each_other_every_name_they_ask_for():
+    """One missing name and the browser loads none of them."""
+    offered = {}
+    for name, text in CODE.items():
+        listed = re.findall(r"^export (?:async )?(?:function|class) (\w+)", text, re.M)
+        for line in re.findall(r"^export (?:const|let) (.*)", text, re.M):
+            listed += re.findall(r"(?:^|, )(\w+) = ", line)
+        offered[name] = set(listed)
+    for name, text in CODE.items():
+        for block, other in re.findall(r'import \{([^}]*)\} from "\./(tour[\w-]*\.js)', text):
+            asked = {part.split(" as ")[0].strip() for part in block.split(",") if part.strip()}
+            assert asked <= offered[other], (name, other, asked - offered[other])
+
+
+def test_every_mark_on_the_road_has_a_look():
+    road = CODE["tour-road.js"]
+    looks = {name: int(n) for name, n in re.findall(r"(\w+): (\d)", re.search(r"const PAINT = \{([^}]*)\}", road)[1])}
+    assert sorted(looks.values()) == list(range(len(looks)))
+    assert set(re.findall(r"PAINT\.(\w+)", road)) == set(looks)
+
+
 def test_no_shader_uses_a_name_that_the_language_keeps_for_itself():
     """Such a shader does not compile, and the browser only says so on the console."""
     kept = "active asm cast class common double enum extern external filter fixed flat goto half input interface long namespace noinline output partition public resource sample short sizeof static superp template this typedef union unsigned using volatile"

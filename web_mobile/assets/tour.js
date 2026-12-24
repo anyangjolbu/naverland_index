@@ -1,20 +1,21 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
-import { ACESFilmicToneMapping, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
-import { Air, air } from "./tour-air.js?v=20261224f";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224f";
-import { LOOSE, People } from "./tour-body.js?v=20261224f";
-import { Fight } from "./tour-fight.js?v=20261224f";
-import { Folk } from "./tour-folk.js?v=20261224f";
-import { buildStreet, Cars, Grass, season, Trees } from "./tour-life.js?v=20261224f";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224f";
-import { Board } from "./tour-ride.js?v=20261224f";
-import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224f";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224f";
-import { hangSigns } from "./tour-signs.js?v=20261224f";
-import { buildTown } from "./tour-town.js?v=20261224f";
-import { Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224f";
-import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, groundOf, inside, layLand, Pile, stuffMaterial } from "./tour-world.js?v=20261224f";
+import { Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
+import { Air, air, TONE } from "./tour-air.js?v=20261224g";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224g";
+import { LOOSE, People } from "./tour-body.js?v=20261224g";
+import { Fight } from "./tour-fight.js?v=20261224g";
+import { Folk } from "./tour-folk.js?v=20261224g";
+import { groundOf, layLand } from "./tour-land.js?v=20261224g";
+import { buildStreet, Cars, Grass, season, Trees } from "./tour-life.js?v=20261224g";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224g";
+import { Board } from "./tour-ride.js?v=20261224g";
+import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224g";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224g";
+import { hangSigns } from "./tour-signs.js?v=20261224g";
+import { buildTown } from "./tour-town.js?v=20261224g";
+import { Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224g";
+import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224g";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -74,7 +75,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
 }
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224f", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261224g", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -96,7 +97,7 @@ class Tour {
     const step = (say, run) => steps.push([say, run]);
     const scene = this.scene = new Scene();
     const renderer = this.renderer = new WebGLRenderer({ canvas: hud.view, antialias: true, stencil: true, alpha: false, powerPreference: "high-performance" });
-    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMapping = TONE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     this.camera = new PerspectiveCamera(70, 1, 0.2, 15000);
@@ -117,7 +118,7 @@ class Tour {
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(phone ? 3072 : 4096, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
     });
-    step("땅과 한강을 그리는 중", () => scene.add((this.land = layLand(data, this.shape, this.ground, renderer))));
+    step("땅과 한강을 그리는 중", () => { this.land = layLand(this.shape, this.ground, renderer); scene.add(this.land.group); });
     const pile = new Pile(60000); // 다리와 난간처럼 무늬 없이 색만 있는 것들
     step("동네를 세우는 중", () => {
       this.town = buildTown(data, this.shape, this.ground, renderer, pile);
@@ -176,6 +177,7 @@ class Tour {
       await pause();
       if (gone()) return;
       await steps[i][1]();
+      if (i && i < steps.length - 1) renderer.compile(scene, this.camera); // 다음 단계를 하는 동안 셰이더를 미리 짓게 맡긴다
       load.step((i + 1) / steps.length);
     }
     await pause();
@@ -333,7 +335,7 @@ class Tour {
     season.uNear.value = this.mode === "walk" && !this.first ? Math.min(6, this.view.far * this.view.back * 0.9) : 0.7;
     const above = eye.h - this.ground.at(eye.x, eye.y), at = this.mode === "walk" ? this.me : eye, pace = this.mode === "walk" ? this.me.speed : 0;
     sky.follow(at.x + (at.vx || 0) * 0.5, -at.y - (at.vy || 0) * 0.5); // 빠를 때는 곧 지나갈 앞쪽의 그림자를 미리 만든다
-    if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); }
+    if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); this.land.follow(eye.x, eye.y, above > 40); }
     this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 16, (x, y) => this.footing.sunk(x, y));
     for (const [i, b] of this.blocks.entries()) this.shape.blocks[i].relief.visible = Math.hypot(b.at[0] - eye.x, b.at[1] - eye.y) < 270;
     const walk = this.mode === "walk", seen = walk ? !this.hidden : high, body = this.fight.pose();

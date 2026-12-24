@@ -11,10 +11,11 @@ export function unpack(flat) {
   return out;
 }
 
+export const CURB = 0.12; // 찻길이 보도보다 낮은 정도(m)
+
 const COLOR = {
-  city: "#BDB8AE", site: "#86A25A", home: "#87A05C", park: "#84A25A", wood: "#6E8C50", garden: "#83A457", school: "#CDB68E",
-  works: "#B59C7B", pitch: "#6E9F6C", playground: "#D3A06A", parking: "#7F8183", walk: "#CFC5B2", curb: "#A79E8E", asphalt: "#5E6166",
-  line: "#EDEBE4", center: "#E2B23C", cycle: "#A9705C", soil: "#93866F",
+  city: "#9C978E", site: "#66783F", home: "#67783F", park: "#65773E", wood: "#516236", garden: "#637A3D", school: "#B7A17C",
+  works: "#A08A6D", pitch: "#4F7E50", playground: "#B0704A", parking: "#68696B", walk: "#A29B8F", asphalt: "#58595B", cycle: "#8B5847",
 };
 const SOFT = new Set(["site", "home", "park", "wood", "garden"]);
 const DRIVE = { trunk: 2, motorway: 2, primary: 2, secondary: 2, tertiary: 1, residential: 1, unclassified: 1, trunk_link: 0, motorway_link: 0, primary_link: 0 };
@@ -36,14 +37,6 @@ function line(ctx, pts, width, color, dash) {
   ctx.stroke();
 }
 
-function beside(pts, off) {
-  return pts.map((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [p[0] + ((b[1] - a[1]) / l) * off, p[1] - ((b[0] - a[0]) / l) * off];
-  });
-}
-
 // 단지 안팎의 도형을 한 번만 풀어 둔다
 export function shapes(data) {
   const rings = (list) => list.map((w) => ({ ...w, ring: unpack(w.ring) }));
@@ -62,7 +55,7 @@ export function shapes(data) {
     around: data.around.map(([ring, height, style, base], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look }; }),
     bridges: rings(data.bridges),
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
-    tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line) })),
+    tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
     rails: data.rails.map(unpack),
     floats: data.floats.map(({ name, ring, houses }) => ({ name, ring: unpack(ring), houses: houses.map(unpack) })),
     fountain: unpack(data.fountain),
@@ -70,8 +63,9 @@ export function shapes(data) {
   };
 }
 
-// box: [서쪽 끝, 남쪽 끝, 한 변의 길이]. 색 그림과, 물(빨강)·포장(초록)·풀(파랑)을 가르는 그림을 돌려준다
-export function paintGround(shape, box, size, kindSize) {
+// box: [서쪽 끝, 남쪽 끝, 한 변의 길이]. 색 그림과, 물(빨강)·포장(초록)·풀(파랑)·찻길(검정)을 가르는 그림을 돌려준다.
+// 흐린 빨강은 흙마당이나 자전거길처럼 턱이 없는 바닥이다. ramps는 찻길로 내려가느라 보도를 도려낼 자리다
+export function paintGround(shape, box, size, kindSize, ramps) {
   const color = document.createElement("canvas"), kind = document.createElement("canvas");
   color.width = color.height = size;
   kind.width = kind.height = kindSize;
@@ -87,10 +81,10 @@ export function paintGround(shape, box, size, kindSize) {
   }
   const both = (draw, look, sort) => { draw(c, look); draw(k, sort); };
   const seen = (pts, extra = 10) => pts.some(([x, y]) => x > x0 - extra && x < x0 + span + extra && y > y0 - extra && y < y0 + span + extra);
-  const fine = px > 3; // 걸어 다니는 곳만 자세히 그린다
+  const fine = px > 3, level = "rgb(90,0,0)"; // 걸어 다니는 곳만 자세히 그린다
 
   for (const [name, polygons] of shape.areas) {
-    const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : "rgb(90,0,0)";
+    const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
     both((ctx, look) => { ctx.fillStyle = look; for (const p of polygons) { trace(ctx, p); ctx.fill("evenodd"); } }, COLOR[name], sort);
   }
 
@@ -98,28 +92,19 @@ export function paintGround(shape, box, size, kindSize) {
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
   const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30));
   const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service" && r.kind !== "crossing");
-  if (fine) for (const r of foot) line(c, r.pts, r.width + 0.5, COLOR.curb); // 보행로의 경계석. 뒤에 그리는 인도와 포장이 덮어 풀밭 쪽에만 남는다
   if (fine) { // 건물 둘레의 포장
     for (const ring of own) both((ctx, look) => { trace(ctx, [ring]); ctx.strokeStyle = look; ctx.lineWidth = 6.4; ctx.setLineDash([]); ctx.stroke(); }, COLOR.walk, "rgb(0,255,0)");
     for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => line(ctx, [[x, y], [x + nx * 9, y + ny * 9]], 7, look), COLOR.walk, "rgb(0,255,0)");
   }
 
   for (const r of drive) if (DRIVE[r.kind]) both((ctx, look) => line(ctx, r.pts, r.width + (r.kind === "trunk" ? 2.5 : 6), look), COLOR.walk, "rgb(0,255,0)");
-  for (const r of foot) both((ctx, look) => line(ctx, r.pts, r.width, look), r.kind === "cycleway" ? COLOR.cycle : COLOR.walk, r.kind === "cycleway" ? "rgb(0,0,0)" : "rgb(0,255,0)");
-  if (fine) for (const r of drive) if (DRIVE[r.kind]) line(c, r.pts, r.width + 0.5, COLOR.curb);
+  for (const r of foot) both((ctx, look) => line(ctx, r.pts, r.width, look), r.kind === "cycleway" ? COLOR.cycle : COLOR.walk, r.kind === "cycleway" ? level : "rgb(0,255,0)");
   for (const r of open) if (r.kind === "service" || r.kind in DRIVE) both((ctx, look) => line(ctx, r.pts, r.width, look), COLOR.asphalt, "rgb(0,0,0)");
-  if (px > 1) {
-    for (const r of drive) {
-      if (r.width < 6.5) continue;
-      if (r.oneway) for (let off = -r.width / 2 + 3.4; off < r.width / 2 - 2; off += 3.3) line(c, beside(r.pts, off), 0.14, COLOR.line, [3, 5]);
-      else line(c, r.pts, 0.16, COLOR.center);
-      if (r.oneway) for (const off of [-r.width / 2 + 0.4, r.width / 2 - 0.4]) line(c, beside(r.pts, off), 0.15, COLOR.line);
-    }
-    c.lineCap = "butt";
-    for (const r of open) if (r.kind === "crossing") { line(c, r.pts, 4.2, COLOR.asphalt); line(c, r.pts, 4, COLOR.line, [0.5, 0.5]); }
-    c.lineCap = "round";
+  k.fillStyle = "rgb(0,0,0)";
+  for (const { x, y, t, n, half, deep } of ramps) {
+    trace(k, [[[-half, -0.4], [half, -0.4], [half, deep], [-half, deep]].map(([o, b]) => [x + t[0] * o + n[0] * b, y + t[1] * o + n[1] * b])]);
+    k.fill();
   }
-  if (fine) for (const t of shape.tunnels) if (t.car) for (const off of [-t.half, t.half]) line(c, beside(t.pts, off), 0.5, COLOR.curb);
 
   // 건물이 땅에 닿는 곳의 그늘
   c.save();

@@ -1,195 +1,13 @@
-// 3D 임장의 움직이지 않는 세상: 땅과 강, 단지, 둘레 건물, 다리, 지하보도.
+// 3D 임장의 움직이지 않는 세상: 단지, 다리, 지하보도, 현관, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, Mesh, MeshLambertMaterial, NearestFilter,
-  RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector3, Vector4,
+  RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector4,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224f";
-import { paintGround } from "./tour-paint.js?v=20261224f";
+import { dress } from "./tour-air.js?v=20261224g";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
-
-// ── 땅 높이 ────────────────────────────────────────────────
-
-export function groundOf({ ground }) {
-  const { side, sizes } = ground, wide = side + 1;
-  const grids = ground.heights.map((h) => new Int16Array(bytes(h).buffer));
-  const at = (x, y) => {
-    for (let k = 0; k < sizes.length; k++) {
-      const s = sizes[k], half = (side * s) / 2;
-      if (Math.abs(x) >= half || Math.abs(y) >= half) continue;
-      const u = (x + half) / s, v = (y + half) / s, i = Math.min(side - 1, Math.floor(u)), j = Math.min(side - 1, Math.floor(v));
-      const a = u - i, b = v - j, g = grids[k], o = j * wide + i;
-      // 화면의 삼각형과 같은 대각선으로 나눠야 발이 땅에 묻히지 않는다
-      return (a + b <= 1 ? g[o] + (g[o + 1] - g[o]) * a + (g[o + wide] - g[o]) * b
-        : g[o + wide + 1] + (g[o + wide] - g[o + wide + 1]) * (1 - a) + (g[o + 1] - g[o + wide + 1]) * (1 - b)) / 2;
-    }
-    return 0;
-  };
-  return { at, grids, side, sizes };
-}
-
-function landGeometry({ grids, side, sizes }) {
-  const wide = side + 1, count = wide * wide;
-  const at = new Float32Array(sizes.length * count * 3), normal = new Float32Array(at.length), index = [];
-  sizes.forEach((s, k) => {
-    const g = grids[k], first = k * count;
-    for (let j = 0; j < wide; j++) {
-      for (let i = 0; i < wide; i++) {
-        const o = j * wide + i, p = (first + o) * 3;
-        at[p] = (i - side / 2) * s;
-        at[p + 1] = g[o] / 2;
-        at[p + 2] = (side / 2 - j) * s;
-        const west = g[j * wide + Math.max(0, i - 1)], east = g[j * wide + Math.min(side, i + 1)];
-        const south = g[Math.max(0, j - 1) * wide + i], north = g[Math.min(side, j + 1) * wide + i];
-        const nx = (west - east) / (4 * s), nz = (north - south) / (4 * s), l = Math.hypot(nx, 1, nz);
-        normal[p] = nx / l;
-        normal[p + 1] = 1 / l;
-        normal[p + 2] = nz / l;
-      }
-    }
-    // 안쪽의 더 촘촘한 땅이 놓이는 자리는 비운다
-    const hole = k ? (side * sizes[k - 1]) / s / 2 : 0;
-    for (let j = 0; j < side; j++) {
-      for (let i = 0; i < side; i++) {
-        if (Math.abs(i + 0.5 - side / 2) < hole && Math.abs(j + 0.5 - side / 2) < hole) continue;
-        const o = first + j * wide + i;
-        index.push(o, o + 1, o + wide, o + wide + 1, o + wide, o + 1);
-      }
-    }
-  });
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(at, 3));
-  geometry.setAttribute("normal", new BufferAttribute(normal, 3));
-  geometry.setIndex(new BufferAttribute(new Uint32Array(index), 1));
-  return geometry;
-}
-
-// 땅 그림은 가까울수록 촘촘한 세 장을 겹친다: [서쪽 끝, 남쪽 끝, 한 변(m)], 색 그림과 종류 그림의 크기
-const SHEETS = [[[-420, -380, 921.6], 4096, 2048], [[-1228.8, -1228.8, 2457.6], 2048, 1024], [[-8192, -8192, 16384], 2048, 1024]];
-
-const LAND = /* glsl */ `
-uniform sampler2D uLand0, uLand1, uLand2, uKind0, uKind1, uKind2;
-uniform vec3 uBox0, uBox1, uBox2;
-uniform vec2 uTurn;
-uniform vec4 uCutA[CUTS], uCutB[CUTS];
-float water = 0.;
-float rim(vec2 q) { vec2 e = min(q, 1. - q); return min(e.x, e.y); }
-float asphaltOf(vec3 k) { return 1. - max(k.r, max(k.g, k.b)); }`;
-
-const LAND_COLOR = /* glsl */ `
-vec2 p = vec2(vAt.x, -vAt.z);
-for (int i = 0; i < CUTS; i++) { // 지하보도로 내려가는 길은 땅을 도려낸다
-  vec2 a = uCutA[i].xy, d = uCutA[i].zw - a, e = p - a;
-  float l = length(d), t = dot(e, d) / (l * l);
-  if (t > 0. && t < 1. && abs(e.x * d.y - e.y * d.x) / l < uCutB[i].z && vAt.y < mix(uCutB[i].x, uCutB[i].y, t) + uCutB[i].w) discard;
-}
-float far = distance(cameraPosition, vAt);
-vec2 gx = dFdx(p), gy = dFdy(p), q0 = (p - uBox0.xy) / uBox0.z, q1 = (p - uBox1.xy) / uBox1.z, q2 = (p - uBox2.xy) / uBox2.z;
-float in0 = smoothstep(.001, .012, rim(q0)), in1 = smoothstep(0., .02, rim(q1)), in2 = smoothstep(0., .02, rim(q2));
-vec3 land = ${rgb("#A9A79F")}, k = vec3(0., 1., 0.);
-if (in1 < 1. && in2 > 0.) {
-  land = mix(land, textureGrad(uLand2, q2, gx / uBox2.z, gy / uBox2.z).rgb, in2);
-  k = mix(k, textureGrad(uKind2, q2, gx / uBox2.z, gy / uBox2.z).rgb, in2);
-}
-if (in0 < 1. && in1 > 0.) {
-  land = mix(land, textureGrad(uLand1, q1, gx / uBox1.z, gy / uBox1.z).rgb, in1);
-  k = mix(k, textureGrad(uKind1, q1, gx / uBox1.z, gy / uBox1.z).rgb, in1);
-}
-if (in0 > 0.) {
-  vec3 fine = textureGrad(uKind0, q0, gx / uBox0.z, gy / uBox0.z).rgb;
-  vec2 shift = vec2(0.);
-  if (far < 70.) { // 발밑에서는 가장자리를 매끈하게 펴고, 그림의 흐린 가장자리를 피해 제 쪽 안의 색을 가져온다
-    float s = .45 / uBox0.z, e = .19 / uBox0.z;
-    vec3 even = (textureLod(uKind0, q0 + vec2(e, e), 0.).rgb + textureLod(uKind0, q0 + vec2(-e, e), 0.).rgb + textureLod(uKind0, q0 + vec2(e, -e), 0.).rgb + textureLod(uKind0, q0 - vec2(e, e), 0.).rgb) * .25;
-    fine = mix(even, fine, smoothstep(40., 70., far));
-    vec3 ex = textureLod(uKind0, q0 + vec2(s, 0.), 0.).rgb - textureLod(uKind0, q0 - vec2(s, 0.), 0.).rgb;
-    vec3 ey = textureLod(uKind0, q0 + vec2(0., s), 0.).rgb - textureLod(uKind0, q0 - vec2(0., s), 0.).rgb;
-    float own = max(max(fine.g, fine.b), asphaltOf(fine));
-    vec2 to = fine.b > .5 ? vec2(ex.b, ey.b) : fine.g > .5 ? vec2(ex.g, ey.g) : -vec2(max(ex.g, ex.b), max(ey.g, ey.b));
-    shift = to / max(length(to), .001) * clamp((1. - own) * 2., 0., 1.) * .5 / uBox0.z * step(.05, length(to));
-  }
-  land = mix(land, textureGrad(uLand0, q0 + shift, gx / uBox0.z, gy / uBox0.z).rgb, in0);
-  k = mix(k, fine, in0);
-}
-vec3 soft = max(fwidth(k) * .7, .03);
-k = smoothstep(.5 - soft, .5 + soft, k);
-water = k.r;
-float turf = k.b * (1. - k.r), paved = k.g * (1. - k.b) * (1. - k.r), near = exp(-far / 24.), mid = exp(-far / 130.);
-vec2 o = mat2(.8, .6, -.6, .8) * p; // 다른 방향으로 한 번 더 겹쳐 되풀이되는 티를 없앤다
-vec4 n1 = texture2D(uNoise, p * .013), n2 = texture2D(uNoise, p * .11), n3 = texture2D(uNoise, p * .61), n4 = texture2D(uNoise, o * .37), grain = texture2D(uNoise, p * .83);
-float speck = (grain.a - .5) * near;
-vec3 grass = land * mix(vec3(.60, .67, .50), vec3(1.10, 1.06, .92), n1.r * .3 + n2.g * .35 + n4.b * .2 + n3.b * .15) * (1. + speck * 1.1);
-vec2 s = vec2(dot(p, uTurn), dot(p, vec2(-uTurn.y, uTurn.x)));
-vec2 t = vec2(s.x / .6 + .5 * mod(floor(s.y / .3), 2.), s.y / .3), tw = vec2(fwidth(s.x) / .6, fwidth(s.y) / .3) + 1e-4;
-float joint = 1. - band(t.x, .01, .99, tw.x) * band(t.y, .02, .98, tw.y);
-vec3 tile = land * (1. + (hash(floor(t)) - .5) * .2 * mid) * (1. - joint * .34 * mid) * mix(.9, 1.08, n2.r) * (1. + speck * .3);
-vec3 road = land * mix(.84, 1.1, n2.b * .5 + n4.r * .5) * (1. + speck * .75);
-diffuseColor.rgb = mix(mix(road, tile, paved), grass, turf);`;
-
-const LAND_LIGHT = /* glsl */ `
-if (water > .003) {
-  vec3 v = normalize(vAt - cameraPosition);
-  float calm = 1. / (1. + far * .0045);
-  vec2 w = vAt.xz, r = (texture2D(uNoise, w * .017 + uTime * vec2(.004, .002)).xy - .5) * .5 + (texture2D(uNoise, w * .071 - uTime * vec2(.006, .009)).yz - .5) * .7
-    + (texture2D(uNoise, w * .29 + uTime * vec2(.021, -.013)).zx - .5) * .55 * calm;
-  vec3 n = normalize(vec3(r.x * .34, 1., r.y * .34)), m = reflect(v, n);
-  m.y = abs(m.y) + .02;
-  m = normalize(m);
-  float f = .03 + .97 * pow(1. - max(dot(-v, n), 0.), 4.);
-  vec3 wet = mix(${rgb("#2C4A4F")} * (uHorizon * .55 + .02), skyColor(m), clamp(f, 0., .92));
-  wet += uSunColor * (pow(max(dot(m, uSun), 0.), 340.) * 2.6 + pow(max(dot(m, uSun), 0.), 40.) * .05);
-  if (uNight > .01) { // 건너편 불빛이 물에 길게 비친다
-    float side = atan(m.x, m.z) * 60.;
-    float lamp = smoothstep(.62, .9, texture2D(uNoise, vec2(side * .021, .3)).r) * exp(-m.y * 9.);
-    wet += mix(vec3(1., .66, .34), vec3(.7, .85, 1.), step(.5, texture2D(uNoise, vec2(side * .013, .8)).g)) * lamp * uNight * .32;
-  }
-  outgoingLight = mix(outgoingLight, wet, water);
-}`;
-
-// 땅이 무엇인지 cell(m) 칸으로 적어 둔다: 0 아스팔트, 1 포장, 2 풀, 3 물, 4 놀이터나 공사장
-function kindOf(canvas, [x0, y0, span], cell) {
-  const n = Math.round(span / cell), small = document.createElement("canvas");
-  small.width = small.height = n;
-  const ctx = small.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(canvas, 0, 0, n, n);
-  const d = ctx.getImageData(0, 0, n, n).data, out = new Uint8Array(n * n);
-  for (let i = 0; i < out.length; i++) { const [r, g, b] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]; out[i] = r > 127 ? 3 : b > 127 ? 2 : g > 127 ? 1 : r > 60 ? 4 : 0; }
-  return (x, y) => {
-    const i = Math.floor(((x - x0) / span) * n), j = n - 1 - Math.floor(((y - y0) / span) * n);
-    return i < 0 || j < 0 || i >= n || j >= n ? 1 : out[j * n + i];
-  };
-}
-
-export function layLand(data, shape, ground, renderer) {
-  const uniforms = { uTurn: { value: new Vector2(...shape.turn) } }, used = [];
-  SHEETS.forEach(([box, size, kindSize], i) => {
-    const { color, kind } = paintGround(shape, box, Math.min(size, renderer.capabilities.maxTextureSize), kindSize);
-    if (i === 0) ground.kindAt = kindOf(kind, box, 1);
-    if (i === 2) ground.farKind = kindOf(kind, box, 16);
-    const sheet = (canvas, look) => {
-      const texture = new CanvasTexture(canvas);
-      if (look) texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      texture.onUpdate = () => { canvas.width = canvas.height = 1; }; // 올린 뒤에는 원본이 필요 없다
-      used.push(texture);
-      return { value: texture };
-    };
-    uniforms[`uLand${i}`] = sheet(color, true);
-    uniforms[`uKind${i}`] = sheet(kind, false);
-    uniforms[`uBox${i}`] = { value: new Vector3(...box) };
-  });
-  const cuts = shape.tunnels.flatMap(({ pts, floor, half, car }) => pts.slice(1).map((b, i) => [new Vector4(...pts[i], ...b), new Vector4(floor[i], floor[i + 1], half, car ? 4.2 : 2.9)]));
-  uniforms.uCutA = { value: cuts.map((c) => c[0]) };
-  uniforms.uCutB = { value: cuts.map((c) => c[1]) };
-  const material = dress(new MeshLambertMaterial(), "land", { uniforms, head: `#define CUTS ${cuts.length}\n${LAND}`, color: LAND_COLOR, light: LAND_LIGHT });
-  const mesh = new Mesh(landGeometry(ground), material);
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  mesh.userData.textures = used;
-  return mesh;
-}
 
 // ── 면을 모으는 상자 ────────────────────────────────────────
 
@@ -534,6 +352,8 @@ export function buildTunnels(pile, shape, ground) {
         const left = [x - uy * half, y + ux * half], right = [x + uy * half, y - ux * half];
         return { x, y, f, left, right, hl: ground.at(...left), hr: ground.at(...right), covered: Math.min(ground.at(...left), ground.at(...right), ground.at(x, y)) > f + clear + 0.15 };
       };
+      if (i === 0) { const p = at(0); pile.wall(p.left, p.right, p.f - 0.6, p.f + 0.02, ground0); } // 길과 바닥이 만나는 턱 밑으로 하늘이 비치지 않게 막는다
+      if (i === pts.length - 2) { const p = at(n); pile.wall(p.right, p.left, p.f - 0.6, p.f + 0.02, ground0); }
       for (let k = 0; k < n; k++) {
         const p = at(k), q = at(k + 1), roofed = p.covered && q.covered;
         const build = () => {
