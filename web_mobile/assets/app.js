@@ -2106,28 +2106,14 @@ document.getElementById("btn-below-deal").addEventListener("click", (e) => {
   renderFeed();
 });
 
-async function openVisit2(trigger) {
-  if (trigger?.classList.contains("busy")) return;
-  trigger?.classList.add("busy");
-  try {
-    const { openBaileyTour } = await import("./bailey3d/index.js?v=20261224a");
-    await openBaileyTour({ area: state.area });
-  } catch (err) {
-    console.error("Failed to open 임장2:", err);
-  } finally {
-    trigger?.classList.remove("busy");
-  }
-}
-
 document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 document.getElementById("nav-visit").addEventListener("click", (e) => openVisit(VISITS[0].no, e.currentTarget));
-document.getElementById("nav-visit2")?.addEventListener("click", (e) => openVisit2(e.currentTarget));
 document.getElementById("sheet-close").addEventListener("click", dismissSheetAnimated);
 document.getElementById("sheet-backdrop").addEventListener("click", (e) => {
   if (e.target.id === "sheet-backdrop") dismissSheetAnimated();
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.sheetNo && !document.querySelector(".tour") && !document.querySelector(".b3d-root")) dismissSheetAnimated(); // 3D 임장이 위에 떠 있으면 그쪽이 받는다
+  if (e.key === "Escape" && state.sheetNo && !document.querySelector(".tour")) dismissSheetAnimated(); // 3D 임장이 위에 떠 있으면 그쪽이 받는다
 });
 initSheetDrag();
 document.getElementById("toast-close").addEventListener("click", () => document.getElementById("live-toast").classList.add("hidden"));
