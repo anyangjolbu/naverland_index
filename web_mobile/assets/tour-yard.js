@@ -12,8 +12,8 @@ const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym,
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)
 
 // solid: 무늬 없이 색만 있는 것들이 모이는 상자. shape.trees에서 자리를 비킬 나무를 빼고 소나무를 더하므로, 나무를 쓰는 것보다 먼저 부른다
-export function layYard(list, shape, ground, solid) {
-  const kit = { solid, rock: new Pile(24000), leaf: new Pile(16000), glass: new Pile(2048), water: new Pile(4096), boards: [] };
+export function layYard(list, shape, ground, solid, glow) {
+  const kit = { solid, glow, rock: new Pile(24000), leaf: new Pile(16000), glass: new Pile(2048), water: new Pile(4096), boards: [] };
   const yard = { boards: kit.boards, walls: [], posts: [], decks: [], lights: [], keep: [] }, pines = [];
   for (const [what, ...rest] of list) {
     let made, base = 0;

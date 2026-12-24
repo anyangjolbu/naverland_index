@@ -437,6 +437,7 @@ class Streets:
         self.flyovers: list[tuple[Flyover, LineString, list[float]]] = []  # plan, middle line, height above the ground at each of its points
         self.middles: list = []  # between the two directions where a flyover has come down
         self.patches: list = []  # asphalt where a flyover comes down between the lanes
+        self.alleys: list[LineString] = []  # so narrow that people and cars share them
         self._lay_out(found)
         for plan in place.flyovers:
             self._fly(plan, found)
@@ -480,6 +481,11 @@ class Streets:
                 continue
             for tags, line in chain(rows):
                 s = LineString(line)
+                free = self._alley(kind, s) if self.place.tile and not level else 0
+                if free:
+                    self.alleys.append(s)
+                    self.streets.append(Street("service", s.simplify(0.12), free, level, oneway, name))
+                    continue
                 width, shift = self._wide(kind, name, tags, s, level, oneway)
                 self.streets.append(Street(kind, aside(s, shift).simplify(0.12), width, level, oneway, name))
         for ax, ay, bx, by, wide in self.place.drives:
@@ -555,6 +561,13 @@ class Streets:
             return min(20.0, told or self.place.widths.get(name) or WIDTH[kind]), 0.0
         near = line.intersection(Point(0, 0).buffer(REACH + 40))
         return fit(kind, *self.room.sides(max(lines_of(near), key=lambda p: p.length, default=line)))
+
+    def _alley(self, kind: str, line: LineString) -> float:
+        """The width of a street between walls that has no room for pavements, or 0."""
+        if kind not in ("residential", "unclassified", "living_street", "service") or line.distance(Point(0, 0)) > REACH or line.length < 8:
+            return 0
+        left, right = self.room.sides(line)
+        return max(2.8, min(2 * min(left, right) + 1.2, left + right) - 0.7) if left + right < 9.5 else 0
 
     def _dips(self, street: Street) -> bool:
         """Whether it is the covered part of an underpass that is built."""
@@ -1038,6 +1051,10 @@ class Streets:
                 if not self.yard.contains(way.centroid):
                     flat.append(longer(line[0], line[-1], 1.5))
                 continue
+            for part in lines_of(way.difference(self.town).difference(self.fast)):
+                flat.append(part)
+                ends += [(part.coords[0], part), (part.coords[-1], part)]
+        for way in self.alleys:
             for part in lines_of(way.difference(self.town).difference(self.fast)):
                 flat.append(part)
                 ends += [(part.coords[0], part), (part.coords[-1], part)]
