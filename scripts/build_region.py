@@ -1,6 +1,6 @@
-"""Builds a whole district for the 3D 임장, tile by tile: web_mobile/assets/tour/t/<tile>.json and the list of them, tiles.json
+"""Builds a whole district for the 3D 임장, tile by tile: web_mobile/assets/tour/t/<tile>.json.br and the list of them, tiles.json
 
-    pip install osmium shapely pillow
+    pip install osmium shapely pillow brotli
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
 
@@ -29,6 +29,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import build_tour as one
+from tour_fold import packed
 
 STEP = 800  # metres from one tile to the next
 HOME = "107613"  # the model of tile 0,0
@@ -122,7 +123,8 @@ def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place
     """What build_tour.py wants to be told by hand, as far as the map has it."""
     lat, lng = BASE.back(i * STEP, j * STEP)
     home = one.PLACES[HOME]
-    towns = [(math.hypot(*p), t["name"]) for t, p in found["points"] if t.get("place") in ("quarter", "neighbourhood", "suburb") and re.fullmatch(r"[가-힣]+\d*(동|가)", t.get("name", ""))]
+    within = outline(district).buffer(60)  # a tile on the border is not named after a town on the other side
+    towns = [(math.hypot(*p), t["name"]) for t, p in found["points"] if within.contains(Point(p[0] + i * STEP, p[1] + j * STEP)) and t.get("place") in ("quarter", "neighbourhood", "suburb") and re.fullmatch(r"[가-힣]+\d*(동|가)", t.get("name", ""))]
     dong = min(towns, default=(0, district))[1]
     stations = {t["name"].removesuffix("역"): (p, t) for t, p in found["points"] if t.get("railway") == "station" and t.get("name") and (t.get("subway") == "yes" or t.get("station") in ("subway", "light_rail"))}
     doors = [(t["description"].split("역")[0], t["ref"], p) for t, p in found["points"] if t.get("railway") == "subway_entrance" and t.get("ref") and "역" in t.get("description", "") and max(map(abs, p)) < 520]
@@ -135,22 +137,30 @@ def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place
     )
 
 
+def row_of(found: dict[str, list], place: one.Place, i: int, j: int) -> dict:
+    """What the list says of a tile. away: how far its station is, in metres."""
+    spots = [math.hypot(*p) for t, p in found["points"] if place.station and t.get("railway") == "station" and t.get("name", "").removesuffix("역") == place.station]
+    return {"at": [i, j], "name": place.name, "dong": place.dong, "station": place.station, "away": round(min(spots, default=0))}
+
+
 region: Region | None = None  # in each worker
+trade: tuple[list[tuple], str] | None = None
 
 
-def wake(found: Path) -> None:
-    global region
+def wake(found: Path, shops: Path | None) -> None:
+    global region, trade
     region = Region(pickle.loads(found.read_bytes()))
+    trade = pickle.loads(shops.read_bytes()) if shops else None
 
 
-def tile(i: int, j: int, district: str, work: Path, trade: Path | None) -> tuple[str, dict, float]:
+def tile(i: int, j: int, district: str, work: Path) -> tuple[str, dict, float]:
     start = time.time()
     found = region.around(i * STEP, j * STEP)
     place = place_of(found, i, j, district)
     model = one.build(found, place, work, trade, say=lambda text: None)
     name = f"{i}_{j}"
-    (OUT / f"{name}.json").write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return name, {"at": [i, j], "name": place.name, "dong": place.dong, "station": place.station}, time.time() - start
+    (OUT / f"{name}.json.br").write_bytes(packed(model))
+    return name, row_of(found, place, i, j), time.time() - start
 
 
 def write_list() -> int:
@@ -158,7 +168,7 @@ def write_list() -> int:
     rows = {}
     for part in sorted(OUT.glob("*.part.json")):
         rows |= json.loads(part.read_text(encoding="utf-8"))
-    rows = {k: v for k, v in rows.items() if (OUT / f"{k}.json").exists()}
+    rows = {k: v for k, v in rows.items() if (OUT / f"{k}.json.br").exists()}
     (OUT / "tiles.json").write_text(json.dumps({"step": STEP, "home": HOME, "tiles": dict(sorted(rows.items()))}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return len(rows)
 
@@ -178,14 +188,19 @@ def main() -> None:
     kept = todo.work / f"{CODES[todo.district]}.pickle"
     if not kept.exists():
         kept.write_bytes(pickle.dumps(one.read(todo.work / f"{CODES[todo.district]}.osm.pbf", BASE)))
+    stores = todo.work / f"{CODES[todo.district]}.shops" if todo.shops else None
+    if stores and not stores.exists():
+        x0, y0, x1, y1 = outline(todo.district).bounds
+        (south, west), (north, east) = BASE.back(x0 - 2 * STEP, y0 - 2 * STEP), BASE.back(x1 + 2 * STEP, y1 + 2 * STEP)
+        stores.write_bytes(pickle.dumps(one.stock(todo.shops, west, south, east, north)))
     part = OUT / f"{CODES[todo.district]}.part.json"
     rows = json.loads(part.read_text(encoding="utf-8")) if part.exists() else {}
     asked = [tuple(int(v) for v in t.split(",")) for t in todo.only]
     want = asked or [t for t in tiles_of(todo.district) if t != (0, 0) and "{}_{}".format(*t) not in rows]
     print(len(want), "tiles", flush=True)
     failed = []
-    with ProcessPoolExecutor(min(todo.jobs, max(1, len(want))), initializer=wake, initargs=(kept,)) as pool:
-        jobs = {pool.submit(tile, i, j, todo.district, todo.work, todo.shops): (i, j) for i, j in want}
+    with ProcessPoolExecutor(min(todo.jobs, max(1, len(want))), initializer=wake, initargs=(kept, stores)) as pool:
+        jobs = {pool.submit(tile, i, j, todo.district, todo.work): (i, j) for i, j in want}
         for job in as_completed(jobs):
             try:
                 name, row, took = job.result()
@@ -195,7 +210,7 @@ def main() -> None:
                 continue
             rows[name] = row
             part.write_text(json.dumps(dict(sorted(rows.items())), ensure_ascii=False, indent=0), encoding="utf-8")
-            print(f"{name:8} {row['dong']} {row['station']}  {(OUT / f'{name}.json').stat().st_size // 1024} KB  {took:.0f} s", flush=True)
+            print(f"{name:8} {row['dong']} {row['station']}  {(OUT / f'{name}.json.br').stat().st_size // 1024} KB  {took:.0f} s", flush=True)
     print(write_list(), "tiles in the list")
     if failed:
         raise SystemExit(f"not built: {failed}")

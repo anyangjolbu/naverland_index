@@ -403,30 +403,40 @@ def sign(name: str, branch: str) -> str:
     return re.sub(r"\s+", " ", name).strip()
 
 
-def shops(path: Path | None, frame: Frame) -> tuple[dict[tuple[float, float], list], str]:
-    """Shops within 750 m that have a sign on the street: where the building is -> [name, floor, trade]. And the month of the list."""
-    out: dict[tuple[float, float], list] = defaultdict(list)
-    if path is None:
-        return out, ""
+def stock(path: Path, west: float = 0, south: float = 0, east: float = 180, north: float = 90) -> tuple[list[tuple], str]:
+    """The rows of the list within the box: lat, lng, name, branch, trade, floor. And the month of the list."""
     with zipfile.ZipFile(path) as pack:
         korean = lambda name: name if "서울" in name else name.encode("cp437", "ignore").decode("cp949", "ignore")
         file = next(i for i in pack.infolist() if "서울" in korean(i.filename))
         year, month = re.search(r"(20\d\d)(\d\d)", korean(file.filename)).groups()
-        for row in csv.DictReader(io.TextIOWrapper(pack.open(file), encoding="utf-8", errors="replace")):
-            x, y = frame.xy(float(row["위도"]), float(row["경도"]))
-            if math.hypot(x, y) > 750:
-                continue
-            name, trade = sign(row["상호명"], row["지점명"]), row["상권업종소분류명"]
-            kind = next((k for k, (word, *_) in enumerate(TRADES) if word in trade), None)
-            if kind is None or not 2 <= len(name) <= 14 or re.search(r"\d{3}|없음|출장|24시|법인|입주자|매점$|부설|교회$|^프반포|르네상스반포카페", name):  # numbers may be telephone numbers
-                continue
-            text = row["층정보"].strip()
-            floor = int(text) if text.isdigit() and int(text) < 12 else -1 if text.startswith(("B", "지")) else 0
-            out[round(x, 1), round(y, 1)].append([name, floor or (2 if TRADES[kind][2] in (1, 3, 11) else 1), kind])
+        rows = csv.reader(io.TextIOWrapper(pack.open(file), encoding="utf-8", errors="replace"))
+        lat, lng, *rest = map(next(rows).index, ("위도", "경도", "상호명", "지점명", "상권업종소분류명", "층정보"))
+        found = [(float(row[lat]), float(row[lng]), *(row[k] for k in rest)) for row in rows]
+    return [r for r in found if south < r[0] < north and west < r[1] < east], f"{year}년 {int(month)}월"
+
+
+def shops(trade: Path | tuple[list[tuple], str] | None, frame: Frame) -> tuple[dict[tuple[float, float], list], str]:
+    """Shops within 750 m that have a sign on the street: where the building is -> [name, floor, trade]. And the month of the list.
+    trade is the list itself, or what stock() read from it."""
+    out: dict[tuple[float, float], list] = defaultdict(list)
+    if trade is None:
+        return out, ""
+    rows, listed = stock(trade) if isinstance(trade, Path) else trade
+    for lat, lng, called, branch, trade, storey in rows:
+        x, y = frame.xy(lat, lng)
+        if math.hypot(x, y) > 750:
+            continue
+        name = sign(called, branch)
+        kind = next((k for k, (word, *_) in enumerate(TRADES) if word in trade), None)
+        if kind is None or not 2 <= len(name) <= 14 or re.search(r"\d{3}|없음|출장|24시|법인|입주자|매점$|부설|교회$|^프반포|르네상스반포카페", name):  # numbers may be telephone numbers
+            continue
+        text = storey.strip()
+        floor = int(text) if text.isdigit() and int(text) < 12 else -1 if text.startswith(("B", "지")) else 0
+        out[round(x, 1), round(y, 1)].append([name, floor or (2 if TRADES[kind][2] in (1, 3, 11) else 1), kind])
     for at, found in out.items():
         seen: set[str] = set()
         out[at] = [s for s in found if not (s[0] in seen or seen.add(s[0]))]
-    return out, f"{year}년 {int(month)}월"
+    return out, listed
 
 
 # ── what can be seen, and the sun ───────────────────────────────────────────
@@ -1094,8 +1104,10 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     frame = Frame(place.lat, place.lng)
     own = [] if place.tile else blocks(found, place)
     shapes = unary_union([b["shape"] for b in own])
-    river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area)
+    nowhere = box(-8990, -8990, -8980, -8980)  # where the river is out of sight
+    river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area, default=nowhere)
     river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
+    river = nowhere if river.is_empty else river
     islands = floats(found, river)
     stores, listed = shops(trade, frame)
     around = neighbours(found, place, unary_union([shapes, *(i["shape"] for i in islands)]), stores)

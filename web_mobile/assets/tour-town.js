@@ -67,7 +67,7 @@ const areaOf = (ring) => Math.abs(ring.reduce((s, [x, y], i) => { const [a, b] =
 
 // 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]
 function costume({ ring, height, style, look }, looks, luck) {
-  if (look) return looks[look - 1].slice(1);
+  if (look) { const [, kit, color] = looks[look - 1]; return [kit === "old" ? "arcade" : kit, color]; } // 오래된 상가도 멀리서는 여느 상가처럼 짓는다
   const pick = luck(), area = areaOf(ring);
   if (style === 1) return ["modern", pickOf(NEW, pick)];
   if (style === 2) return height > 44 ? ["painted", pickOf(OLD, pick)] : ["slab", pickOf(OLD, pick)];

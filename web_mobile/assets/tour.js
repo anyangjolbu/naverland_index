@@ -1,8 +1,8 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
-import { DynamicDrawUsage, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
+import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225e";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261225e";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225e";
 import { LOOSE, People } from "./tour-body.js?v=20261225e";
 import { Feet, stride } from "./tour-gait.js?v=20261225e";
 import { HERO } from "./tour-hero.js?v=20261225e";
@@ -21,6 +21,7 @@ import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261225e";
 import { Shrubs } from "./tour-shrub.js?v=20261225e";
 import { hangSigns } from "./tour-signs.js?v=20261225e";
 import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261225e";
+import { HOME, Tiles, unfold } from "./tour-tiles.js?v=20261225e";
 import { buildTown } from "./tour-town.js?v=20261225e";
 import { Trace } from "./tour-trace.js?v=20261225e";
 import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225e";
@@ -63,8 +64,12 @@ const RIVER = "linear-gradient(90deg,#CFE0F2,#0F4FB4)", SUN = "linear-gradient(9
 
 let now = null;
 
-// 단지 no의 3D 임장을 연다. deals(): 이 단지의 실거래를 돌려주는 함수
-export async function openTour(no, { name, place, area = "84", deals, closed }) {
+// 단지를 따로 짓지 않은 구역에는 창을 칠할 탑도, 분수도 없다
+const noTowers = () => ({ group: new Group(), walls: [], boards: [], porches: [], values: { river: [], sun: [], run: [] }, uniforms: { uShow: { value: 0 }, uPick: { value: new Vector4() }, uCells: { value: null } }, marks: null, floors: 0, bays: 0, glassAt: () => false });
+const noJets = () => ({ mesh: new Group(), set() {} });
+
+// 단지 no의 3D 임장을 연다. deals(): 이 단지의 실거래를 돌려주는 함수, tile과 at: 처음 설 구역과 그 안의 자리
+export async function openTour(no, { name, place, area = "84", deals, closed, tile = HOME, at = null }) {
   if (now) return;
   const root = now = document.createElement("div"), desk = matchMedia("(hover: hover) and (pointer: fine)").matches, trace = new Trace(new URL(import.meta.url).searchParams.get("v"));
   root.className = "tour";
@@ -72,8 +77,9 @@ export async function openTour(no, { name, place, area = "84", deals, closed }) 
   await style();
   document.body.append(root);
   document.body.classList.add("tour-on");
-  let load = null, tour = null, text = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
-  const ears = new AbortController(), cover = () => { load = curtain(root, { name, place, desk }); }, leave = () => { if (!left) history.back(); left = true; };
+  const tiles = new Tiles(), listed = tiles.open(), first = tile, where = () => (tile === first ? { name, place } : tile === HOME ? { name: "반포동", place: "서초구 반포동" } : { name: tiles.list[tile]?.name || name, place: tiles.list[tile]?.dong || place });
+  let load = null, tour = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
+  const ears = new AbortController(), cover = () => { load = curtain(root, { ...where(), desk }); }, leave = () => { if (!left) history.back(); left = true; };
   const clear = () => { // 세우다 만 것을 걷어 낸다
     tour?.dispose();
     tour = null;
@@ -98,9 +104,9 @@ export async function openTour(no, { name, place, area = "84", deals, closed }) 
     for (;;) {
       let lost = false;
       try {
-        [text] = await Promise.all([text || fetch(new URL(`./tour/${no}.json?v=20261225e`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }), fetchMatter(), lettering()]);
+        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering()]);
         if (gone) return;
-        tour = new Tour(root, JSON.parse(text), { area, deals, leave, back, cut });
+        tour = new Tour(root, unfold(JSON.parse(text)), { area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
         await tour.build({ step(part, say) { load.step(part, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
         if (gone) { tour.dispose(); return; }
         load.lift();
@@ -136,6 +142,23 @@ export async function openTour(no, { name, place, area = "84", deals, closed }) 
     await rest(700);
     if (!gone) build(back);
   };
+  // 옆 구역으로 넘어간다. 다음 자료를 다 받을 때까지는 지금 구역을 그대로 걷는다
+  const pass = async (next, turn) => {
+    const from = tour;
+    try { await tiles.text(next); } catch { if (tour === from) from.passing = null; return; }
+    if (gone || tour !== from || from.broken()) return;
+    const back = turn(from.here());
+    at = null;
+    if (!back) { from.passing = null; return; } // 받는 사이에 되돌아갔다
+    const last = back.x === undefined ? undefined : from.snap(); // 멀리 옮겨 갈 때는 그 동네의 지도를 편다
+    tile = next;
+    trace.begin();
+    load = curtain(root, { ...where(), desk, last });
+    await rest(60); // 막이 먼저 보이게
+    if (gone) return;
+    clear();
+    build(back.x === undefined ? null : back);
+  };
   root.addEventListener("click", (e) => {
     if (e.target.closest("[data-do=close]")) leave();
     if (e.target.closest("[data-do=again]")) { load.again(); trace.begin(); build(); }
@@ -163,9 +186,10 @@ function style() { // 모양은 처음 열 때만 받는다
 const lettering = () => Promise.race([document.fonts?.load('700 47px Pretendard', "가"), new Promise((done) => setTimeout(done, 5000))]);
 
 class Tour {
-  constructor(root, data, { area, deals, leave, back, cut }) {
-    Object.assign(this, { root, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
+  constructor(root, data, { area, deals, leave, back, cut, tiles, tile, pass, at }) {
+    Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
     this.stop = new AbortController();
+    root.classList.toggle("plain", this.plain);
     this.hud = new Hud(root, (name, value, target) => this.act(name, value, target));
   }
 
@@ -202,9 +226,9 @@ class Tour {
     const pile = new Pile(60000); // 다리와 난간처럼 무늬 없이 색만 있는 것들
     step("땅과 한강을 그리는 중", () => {
       const landOf = (name) => unpack(data.zones[0].find((z) => z[0] === name)[2][0][0]);
-      this.site = landOf(data.name);
-      this.yard = layYard(acro.yard, this.shape, this.ground, pile);
-      this.shape.plots = [{ ring: this.site, beds: acro.beds }, ...NEIGHBOURS.map((style) => ({ ring: landOf(style.of), beds: style.beds }))]; // 공들여 가꾸는 땅
+      this.site = this.plain ? [[-3, -3], [3, -3], [3, 3], [-3, 3]] : landOf(data.name);
+      this.yard = layYard(this.plain ? [] : acro.yard, this.shape, this.ground, pile);
+      this.shape.plots = this.plain ? [] : [{ ring: this.site, beds: acro.beds }, ...NEIGHBOURS.map((style) => ({ ring: landOf(style.of), beds: style.beds }))]; // 공들여 가꾸는 땅
       this.land = layLand(this.shape, this.ground, renderer, (canvas, box) => {
         this.beds = bedsOf(this.shape, this.ground, this.shape.plots, this.yard.bare);
         paintBeds(canvas, box, this.beds.spots);
@@ -212,25 +236,25 @@ class Tour {
       scene.add(...this.yard.meshes, this.land.group);
     });
     step("동네를 세우는 중", () => {
-      this.town = buildTown(data, this.shape, this.ground, renderer, pile, NEIGHBOURS.map((style) => style.of));
+      this.town = buildTown(data, this.shape, this.ground, renderer, pile, this.plain ? [] : NEIGHBOURS.map((style) => style.of));
       scene.add(...this.town.meshes, buildFar(data, this.shape, this.ground, this.town.sites), ...buildIslets(this.shape));
     });
     step("간판을 거는 중", () => {
       this.signs = hangSigns({ data, shape: this.shape, ground: this.ground, plans: this.town.plans, stuff: pile, renderer });
       scene.add(...this.signs.meshes);
     });
-    step(`${data.name}를 세우는 중`, () => {
-      this.towers = buildTowers(data, this.shape, renderer, acro);
-      this.estates = buildEstates(data, this.shape, renderer, NEIGHBOURS, pile);
+    step(this.plain ? "다리와 고가를 놓는 중" : `${data.name}를 세우는 중`, () => {
+      this.towers = this.plain ? noTowers() : buildTowers(data, this.shape, renderer, acro);
+      this.estates = buildEstates(data, this.shape, renderer, this.plain ? [] : NEIGHBOURS, pile);
       this.boards = boardsOf(data, this.shape, this.ground, pile);
       for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
       this.kits = new Kits();
       this.high = buildFlyovers(this.shape.flyovers, pile, this.kits);
-      scene.add(...this.high.meshes);
+      if (this.high.meshes.length) scene.add(...this.high.meshes);
       const stuff = new Mesh(pile.geometry(), stuffMaterial());
       stuff.castShadow = stuff.receiveShadow = true;
-      this.jets = new Jets(this.shape);
+      this.jets = this.shape.fountain.length ? new Jets(this.shape) : noJets();
       this.marks = new Marks(this.shape, this.ground);
       scene.add(this.towers.group, ...this.estates.meshes, stuff, this.jets.mesh, ...this.marks.group);
       const footing = this.footing = new Footing(this.shape, this.ground, [...this.towers.porches, ...this.estates.porches]);
@@ -316,6 +340,30 @@ class Tour {
 
   here() { const { me, view, day, minute, first, riding } = this; return { x: me.x, y: me.y, face: view.heading, day, minute, first, riding }; }
 
+  // 구역의 끝을 지났는지 본다. 다가가면 옆 구역을 미리 받고, 넘어서면 갈아탄다
+  border() {
+    const { me, tiles, tile, passing } = this;
+    if (passing || this.mode !== "walk") return;
+    const soon = tiles.ahead(tile, me.x, me.y, me.vx, me.vy), next = tiles.owner(tile, me.x, me.y);
+    if (soon) tiles.text(soon).catch(() => {});
+    if (next === tile) return;
+    this.passing = next;
+    this.pass(next, (back) => {
+      if (tiles.owner(tile, back.x, back.y) !== next) return null;
+      const move = ([x, y]) => tiles.shift(tile, next, x, y), [x, y] = move([back.x, back.y]), goal = this.route && { ...this.route.place, at: move(this.route.place.at) };
+      return { ...back, x, y, goal, auto: this.auto };
+    });
+  }
+
+  snap() { // 지금 보이는 장면을 작은 그림으로. 옆 구역을 세우는 동안 막에 깔아 둔다
+    const { width, height } = this.hud.view, canvas = document.createElement("canvas"), k = Math.min(1, 900 / Math.max(width, height));
+    canvas.width = width * k;
+    canvas.height = height * k;
+    this.paint();
+    canvas.getContext("2d").drawImage(this.hud.view, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
   // 새로 세운 것을 바로 그래픽 카드로 넘기고 사본을 버린다. 마지막에 몰아 올리면 폰이 버티지 못한다
   feed() {
     const { renderer, fed } = this, tray = new Scene();
@@ -396,7 +444,7 @@ class Tour {
       ] },
       { title: "상가", hint: `간판은 ${data.listed} 상가 등록 자료`, list: this.signs.streets.map(({ name, at, face, note }, i) => spot(`shop${i}`, name, at, note, face)) },
       { title: "학교", list: data.schools.filter(([, x, y]) => Math.hypot(x, y) < 600).map(([name, x, y], i) => spot(`school${i}`, name, [x, y])) },
-      { title: "이웃 단지", list: NEIGHBOURS.flatMap(({ name: key, visits }) => visits.map(([name, x, y, side], i) => spot(`${key}${i}`, name, [x, y], "", side * RAD))) },
+      { title: "이웃 단지", list: (this.plain ? [] : NEIGHBOURS).flatMap(({ name: key, visits }) => visits.map(([name, x, y, side], i) => spot(`${key}${i}`, name, [x, y], "", side * RAD))) },
       { title: "단지 정원", list: garden.map(([name, , polygons], i) => spot(`garden${i}`, name, middle(unpack(polygons[0][0])))) },
     ].filter((g) => g.list.length);
   }
@@ -408,7 +456,7 @@ class Tour {
     return [
       ...data.landmarks.map(([name, x, y, foot, tall]) => [name, x, y, foot + (tall || 30)]),
       ...data.sights, ...homes, ...data.schools.filter(([, x, y]) => Math.hypot(x, y) < 420).map(([name, x, y]) => [name, x, y, 20]),
-      [`${data.station}역`, ...Object.values(data.exits)[0].slice(0, 2), 5],
+      ...Object.values(data.exits).slice(0, 1).map(([x, y]) => [`${data.station}역`, x, y, 5]),
     ];
   }
 
@@ -442,10 +490,16 @@ class Tour {
 
   start() {
     // 인공위성에서 단계마다 내려와 사람 뒤에 선다
+    if (this.at && !this.back) { // 고른 단지 앞에 선다. 건물 안이면 가장 가까운 길에서 단지를 바라본다
+      const [a, b] = this.at;
+      this.stand(a, b);
+      this.stand(this.me.x, this.me.y, Math.hypot(a - this.me.x, b - this.me.y) > 3 ? Math.atan2(a - this.me.x, b - this.me.y) : this.data.start[2] * RAD);
+    }
     const { x, y } = this.me, down = (h, time, wait) => ({ pose: { x: x * (h < 300 ? 1 : 0.4), y: y * (h < 300 ? 1 : 0.4) + (h > 700 ? 90 : 0), h, heading: 0, pitch: -Math.PI / 2, fov: 60 }, time, wait });
     if (this.back) { // 끊긴 자리에서 이어 걷는다
       this.stand(this.back.x, this.back.y, this.back.face);
       this.enter("walk", 0);
+      if (this.back.goal) this.guide(this.back.goal, this.back.auto);
     } else {
       this.eye = { ...down(1500).pose };
       this.fly([down(980, 0.8, 0.55), down(430, 0.42, 0.4), down(150, 0.42, 0.35)], () => {
@@ -499,6 +553,7 @@ class Tour {
       height: (x, y, ux, uy, deck) => this.footing.floor(x, y, this.carHigh(x, y, ux, uy, deck)).h,
     });
     if (me) this.jostle();
+    if (this.time - (this.bounded || 0) > 0.25) { this.bounded = this.time; this.border(); }
     this.lamps.show(this.signals);
     this.tell();
   }
@@ -1133,6 +1188,13 @@ class Tour {
     if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
     if (name === "play") { this.playing = !this.playing; if (this.playing && (this.minute > 1260 || this.minute < 300)) this.minute = 330; this.openTime(); }
     if (name === "places") this.openPlaces();
+    if (name === "towns") hud.sheet(townsHtml(this.tiles.towns(), this.tiles.list[this.tile]?.dong.split(" ")[0] || "서초구"), "towns");
+    if (name.startsWith("gu:")) hud.sheet(townsHtml(this.tiles.towns(), name.slice(3)), "towns");
+    if (/^-?\d+_-?\d+$/.test(name) && !this.passing) { // 다른 동네를 골랐다. 하늘에서 내려다보며 시작한다
+      hud.sheet(null);
+      if (name === this.tile) this.travel({ at: this.data.start.slice(0, 2), face: this.data.start[2] * RAD });
+      else { this.passing = name; hud.say("그 동네를 불러오고 있어요", 6000); this.pass(name, () => ({})); }
+    }
     if (name === "place") { this.placed = value; this.openPlaces(true); }
     if (name === "guide") { const p = this.placeOf(this.placed); hud.sheet(null); if (p) { if (mode !== "walk") this.enter("walk", 1.2); this.guide(p); } }
     if (name === "jumpto") { const p = this.placeOf(this.placed); if (p) this.travel(p); }
@@ -1155,7 +1217,7 @@ class Tour {
   openPlaces(keep = false) {
     const { hud, places } = this, all = places.flatMap((g) => g.list), from = keep && hud.$(".tour-scroll")?.scrollTop;
     if (!keep) { this.placed = null; const far = this.paths.reach([this.me.x, this.me.y], all.map((p) => p.at), this.me.h); all.forEach((p, i) => { p.long = far[i]; }); }
-    const box = hud.sheet(placesHtml(places, this.placed), "places");
+    const box = hud.sheet(placesHtml(places, this.placed, Object.keys(this.tiles.list).length > 0), "places");
     if (from) box.querySelector(".tour-scroll").scrollTop = from;
     this.drawPlan(box.querySelector(".tour-plan"), all);
   }
@@ -1321,7 +1383,7 @@ class Tour {
       for (const t of o.userData.textures || []) used.add(t);
       o.dispose?.();
     });
-    if (this.towers) used.add(this.towers.marks).add(this.towers.uniforms.uCells.value);
+    if (this.towers) for (const t of [this.towers.marks, this.towers.uniforms.uCells.value]) if (t) used.add(t);
     for (const p of [this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
     for (const u of used) u.dispose();
     this.trees?.dispose();

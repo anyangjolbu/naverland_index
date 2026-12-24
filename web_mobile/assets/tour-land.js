@@ -501,6 +501,7 @@ export function layLand(shape, ground, renderer, garden = () => {}) {
   used.push((uniforms.uLay = { value: soon(layOf(shape, SHEETS[0][0], shape.turn)) }).value);
   uniforms.uYard = { value: new Vector4(...ground.box) };
   const cuts = shape.tunnels.flatMap(({ pts, floor, half, car }) => pts.slice(1).map((b, i) => [new Vector4(...pts[i], ...b), new Vector4(floor[i], floor[i + 1], half, car ? 4.2 : 2.9)]));
+  if (!cuts.length) cuts.push([new Vector4(9e4, 9e4, 9e4 + 1, 9e4), new Vector4()]); // 지하보도가 없는 동네. 셰이더의 배열은 비어 있을 수 없다
   uniforms.uCutA = { value: cuts.map((c) => c[0]) };
   uniforms.uCutB = { value: cuts.map((c) => c[1]) };
   const layer = (geometry, low) => {

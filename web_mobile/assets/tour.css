@@ -146,6 +146,8 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .tour-chips button { height: 44px; padding: 0 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .tour-chips button.on { background: #fff; color: #10141A; font-weight: 800; }
+.tour-sheet[data-name="towns"] .tour-chips { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.tour-sheet[data-name="towns"] .tour-chips button { overflow: hidden; text-overflow: ellipsis; }
 .tour-chips.slim { display: flex; overflow-x: auto; margin: 8px -16px 0; padding: 0 16px; scrollbar-width: none; touch-action: pan-x; }
 .tour-chips.slim::-webkit-scrollbar { display: none; }
 .tour-chips.slim button { flex: none; height: 40px; padding: 0 14px; font-size: 14px; }
@@ -224,6 +226,12 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-load-map { position: absolute; inset: 0; overflow: hidden; }
 .tour-load-map canvas { position: absolute; left: 50%; top: 40%; width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; animation: tour-drift 9s ease-out both; }
 .tour-load-map::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 19, 25, 0.35), rgba(14, 19, 25, 0.55) 45%, #0E1319 84%); }
+.tour-load.next .tour-load-map canvas { inset: 0; width: 100%; height: 100%; margin: 0; object-fit: cover; animation: none; }
+.tour-load.next .tour-load-map::after { background: linear-gradient(rgba(14, 19, 25, 0) 45%, rgba(14, 19, 25, 0.78)); }
+.tour-load.next :is(ul, small) { display: none; }
+.tour-load.next h1 { font-size: 30px; }
+.tour-load.next .tour-bar { margin-top: 14px; }
+.tour.plain[data-mode="drone"] .tour-show { display: none; }
 @keyframes tour-drift { from { transform: scale(0.8); opacity: 0; } 12% { opacity: 1; } to { transform: scale(1); } }
 .tour-load-text { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 26px calc(var(--bottom) + 40px); }
 .tour-load small { font-size: 15px; font-weight: 800; color: var(--amber); }

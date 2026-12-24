@@ -1369,7 +1369,7 @@ function openSheet(complexNo) {
     ${VISITS.some((v) => v.no === l.complex_no) ? `<button id="sheet-visit" class="sheet-visit" aria-haspopup="dialog">
       <img src="/mobile/assets/tour/${l.complex_no}.webp?v=20261224l" alt="">
       <b>3D 임장</b><span>단지를 직접 걸어 보고<br>층마다 창밖을 내다봅니다</span>
-    </button>` : ""}
+    </button>` : `<button id="sheet-visit" class="sheet-visit plain" aria-haspopup="dialog" hidden><b>3D 임장</b><span>단지 앞에서 동네를 직접 걸어 봅니다</span></button>`}
 
     <div class="card-soft" style="padding:12px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
@@ -1451,7 +1451,11 @@ function openSheet(complexNo) {
   if (longChart) drawHistory(document.getElementById("sheet-stock-chart"), l, { area: state.area, eok: fmtEok });
   else renderSheetStockChart(l);
   document.getElementById("sheet-show-map")?.addEventListener("click", () => showOnMap(l.complex_no));
-  document.getElementById("sheet-visit")?.addEventListener("click", () => openVisit(l.complex_no));
+  const visit = document.getElementById("sheet-visit");
+  if (visit.hidden) townOf(l).then((spot) => { // 3D로 만든 동네에 있는 단지만
+    visit.hidden = !spot;
+    visit.addEventListener("click", () => openVisit(VISITS[0].no, { name: l.complex_name, place: [l.district, l.dong].filter(Boolean).join(" "), ...spot }));
+  }); else visit.addEventListener("click", () => openVisit(l.complex_no));
 
   document.querySelectorAll("#sheet-range-tabs [data-range]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1934,10 +1938,18 @@ function connectSSE() {
   });
 }
 
+/** 단지가 3D로 만든 동네에 있으면 그 자리. 목록은 처음 쓸 때 한 번 받는다. */
+let towns = null;
+async function townOf({ lat, lng }) {
+  if (lat == null) return null;
+  towns ||= import("./tour-tiles.js?v=20261225e").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
+}
+
 /** 3D 임장을 전체 화면으로 연다. 코드와 자료가 커서 이때 처음 받는다. */
-async function openVisit(no) {
+async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않은 동네에서 설 자리
   if (document.querySelector(".visit-wait, .tour")) return;
-  const { name, place } = VISITS.find((v) => v.no === no);
+  const { name, place, ...spot } = town || VISITS.find((v) => v.no === no);
   const deals = async () => (await Promise.all(["59", "84"].map(async (band) => {
     const r = await fetch(`/api/complexes/${no}?area=${band}`);
     return r.ok ? (await r.json()).deals.map((d) => ({ ...d, band })) : [];
@@ -1950,7 +1962,7 @@ async function openVisit(no) {
   try {
     const { openTour } = await import("./tour.js?v=20261225e");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
-    await openTour(no, { name, place, area: state.area, deals, closed: basemap.wake });
+    await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
     basemap.wake();
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");

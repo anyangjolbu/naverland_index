@@ -440,14 +440,22 @@ export class Hud {
 
 const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${long === undefined ? "" : `${metres(long)} · ${minutes(long)}분`}</span></button>`;
 
-export function placesHtml(groups, picked) {
+export function placesHtml(groups, picked, more) { // more: 다른 동네도 있는지
   const all = groups.flatMap((g) => g.list), now = all.find((p) => p.id === picked);
   return `<header><h2>어디로 갈까요</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
   <canvas class="tour-plan"></canvas>
-  <div class="tour-scroll">${groups.map(({ title, hint, list, chips }) => `<h3>${safe(title)}${hint ? `<small>${safe(hint)}</small>` : ""}</h3>${chips
+  <div class="tour-scroll">${more ? `<button class="tour-place" data-do="towns"><b>다른 동네로</b><small>서울의 다른 역이나 동을 골라 걸어요</small></button>` : ""}${groups.map(({ title, hint, list, chips }) => `<h3>${safe(title)}${hint ? `<small>${safe(hint)}</small>` : ""}</h3>${chips
     ? `<div class="tour-chips num">${list.map((p) => `<button data-place="${p.id}" class="${p.id === picked ? "on" : ""}">${safe(p.short || p.name)}</button>`).join("")}</div>`
     : list.map((p) => row(p, picked)).join("")}`).join("")}</div>
   <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${metres(now.long)} · 걸어서 ${minutes(now.long)}분</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
+}
+
+// 다른 동네로: 구를 고르면 그 안의 역과 동이 나온다
+export function townsHtml(towns, picked) {
+  const gu = towns.find((t) => t.name === picked) || towns[0], chips = (list) => `<div class="tour-chips">${list.map((t) => `<button data-do="${t.id}">${safe(t.name)}</button>`).join("")}</div>`;
+  return `<header><h2>다른 동네로</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
+  <div class="tour-scroll">${towns.length > 1 ? `<h3>구</h3><div class="tour-chips">${towns.map((t) => `<button data-do="gu:${t.name}" class="${t === gu ? "on" : ""}">${safe(t.name)}</button>`).join("")}</div>` : ""}
+  ${gu.stations.length ? `<h3>${towns.length > 1 ? "역" : `${safe(gu.name)} 역`}</h3>${chips(gu.stations)}` : ""}<h3>동</h3>${chips(gu.dongs)}</div>`;
 }
 
 export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"], ["fall", "가을"], ["winter", "겨울"]];
@@ -481,16 +489,18 @@ export function homeHtml({ title, floor, most, spots, spot, river, view, sun, ru
 const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
 const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
 
-export function curtain(root, { name, place, desk }) {
+// last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
+export function curtain(root, { name, place, desk, last }) {
   root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
     <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
     <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
     <ul>${(desk ? DESK : TIPS).map((t) => `<li>${t}</li>`).join("")}</ul></div>
     <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
+  if (last) { root.lastElementChild.classList.add("next"); root.lastElementChild.querySelector(".tour-load-map").append(last); }
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
   return {
     step(part, say) { bar.style.transform = `scaleX(${part})`; if (say) text.textContent = say; },
-    plan(canvas) { box.querySelector(".tour-load-map").replaceChildren(canvas); },
+    plan(canvas) { if (!last) box.querySelector(".tour-load-map").replaceChildren(canvas); },
     fail(say, code) { box.classList.add("bad"); text.textContent = say; text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`); },
     again() { box.classList.remove("bad"); box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove()); bar.style.transform = "scaleX(0.03)"; text.textContent = "다시 여는 중"; },
     lift() { box.classList.add("off"); setTimeout(() => box.remove(), 700); },

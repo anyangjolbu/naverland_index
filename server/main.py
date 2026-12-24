@@ -84,6 +84,16 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class Packed(StaticFiles):
+    """Static files, of which those ending in .br are sent as they lie: the browser unpacks them."""
+
+    def file_response(self, full_path, *args, **kwargs):
+        response = super().file_response(full_path, *args, **kwargs)
+        if str(full_path).endswith(".br"):
+            response.headers["Content-Encoding"] = "br"
+        return response
+
+
 def create_app(
     db_path: Path | str | None = None,
     source: RichgoSource | None = None,
@@ -365,7 +375,7 @@ def create_app(
     # ── Static Assets & Frontend Routes ─────────────────────────────────────
 
     if (config.WEB_MOBILE_DIR / "assets").exists():
-        app.mount("/mobile/assets", StaticFiles(directory=config.WEB_MOBILE_DIR / "assets"), name="mobile-assets")
+        app.mount("/mobile/assets", Packed(directory=config.WEB_MOBILE_DIR / "assets"), name="mobile-assets")
     if (config.WEB_DIR / "assets").exists():
         app.mount("/assets", StaticFiles(directory=config.WEB_DIR / "assets"), name="desktop-assets")
 
