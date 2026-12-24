@@ -80,10 +80,15 @@ class Place:
     flyovers: tuple[Flyover, ...] = ()  # elevated roads in the middle of a street
     boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
     fountain: str = ""  # jets along a bridge
-    start: tuple[int, int, int] = (0, 0, 0)  # where a visit begins: metres east and north of the middle, degrees to look
+    start: tuple = ()  # where a visit begins: metres east and north of the middle, degrees to look
     spots: tuple = ()  # places by the river to walk to: name, note, metres east and north, degrees to look
     sights: tuple = ()  # more names to read from the windows: name, metres east and north, height
     looks: tuple = ()  # how the walls of a neighbouring complex or building look: name on the map, windows, colours (see tour-town.js)
+
+    @property
+    def tile(self) -> bool:
+        """A square of a district without a complex of its own (see build_region.py): nothing in it is written by hand."""
+        return not self.site
 
 
 PLACES = {
@@ -616,13 +621,14 @@ class Ground:
         self.river = river
         lines = [LineString(p) for t, p, _ in found["lines"] if t.get("name") == place.embankment and not t.get("tunnel")]
         self.wall = unary_union([s for s in lines if s.distance(Point(0, 0)) < 2300])
+        self.all = place.tile  # on a tile the hills begin right at the middle
         self.south = self._riverside(river)
 
     def _riverside(self, river):
         """The strip between the road on the bank and the water."""
         reach = box(-2200, -1500, 2200, 1500)
         strip = reach.difference(self.wall.buffer(1.5)).difference(river)
-        return unary_union([p for p in pieces(strip) if p.distance(river) < 2 and p.distance(self.wall) < 4 and not p.contains(Point(0, 0)) and p.centroid.y > -900 and p.area < 900_000])
+        return unary_union([p for p in pieces(strip) if p.distance(river) < 2 and p.distance(self.wall) < 4 and (self.all or not p.contains(Point(0, 0)) and p.centroid.y > -900) and p.area < 900_000])
 
     def at(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         from shapely import distance, points
@@ -630,7 +636,7 @@ class Ground:
         far = np.hypot(x, y)
         # The radar behind the tiles sees roofs as ground, so only real hills count, and none next to the complex
         hills = np.maximum(self.tiles(self.frame, x, y) - 14, 0)
-        out = hills * step(hills, 14, 46) * step(far, 700, 1900)
+        out = hills * step(hills, 14, 46) * (1 if self.all else step(far, 700, 1900))
         spots = points(x, y)
         near = far < 2300
         if near.any():
@@ -758,7 +764,7 @@ def greens(found: dict[str, list], site_id: str) -> list[tuple[str, Polygon]]:
 def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, river, ground: Ground, under: list[dict], net: Streets) -> np.ndarray:
     """Trees: x, y, height in tenths. The map has only a few, the rest is placed at random where grass would be."""
     luck = random.Random(3)
-    site = next(shape(p) for i, _, p in found["areas"] if i == place.site)
+    site = Polygon() if place.tile else next(shape(p) for i, _, p in found["areas"] if i == place.site)
     paved = {"footway": 1.9, "path": 1.8, "cycleway": 2.4, "service": 3.4, "steps": 2}
     solid = unary_union([own_shapes.buffer(3.2)] + [Polygon(b["ring"]).buffer(2.5) for b in around if b["far"] < 1200])
     streets = unary_union([LineString(p).buffer(max(paved[k], w / 2 + 0.6) if k in paved else w / 2 + 1.5) for k, w, p, level, *_ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300] + [net.tar.buffer(2)])
@@ -770,6 +776,8 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
 
     def scatter(area, every: float, low: float, high: float, gap: float) -> None:
         kept: dict[tuple[int, int], list] = defaultdict(list)
+        if area.is_empty:
+            return
         prepare(area)
         x0, y0, x1, y1 = area.bounds
         for _ in range(int((x1 - x0) * (y1 - y0) / every * 2.2)):
@@ -964,6 +972,8 @@ def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
         high = ground.at(at[0] + u[0] * steps, at[1] + u[1] * steps) - floor
         return float(steps[np.argmax(high < 0.2)]) + 2 if (high < 0.2).any() else 45.0
 
+    if place.tile:
+        return []
     line = lambda name: next(p for t, p, _ in found["lines"] if t.get("name") == name and t.get("tunnel"))
     gate = sorted(line(place.river_gate), key=lambda p: math.hypot(*p))  # from the complex to the river
     a, b = gate[0], gate[-1]
@@ -978,6 +988,15 @@ def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
         points = [(a[0] - ux * ramp, a[1] - uy * ramp), a, b, (b[0] + ux * ramp, b[1] + uy * ramp)]
         out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": place.underpass_half, "car": 1})
     return out
+
+
+def begin(points, pairs) -> tuple[int, int, int]:
+    """Where a visit to a tile begins: on the way closest to the middle, looking along it."""
+    if not pairs:
+        return 0, 0, 0
+    a, b = min(pairs, key=lambda e: math.hypot(*points[e[0]]) + math.hypot(*points[e[1]]))
+    (x, y), (u, v) = points[a], points[b]
+    return round(x), round(y), round(math.degrees(math.atan2(u - x, v - y)))
 
 
 def zones(found: dict[str, list], site_id: str) -> list[list]:
@@ -1068,12 +1087,12 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
     }
 
 
-def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | None = None) -> dict:
-    place, start = PLACES[complex_no], time.time()
+def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None = None, say=None) -> dict:
+    start = time.time()
     repave(found)
-    say = lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True)
+    say = say or (lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True))
     frame = Frame(place.lat, place.lng)
-    own = blocks(found, place)
+    own = [] if place.tile else blocks(found, place)
     shapes = unary_union([b["shape"] for b in own])
     river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area)
     river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
@@ -1083,7 +1102,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     say(f"{len(own)} blocks with {sum(b['homes'] for b in own)} homes, {len(around)} buildings around")
     river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])  # the river goes on below them
     ground = Ground(found, place, frame, river, tile_heights(place, folder / "terrain"))
-    values = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place)
+    values = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place) if own else {"river": [], "sun": [], "run": []}
     say(f"{len(values['river'])} windows")
 
     grids = squares(ground)
@@ -1097,7 +1116,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
     lines, areas = roads(net) + footways(found, net), greens(found, place.site)
     doors(own, lines)
-    gates = entries(around, place)
+    gates = [] if place.tile else entries(around, place)  # the doors were read off outlines as fine as those in the middle
     steps = approaches(own, around, lines, net) + spurs(gates, around, lines, net)
     under = tunnels(found, place, ground)
     trees = plant(found, place, shapes, around, lines, areas, river, ground, under, net)
@@ -1109,7 +1128,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
 
     return {
-        "name": place.name, "lat": place.lat, "lng": place.lng, "floor": [PLINTH, FLOOR, EYE], "bay": BAY, "view": VIEW * 2, "step": STEP,
+        "name": place.name, "tile": int(place.tile), "lat": place.lat, "lng": place.lng, "floor": [PLINTH, FLOOR, EYE], "bay": BAY, "view": VIEW * 2, "step": STEP,
         "blocks": [
             {
                 "name": b["name"], "levels": b["levels"], "door": b["door"],
@@ -1137,7 +1156,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
         "bridges": [{**b, "ring": tenths(b["ring"])} for b in bridges(found)],
         "trees": pack(trees),
         "exits": {ref: [round(x, 1), round(y, 1), turn((ux, uy))] for ref, (x, y, ux, uy) in net.exits.items()},
-        "dong": place.dong, "station": place.station, "line": place.line, "booth": place.booth, "start": place.start, "spots": place.spots, "sights": place.sights,
+        "dong": place.dong, "station": place.station, "line": place.line, "booth": place.booth, "start": place.start or begin(points, pairs), "spots": place.spots, "sights": place.sights,
         "paths": [pack(np.round(np.array(points) * 10).astype("<i2")), pack(np.array(pairs, dtype="<u2"))],
         "tunnels": [{**t, "line": tenths(t["line"])} for t in under],
         "rails": [tenths(line) for line in pieces_of_line(ground.wall.buffer(15.5).boundary.intersection(box(-700, -700, 700, 700)).simplify(0.8)) if LineString(line).length > 30],
@@ -1158,7 +1177,7 @@ def main() -> None:
         raise SystemExit(__doc__)
     pbf, complex_no = Path(sys.argv[1]), sys.argv[2]
     place = PLACES[complex_no]
-    model = build(load(pbf, complex_no, Frame(place.lat, place.lng)), complex_no, pbf.parent, Path(sys.argv[3]) if len(sys.argv) > 3 else None)
+    model = build(load(pbf, complex_no, Frame(place.lat, place.lng)), place, pbf.parent, Path(sys.argv[3]) if len(sys.argv) > 3 else None)
     OUT.mkdir(exist_ok=True)
     out = OUT / f"{complex_no}.json"
     out.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

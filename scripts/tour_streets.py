@@ -879,6 +879,19 @@ class Streets:
                 x, y = built.at(s, sign * (built.plan.half + KERB + EXIT / 2))
                 down = u if (station[0] - x) * u[0] + (station[1] - y) * u[1] > 0 else (-u[0], -u[1])
                 out[ref] = (x, y, *down)
+        return out or self._exits_at_the_kerb(spots, station)
+
+    def _exits_at_the_kerb(self, spots: dict[str, XY], station: XY | None) -> dict[str, tuple]:
+        """The same along streets without a plan."""
+        out: dict[str, tuple] = {}
+        for ref, p in sorted(spots.items()):
+            kerb, u, n = self.side(p)
+            if math.dist(kerb, p) > 14 or not self.yard.buffer(-20).contains(Point(p)):
+                continue
+            x, y = kerb[0] - n[0] * (KERB + EXIT / 2), kerb[1] - n[1] * (KERB + EXIT / 2)
+            down = u if station and (station[0] - x) * u[0] + (station[1] - y) * u[1] > 0 else (-u[0], -u[1])
+            if self.tar.distance(Point(x, y)) > 0.5 and self.solid.distance(Point(x, y)) > EXIT / 2 and all(math.dist((x, y), e[:2]) > 14 for e in out.values()):
+                out[ref] = (x, y, *down)
         return out
 
     def _shelters(self, found) -> list[tuple]:
