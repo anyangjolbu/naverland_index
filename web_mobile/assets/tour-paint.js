@@ -31,7 +31,7 @@ function streetOf(s) {
     posts: stand(s.posts, "n").map(({ more: [light, group], ...at }) => ({ ...at, light, group })),
     lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
     stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
-    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0]) => ({ bus, speed, share, deck, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
+    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = []]) => ({ bus, speed, share, deck, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10 } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
     flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), rise: f.rise.map((h) => h / 100) })),
     strolls: s.strolls.map((line) => unpack(line)),
     boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
@@ -84,7 +84,7 @@ export function shapes(data) {
     around: data.around.map(([ring, height, style, base], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look }; }),
     bridges: rings(data.bridges),
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
-    tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
+    tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), clear: t.clear ?? (t.car ? 4.2 : 2.9), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
     rails: data.rails.map((line) => unpack(line)),
     floats: data.floats.map(({ name, ring, houses }) => ({ name, ring: unpack(ring), houses: houses.map((ring) => unpack(ring)) })),
     fountain: unpack(data.fountain),

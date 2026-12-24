@@ -7,10 +7,10 @@ export const bend = (ax, ay, bx, by) => Math.atan2(ay * bx - ax * by, ax * bx + 
 
 export class Lane {
   // link: 옮겨 타는 짧은 길이면 그 꼴(on, right, left, back)
-  constructor(pts, { speed, bus = false, share = 1, gates = [], link = "", deck = 0 }) {
+  constructor(pts, { speed, bus = false, share = 1, gates = [], link = "", deck = 0, part = null }) {
     const at = [0];
     for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + far(pts[i], pts[i - 1]));
-    Object.assign(this, { pts, at, long: at[at.length - 1], speed, bus, share, gates, link, deck, cars: [], exits: [], rests: [], zebras: [], open: false, dead: false });
+    Object.assign(this, { pts, at, long: at[at.length - 1], speed, bus, share, gates, link, deck, part, cars: [], exits: [], rests: [], zebras: [], open: false, dead: false });
     // 굽이마다 낼 수 있는 빠르기. 굽이 앞에서 미리 줄인다
     this.most = Float32Array.from(at, (s) => { const [, , ax, ay] = this.on(s - 4), [, , bx, by] = this.on(s + 4); return Math.min(speed, Math.max(2.3, Math.sqrt(2.3 / Math.max(Math.abs(bend(ax, ay, bx, by)) / 8, 1e-4)))); });
     for (let i = at.length - 2; i >= 0; i--) this.most[i] = Math.min(this.most[i], Math.sqrt(this.most[i + 1] ** 2 + 3.2 * (at[i + 1] - at[i])));
@@ -26,6 +26,8 @@ export class Lane {
     const i = this.index(s), a = this.pts[i], b = this.pts[i + 1], l = this.at[i + 1] - this.at[i] || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, t = s - this.at[i];
     return [a[0] + ux * t, a[1] + uy * t, ux, uy];
   }
+
+  apart(s) { return !!this.part && s > this.part.from && s < this.part.to; } // 지하차도 안이나 다리 위라서 둘레의 길과 높이가 다른 곳
 
   limit(s) { const i = this.index(s); return Math.min(this.speed, Math.sqrt(this.most[i + 1] ** 2 + 3.2 * Math.max(0, this.at[i + 1] - s))); }
 }
@@ -49,10 +51,10 @@ const curve = (p, c, d, q, n) => Array.from({ length: n + 1 }, (_, k) => { const
 // street: tour-paint.js의 shape.street, paved(x, y): 그 자리가 찻길인지
 export function weave(street, paved) {
   const lanes = [];
-  for (const { bus, speed, share, pts, gates, deck } of street.drives) {
+  for (const { bus, speed, share, pts, gates, deck, part } of street.drives) {
     const cut = clip(pts);
     if (cut.pts.length < 2) continue;
-    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
+    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, from: part.from - cut.shift, to: part.to - cut.shift }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
     if (lane.long < 30) continue;
     lane.open = cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
     lane.fresh = cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길
@@ -74,7 +76,7 @@ export function weave(street, paved) {
   const place = (lane, i, t) => (i ? lane.at[i - 1] + t * (i <= lane.pts.length - 1 ? lane.at[i] - lane.at[i - 1] : REACH) : (t - 1) * REACH); // reach의 i번 토막에서 t만큼 간 곳의 s
 
   // pts와 만나는 차로들: [{lane, s, along: pts에서 간 거리}]
-  const meets = (pts, skip) => {
+  const meets = (pts, skip, high = null) => { // high(간 거리): pts가 거기서 땅과 떨어져 있는지
     const out = [], done = new Set();
     let base = 0;
     pts.slice(1).forEach((b, k) => {
@@ -87,6 +89,7 @@ export function weave(street, paved) {
           if (Math.abs(cross) < 1e-6) continue;
           const t = ((c[0] - a[0]) * fy - (c[1] - a[1]) * fx) / cross, u = ((c[0] - a[0]) * ey - (c[1] - a[1]) * ex) / cross;
           if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          if (lane.apart(place(lane, i, u)) !== !!high?.(base + l * t)) continue;
           done.add(lane.reach[i]);
           out.push({ lane, s: place(lane, i, u), along: base + l * t });
         }
@@ -131,7 +134,8 @@ export function weave(street, paved) {
   const stuck = (a) => !a.open && !a.bus && !a.exits.some((e) => e.from > a.long - 60), single = (a) => !flanked(a, a.long - 9, 1) && !flanked(a, a.long - 9, -1);
   for (const loose of [false, true]) for (const a of lanes) {
     if (a.bus || a.deck || (loose && !stuck(a))) continue;
-    for (const { lane: b, s: sb, along } of meets(a.reach, [a])) {
+    for (const { lane: b, s: sb, along } of meets(a.reach, [a], (along) => a.apart(along - REACH))) {
+      if (a.apart(along - REACH)) continue;
       const sa = along - REACH, last = sa > a.long - 24;
       if (b.bus || sa < 12 || sb > b.long - 12 || (loose && !last)) continue;
       const [x, y] = b.on(sb), [, , ax, ay] = a.on(Math.min(a.long - 0.1, sa - 9)), [, , bx, by] = b.on(Math.max(0.1, sb + 9)), turn = bend(ax, ay, bx, by), size = Math.abs(turn);

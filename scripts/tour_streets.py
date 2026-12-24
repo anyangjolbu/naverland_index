@@ -425,7 +425,8 @@ def lay(plan: Avenue, line: LineString, walks: list[tuple[float, float]]) -> Bui
 class Streets:
     """Everything about the streets that the model holds."""
 
-    def __init__(self, found: dict[str, list], place, areas: list[tuple[dict, Polygon]], solid, yard: tuple[float, float, float, float]):
+    def __init__(self, found: dict[str, list], place, areas: list[tuple[dict, Polygon]], solid, yard: tuple[float, float, float, float], bridges: list[Polygon] = ()):
+        self.bridges = bridges
         self.place, self.yard = place, box(*yard)
         self.solid = solid
         prepare(self.solid)
@@ -442,7 +443,7 @@ class Streets:
         self._surface()
         spans = [(line.buffer(p.edge, cap_style="flat"), unary_union([substring(line, a, b).buffer(p.edge, cap_style="flat") for a, b in ((0, p.open[0]), (p.open[1], line.length))])) for p, line, _ in self.flyovers]
         self.above = unary_union([whole for whole, _ in spans])
-        self.solid = unary_union([self.solid, *(walled for _, walled in spans)])
+        self.solid = unary_union([self.solid, *(walled for _, walled in spans), *(dip.way.buffer(dip.half + 0.6, cap_style="flat") for dip in place.dips if dip.car)])
         prepare(self.solid)
         self.zones = self._school_zones(areas)
         self.walks = self._crossings(found)
@@ -468,6 +469,8 @@ class Streets:
             kind, level = tags.get("highway"), -1 if tags.get("tunnel") else 1 if tags.get("bridge") else 0
             if tags.get("name") in high or not tags.get("name") and kind == "primary" and any(e.distance(Point(line[k])) < 1 for e in ends for k in (0, -1)):
                 continue  # a flyover is laid out by itself, with what joins it to the street
+            if level > 0 and tags.get("name") == self.place.embankment and LineString(line).length < 80:
+                level = 0  # a short bridge in the bank is drawn as part of it
             if kind in WIDTH and LineString(line).distance(Point(0, 0)) < (750 if kind == "service" else 1300 if kind in ("residential", "unclassified", "living_street") else 4300):
                 ways[kind, tags.get("name", ""), tags.get("oneway") == "yes", level, tags.get("lanes") if kind in FAST else ""].append((tags, line))
         for (kind, name, oneway, level, _), rows in ways.items():
@@ -552,6 +555,11 @@ class Streets:
             return min(20.0, told or self.place.widths.get(name) or WIDTH[kind]), 0.0
         near = line.intersection(Point(0, 0).buffer(REACH + 40))
         return fit(kind, *self.room.sides(max(lines_of(near), key=lambda p: p.length, default=line)))
+
+    def _dips(self, street: Street) -> bool:
+        """Whether it is the covered part of an underpass that is built."""
+        middle = street.line.interpolate(0.5, normalized=True)
+        return street.name == self.place.underpass or any(dip.way.distance(middle) < 2 for dip in self.place.dips)
 
     def _meets_underpass(self, line: LineString) -> bool:
         """The street that goes on below the ground is as wide as the way down."""
@@ -999,7 +1007,7 @@ class Streets:
                     c, u = street.line.interpolate(at), heading(street.line, at)
                     left, right = self.kerb((c.x, c.y), (-u[1], u[0])), self.kerb((c.x, c.y), (u[1], -u[0]))
                     if 2 < left + right < 24:
-                        flat.append(longer((c.x - u[1] * left, c.y + u[0] * left), (c.x + u[1] * right, c.y - u[0] * right)))
+                        flat.append(longer((c.x - u[1] * left, c.y + u[0] * left), (c.x + u[1] * right, c.y - u[0] * right), 3.6))
         steps: list[tuple[list[XY], list[int]]] = []  # ways on another level keep the points of the map
         ends: list[tuple[XY, LineString]] = []
         for tags, line, nodes in found["lines"]:
@@ -1121,6 +1129,7 @@ class Streets:
                             continue
                         u = d[0] * sign, d[1] * sign
                         out += [(what, c.x + u[1] * o, c.y - u[0] * o, u, min(size, wide - 0.6)) for o in (0.1 + wide * (k + 0.5) for k in range(lanes))]
+        out = [m for m in out if all(dip.way.distance(Point(m[1:3])) > dip.half + 1 for dip in self.place.dips)]
         return out
 
     def _lines(self) -> list[tuple]:
@@ -1135,6 +1144,7 @@ class Streets:
         for a, b in zip(self.dips[::2], self.dips[1::2]):
             u = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
             dug.append(LineString([(a[0] - u[0] * 37, a[1] - u[1] * 37), (b[0] + u[0] * 37, b[1] + u[1] * 37)]).buffer(self.place.underpass_half + 0.5, cap_style="flat"))
+        dug += [dip.way.buffer(dip.half + 0.5, cap_style="flat") for dip in self.place.dips]
         never = unary_union([zebras, *dug, self.above])
         for middle in self.middles:
             out += [("yellow", 0.13, 0, 0, list(aside(part, side).coords)) for part in lines_of(middle.intersection(self.yard).difference(zebras)) if part.length > 4 for side in (-0.17, 0.17)]
@@ -1205,7 +1215,7 @@ class Streets:
                     out.append((0, 12, 1.0, built.run(*go, side * (plan.inner + plan.lane * (k + 0.5)), 12)))
                 if plan.bus:
                     out.append((1, 11, 0.55, built.run(*go, lambda s: swing(plan, s) + side * (plan.strip + plan.bus / 2 + 0.1), 6)))
-        rest = [s for s in self.streets if s.kind in SPEED and not s.avenue and (s.level >= 0 or s.name == self.place.underpass) and s.line.distance(Point(0, 0)) < 1000]
+        rest = [s for s in self.streets if s.kind in SPEED and not s.avenue and (s.level >= 0 or self._dips(s)) and s.line.distance(Point(0, 0)) < 1000]
         used: set[int] = set()
         for first in rest:
             if id(first) in used:
@@ -1255,12 +1265,19 @@ class Streets:
                         if cut.length > 12 and len(row) > 1:
                             moved = list(substring(cut, 3, cut.length - 3).coords)
                         pts += moved
-                    out.append((0, SPEED[first.kind], share, pts, first.deck))
+                    out.append((0, SPEED[first.kind], share, pts, first.deck, any(s.level < 0 for s, _ in row), any(s.level > 0 for s, _ in row)))
         done = []
-        for bus, speed, share, pts, *deck in out:
+        below = [LineString(p).buffer(self.place.underpass_half) for p in zip(self.dips[::2], self.dips[1::2])] + [dip.way.buffer(dip.half) for dip in self.place.dips if dip.car]
+        for bus, speed, share, pts, deck, dives, climbs in ((*row, 0, False, False)[:7] for row in out):
             line = LineString(pts).simplify(0.12)
+            part = ()  # from where to where it runs below or above other streets: the number of the bridge, or -1 for an underpass
+            for which, area in [(-1, a) for a in below if dives] + [(k + 1, a) for k, a in enumerate(self.bridges) if climbs]:
+                inside = line.intersection(area)
+                if inside.length > (30 if which < 0 else 60) and (not part or inside.length < part[3]):  # one bridge above another: the smaller one is below
+                    along = [line.project(Point(c)) for piece in lines_of(inside) for c in (piece.coords[0], piece.coords[-1])]
+                    part = which, round(min(along), 1), round(max(along), 1), inside.length
             gates = []
-            for stop in () if any(deck) else self.stops:
+            for stop in () if deck else self.stops:
                 hit = line.intersection(LineString([stop.a, stop.b]))
                 if hit.is_empty:
                     continue
@@ -1268,7 +1285,7 @@ class Streets:
                 u = heading(line, s)
                 if u[0] * stop.way[0] + u[1] * stop.way[1] > 0.6:
                     gates.append((round(s, 1), stop.junction, stop.group))
-            done.append((bus, speed, share, list(line.coords), sorted(gates), *deck))
+            done.append((bus, speed, share, list(line.coords), sorted(gates), deck, part[:3]))
         return done
 
 

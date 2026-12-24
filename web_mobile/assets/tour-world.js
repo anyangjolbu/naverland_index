@@ -1,8 +1,8 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225e";
-import { half } from "./tour-tier.js?v=20261225e";
+import { dress } from "./tour-air.js?v=20261225f";
+import { half } from "./tour-tier.js?v=20261225f";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -144,7 +144,7 @@ vec3 glossy(vec3 c, float gloss, out float edge) {
 
 // 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기(1.5보다 크면 늘 켜져 있다). 넷째 값이 0보다 작으면 재질이다.
 // aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
-export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4 };
+export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5 };
 
 export function stuffMaterial() {
   return dress(new MeshLambertMaterial(), "stuff", {
@@ -155,7 +155,13 @@ export function stuffMaterial() {
         vec2 q = vWall.xy / vec2(.9, .6), w = fwidth(q) + 1e-4;
         diffuseColor.rgb *= mix(.7, 1.3, smoothstep(.25, .75, texture2D(uNoise, vWall.xy * 3.3).a)) * (.94 + .12 * hash(floor(q)));
         diffuseColor.rgb *= 1. - .45 * (1. - band(q.x, .006, .994, w.x) * band(q.y, .009, .991, w.y));
-      } else if (made == 4) diffuseColor.rgb *= mix(.72, 1.18, texture2D(uNoise, vWall.xy * vec2(.35, 5.)).g);`,
+      } else if (made == 4) diffuseColor.rgb *= mix(.72, 1.18, texture2D(uNoise, vWall.xy * vec2(.35, 5.)).g);
+      else if (made == 5) { // 벽돌: 한 켜마다 반 장씩 엇갈린다
+        vec2 q = vWall.xy / vec2(.24, .08); q.x += .5 * mod(floor(q.y), 2.);
+        vec2 w = fwidth(vWall.xy / vec2(.24, .08)) + 1e-4; float near = smoothstep(.7, .2, max(w.x, w.y));
+        diffuseColor.rgb *= mix(1., .82 + .36 * hash(floor(q)), near) * mix(.8, 1.15, texture2D(uNoise, vWall.xy * .07).g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .28, .25), .7 * near * (1. - band(q.x, .03, .97, w.x) * band(q.y, .07, .93, w.y)));
+      }`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
       if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }
       outgoingLight += vLook.rgb * max(vLook.a, 0.) * (vLook.a > 1.5 ? 1. : uNight);`,
@@ -202,14 +208,30 @@ export function spans(shape, ground) {
   })).filter(Boolean);
 }
 
+// 지하로 내려가는 길에서 하늘이 보이는 토막들. 땅이 천장보다 넉넉히 높은 데서부터 덮인다
+export function cutsOf({ tunnels }, ground) {
+  return tunnels.flatMap((t) => t.pts.slice(1).flatMap((b, i) => {
+    const { half, clear, floor, car, name } = t, a = t.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, n = Math.ceil(l / 1.5), covered = [], out = [];
+    for (let k = 0; k <= n; k++) { const x = a[0] + (ux * l * k) / n, y = a[1] + (uy * l * k) / n; covered.push([-half, 0, half].every((o) => ground.at(x - uy * o, y + ux * o) > floor[i] + ((floor[i + 1] - floor[i]) * k) / n + clear + 0.15)); }
+    for (let k = 0; k < n; k++) if (!(covered[k] && covered[k + 1])) { const last = out[out.length - 1]; if (last && last.to === (l * k) / n) last.to = (l * (k + 1)) / n; else out.push({ name, i, a, ux, uy, half, car, from: (l * k) / n, to: (l * (k + 1)) / n, l, low: floor[i], fall: (floor[i + 1] - floor[i]) / l }); }
+    for (const c of out) { if (!c.from && i) c.from = -0.6; if (c.to === l && i < t.pts.length - 2) c.to += 0.6; } // 꺾이는 곳의 바깥쪽까지
+    return out;
+  }));
+}
+export const cutAt = (cuts, x, y, pad = 0) => cuts.find((c) => { const s = (x - c.a[0]) * c.ux + (y - c.a[1]) * c.uy; return s >= c.from && s <= c.to && Math.abs((x - c.a[0]) * c.uy - (y - c.a[1]) * c.ux) < c.half + pad; });
+
 export function buildTunnels(pile, shape, ground) {
-  for (const { pts, floor, half, car } of shape.tunnels) {
-    const clear = car ? 4.2 : 2.9, ground0 = paint(car ? "#5F6266" : "#B4AA9A"), wall = paint(car ? "#A9A79F" : "#D8CFBF"), top = paint("#8F8C85"), strip = paint("#FFE9C4", 2.4), x0 = near(pts[0][0]), y0 = near(pts[0][1]);
+  for (const { pts, floor, half, car, clear, wall: tone, marks = [] } of shape.tunnels) {
+    const turns = pts.map((p, i) => { // 꺾이는 곳에서 옆으로 벌리는 방향. 두 토막의 벽이 한 줄로 만난다
+      const way = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(a[1] - b[1]) / l, (b[0] - a[0]) / l]; }, m = way(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), n = way(pts[Math.min(pts.length - 2, i)], pts[Math.min(pts.length - 1, i + 1)]), d = 1 + m[0] * n[0] + m[1] * n[1];
+      return [(m[0] + n[0]) / d, (m[1] + n[1]) / d];
+    });
+    const ground0 = paint(car ? "#414347" : "#B4AA9A"), wall = tone ? paint(tone, MADE.brick) : paint(car ? "#A9A79F" : "#D8CFBF"), top = paint("#8F8C85"), strip = paint("#FFE9C4", 2.4), x0 = near(pts[0][0]), y0 = near(pts[0][1]);
     pts.slice(1).forEach((b, i) => {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, n = Math.ceil(l / 1.5);
       const at = (k) => {
         const s = (l * k) / n, x = a[0] + ux * s, y = a[1] + uy * s, f = floor[i] + ((floor[i + 1] - floor[i]) * k) / n;
-        const left = [x - uy * half, y + ux * half], right = [x + uy * half, y - ux * half];
+        const n0 = k === 0 ? turns[i] : k === n ? turns[i + 1] : [-uy, ux], left = [x + n0[0] * half, y + n0[1] * half], right = [x - n0[0] * half, y - n0[1] * half];
         return { x, y, f, left, right, hl: ground.at(...left), hr: ground.at(...right), covered: Math.min(ground.at(...left), ground.at(...right), ground.at(x, y)) > f + clear + 0.15 };
       };
       if (i === 0) { const p = at(0); pile.wall(p.left, p.right, p.f - 0.6, p.f + 0.02, ground0); } // 길과 바닥이 만나는 턱 밑으로 하늘이 비치지 않게 막는다
@@ -220,6 +242,10 @@ export function buildTunnels(pile, shape, ground) {
           const h = [p.f, p.f, q.f, q.f].map((v) => v + 0.02), ring = [p.left, p.right, q.right, q.left];
           const v = ring.map(([x, y], j) => pile.point(x, h[j], y, 0, 1, 0, x - x0, y - y0, 0, 0, ground0));
           pile.quad(v[0], v[1], v[2], v[3]);
+          for (const [off, yellow, dash] of marks) if (!dash || k % 5 < 2) {
+            const look = paint(yellow ? "#C9A227" : "#D9D8D2"), put = (e, o) => pile.point(e.x + uy * o, e.f + 0.045, e.y - ux * o, 0, 1, 0, 0, 0, 0, 0, look);
+            pile.quad(put(p, off - 0.07), put(p, off + 0.07), put(q, off + 0.07), put(q, off - 0.07));
+          }
           const high = (s, t) => (roofed ? s.f + clear : Math.max(t, s.f) + 0.9);
           pile.wall(q.right, p.right, q.f, high(q, q.hr), wall, p.f, high(p, p.hr));
           pile.wall(p.left, q.left, p.f, high(p, p.hl), wall, q.f, high(q, q.hl));
@@ -235,7 +261,7 @@ export function buildTunnels(pile, shape, ground) {
         }
         if (p.covered !== q.covered) { // 입구의 보
           const e = p.covered ? p : q, high = Math.max(e.hl, e.hr, ground.at(e.x, e.y)) + 0.9;
-          pile.box(e.x, e.y, [-uy, ux], half * 2 + 1.4, 0.8, e.f + clear, Math.max(high, e.f + clear + 1), paint(car ? "#9B988F" : "#CBBFAA"), true);
+          pile.box(e.x, e.y, [-uy, ux], half * 2 + 1.4, 0.8, e.f + clear, Math.max(high, e.f + clear + 1), tone ? wall : paint(car ? "#9B988F" : "#CBBFAA"), true);
         }
       }
     });
@@ -258,6 +284,10 @@ export function buildRails(pile, shape, ground) {
 }
 
 export const across = ({ pts }, x, y) => { // 지하보도 가운데 줄에서 옆으로 떨어진 거리. 앞뒤로 벗어나면 아주 먼 값
-  const a = pts[0], b = pts[pts.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (l * l);
-  return t < 0 || t > 1 ? 1e9 : ((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / l;
+  let best = 1e9;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (l * l), off = ((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / l;
+    if (t >= 0 && t <= 1 && Math.abs(off) < Math.abs(best)) best = off;
+  }
+  return best;
 };
