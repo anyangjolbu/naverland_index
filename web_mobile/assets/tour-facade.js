@@ -200,7 +200,7 @@ export function facadeUniforms(renderer) {
 // 유리. behind는 안쪽의 색, pane은 유리의 방향, shine은 똑바로 볼 때 비치는 정도
 export const PANE = /* glsl */ `
 float glass = 0., shine = .16;
-vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.);
+vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.), spill = vec3(0.);
 vec3 withGlass(vec3 c, vec3 hit) {
   if (glass < .004) return c;
   vec3 v = normalize(vAt - cameraPosition), r = reflect(v, pane);
@@ -216,12 +216,23 @@ float within(vec2 p, vec4 r, float soft) {
   vec2 a = smoothstep(vec2(-soft), vec2(soft), p - r.xz), b = smoothstep(vec2(-soft), vec2(soft), r.yw - p);
   return a.x * a.y * b.x * b.y;
 }
-// 창 안쪽. q는 창 안의 자리(0~1), size는 창의 크기(m), id는 창마다 다른 수
-vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float fine) {
-  float a = hash(id), b = hash(id * 1.7 + 3.1), c = hash(id * 2.3 + 7.7);
+// 창마다 켜 둔 등의 빛깔과 세기. 꺼졌으면 0이다. 폭이 넓은 거실은 더 자주 켜져 있다
+vec3 bulbOf(int inner, vec2 id, float wide) {
+  float c = hash(id * 2.9 + 4.7), on = step(1. - min(uLit * (wide > 2.2 ? 1.2 : .94), .92), hash(id * 3.1 + .7));
+  vec3 tone = c < .44 ? vec3(1., .765, .49) : c < .84 ? vec3(1., .87, .68) : vec3(.88, .95, 1.);
+  if (inner == ${STAIR}) { on = step(.18, c); tone = vec3(1., .94, .83) * .75; }
+  return tone * on * uNight * mix(.55, 1.2, hash(id * 4.3 + 1.9));
+}
+// 켜진 창에서 창틀과 둘레의 벽으로 새어 나온 빛
+vec3 spilled(int inner, vec2 at, vec4 hole, vec3 lit) {
+  if (inner != ${HOME}) return vec3(0.);
+  float away = max(max(hole.z - at.y, at.y - hole.w), 0.), inward = smoothstep(-.05, .3, min(at.x - hole.x, hole.y - at.x));
+  return lit * (away > 0. ? .20 * exp(-away * 4.5) * inward : .12);
+}
+// 창 안쪽. q는 창 안의 자리(0~1), size는 창의 크기(m), id는 창마다 다른 수, ray는 안쪽으로 가는 시선, foot은 화소 하나의 크기(m)
+vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float foot) {
+  float a = hash(id), b = hash(id * 1.7 + 3.1), c = hash(id * 2.3 + 7.7), fine = 1. - smoothstep(.02, .09, foot);
   vec3 day = (uHorizon * .34 + uSunColor * .11 * sun) * (1. - uNight * .93);
-  float on = step(1. - uLit, hash(id * 3.1 + .7));
-  vec3 bulb = mix(vec3(1., .76, .48), vec3(.86, .94, 1.), step(.66, c));
   if (inner == ${OPEN}) { // 골조만 선 층: 바닥과 천장, 안쪽 기둥
     float deep = min(q.y > .5 ? .5 : .5, 1.), post = step(.86, fract(q.x * 2.3 + ray.x * .35));
     return mix(vec3(.10, .098, .092), vec3(.25, .245, .235), post * .6 + (1. - q.y) * .25) * (uHorizon * .55 + .02) * (1. - uNight * .9);
@@ -245,7 +256,7 @@ vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float f
   if (inner == ${STAINED}) {
     vec2 cell = floor(q * size / vec2(.22, .3));
     vec3 tone = .5 + .5 * cos(6.283 * (hash(cell) + vec3(0., .33, .67)));
-    return mix(vec3(.05, .045, .06), tone * tone, .45) * (day * .5 + bulb * uNight * .5);
+    return mix(vec3(.05, .045, .06), tone * tone, .45) * (day * .5 + vec3(1., .82, .6) * uNight * .5);
   }
   if (inner == ${WORK} || inner == ${CLASS}) { // 사무실과 교실: 천장 등과 반쯤 내린 가리개
     float shade = step(1. - .55 * b * step(.45, a), q.y);
@@ -255,16 +266,35 @@ vec3 indoors(int inner, vec2 q, vec2 size, vec2 id, vec3 ray, float sun, float f
     vec3 cool = mix(vec3(1., .90, .74), vec3(.88, .95, 1.), step(.3, hash(vec2(id.y, 6.))));
     return mix(vec3(.055, .06, .065) + cool * lights * .22 * (1. - uNight), vec3(.62, .62, .59) * day * 1.1, shade * .85) + cool * busy * uNight * dusk * ((.09 + .20 * smoothstep(.0, 1., q.y)) * mix(1., .75, shade) + lights * .9);
   }
-  // 집: 커튼, 블라인드, 어두운 방
-  float edge = min(q.x, 1. - q.x), fold = mix(1., .84 + .16 * sin(q.x * size.x * 38. + a * 9.), fine), cloth = 0.;
-  if (a < .30) cloth = .92; // 얇은 커튼을 다 쳤다
-  else if (a < .52) cloth = step(1. - .75 * b, q.y) * mix(1., .82 + .18 * step(.4, fract(q.y * size.y / .05)), fine); // 블라인드
-  else cloth = smoothstep(.02, .0, edge - .05 - .2 * b) * .95;
-  vec3 linen = mix(vec3(.74, .72, .67), mix(vec3(.60, .55, .47), vec3(.52, .55, .58), step(.5, c)), step(.6, b)) * fold;
-  vec3 room = vec3(.045, .048, .052) + day * .10 * smoothstep(.9, .0, q.y);
-  if (inner == ${STAIR}) { cloth = 0.; room = vec3(.09, .092, .09); on = step(.3, a); }
-  vec3 night = bulb * on * uNight;
-  return mix(room + night * .30 * (.6 + .6 * q.y), linen * (day + night * .42), cloth);
+  // 집: 창 하나가 방 하나다. 천장의 등이 벽과 천장을 비추고, 그 앞에 커튼이나 블라인드가 드리운다
+  float side = .3 + .8 * b, high = max(size.y + .2, 2.3);
+  vec3 lit = bulbOf(inner, id, size.x), room = vec3(size.x + side + .7, high, inner == ${STAIR} ? 1.5 : 2.7 + 1.6 * c), at = vec3(q.x * size.x + side, q.y * size.y + high - size.y - .1, 0.);
+  vec3 way = step(0., ray), to = (room * way - at) / (ray + (way * 2. - 1.) * 1e-4);
+  float t = min(to.x, min(to.y, to.z)), lamp = 0.;
+  vec3 hit = at + ray * t, d = hit - room * vec3(.5, 1., .5), k = b < .6 ? vec3(.80, .765, .70) : vec3(.66, .67, .67); // 벽지
+  float bright = 1. / (.6 + .21 * dot(d, d));
+  if (t == to.y && ray.y > 0.) { // 천장과 네모난 등
+    vec2 e = abs(d.xz) - vec2(.34 + .4 * a, .3);
+    lamp = smoothstep(.08, -.03, max(e.x, e.y));
+    k = vec3(.86, .85, .82);
+    bright = .34 + .8 * exp(-.45 * dot(d.xz, d.xz));
+  } else if (t == to.y) k = vec3(.42, .30, .19); // 마루
+  else if (inner != ${STAIR}) { // 벽에 붙인 가구와 액자
+    float s = hash(vec2(floor((t == to.z ? hit.x : hit.z + 7.) / .85), id.x + id.y)), tall = s * s * 2.1;
+    k = mix(k, mix(vec3(.34, .23, .14), vec3(.60, .58, .55), step(.6, fract(s * 13.))) * (.5 + s), smoothstep(.03, -.03, hit.y - tall));
+  }
+  vec3 seen = k * (day * (1.1 * exp(-hit.z * .8) + .07) + .02) + lit * (k * bright * 1.15 + lamp * 3.2);
+  if (inner == ${STAIR}) return seen;
+  if (uNight > .01 && lit.r < .001) { // 불 꺼진 방: 열린 문으로 새어 든 빛과 텔레비전
+    float s = hash(id * 5.7 + 2.2);
+    seen += k * uNight * (s < .2 ? vec3(.10, .07, .04) * (1. - q.y * .5) : s > .9 ? vec3(.07, .13, .26) * (.75 + .25 * sin(uTime * (1.7 + b) + 2. * sin(uTime * 3.1))) : vec3(.008, .010, .014));
+  }
+  float edge = min(q.x, 1. - q.x) * size.x, along = q.x * size.x, fold = mix(1., .78 + .22 * sin(along * (24. + 9. * c) + a * 9. + 1.6 * sin(along * 6.3)), fine), cover = 0., soft = 0.;
+  if (a < .36) { cover = mix(.58, .86, c); soft = fold * (.42 + .62 * smoothstep(-.15, 1.05, q.y)); } // 속이 비치는 커튼을 다 쳤다
+  else if (a < .56) { cover = smoothstep(-.006, .006, q.y - .9 * b) * .97; soft = mix(.72, .48 + .5 * step(.36, fract(q.y * size.y / .055)), fine) * (.5 + .45 * q.y); } // 블라인드
+  else { cover = smoothstep(.03, 0., edge - .1 - .34 * b) * .97; soft = fold * .36; } // 두꺼운 커튼을 양옆으로 걷었다
+  vec3 linen = b < .6 ? vec3(.78, .75, .69) : c < .5 ? vec3(.64, .58, .49) : vec3(.54, .57, .60);
+  return mix(seen, linen * (day * fold + lit * soft * 1.1), cover);
 }`;
 
 export const FACADE_HEAD = /* glsl */ `
@@ -308,6 +338,7 @@ else if (row < ${ROOF}) {
     vec2 size = hole.yw - hole.xz, q = clamp((at - hole.xz) / size, 0., 1.), id = vec2(cell.x * 16. + float(bay), cell.y) + seed * 91.;
     float close = 1. - smoothstep(.03, .085, foot), sun = 1., deep = kind.y, turn = kind.w > 0. && at.x < hole.x + kind.w ? 9. : floor(q.x * kind.z);
     vec3 toSun = vec3(dot(uSun, along) * flip, uSun.y, max(dot(uSun, face), .05));
+    spill = spilled(int(kind.x + .5), at, hole, bulbOf(int(kind.x + .5), id, size.x));
     if (close > 0. && at.x > hole.x && at.x < hole.y && at.y > hole.z && at.y < hole.w) {
       vec2 g = at + ray * deep;
       if (g.x > hole.x && g.x < hole.y && g.y > hole.z && g.y < hole.w) { // 시선이 유리에 닿는다
@@ -323,6 +354,7 @@ else if (row < ${ROOF}) {
         float reach = min(to.x, to.y);
         vec2 r = at + ray * reach;
         bent = to.x < to.y ? along * flip * -sign(ray.x) : vec3(0., -sign(ray.y), 0.);
+        spill *= mix(1., 4., close);
         t = mix(t, vec4(0., 0., 0., .92), close);
         sunny = mix(1., within(r + toSun.xy / toSun.z * reach + vec2(0., .001), hole + vec4(-.02, .02, -.02, .02), .012), close);
         open = .72;
@@ -330,7 +362,7 @@ else if (row < ${ROOF}) {
     }
     if (t.r > .003) {
       vec3 look = vec3(dot(toward, along) * flip, toward.y, max(-dot(toward, face), .02));
-      behind = indoors(int(kind.x + .5), q, size, id, look, sun, 1. - smoothstep(.02, .09, foot));
+      behind = indoors(int(kind.x + .5), q, size, id, look, sun, foot);
       // 유리마다 아주 조금씩 다르게 기울어 비친 풍경이 조각난다
       vec2 lean = vec2(hash(id + turn * 3.7), hash(id * 1.9 + turn)) - .5;
       pane = normalize(face + along * (lean.x * .022 + (fract(q.x * kind.z) - .5) * .007) + vec3(0., lean.y * .014 + (q.y - .5) * .006, 0.));
@@ -361,4 +393,4 @@ if (row != ${ROOF}) {
 }
 diffuseColor.rgb = skin;`;
 
-export const FACADE_LIGHT = `outgoingLight = withGlass(outgoingLight, sunHit);`;
+export const FACADE_LIGHT = `outgoingLight = withGlass(outgoingLight + diffuseColor.rgb * spill, sunHit);`;

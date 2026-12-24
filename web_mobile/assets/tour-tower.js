@@ -308,7 +308,7 @@ uniform int uShow;
 uniform vec4 uPick;
 uniform vec2 uFloor;
 float glass = 0., shine = .2, gloss = 0., lamp = 0., painted = 0.;
-vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.);
+vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.), spill = vec3(0.);
 ${trim(INDOORS, (name, op, value) => (name === "inner" && op === "==" && ![HOME, STAIR].includes(value) ? false : null))}
 // 로비의 안벽: 나무 살, 돌판, 짙은 판이 번갈아 오고 천장 모서리에서 빛이 흘러내린다
 vec3 hallWall(vec2 p, float seed) {
@@ -371,6 +371,7 @@ if (k < ${HOLES}) {
     vec4 room = vec4(max(hole.x, 0.), min(hole.y, size.x), hole.zw);
     vec2 span = room.yw - room.xz, q = clamp((at - room.xz) / span, 0., 1.), who = vec2(floor(vWall.x) * 8. + float(k) + seed * 97., floor(vWall.y) + floor(seed * 53.)), ray = vec2(dot(toward, along) * flip, toward.y) / max(-dot(toward, face), .1);
     float close = 1. - smoothstep(.03, .085, foot), sun = 1., deep = kind.y;
+    if (kind.x < .5) spill = bulbOf(${HOME}, who, span.x) * .12;
     if (close > 0.) {
       vec3 toSun = vec3(dot(uSun, along) * flip, uSun.y, max(dot(uSun, face), .05));
       vec2 g = at + ray * deep;
@@ -386,6 +387,7 @@ if (k < ${HOLES}) {
         float reach = min(to.x, to.y);
         vec2 r = at + ray * reach;
         bent = to.x < to.y ? along * flip * -sign(ray.x) : vec3(0., -sign(ray.y), 0.);
+        spill *= mix(1., 4., close); // 켜진 창에서 창틀 옆면으로 새어 나온 빛
         t = mix(t, vec4(0., 0., 0., .76), close);
         sunny = mix(1., within(r + toSun.xy / toSun.z * reach + vec2(0., .001), hole + vec4(-.02, .02, -.02, .02), .012), close);
         open = .72;
@@ -396,7 +398,7 @@ if (k < ${HOLES}) {
       vec3 look = vec3(dot(toward, along), toward.y, max(-dot(toward, face), .02));
       int inner = int(kind.x + .5);
       float near = 1. - smoothstep(.02, .09, foot);
-      behind = (inner == ${LOBBY} ? lobby(vec2(m.x, rise), look, seed, sun, near) : indoors(inner, q, span, who, vec3(look.x * flip, look.yz), sun, near)) * mix(glassP.rgb * glassP.rgb * 1.3, vec3(.9), .75 * uNight); // 낮에는 색유리를 두 번 지나온 빛이라 어둡다
+      behind = (inner == ${LOBBY} ? lobby(vec2(m.x, rise), look, seed, sun, near) : indoors(inner, q, span, who, vec3(look.x * flip, look.yz), sun, foot)) * mix(glassP.rgb * glassP.rgb * 1.3, vec3(.9), .75 * uNight); // 낮에는 색유리를 두 번 지나온 빛이라 어둡다
       if (inner == ${LOBBY}) shine *= mix(1., .3, uNight); // 불 켜진 로비에는 바깥이 거의 비치지 않는다
       // 유리마다 아주 조금씩 다르게 기울어 비친 풍경이 조각난다
       float turn = floor(q.x * kind.z);
@@ -493,7 +495,7 @@ function raise(style, blocks, renderer, size) {
 function meshesOf({ sheet, shell, rails }, uniforms) {
   const material = dress(new MeshLambertMaterial(), "towers", {
     uniforms: { ...uniforms, ...sheet.uniforms, ...matter }, vertexHead: centered(PILE_HEAD), vertex: PILE_VERTEX, head: centered(PILE_FRAGMENT) + TOWER_HEAD, color: TOWER_COLOR,
-    light: `outgoingLight = polished(outgoingLight + diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight), sunHit) + diffuseColor.rgb * (lamp + painted * uNight * .5);`, // 흰 벽끼리 주고받는 빛
+    light: `outgoingLight = polished(outgoingLight + diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight), sunHit) + diffuseColor.rgb * (lamp + painted * uNight * .5 + spill * (1. - glass));`, // 흰 벽끼리 주고받는 빛
   });
   const body = new Mesh(shell.geometry(), material), glass = new Mesh(rails.geometry(), paneMaterial());
   body.castShadow = body.receiveShadow = glass.receiveShadow = true;
