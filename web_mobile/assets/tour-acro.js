@@ -89,7 +89,7 @@ const paints = {
   dark: { wall: "#5E676C", frame: "#2B2F31", glass: "#6E8A90", shine: 0.22, gloss: 0.08, wear: 0.05, print: 0.12 },
   stone: { wall: "#524F4D", skin: GRANITE, alt: "#403E3C", altSkin: GRANITE, frame: "#2B2F31", glass: "#7F9F9E", shine: 0.2, gloss: 0.12, altGloss: 0.1, wear: 0.06, print: 0.3 },
   sky: { wall: "#6F8A9B", skin: SHEET, alt: "#C6CCCF", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.38, altGloss: 0.15, wear: 0.03, print: 0 },
-  crown: { wall: "#6F8B9D", skin: SHEET, alt: "#D3D8DA", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.42, altGloss: 0.15, wear: 0.03, print: 0, lamp: 1.5 }, // 강에서 올려다보면 꼭대기의 유리 상자가 통째로 희게 빛난다
+  crown: { wall: "#6F8B9D", skin: SHEET, alt: "#D3D8DA", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.42, altGloss: 0.15, wear: 0.03, print: 0, lamp: 3.2 }, // 강에서 올려다보면 꼭대기의 유리 상자가 통째로 희게 빛난다
   deep: { wall: "#2F4C63", skin: SHEET, alt: "#8C9CA8", frame: "#2C3335", glass: "#5F8391", shine: 0.26, gloss: 0.45, altGloss: 0.15, wear: 0.03, print: 0 }, // 꼭대기 골의 짙은 유리
   metal: { wall: "#848B92", frame: "#4A4F53", glass: "#6E8A90", gloss: 0.06, wear: 0.08, print: 0.1 },
   panel: { wall: "#C5C8CC", gloss: 0.1, wear: 0.05, print: 0.05 }, // 옥탑 틀의 반투명한 판
@@ -445,13 +445,13 @@ function night(kit, block, wings) {
   const known = WALLS[TWIN[block.name] || block.name] || {}, bright = { power: 0.8, size: 0.06, halo: 1.6 };
   wings.forEach((wing, w) => {
     kit.garden(wing);
-    if (wing.levels > 9) kit.crest(wing, "pure", { power: 0.3, size: 0.05, halo: 1 });
+    if (wing.levels > 9) kit.crest(wing, "pure", { power: 0.4, size: 0.05, halo: 1.1 });
+    kit.bathe(wing, "pure", 0.55, { from: 3 });
     wing.faces.forEach((f, i) => {
       const top = kit.height(wing.levels), text = known[w]?.[i] || "";
       if (text === "_@lit") for (const s of [0.12, f.long - 0.12]) kit.led(f, s, kit.height(3), s, top, 0.06, "white", bright);
       if (wing.faces.length > 12 && wings.length > 4 && i === 17) for (const s of [6.72, 9.48]) kit.led(f, s, kit.height(4), s, top, -0.1, "white", bright);
       if (wing.levels > 9 && f.long > 4) kit.led(f, 0, kit.height(3), f.long, kit.height(3), 0.08, "warm", { power: 0.35, size: 0.035, halo: 0.8 });
-      if (wing.levels > 9 && f.long > 5 && !/win|wide|mid|zig|door|g[a-d]|c[a-z]+/.test(text || "wide") && wing.faces.length <= 12) kit.glow.wash(f, 0.2, f.long - 0.2, kit.height(3) + 0.2, Math.min(top, kit.height(12)), "pure", { power: 0.45, step: 2.4, out: 0.12 });
     });
   });
   if (block.levels > 24) kit.glow.spot([...wings[0].faces[0].a, kit.height(Math.max(...wings.map((w) => w.levels))) + 7], "red", { blink: 2.4 });

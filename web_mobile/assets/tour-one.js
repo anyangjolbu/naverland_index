@@ -880,16 +880,12 @@ function roof(kit, block, [wing]) {
 }
 
 // 경관조명: 꼭대기를 두른 따뜻한 줄등, 창 없는 옆벽을 아래에서 훑는 빛, 화단의 등
-const BLANK = { 103: [1, 9], 107: [1, 10], 110: [1, 4], 111: [1, 8], 113: [0, 2], 101: [5], 102: [2], 122: [12], 123: [0], 105: [0], 108: [0] };
 function night(kit, block, wings) {
   for (const wing of wings) {
     kit.garden(wing, 0.6);
     kit.crest(wing, "warm", { power: wing.levels > 24 ? 0.4 : 0.3, size: 0.045, halo: 1 });
     for (const f of wing.faces) if (f.long > 3) kit.led(f, 0, kit.height(0) + 0.05, f.long, kit.height(0) + 0.05, 0.08, "warm", { power: 0.4, size: 0.035, halo: 0.9 });
-    for (const i of BLANK[block.name] || []) {
-      const f = wing.faces[i], top = kit.height(wing.levels), high = Math.min(top - 3, kit.height(9));
-      if (f) kit.glow.wash(f, 0.2, f.long - 0.2, kit.base + 1, high, "warm", { power: 0.5, step: Math.min(2.6, f.long / 2), out: 0.1 });
-    }
+    kit.bathe(wing, "warm", 0.62, { from: -1 });
   }
   const [wing] = wings;
   if (wing.levels > 24) kit.glow.spot([...wing.faces[0].a, kit.height(wing.levels) + 2.4], "red", { blink: 2.4 });

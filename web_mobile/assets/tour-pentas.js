@@ -360,8 +360,9 @@ function night(kit, block, wings) {
     const top = kit.height(wing.levels) + 0.6;
     for (const f of wing.faces) {
       if (f.long > 2) kit.led(f, 0, kit.height(0) - 0.5, f.long, kit.height(0) - 0.5, 0.78, "gold", { power: 0.6, size: 0.04, halo: 1.1 });
-      if (f.long > 7 && !(f.dent & 1)) kit.led(f, 0.02, kit.height(0), 0.02, kit.height(f.levels) - 0.4, 0.5, "gold", { power: 0.4, size: 0.04, halo: 0.9 });
+      if (f.long > 7 && !(f.dent & 1)) kit.led(f, 0.02, kit.height(0), 0.02, kit.height(wing.mass.along(f, -0.15)[0]?.[2]?.levels || 1) - 0.4, 0.5, "gold", { power: 0.4, size: 0.04, halo: 0.9 });
     }
+    kit.bathe(wing, "gold", 0.4, { down: 1.2 });
     kit.glow.spot([...wing.faces[0].a, top + 1.4], "red", { blink: 2.4 });
   }
 }

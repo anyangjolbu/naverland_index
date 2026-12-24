@@ -110,6 +110,16 @@ class Kit {
     for (const f of wing.faces) for (const [a, b, piece] of wing.mass.along(f, -0.15)) if (piece?.levels && b - a >= least) { const y = this.height(piece.levels) + (piece.lift ?? wing.lift) + 0.05; this.led(f, a, y, b, y, 0.1, hue, look); }
   }
 
+  // 창 없는 옆벽을 아래에서 비추고, 꼭대기에서도 조금 내려 비춘다
+  bathe(wing, hue, power, { from = 0, high = 11, down = 0.8 } = {}) {
+    for (const f of wing.faces) for (const [a, b, piece] of f.blank && this.glow ? wing.mass.along(f, -0.15) : []) {
+      if (!piece?.levels || b - a < 3) continue;
+      const top = this.height(piece.levels), low = this.height(from) + 0.3, step = (b - a) / Math.max(1, Math.round((b - a) / 2.4));
+      this.glow.wash(f, a + 0.05, b - 0.05, low, Math.min(top, low + high * this.story), hue, { power, step, out: 0.12 });
+      if (down && piece.levels > 8) this.glow.wash(f, a + 0.05, b - 0.05, top + 0.4, top - Math.min(top * 0.4, 6 * this.story), hue, { power: power * down, step, out: 0.12 });
+    }
+  }
+
   garden({ faces }, power = 0.5) { for (const f of faces) for (let s = 3; s < f.long - 1 && this.glow; s += 8) this.glow.pool(...this.at(f, s, 2.4), 6.5, power); }
 
   look(name, color, seed = 0.5, { turn = false, other = name, back = turn } = {}) {
@@ -488,6 +498,7 @@ function raise(style, blocks, renderer, size, glow) {
         const f = faces[i], seed = seedOf(i), tops = mass.along(f, -0.15);
         if (style.stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", style.stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
         const strips = [...(foots ? kit.foot(f, foots[i], style.stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
+        f.blank = f.long > 3 && !strips.some((t) => t.low >= 4 && t.to - t.from > 0.6 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed))) && !strips.some((t) => t.to - t.from > f.long * 0.2 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed))); // 창 없는 옆벽
         style.trim?.(kit, f, { tops, lift, strips });
         walls.push({ block: b, wing: w, a: f.a, c: f.b, long: f.long, bays: f.bays, first: f.first, levels, top, nx: f.nx, ny: f.ny, plinth, story, tops: tops.map(([, to, piece]) => [to, piece?.levels ?? 0]), strips });
       });

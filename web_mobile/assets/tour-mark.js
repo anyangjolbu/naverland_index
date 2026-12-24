@@ -508,7 +508,7 @@ export function pentasWave(kit, { a, b, h0, h1, step = 3.05 }) {
       rPts.push(F.P(it * it * turnS + 2 * it * t * mergeS + t * t * mergeS, 0.01, it * it * z + 2 * it * t * z + t * t * (z + bendH)));
     }
     sweep(p, planeFrames(rPts, N), ribProf, (f % tracks.length) % 2 ? bronze : bronzeHi, { caps: 0, open: true });
-    kit.glow?.path(rPts.filter((_, i) => i % 2 === 0 || i === rPts.length - 1).map((q) => add(q, mul(N, 0.47))), "gold", { power: 0.4, size: 0.035, halo: 0.8 }); // 구릿빛 살을 따라 흐르는 금빛
+    kit.glow?.path(rPts.filter((_, i) => i % 2 === 0 || i === rPts.length - 1).map((q) => add(q, mul(N, 0.47))), "gold", { power: 0.2, size: 0.028, halo: 0.6 }); // 구릿빛 살을 따라 흐르는 금빛
   }
   // 맨 위를 깔끔하게 감싸는 구릿빛 수평 마감 띠
   block(p, F, len / 2, 0.24, tall - 0.14, len + 0.04, 0.48, 0.38, bronzeHi, 0, 1, 3);
