@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 OUT = Path(__file__).resolve().parent.parent / "web_mobile" / "assets" / "tour"
@@ -138,7 +140,6 @@ def nets(far, low, s):
 
 def relax(points, faces, times, k=0.5):
     """이웃의 가운데로 조금씩 옮겨 격자의 결을 지운다."""
-    from scipy.sparse import coo_matrix, diags
     i, j = faces[:, [0, 1, 2]].ravel(), faces[:, [1, 2, 0]].ravel()
     m = coo_matrix((np.ones(len(i) * 2), (np.r_[i, j], np.r_[j, i])), (len(points),) * 2).tocsr()
     m.data[:] = 1
@@ -157,6 +158,30 @@ def normals(points, faces):
     return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
 
 
+def trim(points, faces, value):
+    """값이 0보다 큰 쪽을 선을 따라 곧게 잘라 낸다."""
+    points, made, out = list(points), {}, []
+
+    def cut(i, j):
+        k = (min(i, j), max(i, j))
+        if k not in made:
+            t = value[k[0]] / (value[k[0]] - value[k[1]])
+            made[k] = len(points)
+            points.append(points[k[0]] + (points[k[1]] - points[k[0]]) * t)
+        return made[k]
+
+    for f in faces.tolist():
+        ring = []
+        for i, j in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+            if value[i] <= 0:
+                ring.append(i)
+            if (value[i] <= 0) != (value[j] <= 0):
+                ring.append(cut(i, j))
+        out += [[ring[0], ring[k], ring[k + 1]] for k in range(1, len(ring) - 1)]
+    used, index = np.unique(np.array(out), return_inverse=True)
+    return np.array(points)[used], index.reshape(-1, 3)
+
+
 def thin(points, faces, goal):
     """모양이 덜 상하는 모서리부터 합쳐 삼각형을 goal개까지 줄인다(quadric error metrics)."""
     import heapq
@@ -169,6 +194,20 @@ def thin(points, faces, goal):
     Q = np.zeros((len(points), 4, 4))
     for k in range(3):
         np.add.at(Q, faces[:, k], q)
+    # 가장자리는 제 선을 지킨다
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    _, first, count = np.unique(np.sort(e, 1), axis=0, return_index=True, return_counts=True)
+    rim = first[count == 1]
+    side = points[e[rim, 1]] - points[e[rim, 0]]
+    wall = np.cross(side, n[rim % len(faces)])
+    wall /= np.maximum(np.linalg.norm(wall, axis=1), 1e-12)[:, None]
+    wall = np.c_[wall, -(wall * points[e[rim, 0]]).sum(1)]
+    q = 3 * np.einsum("i,ij,ik->ijk", (side**2).sum(1), wall, wall)
+    for k in range(2):
+        np.add.at(Q, e[rim, k], q)
+    edge = np.zeros(len(points), bool)
+    edge[e[rim].ravel()] = True
+    edge = edge.tolist()
     P, Q = [tuple(p) for p in points.tolist()], [tuple(m[np.triu_indices(4)]) for m in Q]
     F = [list(f) for f in faces.tolist()]
     around = [set() for _ in P]
@@ -206,8 +245,10 @@ def thin(points, faces, goal):
             continue
         both = around[u] & around[v]
         near = lambda x: {w for i in around[x] for w in F[i]}
-        if len(near(u) & near(v)) != 4 or len(both) != 2:
+        if len(both) not in (1, 2) or len(near(u) & near(v)) != 2 + len(both) or (len(both) == 2 and edge[u] and edge[v]):
             continue
+        if len(both) == 2 and edge[u] != edge[v]:
+            p = P[u] if edge[u] else P[v]
         ok = True
         for x in (u, v):
             for i in around[x] - both:
@@ -222,6 +263,7 @@ def thin(points, faces, goal):
             continue
         Q[u] = tuple(i + j for i, j in zip(Q[u], Q[v]))
         P[u] = p
+        edge[u] = edge[u] or edge[v]
         for i in both:
             alive[i] = False
             for w in F[i]:
@@ -246,7 +288,7 @@ def thin(points, faces, goal):
 
 LIFT = 0.02  # 밑창만큼 몸을 올린다
 U_DOWN, F_DOWN = np.array([0.115, -0.23, -0.012]), np.array([0.092, -0.19, 0.034])  # 팔을 내린 기본 자세에서 위팔과 아래팔이 뻗는 쪽
-FACES = {4: 4400, 5: 8600, 6: 14000, 7: 5200, 8: 700}  # 옷마다 남길 삼각형의 수
+FACES = {4: 4400, 5: 8600, 6: 9000, 7: 5200, 8: 700}  # 옷마다 남길 삼각형의 수
 SKIN, EYE, BROW, HAIR, TEE, PANTS, JACKET, SHOE, BELT, GLOVE = range(10)
 
 
@@ -305,7 +347,7 @@ def piece(gltf, mesh, bones, kind):
             np.add.at(weight, (np.arange(len(at)), np.array(bones.to)[j[:, k]]), w[:, k])
     else:
         weight[:, bones.names.index("Head")] = 1
-    return dict(at=at, normal=gltf.read(a["NORMAL"]), uv=gltf.read(a["TEXCOORD_0"]), index=gltf.read(q["indices"]).astype(int).reshape(-1, 3), weight=weight, part=np.full(len(at), kind), sway=np.zeros(len(at)), shine=np.ones(len(at)), inner=np.zeros(len(at)))
+    return dict(at=at, normal=gltf.read(a["NORMAL"]), uv=gltf.read(a["TEXCOORD_0"]), index=gltf.read(q["indices"]).astype(int).reshape(-1, 3), weight=weight, part=np.full(len(at), kind), sway=np.zeros(len(at)), shine=np.ones(len(at)))
 
 
 def sprinkle(at, normal, index, step=0.004):
@@ -357,9 +399,15 @@ def melt(a, b, k):
 def clothes(cloud):
     out = []
 
-    def sew(r, far, kind, smooth=4):
+    def sew(r, far, kind, smooth=4, cut=None):
         at, index = nets(np.pad(far, 1, constant_values=1), r.low - r.s, r.s)
         at, _ = relax(at, index, smooth)
+        if cut is not None:
+            at, index = trim(at, index, cut(at[:, 0], at[:, 1] - LIFT, at[:, 2]))
+            _, group = connected_components(coo_matrix((np.ones(len(index) * 2), (np.r_[index[:, 0], index[:, 0]], np.r_[index[:, 1], index[:, 2]])), (len(at),) * 2), False)
+            index = index[group[index[:, 0]] == np.bincount(group).argmax()]  # 떨어져 나온 조각은 버린다
+            used, index = np.unique(index, return_inverse=True)
+            at, index = at[used], index.reshape(-1, 3)
         fine = cKDTree(at), normals(at, index)
         at, index = thin(at, index, FACES[kind])
         normal = fine[1][fine[0].query(at, 6)[1]].sum(1)  # 결은 촘촘할 때의 것을 쓴다
@@ -380,12 +428,15 @@ def clothes(cloud):
     fold = 0.0035 * wave(a * 120 + 22 * y) * ease(0.24, 0.31, a) + 0.004 * wave(y * 60 + 30 * a) * ease(1.12, 1.0, y) * ease(0.02, 0.1, np.abs(z))
     cuff = 0.0075 * ease(0.372, 0.378, a) + 0.004 * ease(0.955, 0.95, y)
     d = d - fold - cuff
-    front = np.where(z > -0.02, 0.058 + 0.05 * ease(1.45, 0.95, y) - a, -1)
-    hole = np.sqrt((a / 0.1) ** 2 + ((y - 1.565) / 0.075) ** 2 + ((z + 0.005) / 0.125) ** 2) - 1
-    shell = np.maximum.reduce([np.abs(d) - 0.0052, a - 0.418, 0.905 - y, front, -hole * 0.09])
     ring = np.sqrt((a / 1.02) ** 2 + ((z + 0.028 + 0.35 * (y - 1.52)) / 1.0) ** 2) - (0.0905 + 0.2 * np.maximum(0, y - 1.53))
-    collar = np.maximum.reduce([np.abs(ring) - 0.0055, y - 1.575 + 0.25 * np.maximum(0, z), 1.468 + 0.25 * np.maximum(0, -z) - y, np.where(z > 0.0, 0.046 - a, -1)])
-    sew(top, melt(shell, collar, 0.012), JACKET, 6)
+    d = melt(d, np.maximum(ring, 1.44 - y), 0.014)  # 세운 깃
+
+    def cut(x, y, z):  # 앞을 열고, 소매와 아랫단과 깃의 끝을 자른다. 한 겹이라 안쪽은 안감이 된다
+        a = np.abs(x)
+        front = np.where(z > -0.01, 0.062 + 0.05 * ease(1.45, 0.95, y) - 0.02 * ease(1.47, 1.55, y) - a, -1)
+        return np.maximum.reduce([a - 0.416, 0.905 - y, front, np.where(a < 0.2, y - 1.562 + 0.3 * np.maximum(0, z) + 0.1 * a, -1)])
+
+    sew(top, d, JACKET, 6, cut)
 
     leg = Room(cloud, [-0.27, 0.05, -0.24], [0.27, 1.08, 0.18], 0.0095)
     a, y, z = leg.a, leg.y - LIFT, leg.z
@@ -393,7 +444,8 @@ def clothes(cloud):
     slack = 0.012 + 0.012 * ease(0.95, 0.7, y) * ease(0.1, 0.3, y) - 0.004 * ease(0.3, 0.14, y)
     crease = 0.0045 * wave(y * 88 + 20 * a + 9 * z) * (ease(0.66, 0.56, y) * ease(0.42, 0.52, y)) + 0.005 * wave(y * 105 + 12 * z) * ease(0.27, 0.16, y) + 0.003 * wave(y * 60 - 40 * a) * ease(0.8, 0.9, y) * ease(0.99, 0.93, y)
     pocket = 0.013 * ease(0.128, 0.142, a) * ease(0.6, 0.607, y) * ease(0.775, 0.768, y) * ease(0.055, 0.045, np.abs(z + 0.035))
-    d = melt(tight - 0.006, loose - slack, 0.004) - crease - pocket
+    straight = np.minimum(tube(leg, (0.112, 0.74, -0.03), (0.113, 0.53, -0.032), 0.088, 0.079), tube(leg, (0.113, 0.53, -0.032), (0.114, 0.12, -0.078), 0.079, 0.063))  # 무릎 아래로 곧게 떨어지는 통
+    d = melt(np.minimum(tight - 0.006, loose - slack), straight, 0.03) - crease - pocket
     middle = 0.0105 - a + 0.3 * np.maximum(0, y - 0.86)  # 두 가랑이가 붙지 않게
     sew(leg, np.maximum.reduce([d, y - 1.0, 0.105 - y, np.where(y < 0.86, middle * 0.8, -1)]), PANTS, 5)
     sew(leg, np.maximum(np.abs(leg.soft(0.016) - 0.0165) - 0.005, np.abs(y - 0.985) - 0.019), BELT, 3)
@@ -401,13 +453,13 @@ def clothes(cloud):
     foot = Room(cloud, [-0.23, -0.02, -0.2], [0.23, 0.26, 0.2], 0.0068)
     f = foot
     y = f.y
-    upper = melt(tube(f, (0.116, 0.07, -0.1), (0.128, 0.058, 0.07), 0.05, 0.047, 1.0), tube(f, (0.128, 0.056, 0.07), (0.126, 0.05, 0.108), 0.047, 0.037, 1.18), 0.03)
+    upper = melt(tube(f, (0.116, 0.07, -0.1), (0.126, 0.052, 0.062), 0.047, 0.041, 1.0), tube(f, (0.126, 0.05, 0.062), (0.124, 0.042, 0.098), 0.041, 0.03, 1.2), 0.03)
     shaft = tube(f, (0.115, 0.1, -0.088), (0.115, 0.2, -0.092), 0.05, 0.055, 0.95, 1.05)
     tongue = tube(f, (0.117, 0.13, -0.03), (0.116, 0.21, -0.035), 0.022, 0.02, 1.5, 0.7)
     boot = np.maximum.reduce([melt(melt(upper, shaft, 0.045), tongue, 0.02), 0.012 - y, y - 0.205 - 0.12 * np.maximum(0, f.z + 0.06)])
-    plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.128, 0.02, 0.075), 0.058, 0.057), tube(f, (0.128, 0.02, 0.075), (0.126, 0.02, 0.112), 0.057, 0.043, 1.15))
+    plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.126, 0.02, 0.066), 0.053, 0.05), tube(f, (0.126, 0.02, 0.066), (0.124, 0.02, 0.102), 0.05, 0.036, 1.18))
     arch = 0.007 * ease(-0.075, -0.04, f.z) * ease(0.03, -0.01, f.z)
-    sole = np.maximum.reduce([plan, y - 0.036 - 0.012 * ease(0.09, 0.15, f.z), arch - y + 0.001])
+    sole = np.maximum.reduce([plan, y - 0.033 - 0.008 * ease(0.09, 0.14, f.z), arch - y + 0.001])
     sew(foot, np.minimum(boot, sole), SHOE, 3)
     return out
 
@@ -421,9 +473,8 @@ def dress_up(bones, body):
         d, i = tree.query(p, 24, workers=-1)
         k = 1 / (d + 0.012) ** 2
         own = (weight[i] * (k / k.sum(1, keepdims=True))[..., None]).sum(1)
-        inner = np.einsum("ijk,ik->i", normal[i[:, :8]], n) < 0 if kind == JACKET else np.zeros(len(p))  # 안감
         if kind != SHOE:
-            _, m = relax(p, index, 1)
+            m = relax(p, index, 1)[1]
             for _ in range(10 if kind == JACKET else 5):
                 own = 0.5 * own + 0.5 * (m @ own)
         y, sway = p[:, 1] - LIFT, np.zeros(len(p))
@@ -449,7 +500,7 @@ def dress_up(bones, body):
                 for name in ("thigh", "calf", "foot", "ball"):
                     own[:, at(f"{name}_{side}")] *= 1 - ease(0.0, 0.03, -p[:, 0] * s) * ease(0.93, 0.85, y)
         own /= np.maximum(own.sum(1, keepdims=True), 1e-9)
-        made.append(dict(at=p, normal=n, uv=np.zeros((len(p), 2)), index=index, weight=own, part=np.full(len(p), kind), sway=sway, shine=np.ones(len(p)), inner=inner * 1.0))
+        made.append(dict(at=p, normal=n, uv=np.zeros((len(p), 2)), index=index, weight=own, part=np.full(len(p), kind), sway=sway, shine=np.ones(len(p))))
     return made
 
 
@@ -581,6 +632,9 @@ def main(folder):
     shade(parts)
     parts[1]["shine"][:] = parts[2]["shine"][:] = 1
     for q in parts:
+        if q["part"][0] == TEE:
+            q["shine"][:] = 1  # 재킷이 덮은 곳에 얼룩이 지지 않게
+    for q in parts:
         print("part", q["part"][0], "points", len(q["at"]), "faces", len(q["index"]))
 
     n = sum(len(q["at"]) for q in parts)
@@ -608,7 +662,7 @@ def main(folder):
         "normal": (np.round(np.c_[all_["normal"], np.zeros(n)] * 127).astype("i1"), 4),
         "uv": (np.round((all_["uv"] % 1.00001) * 65535).astype("<u2"), 2),
         "joint": (order.astype("u1"), 4), "weight": (w.astype("u1"), 4),
-        "tag": (np.stack([all_["part"].astype("u1"), byte(all_["sway"]), byte(all_["shine"]), byte(all_["inner"])], 1), 4),
+        "tag": (np.stack([all_["part"].astype("u1"), byte(all_["sway"]), byte(all_["shine"]), np.zeros(n, "u1")], 1), 4),
         "index": (index, 1),
     }
     for k, (v, wide) in mesh.items():
