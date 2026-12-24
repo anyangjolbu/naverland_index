@@ -1,0 +1,222 @@
+// 3D 임장의 행인. 길과 인도를 따라 걷다가 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러졌다가 일어나 달아난다.
+// 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
+import { dice, ease, mix } from "./tour-mold.js?v=20261224f";
+import { stride } from "./tour-walk.js?v=20261224f";
+import { inside } from "./tour-world.js?v=20261224f";
+
+const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]), STREET = new Set(["primary", "secondary", "tertiary", "residential", "unclassified"]);
+const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
+const SAY = {
+  hurt: ["악!", "아야!", "왜 이러세요!", "으악!", "아프잖아요!", "뭐예요 진짜!"],
+  bump: ["어이쿠!", "조심하세요!", "앞 좀 보세요!", "깜짝이야!"],
+  flee: ["도망쳐!", "꺄악!", "경찰 불러요!", "신고할 거예요!", "총이다!", "사람 살려!"],
+  cower: ["살려주세요…", "쏘지 마세요!", "제발요…"],
+  fear: ["쏘지 마세요!", "자, 잠깐만요!", "살려주세요!"],
+  rise: ["아이고…", "너무해요!", "경찰 부를 거예요!", "가만 안 둬요!"],
+};
+
+const length = (pts) => { const at = [0]; pts.slice(1).forEach((b, i) => at.push(at[i] + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]))); return at; };
+
+// 찻길 옆 인도에서 이어서 걸을 수 있는 토막들. 골목 어귀처럼 짧은 찻길은 건넌다
+function sidewalks({ pts, width }, open) {
+  const at = length(pts), long = at[at.length - 1], out = [];
+  for (const side of [-1, 1]) {
+    let run = [], gap = 0;
+    const cut = () => { run.length -= Math.min(gap, run.length); if (run.length > 12) out.push(run.filter((_, i) => i % 3 === 0 || i === run.length - 1)); run = []; gap = 0; };
+    for (let s = 0, i = 0; s < long; s += 2) {
+      while (i < at.length - 2 && at[i + 1] < s) i++;
+      const a = pts[i], b = pts[i + 1], l = at[i + 1] - at[i] || 1, t = (s - at[i]) / l, off = (width / 2 + 1.6) * side, x = a[0] + (b[0] - a[0]) * t - ((b[1] - a[1]) / l) * off, y = a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / l) * off, is = open(x, y);
+      if (is === 1 && run.length && Math.hypot(x - run[run.length - 1][0], y - run[run.length - 1][1]) > 7) cut(); // 급히 꺾인 곳
+      if (is === 1) { gap = 0; run.push([x, y]); } else if (is === 0 && run.length && gap < 7) { gap++; run.push([x, y]); } else cut();
+    }
+    cut();
+  }
+  return out;
+}
+
+export class Folk {
+  // schools: 학교 터의 고리들
+  constructor(shape, footing, count, schools) {
+    const { ground } = footing, luck = this.luck = dice(91), taught = (x, y) => schools.some((ring) => inside(x, y, ring));
+    const open = (x, y) => (Math.hypot(x, y) > 640 || footing.blocked(x, y, 0.5) || footing.sunk(x, y) || taught(x, y) ? -1 : [0, 1, -1, -1, -1][ground.kindAt(x, y)]);
+    const lines = [
+      ...shape.roads.filter((r) => FOOT.has(r.kind) && !r.level && Math.hypot(...r.pts[r.pts.length >> 1]) < 900 && !r.pts.some(([x, y]) => taught(x, y))).map(({ pts, width }) => ({ pts, width })),
+      ...shape.roads.filter((r) => STREET.has(r.kind) && !r.level).flatMap((r) => sidewalks(r, open).map((pts) => ({ pts, width: 2.4 }))),
+    ];
+    this.ways = lines.map(({ pts, width }) => { const at = length(pts); return { pts, at, long: at[at.length - 1], width, ends: [null, null] }; }).filter((w) => w.long > 20);
+    this.spots = this.ways.flatMap((way) => Array.from({ length: Math.ceil(way.long / 9) }, (_, i) => { const s = Math.min(way.long, i * 9 + 4); return [way, s, ...this.on(way, s)]; }));
+    this.footing = footing;
+    this.turn = 0; // 다음에 옮길 사람
+    this.list = Array.from({ length: this.ways.length ? count : 0 }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
+    this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
+  }
+
+  on(way, s) { // 길의 s(m)에 있는 자리와 그곳의 방향
+    let i = 0;
+    while (i < way.at.length - 2 && way.at[i + 1] < s) i++;
+    const a = way.pts[i], b = way.pts[i + 1], l = way.at[i + 1] - way.at[i] || 1, t = (s - way.at[i]) / l;
+    return [mix(a[0], b[0], t), mix(a[1], b[1], t), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  }
+
+  // 길의 끝에서 이어지는 다른 길. 처음 닿을 때 찾아 둔다
+  joints(way, end) {
+    return way.ends[end] ||= (() => {
+      const [x, y] = way.pts[end ? way.pts.length - 1 : 0], out = [];
+      for (const other of this.ways) {
+        if (other === way) continue;
+        let best = 3.4, at = -1;
+        for (let i = 0; i < other.pts.length - 1; i++) {
+          const [ax, ay] = other.pts[i], [bx, by] = other.pts[i + 1], ex = bx - ax, ey = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+          if (d < best) { best = d; at = other.at[i] + (other.at[i + 1] - other.at[i]) * t; }
+        }
+        if (at >= 0) out.push([other, at]);
+      }
+      return out;
+    })();
+  }
+
+  place(p, way, s) { // 그 길 위에 새로 세운다
+    const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
+    Object.assign(p, { way, s, back, lane, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
+    p.h = this.footing.ground.at(p.x, p.y);
+  }
+
+  // 멀어진 사람을 at 둘레의 길로 옮긴다. seen(x, y)이면 눈앞이라 세우지 않는다. all이면 한꺼번에 모두
+  gather([x, y], seen, all = false) {
+    for (let k = all ? this.list.length : 2; k > 0; k--) {
+      const p = this.list[this.turn = (this.turn + 1) % this.list.length];
+      if (Math.hypot(p.x - x, p.y - y) < FAR + 25) continue;
+      for (let i = 0; i < 40; i++) {
+        const [way, s, a, b] = this.spots[Math.floor(this.luck() * this.spots.length)], far = Math.hypot(a - x, b - y);
+        if (far > FAR || far < (all ? 7 : NEAR) || (!all && seen(a, b)) || this.list.some((o) => o !== p && Math.hypot(o.x - a, o.y - b) < 5)) continue;
+        this.place(p, way, s);
+        break;
+      }
+    }
+  }
+
+  say(p, kind) {
+    if (this.list.filter((o) => o.words).length > 3) return;
+    const list = SAY[kind];
+    p.words = list[Math.floor(this.luck() * list.length)];
+    p.talk = 1.7;
+  }
+
+  mood(p, mood, rest = 0) { Object.assign(p, { mood, rest, clock: 0 }); }
+
+  // 겁먹게 한 곳에서 멀어지는 쪽으로 달아난다
+  flee(p, rest = 9 + this.luck() * 6) {
+    this.mood(p, "flee", rest);
+    if (this.fright) { const [a, b] = [-6, 6].map((d) => { const [x, y] = this.on(p.way, Math.min(p.way.long, Math.max(0, p.s + d))); return Math.hypot(x - this.fright[0], y - this.fright[1]); }); p.back = a > b; }
+  }
+
+  // (x, y)에서 난 큰 소리. far(m) 안의 사람들이 조금씩 늦게 알아차린다
+  scare(x, y, far) {
+    this.fright = [x, y];
+    for (const p of this.list) {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < far && !["down", "rise", "hurt"].includes(p.mood) && !p.alarm) p.alarm = 0.08 + d * 0.006 + this.luck() * 0.4;
+    }
+  }
+
+  // 겨눔을 당한 사람은 손을 든다
+  threaten(p, x, y) {
+    if (!["walk", "fear"].includes(p.mood)) return;
+    if (p.mood === "walk") { this.mood(p, "fear"); this.say(p, "fear"); }
+    this.fright = [x, y];
+    p.aimed = p.clock;
+  }
+
+  // (dx, dy) 쪽으로 밀리며 맞는다. power 1 이상이면 쓰러지고, 여러 번 맞아도 쓰러진다
+  hit(p, dx, dy, power, from) {
+    const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, front = Math.sin(p.turn) * ux - Math.cos(p.turn) * uy > 0.15;
+    if (p.mood === "down" || (p.mood === "rise" && p.rise < 0.5)) return false;
+    p.sore = (p.sore || 0) + 1;
+    p.cower = p.fear = 0;
+    this.fright = from;
+    p.to = Math.atan2(front ? ux : -ux, front ? -uy : uy); // 밀린 쪽으로 엎어지거나, 마주 보고 뒤로 넘어간다
+    if (power >= 1 || p.sore > 2) {
+      Object.assign(p, { front, fall: 0.02, rise: 0, hurt: 0, sore: 0, push: [ux * (2.2 + power * 1.5), uy * (2.2 + power * 1.5)] });
+      this.mood(p, "down", 2.4 + power * 0.9 + this.luck() * 1.6);
+    } else { p.push = [ux * 2.4 * power, uy * 2.4 * power]; this.mood(p, "hurt", 0.85); }
+    if (p.mood === "down" || this.luck() < 0.7) this.say(p, "hurt");
+    return true;
+  }
+
+  // 몸의 세 곳: [x, y, 높이, 반지름]. 쓰러진 몸은 넘어간 쪽으로 눕는다
+  body(p) {
+    const lying = (p.fall || 0) * (1 - (p.rise || 0)), a = lying * 1.5, s = (p.front ? 1 : -1) * Math.sin(a), dx = Math.sin(p.turn) * s, dy = -Math.cos(p.turn) * s, low = mix(0.95, 0.16, lying) - (p.cower || 0) * 0.45;
+    return [[0.62, 0.17], [0.28, 0.27], [-0.5, 0.22]].map(([up, r]) => [p.x + dx * up, p.y + dy * up, p.h + low + up * Math.cos(a) * (1 - (p.cower || 0) * 0.55), r]);
+  }
+
+  // me: 걷고 있는 나. 가까이 가면 멈춰 서고, 뛰어서 부딪히면 비틀거리고, 퀵보드로 받으면 넘어진다
+  move(dt, me) {
+    for (const p of this.list) {
+      if (!p.way) continue;
+      p.clock += dt;
+      p.still += dt;
+      if (p.words && (p.talk -= dt) < 0) p.words = "";
+      if (p.alarm && (p.alarm -= dt) <= 0) { // 총소리를 알아차렸다
+        p.alarm = 0;
+        if (p.mood === "walk" || p.mood === "fear") { if (this.luck() < 0.74) this.flee(p); else this.mood(p, "cower", 6 + this.luck() * 4); this.say(p, p.mood); }
+        else if (p.mood === "flee" || p.mood === "cower") p.rest = Math.max(p.rest, p.clock + 7);
+      }
+      const near = me ? Math.hypot(p.x - me.x, p.y - me.y) : 99;
+      let pace = 0, face = null;
+      if (p.mood === "walk") pace = near < 1.15 ? 0 : p.pace;
+      else if (p.mood === "flee") { pace = 4.6 + p.luck[0] * 1.5; if (p.clock > p.rest) this.mood(p, "walk"); }
+      else if (p.mood === "hurt") { if (p.clock > p.rest) this.flee(p); }
+      else if (p.mood === "cower") { if (p.clock > p.rest) this.mood(p, "walk"); }
+      else if (p.mood === "fear") { face = this.fright; if (p.clock - p.aimed > 0.8) this.flee(p); }
+      else if (p.mood === "down") {
+        const was = p.fall;
+        p.fall = Math.min(1, p.fall + dt / 0.5);
+        if (was < 0.9 && p.fall >= 0.9) this.event("fall", p);
+        if (p.clock > p.rest) { this.mood(p, "rise"); this.say(p, "rise"); }
+      } else if (p.mood === "rise") { p.rise = Math.min(1, p.clock / 1.7); if (p.rise === 1) { p.fall = p.rise = 0; this.flee(p); } }
+      p.hurt = p.mood === "hurt" ? ease(0, 0.09, p.clock) * (1 - ease(0.3, 0.85, p.clock)) : 0;
+      p.cower = mix(p.cower || 0, p.mood === "cower" ? 1 : 0, Math.min(1, dt * 7));
+      p.fear = mix(p.fear || 0, p.mood === "fear" ? 1 : 0, Math.min(1, dt * 8));
+      p.cry = mix(p.cry || 0, p.mood === "down" && p.clock > 0.7 ? -1 : p.words || p.mood === "flee" ? 1 : 0, Math.min(1, dt * 14)); // 소리칠 때는 입을 벌리고, 쓰러져 있을 때는 눈을 감는다
+      if (me && near < 1 && p.mood !== "down" && p.mood !== "rise") {
+        if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 16), [me.x, me.y])) this.event("crash", p); }
+        else if (near < 0.62 && me.speed > 3 && p.mood === "walk") { p.push = [(p.x - me.x) * 4 + me.vx * 0.12, (p.y - me.y) * 4 + me.vy * 0.12]; this.mood(p, "hurt", 0.5); this.say(p, "bump"); this.event("bump", p); }
+      }
+
+      // 길을 따라간다. 밀려난 몫(off)은 걷는 동안 천천히 줄어든다
+      p.speed += (pace - p.speed) * Math.min(1, dt * 6);
+      p.s += p.speed * dt * (p.back ? -1 : 1);
+      if (p.s < 0 || p.s > p.way.long) this.turnOff(p);
+      const [x, y, ux, uy] = this.on(p.way, p.s), sign = p.back ? -1 : 1, slack = Math.exp(-dt * (p.speed > 0.3 ? 0.55 : 0));
+      p.off = [p.off[0] * slack, p.off[1] * slack];
+      if (Math.abs(p.push[0]) + Math.abs(p.push[1]) > 0.02) {
+        const gx = p.push[0] * dt, gy = p.push[1] * dt, l = Math.hypot(gx, gy) || 1, ex = p.x + gx + (gx / l) * 0.4, ey = p.y + gy + (gy / l) * 0.4;
+        if (this.footing.clear(p.x, p.y, p.h + 0.7, ex, ey, p.h + 0.7) < 1 || this.footing.blocked(ex, ey)) p.push = [0, 0]; else { p.off[0] += gx; p.off[1] += gy; }
+        const drag = Math.exp(-dt * 4.2);
+        p.push = [p.push[0] * drag, p.push[1] * drag];
+      }
+      const px = x - uy * p.lane + p.off[0], py = y + ux * p.lane + p.off[1], along = Math.hypot(px - p.x, py - p.y) > 0.004 && pace && Math.hypot(...p.off) > 0.6 ? Math.atan2(px - p.x, -(py - p.y)) : Math.atan2(ux * sign, -uy * sign);
+      const to = p.mood === "hurt" || p.mood === "down" || p.mood === "rise" ? p.to ?? p.turn : face ? Math.atan2(face[0] - p.x, -(face[1] - p.y)) : p.mood === "cower" ? p.turn : along;
+      p.turn += Math.atan2(Math.sin(to - p.turn), Math.cos(to - p.turn)) * Math.min(1, dt * (p.mood === "down" ? 14 : p.mood === "walk" ? 5 : 8));
+      p.x = px;
+      p.y = py;
+      p.step += stride(p.speed) * dt;
+      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.ground.at(p.x, p.y))).h;
+    }
+  }
+
+  // 길이 끝났다: 이어지는 길로 꺾거나 돌아선다. 달아나던 사람은 더 멀어지는 쪽이 없으면 웅크린다
+  turnOff(p) {
+    const end = p.s > 0 ? 1 : 0, at = Math.min(p.way.long, Math.max(0, p.s)), list = this.joints(p.way, end).flatMap(([way, s]) => [true, false].map((back) => ({ way, s, back }))).filter(({ way, s, back }) => (back ? s : way.long - s) > 8);
+    const score = ({ way, s, back }) => { const [x, y] = this.on(way, s + (back ? -8 : 8)); return Math.hypot(x - this.fright[0], y - this.fright[1]); };
+    p.s = at;
+    let next = null;
+    if (p.mood === "flee" && this.fright) {
+      next = list.sort((a, b) => score(b) - score(a))[0];
+      if (!next || score(next) < Math.hypot(p.x - this.fright[0], p.y - this.fright[1]) - 2) { this.mood(p, "cower", 5 + this.luck() * 4); p.back = !p.back; return; }
+    } else if (list.length && this.luck() < 0.8) next = list[Math.floor(this.luck() * list.length)];
+    if (!next) { p.back = !p.back; return; }
+    const lane = Math.min(Math.abs(p.lane), Math.max(0.3, next.way.width - 1.1) / 2) * Math.sign(p.lane || 1), [x, y, ux, uy] = this.on(next.way, next.s);
+    Object.assign(p, next, { lane, off: [p.x - (x - uy * lane), p.y - (y + ux * lane)] }); // 자리는 그대로 두고 새 길로 차츰 옮겨 간다
+  }
+}

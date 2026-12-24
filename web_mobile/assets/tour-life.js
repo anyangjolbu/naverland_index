@@ -1,55 +1,10 @@
-// 3D 임장에서 살아 있는 것과 거리의 물건: 나무, 덤불, 풀, 가로등, 의자, 사람, 차.
-// 사람과 차는 거리 함수(SDF)로 모양을 정의하고 겉면을 떠내서 만든다. 내려받는 모델 파일이 없다.
+// 3D 임장에서 살아 있는 것과 거리의 물건: 나무, 덤불, 풀, 가로등, 의자, 차.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, EqualStencilFunc, IncrementStencilOp,
-  InstancedBufferAttribute, InstancedMesh, KeepStencilOp, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, RGBAFormat,
-  ShaderMaterial, ShadowMaterial, FloatType,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, InstancedMesh, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188b";
-import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224e";
-import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224e";
-
-function dice(seed) { // 늘 같은 순서가 나오는 주사위
-  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-}
-
-const mix = (a, b, t) => a + (b - a) * t;
-const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-// 여러 개를 한 번에 그리는 덩어리. 놓는 자리는 옮김, 크기, 방향만 쓴다
-class Herd {
-  constructor(geometry, material, most, { shadow = false } = {}) {
-    this.mesh = new InstancedMesh(geometry, material, most);
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
-    this.mesh.receiveShadow = true;
-    this.mesh.castShadow = shadow;
-    this.luck = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
-    this.luck.setUsage(DynamicDrawUsage);
-    geometry.setAttribute("aLuck", this.luck);
-    this.most = most;
-  }
-
-  clear() { this.mesh.count = 0; }
-
-  add(x, h, y, size, turn, a = 0, b = 0, c = 0, d = 0, tall = size) {
-    const i = this.mesh.count;
-    if (i >= this.most) return;
-    const m = this.mesh.instanceMatrix.array, o = i * 16, cos = Math.cos(turn) * size, sin = Math.sin(turn) * size;
-    m[o] = cos; m[o + 1] = 0; m[o + 2] = -sin; m[o + 3] = 0;
-    m[o + 4] = 0; m[o + 5] = tall; m[o + 6] = 0; m[o + 7] = 0;
-    m[o + 8] = sin; m[o + 9] = 0; m[o + 10] = cos; m[o + 11] = 0;
-    m[o + 12] = x; m[o + 13] = h; m[o + 14] = -y; m[o + 15] = 1;
-    this.luck.array.set([a, b, c, d], i * 4);
-    this.mesh.count++;
-  }
-
-  done() {
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.luck.needsUpdate = true;
-    this.mesh.visible = this.mesh.count > 0;
-  }
-}
+import { AIR, air, dress, SHADE } from "./tour-air.js?v=20261224f";
+import { brick, dice, ease, Herd, melt, mix, mold } from "./tour-mold.js?v=20261224f";
+import { across, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261224f";
 
 // ── 나무 ────────────────────────────────────────────────────
 
@@ -478,295 +433,6 @@ export function buildStreet(shape, ground, solid, glows) {
   return { mesh, halo, lamps, seats };
 }
 
-// ── 거리 함수에서 겉면 떠내기 (surface nets) ────────────────
-
-function mold(field, low, high, s) {
-  const [nx, ny, nz] = [0, 1, 2].map((k) => Math.ceil((high[k] - low[k]) / s) + 2), far = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1);
-  for (let k = 0, o = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, o++) far[o] = field(low[0] + i * s, low[1] + j * s, low[2] + k * s);
-  const at = [], normal = [], index = [], corner = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
-  const pairs = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    const o = i + nx * (j + ny * k);
-    let x = 0, y = 0, z = 0, n = 0;
-    for (const [a, b] of pairs) {
-      const p = far[o + corner[a]], q = far[o + corner[b]];
-      if (p < 0 === q < 0) continue;
-      const t = p / (p - q);
-      x += mix(a & 1, b & 1, t); y += mix((a >> 1) & 1, (b >> 1) & 1, t); z += mix(a >> 2, b >> 2, t);
-      n++;
-    }
-    if (!n) continue;
-    id[o] = at.length / 3;
-    const px = low[0] + (i + x / n) * s, py = low[1] + (j + y / n) * s, pz = low[2] + (k + z / n) * s, e = s * 0.6;
-    const gx = field(px + e, py, pz) - field(px - e, py, pz), gy = field(px, py + e, pz) - field(px, py - e, pz), gz = field(px, py, pz + e) - field(px, py, pz - e), l = Math.hypot(gx, gy, gz) || 1;
-    at.push(px, py, pz);
-    normal.push(gx / l, gy / l, gz / l);
-  }
-  const quad = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; flip ? index.push(a, b, c, a, c, d) : index.push(a, c, b, a, d, c); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const o = i + nx * (j + ny * k), inside = far[o] < 0;
-    if (inside !== far[o + 1] < 0) quad(id[o], id[o - nx], id[o - nx - nx * ny], id[o - nx * ny], inside);
-    if (inside !== far[o + nx] < 0) quad(id[o], id[o - nx * ny], id[o - 1 - nx * ny], id[o - 1], inside);
-    if (inside !== far[o + nx * ny] < 0) quad(id[o], id[o - 1], id[o - 1 - nx], id[o - nx], inside);
-  }
-  return { at, normal, index };
-}
-
-const tube = (ax, ay, az, bx, by, bz, ra, rb, wide = 1, deep = 1) => {
-  const dx = bx - ax, dy = by - ay, dz = bz - az, l = dx * dx + dy * dy + dz * dz || 1e-9, thin = Math.min(wide, deep, 1);
-  return (x, y, z) => {
-    const px = (x - ax) / wide, py = y - ay, pz = (z - az) / deep, ex = dx / wide, ez = dz / deep, m = ex * ex + dy * dy + ez * ez || l;
-    const t = Math.min(1, Math.max(0, (px * ex + py * dy + pz * ez) / m)), qx = px - ex * t, qy = py - dy * t, qz = pz - ez * t;
-    return (Math.sqrt(qx * qx + qy * qy + qz * qz) - (ra + (rb - ra) * t)) * thin;
-  };
-};
-const brick = (cx, cy, cz, hx, hy, hz, r) => (x, y, z) => {
-  const a = Math.abs(x - cx) - hx + r, b = Math.abs(y - cy) - hy + r, c = Math.abs(z - cz) - hz + r;
-  return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r;
-};
-const melt = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-
-// ── 사람 ────────────────────────────────────────────────────
-
-const BONES = 13; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발
-// 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다
-const SHOULDER = [0.185, 1.405, 0], ELBOW = [0.3, 1.175, -0.012], WRIST = [0.392, 0.985, 0.022], LEAN = 0.455;
-const PIVOT = [[0, 0.96, 0], [0, 1.1, 0], [0, 1.5, 0], SHOULDER, ELBOW, [-SHOULDER[0], SHOULDER[1], 0], [-ELBOW[0], ELBOW[1], ELBOW[2]], [0.09, 0.93, 0], [0.096, 0.51, 0.008], [0.1, 0.09, -0.02], [-0.09, 0.93, 0], [-0.096, 0.51, 0.008], [-0.1, 0.09, -0.02]];
-const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11];
-
-function personGeometry(s) {
-  // 부위: 0 살, 1 머리카락, 2 겉옷, 3 바지, 4 신발, 5 가방
-  const m = (f) => (x, y, z) => f(Math.abs(x), y, z);
-  const head = [tube(0, 1.655, 0.012, 0, 1.64, 0.02, 0.09, 0.088, 0.86, 1.02), tube(0, 1.6, 0.036, 0, 1.592, 0.052, 0.058, 0.046, 0.95), tube(0, 1.44, 0, 0, 1.58, 0.008, 0.054, 0.05), tube(0, 1.632, 0.108, 0, 1.618, 0.118, 0.011, 0.014)];
-  const palm = m(tube(0.398, 0.968, 0.026, 0.424, 0.912, 0.042, 0.034, 0.033, 0.66, 1.08)), fingers = m(tube(0.424, 0.912, 0.042, 0.434, 0.868, 0.064, 0.03, 0.021, 0.7, 1.1)), thumb = m(tube(0.4, 0.945, 0.052, 0.402, 0.912, 0.082, 0.014, 0.012)), hand = (x, y, z) => melt(melt(palm(x, y, z), fingers(x, y, z), 0.02), thumb(x, y, z), 0.012), ear = m(tube(0.08, 1.645, 0.004, 0.083, 1.63, 0, 0.016, 0.012, 0.6));
-  const hair0 = tube(0, 1.682, -0.012, 0, 1.655, -0.03, 0.103, 0.1, 0.94, 1.04), back = tube(0, 1.63, -0.05, 0, 1.55, -0.052, 0.082, 0.062, 1.08, 0.86), face = brick(0, 1.6, 0.115, 0.075, 0.108, 0.085, 0.035);
-  const torso = [tube(0, 1.02, 0, 0, 1.34, 0.004, 0.128, 0.142, 1.3, 0.94), tube(0, 1.03, 0, 0, 1.08, 0, 0.136, 0.13, 1.24, 0.96)];
-  const yoke = tube(-0.135, 1.408, -0.008, 0.135, 1.408, -0.008, 0.07, 0.07), hood = tube(-0.055, 1.475, -0.062, 0.055, 1.475, -0.062, 0.062, 0.062, 1, 0.92), collar = tube(0, 1.47, 0, 0, 1.51, 0.004, 0.078, 0.07);
-  const upper = m(tube(...SHOULDER, ...ELBOW, 0.066, 0.055)), fore = m(tube(...ELBOW, ...WRIST, 0.054, 0.042)), cuff = m(tube(0.372, 1.026, 0.016, 0.383, 1.004, 0.02, 0.044, 0.044));
-  const hip = tube(0, 0.93, 0, 0, 0.99, 0, 0.122, 0.12, 1.22, 0.98), thigh = m(tube(0.086, 0.91, 0, 0.096, 0.51, 0.008, 0.088, 0.064)), shin = m(tube(0.096, 0.51, 0.008, 0.1, 0.12, -0.014, 0.063, 0.055));
-  const shoe = m((x, y, z) => Math.max(melt(tube(0.1, 0.062, -0.05, 0.108, 0.05, 0.142, 0.052, 0.045, 0.98)(x, y, z), tube(0.1, 0.1, -0.03, 0.1, 0.06, 0.02, 0.046, 0.05)(x, y, z), 0.05), 0.004 - y));
-  const bag = brick(0, 1.23, -0.205, 0.135, 0.185, 0.075, 0.055), pocket = brick(0, 1.15, -0.275, 0.1, 0.08, 0.035, 0.028), band = [[0.118, 1.37, -0.16], [0.13, 1.468, -0.06], [0.128, 1.464, 0.04], [0.121, 1.4, 0.088], [0.123, 1.22, 0.132], [0.166, 1.1, 0.06], [0.125, 1.07, -0.15]], straps = band.slice(1).map((b, i) => m(tube(...band[i], ...b, 0.019, 0.019, 1.2, 1)));
-  const parts = [
-    (x, y, z) => Math.min(melt(melt(melt(head[0](x, y, z), head[1](x, y, z), 0.05), head[2](x, y, z), 0.03), head[3](x, y, z), 0.025), hand(x, y, z), ear(x, y, z)),
-    (x, y, z) => Math.max(melt(hair0(x, y, z), back(x, y, z), 0.05), -face(x, y, z)),
-    (x, y, z) => {
-      let d = melt(torso[0](x, y, z), torso[1](x, y, z), 0.05);
-      d = melt(d, yoke(x, y, z), 0.07);
-      d = melt(d, melt(upper(x, y, z), fore(x, y, z), 0.03), 0.04);
-      return Math.min(melt(melt(d, hood(x, y, z), 0.03), collar(x, y, z), 0.02), cuff(x, y, z));
-    },
-    (x, y, z) => melt(hip(x, y, z), melt(thigh(x, y, z), shin(x, y, z), 0.03), 0.04),
-    shoe,
-    (x, y, z) => Math.min(melt(bag(x, y, z), pocket(x, y, z), 0.02), ...straps.map((f) => f(x, y, z))),
-  ];
-  const body = parts.slice(0, 5), { at, normal, index } = mold((x, y, z) => { let d = 9; for (const p of body) d = Math.min(d, p(x, y, z)); return d; }, [-0.5, -0.03, -0.2], [0.5, 1.82, 0.24], s);
-  const own = at.length / 3, pack = mold(parts[5], [-0.22, 1, -0.36], [0.22, 1.54, 0.2], s * 0.72); // 가방은 따로 떠내야 등과의 경계가 깨끗하고, 안 멘 사람의 등이 뚫리지 않는다
-  at.push(...pack.at);
-  normal.push(...pack.normal);
-  index.push(...pack.index.map((i) => i + own));
-  const n = at.length / 3, part = new Float32Array(n), bone = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2], d = body.map((p) => p(x, y, z)), k = i < own ? d.indexOf(Math.min(...d)) : 5, right = x < 0, a = Math.abs(x);
-    part[i] = k;
-    let b = [0, 0, 0];
-    const arm = right ? 5 : 3, leg = right ? 10 : 7;
-    if (k === 1 || (k === 0 && y > 1.4)) b = [1, 2, ease(1.45, 1.55, y)];
-    else if ((k === 0 && y < 1.2) || (k === 2 && Math.min(upper(x, y, z), fore(x, y, z), cuff(x, y, z)) < Math.min(torso[0](x, y, z), yoke(x, y, z)))) {
-      const u = [0, 1, 2].map((j) => ELBOW[j] - SHOULDER[j]), t = ((a - SHOULDER[0]) * u[0] + (y - SHOULDER[1]) * u[1]) / (u[0] * u[0] + u[1] * u[1]); // 어깨 0, 팔꿈치 1
-      b = t < 0.6 ? [1, arm, ease(-0.25, 0.3, t)] : [arm, arm + 1, ease(0.84, 1.14, t)];
-    }
-    else if (k === 2) b = [0, 1, ease(1.0, 1.2, y)];
-    else if (k === 5) b = [1, 1, 0];
-    else if (k === 4) b = [leg + 1, leg + 2, 1];
-    else b = y > 0.75 ? [0, leg, ease(0.96, 0.82, y) * ease(0, 0.05, a)] : y > 0.25 ? [leg, leg + 1, ease(0.57, 0.45, y)] : [leg + 1, leg + 2, ease(0.13, 0.07, y)];
-    bone.set(b, i * 3);
-  }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
-  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
-  geometry.setAttribute("aPart", new BufferAttribute(part, 1));
-  geometry.setAttribute("aBone", new BufferAttribute(bone, 3));
-  geometry.setIndex(index);
-  return geometry;
-}
-
-// 뼈마다 돌린 각(x축, y축, z축, 떠낼 때 벌어져 있던 각)으로 3×4 행렬을 만들어 texture 한 줄에 적는다
-function pose(out, row, angles, lift) {
-  const world = [];
-  for (let b = 0; b < BONES; b++) {
-    const [ax, ay, wide, lean = 0] = angles[b] || [0, 0, 0], az = wide - lean, [px, py, pz] = PIVOT[b];
-    const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
-    const r = [cy * cz + sy * sx * sz, sy * sx * cz - cy * sz, sy * cx, cx * sz, cx * cz, -sx, cy * sx * sz - sy * cz, sy * sz + cy * sx * cz, cy * cx];
-    if (lean) { const cl = Math.cos(lean), sl = Math.sin(lean); for (let k = 0; k < 3; k++) { const u = r[k], v = r[3 + k]; r[k] = cl * u - sl * v; r[3 + k] = sl * u + cl * v; } }
-    const t = [px - (r[0] * px + r[1] * py + r[2] * pz), py - (r[3] * px + r[4] * py + r[5] * pz), pz - (r[6] * px + r[7] * py + r[8] * pz)];
-    if (b === 0) { t[0] += lift[0]; t[1] += lift[1]; t[2] += lift[2]; }
-    const p = world[PARENT[b]];
-    let m = [r[0], r[1], r[2], t[0], r[3], r[4], r[5], t[1], r[6], r[7], r[8], t[2]];
-    if (p) m = [0, 1, 2].flatMap((i) => { const o = i * 4; return [0, 1, 2, 3].map((j) => p[o] * m[j] + p[o + 1] * m[4 + j] + p[o + 2] * m[8 + j] + (j === 3 ? p[o + 3] : 0)); });
-    world.push(m);
-    out.set(m, (row * BONES * 3 + b * 3) * 4);
-  }
-}
-
-// 퀵보드에 선 자세: 두 발을 앞뒤로 딛고 손잡이를 잡는다
-const RIDE = [[0.12, -0.34, 0], [0.1, 0.26, 0], [-0.16, 0.08, 0], [-0.5, 0, -0.33], [-0.62, 0, 0], [-0.5, 0, 0.33], [-0.62, 0, 0], [-0.58, 0.12, -0.08], [0.42, 0, 0], [0.1, 0.2, 0], [-0.02, 0.1, 0.07], [0.42, 0, 0], [-0.44, 0.24, 0]];
-
-// 걸음: step은 두 걸음에 2π, speed는 m/s, air는 공중에 뜬 정도, ride는 퀵보드에 올라선 정도, bank는 기운 각
-function gait(step, speed, still, air = 0, ride = 0, bank = 0) {
-  const run = ease(2.1, 3.6, speed), go = Math.min(1, speed / 1.1), A = mix(0.4, 0.72, run) * go, a = {}, s = Math.sin(step), c = Math.cos(step);
-  const breath = Math.sin(still * 1.7) * 0.012, look = Math.sin(still * 0.37) * 0.35 * (1 - go);
-  const leg = (sin, cos) => { // 앞으로 나간 정도와 무릎
-    const swing = Math.max(0, Math.cos(Math.atan2(sin, cos) + 0.55));
-    const knee = (0.1 + mix(0.95, 1.75, run) * swing ** 1.4) * go + 0.03, thigh = -A * sin - mix(0.02, 0.16, run) * go;
-    return [thigh, knee, -(thigh + knee) * mix(0.75, 0.55, run) + Math.max(0, -sin) * 0.35 * go];
-  };
-  const [lt, lk, lf] = leg(s, c), [rt, rk, rf] = leg(-s, -c), bend = mix(0.22, 1.45, run), arm = mix(0.42, 0.78, run) * go;
-  a[0] = [mix(0.02, 0.1, run) * go, s * 0.09 * go, c * 0.025 * go];
-  a[1] = [mix(0.03, 0.14, run) * go + breath, -s * 0.2 * go, -c * 0.03 * go];
-  a[2] = [-mix(0.03, 0.16, run) * go - breath, s * 0.1 * go + look, 0];
-  a[3] = [arm * s + breath, 0, -0.34 + 0.08 * run]; a[4] = [-bend - 0.18 * Math.max(0, -s) * go, -0.42 * run, 0, LEAN];
-  a[5] = [-arm * s + breath, 0, 0.34 - 0.08 * run]; a[6] = [-bend - 0.18 * Math.max(0, s) * go, 0.42 * run, 0, -LEAN];
-  a[7] = [lt, 0, 0]; a[8] = [lk, 0, 0]; a[9] = [lf, 0, 0];
-  a[10] = [rt, 0, 0]; a[11] = [rk, 0, 0]; a[12] = [rf, 0, 0];
-  if (air > 0) {
-    const set = (b, v) => { a[b] = a[b].map((x, i) => (i < 3 ? mix(x, v[i], air) : x)); };
-    set(7, [-0.75, 0, 0]); set(8, [1.0, 0, 0]); set(10, [-0.15, 0, 0]); set(11, [0.7, 0, 0]); set(3, [-0.5, 0, 0.25]); set(5, [-0.3, 0, -0.25]);
-  }
-  // 두 발 가운데 낮은 쪽이 땅에 닿게 골반 높이를 맞춘다
-  const reach = (thigh, knee) => 0.42 * Math.cos(thigh) + 0.42 * Math.cos(thigh + knee), drop = 0.84 - Math.max(reach(lt, lk), reach(rt, rk)), lift = [s * 0.012 * go, -drop * (1 - air) + mix(0, 0.045, run) * go * Math.abs(c), 0];
-  if (ride > 0) {
-    const crouch = reach(RIDE[7][0], RIDE[8][0]) - 0.84;
-    RIDE.forEach((v, b) => { a[b] = a[b].map((x, i) => (i < 3 ? mix(x, v[i], ride) : x)); });
-    a[0][2] += bank * ride;
-    [-Math.sin(bank) * 1.1, crouch + 0.15 - (1 - Math.cos(bank)) * 1.1, -0.03].forEach((v, i) => { lift[i] = mix(lift[i], v, ride); });
-  }
-  return { angles: a, lift };
-}
-
-const PERSON_VERTEX_HEAD = /* glsl */ `
-attribute float aPart; attribute vec3 aBone; attribute vec4 aLuck;
-uniform sampler2D uBones;
-varying vec3 vRest; flat varying float vPart; flat varying vec4 vLuck;
-mat4x3 boneAt(float b) { // 세 줄로 적힌 3×4 행렬
-  int o = int(b + .5) * 3;
-  vec4 r0 = texelFetch(uBones, ivec2(o, gl_InstanceID), 0), r1 = texelFetch(uBones, ivec2(o + 1, gl_InstanceID), 0), r2 = texelFetch(uBones, ivec2(o + 2, gl_InstanceID), 0);
-  return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w);
-}`;
-const PERSON_MOVE = `mat4x3 skin = boneAt(aBone.x) * (1. - aBone.z) + boneAt(aBone.y) * aBone.z; transformed = skin * vec4(position, 1.); vRest = position; vPart = aPart; vLuck = aLuck;`;
-
-const PERSON_COLOR = /* glsl */ `
-int part = int(vPart + .5);
-if (part == 3 || part == 4) part = vRest.y > .096 + .012 * smoothstep(-.02, .08, vRest.z) ? 3 : 4; // 바짓단은 곧게 자른다
-if (part == 2 || part == 3) part = abs(vRest.x) < .24 && vRest.y < 1. ? (vRest.y > .957 ? 2 : 3) : part; // 겉옷의 아랫단과 소매 끝도 곧게
-if (part < 3 && part != 1 && abs(vRest.x) > .3 && vRest.y < 1.06) part = dot(vec3(abs(vRest.x), vRest.yz) - vec3(.392, .985, .022), vec3(.43, -.889, .159)) > .004 ? 0 : 2;
-float luck = vLuck.x, own = vLuck.w; // own이 1이면 내가 조종하는 사람
-vec3 p = vRest, c;
-vec3 coat = own > .5 ? ${rgb("#2F3A4A")} : luck < .2 ? ${rgb("#26282C")} : luck < .36 ? ${rgb("#7A6A58")} : luck < .5 ? ${rgb("#8E9398")} : luck < .62 ? ${rgb("#D8D0C2")} : luck < .74 ? ${rgb("#3E5470")} : luck < .86 ? ${rgb("#7C3B36")} : ${rgb("#4F6150")};
-vec3 pants = own > .5 ? ${rgb("#3B4048")} : vLuck.y < .4 ? ${rgb("#34405A")} : vLuck.y < .7 ? ${rgb("#2B2C30")} : ${rgb("#8A7C66")};
-if (part == 0) {
-  c = ${rgb("#D9A583")};
-  if (p.z > .04 && p.y > 1.5) {
-    vec2 e = vec2(abs(p.x) - .032, p.y - 1.652);
-    c = mix(c, vec3(.03, .02, .02), smoothstep(.0125, .009, length(e * vec2(.85, 1.35))));
-    c = mix(c, vec3(.09, .05, .035), smoothstep(.0055, .003, abs(e.y - .024 + e.x * e.x * 6.)) * smoothstep(.022, .017, abs(e.x)));
-    c = mix(c, ${rgb("#A8584C")}, smoothstep(.0055, .003, abs(p.y - 1.594 - p.x * p.x * 4.)) * smoothstep(.024, .018, abs(p.x)));
-    c = mix(c, c * vec3(1.05, .86, .82), smoothstep(.03, .0, length(vec2(abs(p.x) - .047, p.y - 1.622))) * .5);
-  }
-} else if (part == 1) c = mix(${rgb("#33281F")}, ${rgb("#5A4231")}, step(.7, vLuck.z)) * (.7 + .6 * texture2D(uNoise, vec2(atan(p.x, p.z) * 2.2, p.y * .7)).r);
-else if (part == 2) {
-  c = coat * (.94 + .12 * texture2D(uNoise, p.xy * 2.3 + p.z).g);
-  float quilt = own > .5 && p.y < 1.4 ? smoothstep(.0, .12, abs(fract(p.y * 9.5) - .5) * 2.) : 1.; // 누빈 겉옷
-  c *= mix(.62, 1., quilt);
-  if (p.z > .05 && abs(p.x) < .006 && p.y < 1.45) c = mix(c, vec3(.55), .6);
-  if (own > .5 && p.y > 1.43) c = mix(c, ${rgb("#C9BFAE")}, .85);
-} else if (part == 3) c = pants * (.92 + .16 * texture2D(uNoise, p.xy * 4.1).b) * (1. - .25 * smoothstep(.004, .0, abs(p.z)) * step(.06, abs(p.x)));
-else if (part == 4) c = p.y < .028 ? ${rgb("#EDEAE3")} : own > .5 ? ${rgb("#E9E4DA")} : vLuck.y < .5 ? ${rgb("#E4E1DA")} : ${rgb("#33302E")};
-else {
-  if (own < .5 && vLuck.z < .55) discard; // 가방은 멘 사람만
-  c = own > .5 ? ${rgb("#D9822B")} : luck < .5 ? ${rgb("#2E3136")} : ${rgb("#6D5B48")};
-  c *= p.z < -.262 && p.z > -.268 ? .5 : 1.;
-  if (abs(p.y - 1.335) < .006 && p.z < -.1) c *= .45;
-  if (p.z > -.12) c *= .62;
-}
-diffuseColor.rgb = c;`;
-
-// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다
-export function flatShadow(name, uniforms = {}, head = "", move = "") {
-  const flat = new ShadowMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: EqualStencilFunc, stencilRef: 0, stencilZPass: IncrementStencilOp, stencilFail: KeepStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  flat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, air, uniforms);
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun;\n${head}`)
-      .replace("#include <skinning_vertex>", `${move}
-        mat4 put = modelMatrix;
-        #ifdef USE_INSTANCING
-          put = put * instanceMatrix;
-        #endif
-        vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
-        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`)
-      .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
-      .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")
-      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight)");
-  };
-  flat.customProgramCacheKey = () => name;
-  return flat;
-}
-
-export class People {
-  constructor(most, { fine = 0.017 } = {}) {
-    this.most = most;
-    this.values = new Float32Array(BONES * 3 * most * 4);
-    this.bones = new DataTexture(this.values, BONES * 3, most, RGBAFormat, FloatType);
-    this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    const geometry = personGeometry(fine), uniforms = { uBones: { value: this.bones } };
-    const material = dress(new MeshLambertMaterial(), "people", {
-      uniforms, vertexHead: PERSON_VERTEX_HEAD, vertex: PERSON_MOVE,
-      head: `varying vec3 vRest; flat varying float vPart; flat varying vec4 vLuck;`, color: PERSON_COLOR,
-      light: `{ vec3 v = normalize(cameraPosition - vAt); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(normalize((vec4(normal, 0.) * viewMatrix).xyz), v), 0.), 3.) * .5; }`,
-    });
-    const move = material.onBeforeCompile;
-    material.onBeforeCompile = (s) => {
-      move(s);
-      // 방향도 뼈를 따라 돈다
-      s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "vec3 objectNormal = mat3(boneAt(aBone.x) * (1. - aBone.z) + boneAt(aBone.y) * aBone.z) * normal;");
-    };
-    this.herd = new Herd(geometry, material, most);
-
-    this.shadow = new InstancedMesh(geometry, flatShadow("people-shadow", uniforms, PERSON_VERTEX_HEAD, PERSON_MOVE), most);
-    this.shadow.instanceMatrix = this.herd.mesh.instanceMatrix;
-    this.shadow.frustumCulled = false;
-    this.shadow.receiveShadow = true;
-    this.shadow.renderOrder = 8;
-
-    // 발밑에 늘 있는 옅은 그늘
-    const quad = new BufferGeometry();
-    quad.setAttribute("position", new BufferAttribute(new Float32Array([-0.42, 0.03, 0.42, 0.42, 0.03, 0.42, 0.42, 0.03, -0.42, -0.42, 0.03, -0.42]), 3));
-    quad.setIndex([0, 1, 2, 0, 2, 3]);
-    this.blob = new InstancedMesh(quad, new ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: `varying vec2 vQ; void main() { vQ = position.xz / .42; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec2 vQ; void main() { gl_FragColor = vec4(0., 0., 0., .42 * pow(max(0., 1. - length(vQ)), 1.4)); }`,
-    }), most);
-    this.blob.instanceMatrix = this.herd.mesh.instanceMatrix;
-    this.blob.frustumCulled = false;
-    this.blob.renderOrder = 7;
-    this.group = [this.herd.mesh, this.shadow, this.blob];
-  }
-
-  // list: [{x, y, h, turn, step, speed, still, air, size, luck: [넷]}]
-  draw(list) {
-    this.herd.clear();
-    list.slice(0, this.most).forEach((p, i) => {
-      const { angles, lift } = gait(p.step, p.speed * (1 - (p.ride || 0)), p.still, p.air || 0, p.ride, p.bank);
-      pose(this.values, i, angles, lift);
-      this.herd.add(p.x, p.h, p.y, p.size || 1, p.turn, ...p.luck);
-    });
-    this.herd.done();
-    this.shadow.count = this.blob.count = this.herd.mesh.count;
-    this.bones.needsUpdate = true;
-  }
-}
-
 // ── 차 ──────────────────────────────────────────────────────
 
 function carGeometry(kind) {
@@ -830,9 +496,16 @@ export class Cars {
       let r = luck() * total, line = this.lines[0];
       for (line of this.lines) { r -= line.long * line.weight; if (r <= 0) break; }
       const bus = !line.fast && luck() < 0.16;
-      this.cars.push({ line, at: luck() * line.long, lane: Math.floor(luck() * line.lanes), pace: line.speed * mix(0.8, 1.12, luck()), kind: bus ? 2 : luck() < 0.38 ? 1 : 0, luck: luck(), back: line.both && luck() < 0.5 });
+      this.cars.push({ line, at: luck() * line.long, lane: Math.floor(luck() * line.lanes), pace: line.speed * mix(0.8, 1.12, luck()), kind: bus ? 2 : luck() < 0.38 ? 1 : 0, luck: luck(), back: line.both && luck() < 0.5, go: 0, x: 0, y: 0, h: 0, ux: 0, uy: 1, seen: false, waited: 0, scare: 0 });
     }
+    // 같은 차로에서 바로 앞에 가는 차
+    const rows = new Map();
+    for (const car of this.cars) { const key = `${this.lines.indexOf(car.line)}.${car.lane}.${car.back}`; rows.set(key, [...(rows.get(key) || []), car]); }
+    for (const row of rows.values()) { row.sort((a, b) => a.at - b.at); if (row.length > 1) row.forEach((car, i) => { car.lead = row[(i + 1) % row.length]; }); }
+    for (const car of this.cars) car.go = car.pace;
   }
+
+  size({ kind }) { return [[4.6, 1.84, 1.45], [4.6, 1.84, 1.66], [10.8, 2.48, 3.1]][kind]; } // 길이, 폭, 높이(m)
 
   // 끊어진 길을 앞뒤로 이어 차가 오래 달릴 수 있게 한다
   routes(shape) {
@@ -860,13 +533,18 @@ export class Cars {
     return out;
   }
 
-  // height(x, y, 나아가는 방향)는 길바닥의 높이. ahead(차의 자리, 나아가는 방향)가 참이면 멈춰 선다
+  // height(x, y, 나아가는 방향)는 길바닥의 높이. ahead(차의 자리, 나아가는 방향)가 참이면 멈춰 선다.
+  // waited는 그렇게 막혀 서 있은 시간, scare는 총에 놀라 서두르는 시간이 남은 만큼이다
   move(dt, height, ahead = () => false) {
     for (const h of this.herds) h.clear();
     for (const car of this.cars) {
-      const { line } = car;
-      car.go = Math.min(1, Math.max(0, (car.go ?? 1) + (car.held ? -dt * 1.8 : dt * 0.5)));
-      car.at = (car.at + car.pace * car.go * dt) % line.long;
+      const { line, lead } = car, free = lead ? ((lead.at - car.at + line.long) % line.long) - (this.size(car)[0] + this.size(lead)[0]) / 2 : 1e3;
+      car.scare = Math.max(0, car.scare - dt);
+      car.waited = car.held ? car.waited + dt : Math.min(0, car.waited + dt);
+      const want = car.held && !car.scare ? 0 : Math.min(car.pace * (car.scare ? 1.7 : 1), Math.max(0, (free - 2.2) * 0.8)); // 앞차와 거리를 둔다
+      car.go = car.go > want ? Math.max(want, car.go - dt * 11) : Math.min(want, car.go + dt * (car.scare ? 7 : 3.2));
+      car.at = (car.at + car.go * dt) % line.long;
+      car.seen = false;
       const s = car.back ? line.long - car.at : car.at;
       let i = car.i || 0;
       if (i >= line.at.length - 1 || line.at[i] > s) i = 0;
@@ -879,7 +557,8 @@ export class Cars {
       car.held = ahead(x, y, ux, uy);
       const h = height(x, y, ux, uy), fade = Math.min(1, s / 14, (line.long - s) / 14);
       if (fade < 0.1) continue;
-      this.herds[car.kind].add(x, h, y, 1, Math.atan2(ux, -uy) , car.luck, car.kind);
+      Object.assign(car, { x, y, h, ux, uy, seen: true });
+      this.herds[car.kind].add(x, h, y, 1, Math.atan2(ux, -uy), car.luck, car.kind);
     }
     for (const h of this.herds) h.done();
   }

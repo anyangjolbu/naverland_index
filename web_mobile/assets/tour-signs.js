@@ -1,12 +1,12 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224e";
-import { fit, paintColor } from "./tour-facade.js?v=20261224e";
-import { cover, hex } from "./tour-matter.js?v=20261224e";
-import { Stores } from "./tour-stores.js?v=20261224e";
-import { dice } from "./tour-town.js?v=20261224e";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224e";
+import { dress } from "./tour-air.js?v=20261224f";
+import { fit, paintColor } from "./tour-facade.js?v=20261224f";
+import { cover, hex } from "./tour-matter.js?v=20261224f";
+import { Stores } from "./tour-stores.js?v=20261224f";
+import { dice } from "./tour-town.js?v=20261224f";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224f";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -219,6 +219,7 @@ class Book {
 function panel(pile, id, a, b, low, high, thick, both = false) {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / long, ny = (a[0] - b[0]) / long, c = [b[0] - nx * thick, b[1] - ny * thick], d = [a[0] - nx * thick, a[1] - ny * thick], edge = [id, 1, 0, 0];
   pile.wall(a, b, low, high, [id, 0, 0, 0]);
+  pile.panels?.push({ id, a, nx, ny, long, low, high }, ...(both ? [{ id, a: c, nx: -nx, ny: -ny, long, low, high }] : []));
   if (!thick) return;
   pile.wall(d, a, low, high, edge);
   pile.wall(b, c, low, high, edge);
@@ -240,7 +241,7 @@ function streetness(side, ground, built) {
 }
 
 export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
-  const book = new Book(data.trades), boards = new Pile(16000), prints = new Pile(3000), stores = new Stores(), glows = [], steel = paint("#6B6F72");
+  const book = new Book(data.trades), boards = Object.assign(new Pile(16000), { panels: [] }), prints = new Pile(3000), stores = new Stores(), glows = [], steel = paint("#6B6F72");
   const rings = [...shape.around.filter(({ ring, style }) => style !== 7 && Math.hypot(...ring[0]) < 900).map((b) => b.ring), ...shape.blocks.flatMap((b) => b.wings.map((w) => w.ring))].map((ring) => ({ ring, box: ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]) }));
   const built = (x, y) => rings.some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
   for (const [i, shops] of data.shops) {
@@ -266,7 +267,9 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
   panels.castShadow = true;
   panels.userData.textures = [text, uniforms.uSigns.value];
   letters.renderOrder = 8;
-  return { meshes: [stores.mesh(), panels, letters], glows, streets };
+  const sheet = uniforms.uSigns.value;
+  const crack = (id) => { sheet.image.data[(id * FIELDS + 9) * 4 + 3] = 1; sheet.needsUpdate = true; }; // 깨진 간판은 불이 꺼진다
+  return { meshes: [stores.mesh(), panels, letters], glows, streets, panels: boards.panels, crack };
 }
 
 function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, luck, score }) {
@@ -375,7 +378,7 @@ int face = int(vLook.y + .5);
 vec4 paper = page(6), pen = page(7), second = page(8), small = page(9);
 vec2 q = vWall.xy, size = vWall.zw;
 qx = dFdx(q); qy = dFdy(q);
-float foot = max(sqrt(length(qx) * length(qy)), 1e-4), lit = step(hash(vec2(vLook.x, 3.)), uLit * 1.5) * uNight;
+float foot = max(sqrt(length(qx) * length(qy)), 1e-4), lit = step(hash(vec2(vLook.x, 3.)), uLit * 1.5) * uNight * (1. - small.a);
 vec3 c = paper.rgb;
 if (face == 0) {
   float h = q.y / size.y;

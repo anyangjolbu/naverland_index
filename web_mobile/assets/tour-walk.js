@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224e";
-import { ISLET } from "./tour-sight.js?v=20261224e";
-import { postsOf } from "./tour-town.js?v=20261224e";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224f";
+import { ISLET } from "./tour-sight.js?v=20261224f";
+import { postsOf } from "./tour-town.js?v=20261224f";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, BODY = 0.34, STEP = 0.75, TALL = 1.7, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -18,8 +18,8 @@ export class Footing {
     this.decks = [];
     const { blocks, around, areas, water, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
-    for (const { wings } of blocks) for (const { ring } of wings) this.solid(ring);
-    for (const { ring, style } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1); else this.solid(ring); } // 지붕만 있는 곳은 기둥만 막는다
+    for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
+    for (const { ring, style, base, height } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1, base + height); else this.solid(ring, base + height); } // 지붕만 있는 곳은 기둥만 막는다
     for (const { door: [x, y, nx, ny] } of blocks) { // 현관 앞 처마의 기둥과 바람막이
       const at = (out, side) => [x + nx * out - ny * side, y + ny * out + nx * side];
       this.ring([at(0, -2.5), at(0, 2.5), at(2.2, 2.5), at(2.2, -2.5)], -2, 3.3);
@@ -66,20 +66,21 @@ export class Footing {
         if (h > 0.5 || !this.tunnels.some((t) => this.under(t, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2) !== null)) this.wall(p, q, h - 0.8, h + 2.2);
       }
     });
-    for (let i = 0; i < trees.length; i += 3) if (Math.hypot(trees[i], trees[i + 1]) < 950) this.post(trees[i], trees[i + 1], trees[i + 2] * 0.022);
+    for (let i = 0; i < trees.length; i += 3) if (Math.hypot(trees[i], trees[i + 1]) < 950) this.post(trees[i], trees[i + 1], trees[i + 2] * 0.022, ground.at(trees[i], trees[i + 1]) + trees[i + 2] * 0.5);
   }
 
-  solid(ring) {
+  solid(ring, top) {
     this.solids.push({ ring, box: boxOf(ring) });
-    this.ring(ring, -99, 999);
+    this.ring(ring, -99, 999, top);
   }
 
-  ring(ring, low, high) { ring.forEach((a, i) => this.wall(a, ring[(i + 1) % ring.length], low, high)); }
+  ring(ring, low, high, top) { ring.forEach((a, i) => this.wall(a, ring[(i + 1) % ring.length], low, high, 0, false, top)); }
 
-  post(x, y, thick) { this.wall([x, y], [x, y], -99, 99, thick, true); } // 나무나 가로등처럼 가는 것. 시선은 막지 않는다
+  post(x, y, thick, top) { this.wall([x, y], [x, y], -99, 99, thick, true, top); } // 나무나 가로등처럼 가는 것. 시선은 막지 않는다
 
-  wall([ax, ay], [bx, by], low, high, thick = 0, thin = false) {
-    const w = { ax, ay, bx, by, low, high, thick, thin }, pad = BODY + 0.3 + thick;
+  // high까지 몸을 막고, 실제로 서 있는 높이는 top까지다
+  wall([ax, ay], [bx, by], low, high, thick = 0, thin = false, top = high) {
+    const w = { ax, ay, bx, by, low, high, thick, thin, top }, pad = BODY + 0.3 + thick;
     for (let i = Math.floor((Math.min(ax, bx) - pad) / CELL); i <= Math.floor((Math.max(ax, bx) + pad) / CELL); i++) {
       for (let j = Math.floor((Math.min(ay, by) - pad) / CELL); j <= Math.floor((Math.max(ay, by) + pad) / CELL); j++) {
         // 비스듬한 긴 벽은 실제로 지나는 칸에만 적는다
@@ -175,6 +176,42 @@ export class Footing {
       if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < w.high) best = t;
     }
     return best;
+  }
+
+  // (x, y, h)에서 (dx, dy, dh) 쪽으로 곧게 날아가 처음 닿는 곳: { far, n: 면이 보는 쪽, what, wall }. far(m) 안에 없으면 null
+  hit([x, y, h], [dx, dy, dh], far = 260) {
+    const flat = Math.hypot(dx, dy), seen = new Set();
+    let best = far, found = null;
+    for (let s = 0; s <= best + 6 && flat > 0.02; s += 4 / flat) for (const w of this.near(x + dx * s, y + dy * s)) {
+      if (seen.has(w)) continue;
+      seen.add(w);
+      const ex = w.bx - w.ax, ey = w.by - w.ay, ox = w.ax - x, oy = w.ay - y;
+      let t, n;
+      if (!ex && !ey) { // 둥근 기둥
+        const m = (ox * dx + oy * dy) / (flat * flat), off = Math.hypot(ox - dx * m, oy - dy * m);
+        if (off > w.thick) continue;
+        t = m - Math.sqrt(w.thick ** 2 - off ** 2) / flat;
+        n = [(dx * t - ox) / w.thick, (dy * t - oy) / w.thick, 0];
+      } else {
+        const cross = dx * ey - dy * ex, u = (ox * dy - oy * dx) / cross;
+        if (Math.abs(cross) < 1e-9 || u < 0 || u > 1) continue;
+        const l = Math.hypot(ex, ey) * (cross < 0 ? -1 : 1);
+        t = (ox * ey - oy * ex) / cross;
+        n = [-ey / l, ex / l, 0];
+      }
+      const high = h + dh * t;
+      if (t > 0.02 && t < best && high > w.low && high < w.top) { best = t; found = { far: t, n, what: w.thin ? "post" : "wall", wall: w }; }
+    }
+    // 땅과 다리, 지하보도의 바닥과 천장
+    const under = (s) => { const f = this.floor(x + dx * s, y + dy * s, h + dh * s); return h + dh * s < f.h ? "floor" : h + dh * s > f.roof ? "roof" : ""; };
+    for (let s = 0.4, last = 0; s < best; last = s, s += Math.max(0.5, s * 0.03)) {
+      const what = under(s);
+      if (!what) continue;
+      for (let k = 0; k < 9; k++) { const m = (last + s) / 2; if (under(m)) s = m; else last = m; }
+      const at = (a, b) => this.floor(a, b, h + dh * s).h, px = x + dx * s, py = y + dy * s, gx = (at(px - 0.4, py) - at(px + 0.4, py)) / 0.8, gy = (at(px, py - 0.4) - at(px, py + 0.4)) / 0.8, l = Math.hypot(gx, gy, 1);
+      return { far: s, n: what === "roof" ? [0, 0, -1] : l < 1.8 ? [gx / l, gy / l, 1 / l] : [0, 0, 1], what, wall: null };
+    }
+    return found;
   }
 }
 
@@ -320,47 +357,6 @@ export function namer(data, shape, unpack) {
     });
     return { spot: street || data.dong, area: "" };
   };
-}
-
-// ── 길 걷는 사람들 ──────────────────────────────────────────
-
-export class Folk {
-  constructor(shape, footing, count) {
-    let seed = 91;
-    const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const ways = shape.roads.filter((r) => ["footway", "pedestrian", "cycleway", "path"].includes(r.kind) && !r.level).map(({ pts, width }) => {
-      const at = [0];
-      pts.slice(1).forEach((b, i) => at.push(at[i] + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1])));
-      return { pts, at, long: at[at.length - 1], width, far: Math.hypot(...pts[pts.length >> 1]) };
-    }).filter((w) => w.long > 24 && w.far < 430);
-    const total = ways.reduce((s, w) => s + w.long, 0);
-    this.footing = footing;
-    this.list = Array.from({ length: ways.length ? count : 0 }, () => {
-      let r = luck() * total, way = ways[0];
-      for (way of ways) { r -= way.long; if (r <= 0) break; }
-      return { way, s: luck() * way.long, back: luck() < 0.5, pace: 1.05 + luck() * 0.5, side: (luck() - 0.5) * Math.max(0.6, way.width - 1.1), step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 0, h: 0, turn: 0, size: 0.92 + luck() * 0.12, luck: [luck(), luck(), luck(), 0] };
-    });
-  }
-
-  // me 가까이에서는 부딪히지 않게 멈춰 선다
-  move(dt, me) {
-    for (const p of this.list) {
-      const { way } = p, stop = me && Math.hypot(p.x - me.x, p.y - me.y) < 1.15;
-      p.speed += ((stop ? 0 : p.pace) - p.speed) * Math.min(1, dt * 6);
-      p.s += p.speed * dt * (p.back ? -1 : 1);
-      if (p.s < 0 || p.s > way.long) { p.back = !p.back; p.s = Math.min(way.long, Math.max(0, p.s)); }
-      let i = 0;
-      while (i < way.at.length - 2 && way.at[i + 1] < p.s) i++;
-      const a = way.pts[i], b = way.pts[i + 1], l = way.at[i + 1] - way.at[i] || 1, t = (p.s - way.at[i]) / l, sign = p.back ? -1 : 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
-      p.x = a[0] + (b[0] - a[0]) * t - uy * p.side;
-      p.y = a[1] + (b[1] - a[1]) * t + ux * p.side;
-      const to = Math.atan2(ux * sign, -uy * sign), gap = Math.atan2(Math.sin(to - p.turn), Math.cos(to - p.turn));
-      p.turn += gap * Math.min(1, dt * 5);
-      p.step += stride(p.speed) * dt;
-      p.still += dt;
-      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.ground.at(p.x, p.y))).h;
-    }
-  }
 }
 
 // 초마다 걸음이 얼마나 도는지. 두 걸음이 2π이고 보폭은 빠를수록 길다

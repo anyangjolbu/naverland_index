@@ -3,9 +3,9 @@
 // 세계의 축: x는 동쪽, y는 위, z는 남쪽. 단위는 m.
 import {
   CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
-  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3,
+  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { cover } from "./tour-matter.js?v=20261224e";
+import { cover } from "./tour-matter.js?v=20261224f";
 
 const RAD = Math.PI / 180;
 
@@ -40,11 +40,13 @@ export const air = {
   uSun: { value: new Vector3(0, 1, 0) }, uSunColor: { value: new Color() }, uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() },
   uNight: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 1 / 7000 }, uNoise: { value: null },
   uLamps: { value: null }, uLampBox: { value: new Vector3(0, 0, 1) },
+  uFlash: { value: new Vector4() }, // 총구에서 터진 빛: 자리와 세기
   uClouds: { value: null }, uCloudLit: { value: new Color() }, uCloudDim: { value: new Color() }, uCover: { value: 1 }, uSunTurn: { value: 0 },
 };
 
 export const AIR = /* glsl */ `
 uniform vec3 uSun, uSunColor, uZenith, uHorizon, uGlow, uLampBox, uCloudLit, uCloudDim;
+uniform vec4 uFlash;
 uniform float uNight, uLit, uTime, uHaze, uCover, uSunTurn;
 uniform sampler2D uNoise, uLamps, uClouds;
 varying vec3 vAt;
@@ -99,6 +101,10 @@ vec3 lampLight() {
   vec3 l = textureLod(uLamps, q, 0.).rgb;
   return l * l * uNight * 2.6 * (1. - smoothstep(2.5, 9., vAt.y));
 }
+vec3 flashLight() {
+  vec3 d = vAt - uFlash.xyz;
+  return vec3(2.6, 1.7, .8) * uFlash.w / (.5 + dot(d, d));
+}
 `;
 
 // 재질에 하늘, 안개, 가로등 빛을 붙인다. color는 빛을 받기 전 색, light는 빛을 받은 뒤의 색을 손본다.
@@ -121,7 +127,7 @@ export function dress(material, name, { uniforms = {}, vertexHead = "", vertex =
       .replace("#include <map_fragment>", `#include <map_fragment>\n${color}`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (dot(bent, bent) > .01) normal = normalize((viewMatrix * vec4(bent, 0.)).xyz);")
       .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= open;\nreflectedLight.directDiffuse *= sunny;\nvec3 sunHit = reflectedLight.directDiffuse / max(diffuseColor.rgb * RECIPROCAL_PI, vec3(1e-3));")
-      .replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * lampLight();\n${light}\noutgoingLight = airOver(outgoingLight);\n#include <opaque_fragment>`);
+      .replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * (lampLight() + flashLight());\n${light}\noutgoingLight = airOver(outgoingLight);\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => name;
   return material;

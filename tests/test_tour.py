@@ -246,6 +246,26 @@ def test_every_button_does_something():
     assert "board" in buttons and "run" not in buttons
 
 
+def test_every_sound_that_is_asked_for_is_made():
+    """An unknown name would stop the frame it is played in."""
+    fight, folk, sound = (CODE[f"tour-{name}.js"] for name in ("fight", "folk", "sound"))
+    made = set(re.findall(r"^  (\w+)\(s, t, out\)", sound, re.M))
+    asked = set(re.findall(r'this\.event\("(\w+)"', folk))
+    for call in re.findall(r"sound\.play\((.+?), (?:null|spot|\[)", fight):
+        asked |= set(re.findall(r'"(\w+)"', re.sub(r'=== "\w+"', "", call)))
+    assert len(made) > 12 and asked == made
+    assert set(re.findall(r"(\w+): ", re.search(r"const ECHO = \{([^}]*)\}", sound)[1])) <= made
+
+
+def test_what_people_shout_fits_in_a_bubble():
+    said = re.search(r"const SAY = \{(.*?)\n\};", CODE["tour-folk.js"], re.S)[1]
+    kinds = dict(re.findall(r"^  (\w+): \[(.*)\],$", said, re.M))
+    asked = set(re.findall(r'this\.say\(p, "(\w+)"\)', CODE["tour-folk.js"])) | {"flee", "cower"}  # the last two go by the mood
+    assert asked == set(kinds)
+    for words in kinds.values():
+        assert all(0 < len(text) <= 12 for text in re.findall(r'"([^"]+)"', words))
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     for path in (*CODE, "tour.css", "tour/107613.json", "vendor/three.js"):

@@ -8,6 +8,9 @@ const ICON = {
   drone: svg('<circle cx="5.6" cy="6.6" r="2.6"/><circle cx="18.4" cy="6.6" r="2.6"/><circle cx="5.6" cy="17.4" r="2.6"/><circle cx="18.4" cy="17.4" r="2.6"/><path d="M7.6 8.5l2.6 2M16.4 8.5l-2.6 2M7.6 15.5l2.6-2M16.4 15.5l-2.6-2"/><rect x="10" y="10" width="4" height="4" rx="1"/>'),
   board: svg('<circle cx="5.4" cy="18.6" r="2.2"/><circle cx="18.8" cy="18.6" r="2.2"/><path d="M12.6 3.6h3.1l2.6 12.8M7.6 18.6h5.6c1.9 0 2.4-2.2 5.1-2.2"/>'),
   jump: svg('<path d="M12 17V5M7 10l5-5 5 5M6 20.5h12"/>'),
+  fist: svg('<path d="M5.2 11.6V8.9a1.75 1.75 0 0 1 3.5 0V7.4a1.75 1.75 0 0 1 3.5 0v.7a1.75 1.75 0 0 1 3.4 0v1a1.7 1.7 0 0 1 3.300.5v4.300c0 3.700-2.500 6.300-6.200 6.300h-1.700c-3.500 0-5.800-2.300-5.800-5.700z"/><path d="M8.700 8.900v2.400M12.200 8.100v3.200M15.600 9.100v2.200M5.200 11.600h6.200a2 2 0 0 1 0 4H9.600"/>'),
+  gun: svg('<path d="M2.800 6.800h18v4.300h-8.200l-1.300 3.200H8.400L7 19.200H3.200l1.600-7.300-2-1.600z"/><path d="M8.400 14.300l1.200-3.200"/>'),
+  aim: svg('<circle cx="12" cy="12" r="6.200"/><path d="M12 2.800v5M12 16.200v5M2.800 12h5M16.200 12h5"/>'),
   eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
   lift: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.4 10L12 7.2l2.6 2.8M9.4 14l2.6 2.8 2.6-2.8"/>'),
@@ -27,7 +30,8 @@ const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 const REACH = 54; // 스틱을 끝까지 민 거리(px)
 
 export class Pad {
-  constructor(view, base, { onTap, onKey }) {
+  // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다
+  constructor(view, base, button, { onTap, onKey }) {
     this.view = view;
     this.base = base;
     this.onTap = onTap;
@@ -37,6 +41,8 @@ export class Pad {
     this.pinch = 1;
     this.pan = { x: 0, y: 0 };
     this.looking = this.touched = 0; // 마지막으로 시선을 돌린 때, 마지막으로 만진 때
+    this.trigger = false; // 때리기를 누르고 있는지
+    this.pulled = 0; // 아직 쓰지 않은 때리기 누름
     this.fingers = new Map();
     this.keys = new Set();
     this.stop = new AbortController();
@@ -47,20 +53,43 @@ export class Pad {
     on(view, "wheel", (e) => { e.preventDefault(); this.pinch *= Math.exp(e.deltaY * 0.0011); this.touched = performance.now(); }, { passive: false });
     on(view, "contextmenu", (e) => e.preventDefault());
     for (const type of ["gesturestart", "gesturechange"]) on(document, type, (e) => e.preventDefault(), { passive: false });
+    on(button, "pointerdown", (e) => {
+      if (e.button) return;
+      try { button.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 손가락 */ }
+      this.grab = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.pull(true);
+    });
+    on(button, "pointermove", (e) => {
+      const g = this.grab, dx = e.clientX - g?.x, dy = e.clientY - g?.y;
+      if (g?.id !== e.pointerId) return;
+      this.moved.x += dx;
+      this.moved.y += dy;
+      if (Math.hypot(dx, dy) > 0.5) this.looking = this.touched = performance.now();
+      Object.assign(g, { x: e.clientX, y: e.clientY });
+    });
+    for (const type of ["pointerup", "pointercancel"]) on(button, type, (e) => { if (this.grab?.id === e.pointerId) this.pull(false); });
+    on(button, "contextmenu", (e) => e.preventDefault());
     const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
     on(window, "keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== "Escape") return;
       this.touched = performance.now();
-      if (MOVE.includes(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (!e.repeat && onKey(e.code)) e.preventDefault();
+      if (MOVE.includes(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (e.code === "KeyQ") { if (!e.repeat) this.pull(true); } else if (!e.repeat && onKey(e.code)) e.preventDefault();
     });
-    on(window, "keyup", (e) => this.keys.delete(e.code));
+    on(window, "keyup", (e) => { this.keys.delete(e.code); if (e.code === "KeyQ") this.pull(false); });
     on(window, "blur", () => this.letGo());
   }
 
   letGo() {
     this.keys.clear();
     this.fingers.clear();
+    this.pull(false);
+    this.pulled = 0;
     this.rest();
+  }
+
+  pull(on) {
+    this.trigger = on;
+    if (on) { this.pulled++; this.touched = performance.now(); } else this.grab = null;
   }
 
   rest() {
@@ -135,7 +164,7 @@ export class Pad {
 
   take(name) { // 쌓인 움직임을 가져가고 비운다
     const v = this[name];
-    this[name] = name === "pinch" ? 1 : { x: 0, y: 0 };
+    this[name] = { pinch: 1, pulled: 0 }[name] ?? { x: 0, y: 0 };
     return v;
   }
 
@@ -147,6 +176,7 @@ export class Pad {
 const PAGE = `
 <canvas class="tour-view" tabindex="0" aria-label="3D로 걷는 화면"></canvas>
 <div class="tour-tags" aria-hidden="true"></div>
+<div class="tour-cross" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/></svg></div>
 <div class="tour-hud">
   <button class="tour-radar" data-do="places" aria-label="지도 열기"><canvas></canvas></button>
   <div class="tour-where" aria-live="polite"><b></b><span></span></div>
@@ -161,6 +191,8 @@ const PAGE = `
   <div class="tour-stick" aria-hidden="true"><i></i></div>
   <div class="tour-pad">
     <button data-do="jump">${ICON.jump}<span>점프</span></button>
+    <button data-do="gun" aria-pressed="false">${ICON.gun}<span>총</span></button>
+    <button data-do="hit"></button>
     <button data-do="eye"></button>
     <button data-do="board" aria-pressed="false">${ICON.board}<span>퀵보드</span></button>
   </div>
@@ -184,12 +216,14 @@ export class Hud {
       const b = e.target.closest("[data-do], [data-show], [data-place], [data-day], [data-spot]");
       if (!b || !root.contains(b)) return;
       const { do: name, show, place, day, spot } = b.dataset;
+      if (name === "hit" && e.detail) return; // 손가락과 마우스로 누른 것은 Pad가 닿는 순간 읽는다
       act(name || (show ? "show" : place ? "place" : day ? "day" : "spot"), show ?? place ?? day ?? spot, b);
     }, { signal: this.stop.signal });
     root.addEventListener("input", (e) => { if (e.target.dataset.slide) act(e.target.dataset.slide, +e.target.value, e.target); }, { signal: this.stop.signal });
     this.radarCanvas = this.$(".tour-radar canvas");
     this.tagPool = new Map();
     this.first(false);
+    this.armed(false);
   }
 
   mode(name) { this.root.dataset.mode = name; }
@@ -211,6 +245,26 @@ export class Hud {
   pressed(name, on) { const b = this.$(`.tour-pad [data-do="${name}"]`); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
   first(on) { this.$('[data-do="eye"]').innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
+
+  // 총을 꺼냈는지에 따라 단추가 때리기와 쏘기로 바뀐다
+  armed(on, rounds) {
+    this.pressed("gun", on);
+    this.$('[data-do="hit"]').innerHTML = on ? `${ICON.aim}<span>쏘기 <b class="num">${rounds}</b></span>` : `${ICON.fist}<span>때리기</span>`;
+  }
+
+  rounds(left) { this.$('[data-do="hit"] b').textContent = left; }
+
+  // 조준점. hot은 사람을 겨누고 있는지, spread는 벌어진 정도(px)
+  aim(on, hot = false, spread = 0) {
+    const box = this.$(".tour-cross"), key = on ? `${hot}|${Math.round(spread)}` : "";
+    if (key === this.aiming) return;
+    this.aiming = key;
+    box.hidden = !on;
+    box.classList.toggle("hot", hot);
+    box.style.setProperty("--gap", `${Math.round(spread)}px`);
+  }
+
+  struck() { this.$(".tour-cross svg").animate([{ opacity: 1, transform: "scale(1.3)" }, { opacity: 1, transform: "none", offset: 0.35 }, { opacity: 0, transform: "none" }], 280); } // 맞았다는 표시
 
   act(text) {
     if (text === this.acting) return;
@@ -245,9 +299,9 @@ export class Hud {
 
   // 왼쪽 위 레이더. 보는 쪽이 늘 위다
   radar({ plan, box: [x0, y0, span], me, heading, route, goal, blocks, range }) {
-    const canvas = this.radarCanvas, S = canvas.clientWidth, dpr = Math.min(3, devicePixelRatio);
+    const canvas = this.radarCanvas, S = canvas.clientWidth, dpr = Math.min(3, devicePixelRatio), side = Math.round(S * dpr);
     if (!S) return;
-    if (canvas.height !== Math.round(S * dpr)) canvas.width = canvas.height = Math.round(S * dpr);
+    if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
     const c = canvas.getContext("2d"), k = S / 2 / range, cos = Math.cos(heading), sin = Math.sin(heading), m = S / 2;
     const at = (x, y) => { const e = (x - me.x) * k, n = (y - me.y) * k; return [m + e * cos - n * sin, m - (e * sin + n * cos)]; };
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -407,7 +461,7 @@ export function curtain(root, { name, place }) {
   root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
     <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
     <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
-    <ul><li>왼쪽 아래를 누른 채 밀면 달려요</li><li>화면을 문지르면 둘러봐요</li><li>멀리 갈 때는 퀵보드를 타요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
+    <ul><li>왼쪽 아래를 누른 채 밀면 달려요</li><li>화면을 문지르면 둘러봐요</li><li>멀리 갈 때는 퀵보드를 타요</li><li>오른쪽 아래에서 때리거나 총을 꺼내 쏴요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
     <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
   return {
