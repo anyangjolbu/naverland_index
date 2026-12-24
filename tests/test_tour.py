@@ -260,6 +260,20 @@ def test_the_pictures_have_a_square_for_every_material():
     assert (wide, high) == (4 * 512, 2 * 512 * math.ceil(len(packed) / 4))
 
 
+def test_the_leaf_picture_has_a_square_for_every_spray():
+    script = (ROOT / "scripts" / "build_matter.py").read_text(encoding="utf-8")
+    papers = re.findall(r'^        "(\w+)": \w+', script[script.index("    papers = {"):], re.M)
+    cells = re.findall(r"(\w+): (\d)", re.search(r"export const LEAF = \{([^}]*)\}", CODE["tour-matter.js"])[1])
+    assert cells == [(name, str(i)) for i, name in enumerate(papers)]
+    wide, high = struct.unpack("<2H", (ASSETS / "tour" / "leaves.webp").read_bytes()[26:30])
+    assert (wide, high) == (4 * 512, 2 * 512 * math.ceil(len(papers) / 4))
+    tree = CODE["tour-tree.js"]
+    kinds = re.findall(r'^  \{ name: "[^"]+", leaf: LEAF\.(\w+)', tree, re.M)
+    assert kinds and set(kinds) <= set(papers)
+    for name, many in (("CELL", len(kinds) + 2), ("FALL", len(kinds) + 2), ("LIGHT", len(kinds) + 2), ("BARK", len(kinds))):  # the two bushes have no bark
+        assert f" {name}[{many}] = " in tree, name
+
+
 def test_every_button_does_something():
     buttons = set(re.findall(r'data-do="(\w+)"', "".join(CODE.values())))
     handled = set(re.findall(r'name === "(\w+)"', CODE["tour.js"])) | {"close"}

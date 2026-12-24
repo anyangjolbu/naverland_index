@@ -1,21 +1,22 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "./vendor/three.js?v=188b";
-import { Air, air, TONE } from "./tour-air.js?v=20261224g";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224g";
-import { LOOSE, People } from "./tour-body.js?v=20261224g";
-import { Fight } from "./tour-fight.js?v=20261224g";
-import { Folk } from "./tour-folk.js?v=20261224g";
-import { groundOf, layLand } from "./tour-land.js?v=20261224g";
-import { buildStreet, Cars, Grass, season, Trees } from "./tour-life.js?v=20261224g";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224g";
-import { Board } from "./tour-ride.js?v=20261224g";
-import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224g";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224g";
-import { hangSigns } from "./tour-signs.js?v=20261224g";
-import { buildTown } from "./tour-town.js?v=20261224g";
-import { Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224g";
-import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224g";
+import { Air, air, TONE } from "./tour-air.js?v=20261224h";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml } from "./tour-hud.js?v=20261224h";
+import { LOOSE, People } from "./tour-body.js?v=20261224h";
+import { Fight } from "./tour-fight.js?v=20261224h";
+import { Folk } from "./tour-folk.js?v=20261224h";
+import { groundOf, layLand } from "./tour-land.js?v=20261224h";
+import { buildStreet, Cars } from "./tour-life.js?v=20261224h";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261224h";
+import { Board } from "./tour-ride.js?v=20261224h";
+import { buildBoards, buildFar, buildIslets, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261224h";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261224h";
+import { hangSigns } from "./tour-signs.js?v=20261224h";
+import { buildTown } from "./tour-town.js?v=20261224h";
+import { Grass, season, Trees } from "./tour-tree.js?v=20261224h";
+import { Footing, namer, Paths, stride } from "./tour-walk.js?v=20261224h";
+import { buildBridges, buildDoors, buildRails, buildSigns, buildTowers, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261224h";
 
 const RAD = Math.PI / 180;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -29,7 +30,8 @@ const SIDES = ["북", "북동", "동", "남동", "남", "남서", "서", "북서
 const sideOf = (angle) => SIDES[Math.round(((angle / RAD + 360) % 360) / 45) % 8];
 
 const DAYS = { spring: [2027, 5, 1], summer: [2027, 6, 21], fall: [2027, 10, 28], winter: [2027, 12, 22] };
-const LEAVES = [0, 0.95, 0.95, 0.7, 0.15, 0, 0, 0, 0, 0, 0, 0.75, 0.95]; // 달마다 잎이 진 정도
+const LEAVES = [0, 0.99, 0.99, 0.75, 0.15, 0, 0, 0, 0, 0, 0, 0.7, 0.99]; // 달마다 잎이 진 정도
+const FRESH = [0, 0, 0, 0.3, 1, 0.85, 0.3, 0, 0, 0, 0, 0, 0]; // 달마다 새잎의 싱그러운 정도
 const FALL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.75, 1, 0.6]; // 달마다 단풍이 든 정도
 const BOARD = 10; // 퀵보드는 달리기의 몇 배로 가는지
 const RIVER = "linear-gradient(90deg,#CFE0F2,#0F4FB4)", SUN = "linear-gradient(90deg,#F5E8CB,#E06A00)", DEAL = ["#F3D3E6", "#9C1F6B"];
@@ -75,7 +77,7 @@ export async function openTour(no, { name, place, area = "84", deals }) {
 }
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261224g", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261224h", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -144,7 +146,7 @@ class Tour {
     step("나무를 심는 중", () => {
       const { footing, shape, ground } = this;
       this.site = unpack(data.zones[0].find((z) => z[0] === data.name)[2][0][0]);
-      this.trees = new Trees(shape, ground);
+      this.trees = new Trees(shape, ground, renderer);
       this.trees.hedge(ground, (x, y) => inside(x, y, this.site));
       this.street = buildStreet(shape, ground, (x, y, pad) => footing.blocked(x, y, pad), this.signs.glows);
       for (const { x, y, h, tall } of this.street.lamps) footing.post(x, y, tall > 5 ? 0.14 : 0.1, h + tall);
@@ -239,7 +241,7 @@ class Tour {
     const seoul = new Date(Date.now() + 9 * 36e5), date = this.day === "now" ? [seoul.getUTCFullYear(), seoul.getUTCMonth() + 1, seoul.getUTCDate()] : DAYS[this.day];
     this.date = date;
     this.sky.set(date, this.minute, shade);
-    season.uSeason.value = [1, FALL[date[1]], LEAVES[date[1]]];
+    this.trees.wear([FRESH[date[1]], FALL[date[1]], LEAVES[date[1]]]);
     this.jets.set(date, this.minute);
     this.hud.clock(this.minute);
   }

@@ -1,9 +1,9 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 화살표, 점자블록, 맨홀, 빗물받이, 가로수 보호판.
 // 모두 땅에 얇게 덮는 면이고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않는다.
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224g";
-import { dice } from "./tour-mold.js?v=20261224g";
-import { inside, rgb } from "./tour-world.js?v=20261224g";
+import { dress } from "./tour-air.js?v=20261224h";
+import { dice } from "./tour-mold.js?v=20261224h";
+import { inside, rgb } from "./tour-world.js?v=20261224h";
 
 const GRID = 8, HALF = 512; // 가장 촘촘한 땅의 칸(m)과 그 땅의 절반
 const STREET = new Set(["primary", "secondary", "tertiary", "residential", "unclassified"]);

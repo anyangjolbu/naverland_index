@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224g";
-import { season } from "./tour-life.js?v=20261224g";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224g";
-import { CURB, paintGround } from "./tour-paint.js?v=20261224g";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261224g";
-import { bytes, inside, rgb } from "./tour-world.js?v=20261224g";
+import { dress } from "./tour-air.js?v=20261224h";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224h";
+import { CURB, paintGround } from "./tour-paint.js?v=20261224h";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261224h";
+import { season } from "./tour-tree.js?v=20261224h";
+import { bytes, inside, rgb } from "./tour-world.js?v=20261224h";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -266,14 +266,14 @@ function even(d, n) {
 // 촘촘한 종류 그림을 읽어 땅에 적는다: 무엇인지(kindAt), 찻길이 얼마나 낮은지(low, sink), 발이 얼마나 내려가는지(drop).
 // 돌려주는 것은 셰이더가 쓸, 남쪽부터 적은 그림이다
 function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
-  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint8Array(n * n * 4), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, box = ground.box = [x0 + 12, y0 + 12, x0 + span - 12, y0 + span - 12];
+  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint8Array(n * n * 4), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), lawn = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, box = ground.box = [x0 + 12, y0 + 12, x0 + span - 12, y0 + span - 12];
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { // 그림은 북쪽부터, 적는 것은 남쪽부터다
     const at = ((n - 1 - j) * n + i) * 4, r = d[at], g = d[at + 1], b = d[at + 2];
     const dark = tar[o] = 255 - Math.min(255, r * 2.83 + g + b), most = Math.max(dark, g, b, r * 2.83);
     kinds[o] = r > 127 ? 3 : dark === most ? 0 : g === most ? 1 : b === most ? 2 : 4;
     sheet[o * 4] = r;
     sheet[o * 4 + 1] = g;
-    sheet[o * 4 + 2] = b;
+    sheet[o * 4 + 2] = lawn[o] = b;
   }
   ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
   const low = ground.low = new Float32Array(wide * wide), lies = ground.lies = new Uint8Array(side * side);
@@ -301,6 +301,7 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
   };
   ground.foot = (x, y) => ground.at(x, y) - ground.drop(x, y);
   ground.curbs = outline(tar, n, x0, y0, cell, box);
+  ground.lawns = outline(lawn, n, x0, y0, cell, [-340, -340, 340, 340]); // 덤불을 두를 풀밭의 가장자리
   const texture = new DataTexture(sheet, n, n, RGBAFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -310,7 +311,7 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
 
 // ── 경계석 ──────────────────────────────────────────────────
 
-// 찻길의 가장자리를 줄로 잇는다. 줄이 나아가는 쪽의 왼쪽이 찻길이다
+// 찻길(또는 풀밭)의 가장자리를 줄로 잇는다. 줄이 나아가는 쪽의 왼쪽이 그 안쪽이다
 function outline(tar, n, x0, y0, cell, box) {
   const next = new Map(), i0 = Math.ceil((box[0] - x0) / cell), i1 = Math.floor((box[2] - x0) / cell) - 1, j0 = Math.ceil((box[1] - y0) / cell), j1 = Math.floor((box[3] - y0) / cell) - 1;
   // 칸의 네 귀(왼쪽 아래부터 시계 반대로 1, 2, 4, 8)가 찻길인지에 따라, 어느 변에서 어느 변으로 줄이 지나는지
