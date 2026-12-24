@@ -5,8 +5,8 @@ import {
   CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { cover, shrink } from "./tour-matter.js?v=20261225f";
-import { soon, tier } from "./tour-tier.js?v=20261225f";
+import { cover, shrink } from "./tour-matter.js?v=20261225p";
+import { soon, tier } from "./tour-tier.js?v=20261225p";
 
 const RAD = Math.PI / 180;
 
@@ -27,7 +27,7 @@ function sunAt([year, month, day], minute, lat, lng) {
 
 // 해 높이(도)마다: 하늘 꼭대기, 지평선, 해 둘레, 햇빛 색과 세기, 하늘빛 세기, 땅에서 되비치는 색, 노출, 구름의 그늘진 쪽
 const HOURS = [
-  [-16, "#050A18", "#1C2438", "#000000", "#8EA8DC", 0.2, 0.55, "#16181F", 1.7, "#0B1020"],
+  [-16, "#050A18", "#1C2438", "#000000", "#9DB0D8", 0.13, 0.52, "#16181F", 1.7, "#0B1020"],
   [-8, "#0D1A38", "#39415E", "#2B1510", "#8EA8DC", 0.14, 0.85, "#1E2028", 1.5, "#1A2136"],
   [-3, "#25406C", "#B28A84", "#A34A28", "#E08A60", 0.0, 1.35, "#4A4340", 1.25, "#544C5C"],
   [1, "#42648F", "#E7BC92", "#F0843C", "#FF8A4A", 0.9, 1.6, "#6E5F52", 1.12, "#7C7480"],
@@ -85,7 +85,11 @@ vec3 mirrored(vec3 r, float high) {
   float roof = max(.05 + .42 * hash(vec2(cell, 3.)) * step(.12, f) + .12 * hash(vec2(floor(turn * 2.3), 8.)) - high * .0042, .015);
   vec3 sky = skyWhole(normalize(vec3(r.x, max(abs(r.y), .015), r.z)), 1.5);
   vec3 town = uHorizon * mix(.26, .5, hash(vec2(cell, 5.))) * (.8 + .2 * step(.45, fract(r.y * 46.))) + uSunColor * .018 * hash(vec2(cell, 7.));
-  town += vec3(1., .74, .45) * uNight * step(.84, hash(floor(vec2(turn * 15., r.y * 95.)))) * .16;
+  if (uNight > .01) { // 건너편 동의 불 켜진 창들과 거리의 불빛
+    vec2 g = vec2(turn * 17., r.y * 105.), e = fract(g) - .5;
+    float s = hash(floor(g));
+    town += uNight * (mix(vec3(1., .72, .42), vec3(.86, .93, 1.), step(.93, s)) * step(.7, s) * exp(-dot(e, e) * 17.) * (.06 + .16 * fract(s * 37.)) + vec3(1., .62, .34) * .035 * exp(-abs(r.y) * 9.));
+  }
   float below = smoothstep(roof + .012, roof - .012, r.y);
   return mix(sky, mix(town, uHorizon * .2 * (1. - uNight * .8), smoothstep(.02, -.3, r.y)), below);
 }
@@ -100,7 +104,7 @@ vec3 lampLight() {
   vec2 q = (vec2(vAt.x, -vAt.z) - uLampBox.xy) / uLampBox.z;
   if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return vec3(0.);
   vec3 l = textureLod(uLamps, q, 0.).rgb;
-  return l * l * uNight * 2.6 * (1. - smoothstep(2.5, 9., vAt.y));
+  return (l * l * 2.6 * (1. - smoothstep(2.5, 9., vAt.y)) + l * vec3(1., .82, .62) * .11 * exp(-max(vAt.y, 0.) * .045)) * uNight; // 마당과 거리의 불빛은 벽을 타고 옅게 번져 오른다
 }
 vec3 flashLight() {
   vec3 d = vAt - uFlash.xyz;
@@ -309,7 +313,7 @@ export class Air {
     this.fill.color.copy(color(1).lerp(color(2), 0.72)).lerp(new Color(0xffffff), 0.22 * (1 - air.uNight.value));
     const { r, g, b: blue } = this.fill.color, grey = r * 0.3 + g * 0.59 + blue * 0.11;
     this.fill.color.lerp(new Color(grey, grey, grey), 0.45 * (1 - air.uNight.value)); // 사람 눈과 사진은 그늘의 푸른빛을 덜어 낸다
-    this.fill.color.add(new Color(0.235, 0.222, 0.215).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
+    this.fill.color.add(new Color(0.25, 0.222, 0.2).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
     this.fill.groundColor.copy(color(7));
     this.fill.intensity = value(6);
     this.renderer.toneMappingExposure = value(8) * 1.5;
