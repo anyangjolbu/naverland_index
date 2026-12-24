@@ -112,8 +112,9 @@ class Kit {
 
   // 창 없는 옆벽을 아래에서 비추고, 꼭대기에서도 조금 내려 비춘다
   bathe(wing, hue, power, { from = 0, high = 11, down = 0.8 } = {}) {
-    for (const f of wing.faces) for (const [a, b, piece] of f.blank && this.glow ? wing.mass.along(f, -0.15) : []) {
-      if (!piece?.levels || b - a < 3) continue;
+    for (const f of this.glow ? wing.faces : []) for (const [s0, s1] of f.bare || []) for (const [from0, to0, piece] of wing.mass.along(f, -0.15)) {
+      const a = Math.max(from0, s0), b = Math.min(to0, s1);
+      if (!piece?.levels || b - a < 2) continue;
       const top = this.height(piece.levels), low = this.height(from) + 0.3, step = (b - a) / Math.max(1, Math.round((b - a) / 2.4));
       this.glow.wash(f, a + 0.05, b - 0.05, low, Math.min(top, low + high * this.story), hue, { power, step, out: 0.12 });
       if (down && piece.levels > 8) this.glow.wash(f, a + 0.05, b - 0.05, top + 0.4, top - Math.min(top * 0.4, 6 * this.story), hue, { power: power * down, step, out: 0.12 });
@@ -498,8 +499,13 @@ function raise(style, blocks, renderer, size, glow) {
         const f = faces[i], seed = seedOf(i), tops = mass.along(f, -0.15);
         if (style.stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", style.stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
         const strips = [...(foots ? kit.foot(f, foots[i], style.stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
-        const windows = strips.filter((t) => t.to - t.from > 0.6 && t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.some(glazed)));
-        f.blank = f.long > 3 && !windows.some((t) => t.low >= 4) && windows.reduce((sum, t) => sum + t.to - t.from, 0) < f.long * 0.2; // 창 없는 옆벽
+        // 조명으로 훑을 빈 벽: 6층에 창이 없는 칸들을 이어 붙인다
+        f.bare = [];
+        for (const t of strips.filter((t) => t.low <= 5 && t.high > 5).sort((a, b) => a.from - b.from)) {
+          const last = f.bare[f.bare.length - 1];
+          if (t.by.some(({ name }) => name !== "_" && kit.cell(name).holes?.length)) continue;
+          if (last && t.from - last[1] < 0.05) last[1] = t.to; else f.bare.push([t.from, t.to]);
+        }
         style.trim?.(kit, f, { tops, lift, strips });
         walls.push({ block: b, wing: w, a: f.a, c: f.b, long: f.long, bays: f.bays, first: f.first, levels, top, nx: f.nx, ny: f.ny, plinth, story, tops: tops.map(([, to, piece]) => [to, piece?.levels ?? 0]), strips });
       });

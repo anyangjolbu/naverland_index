@@ -86,9 +86,9 @@ vec3 mirrored(vec3 r, float high) {
   vec3 sky = skyWhole(normalize(vec3(r.x, max(abs(r.y), .015), r.z)), 1.5);
   vec3 town = uHorizon * mix(.26, .5, hash(vec2(cell, 5.))) * (.8 + .2 * step(.45, fract(r.y * 46.))) + uSunColor * .018 * hash(vec2(cell, 7.));
   if (uNight > .01) { // 건너편 동의 불 켜진 창들과 거리의 불빛
-    vec2 g = vec2(turn * 17., r.y * 105.), e = abs(fract(g) - .5);
+    vec2 g = vec2(turn * 17., r.y * 105.), e = fract(g) - .5;
     float s = hash(floor(g));
-    town += uNight * (mix(vec3(1., .72, .42), vec3(.86, .93, 1.), step(.93, s)) * step(.7, s) * smoothstep(.36, .2, e.x) * smoothstep(.4, .24, e.y) * .2 + vec3(1., .62, .34) * .035 * exp(-abs(r.y) * 9.));
+    town += uNight * (mix(vec3(1., .72, .42), vec3(.86, .93, 1.), step(.93, s)) * step(.7, s) * exp(-dot(e, e) * 17.) * (.06 + .16 * fract(s * 37.)) + vec3(1., .62, .34) * .035 * exp(-abs(r.y) * 9.));
   }
   float below = smoothstep(roof + .012, roof - .012, r.y);
   return mix(sky, mix(town, uHorizon * .2 * (1. - uNight * .8), smoothstep(.02, -.3, r.y)), below);

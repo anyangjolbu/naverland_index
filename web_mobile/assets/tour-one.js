@@ -885,7 +885,7 @@ function night(kit, block, wings) {
     kit.garden(wing, 0.6);
     kit.crest(wing, "warm", { power: wing.levels > 24 ? 0.4 : 0.3, size: 0.045, halo: 1 });
     for (const f of wing.faces) if (f.long > 3) kit.led(f, 0, kit.height(0) + 0.05, f.long, kit.height(0) + 0.05, 0.08, "warm", { power: 0.4, size: 0.035, halo: 0.9 });
-    kit.bathe(wing, "warm", 0.62, { from: -1 });
+    kit.bathe(wing, "warm", 0.42, { from: -1 });
   }
   const [wing] = wings;
   if (wing.levels > 24) kit.glow.spot([...wing.faces[0].a, kit.height(wing.levels) + 2.4], "red", { blink: 2.4 });
