@@ -5,7 +5,7 @@ import {
   CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { cover } from "./tour-matter.js?v=20261224m";
+import { cover } from "./tour-matter.js?v=20261224n";
 
 const RAD = Math.PI / 180;
 
@@ -301,6 +301,8 @@ export class Air {
     this.sun.color.copy(color(4));
     this.sun.intensity = value(5);
     this.fill.color.copy(color(1).lerp(color(2), 0.72)).lerp(new Color(0xffffff), 0.22 * (1 - air.uNight.value));
+    const { r, g, b: blue } = this.fill.color, grey = r * 0.3 + g * 0.59 + blue * 0.11;
+    this.fill.color.lerp(new Color(grey, grey, grey), 0.45 * (1 - air.uNight.value)); // 사람 눈과 사진은 그늘의 푸른빛을 덜어 낸다
     this.fill.color.add(new Color(0.235, 0.222, 0.215).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
     this.fill.groundColor.copy(color(7));
     this.fill.intensity = value(6);

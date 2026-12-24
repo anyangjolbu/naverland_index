@@ -46,6 +46,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
+from tour_plans import PLANS
 from tour_streets import FAST, WIDTH, Avenue, SchoolZone, Streets, lanes_of, lines_of
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,6 +74,7 @@ class Place:
     widths: dict[str, float] = field(default_factory=dict)  # carriageways that the room between the grounds does not tell
     drives: tuple = ()  # ways into the grounds, wider than the map says: metres east and north of both ends, metres of asphalt
     squares: tuple = ()  # more paved ground: metres east and north of its middle, degrees it looks to, metres across and deep
+    groves: tuple = ()  # metres east and north of a point in each park that is thick with trees
     avenues: tuple[Avenue, ...] = ()  # main roads with bus lanes in the middle
     zones: tuple[SchoolZone, ...] = ()  # streets with a red coat; a primary school gets one by itself
     boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
@@ -96,6 +98,7 @@ PLACES = {
         widths={"신반포로15길": 13.2, "신반포로16길": 16.0, "반포대로": 13.4},
         drives=((-24.7, -109.2, -54.4, -125.8, 7.4), (88.0, -47.9, 65.2, -7.8, 9.4), (5.6, 108.1, 21.2, 81.4, 7.4)),  # gates 1, 2 and 3, down to the car park
         squares=((80.4, -34.0, 331, 27, 15),),  # around the main gate
+        groves=((205, 250),),  # between the river road and the complexes
         avenues=(
             Avenue(
                 "신반포로",
@@ -681,6 +684,24 @@ def footways(found: dict[str, list], net: Streets) -> list[tuple[str, float, lis
     return out
 
 
+def planned(found: dict[str, list], name: str):
+    """The ground of a complex with a plan."""
+    return unary_union([shape(p) for _, t, p in found["areas"] if "building" not in t and re.sub(r"\s*아파트$", "", t.get("name", "")) == name])
+
+
+def repave(found: dict[str, list]) -> None:
+    """The paths of a ground with a plan take the place of those the map has there."""
+    for name, plan in PLANS.items():
+        ground = planned(found, name)
+        kept = []
+        for tags, line, nodes in found["lines"]:
+            if tags.get("highway") not in ("footway", "path", "pedestrian", "steps") or tags.get("tunnel") or tags.get("bridge") or not ground.intersects(LineString(line)):
+                kept.append((tags, line, nodes))
+            else:
+                kept += [(tags, list(part.coords), []) for part in lines_of(LineString(line).difference(ground)) if part.length > 3]
+        found["lines"] = kept + [({"highway": "footway", "width": str(wide)}, list(points), []) for wide, *points in plan.ways]
+
+
 def roads(net: Streets) -> list[tuple[str, float, list, int, bool, int, bool]]:
     """Kind, width, line, level (-1 under the ground, 1 on a bridge), whether cars only go along the line, lanes on each side, and whether it is an avenue."""
     order = list(WIDTH)
@@ -735,7 +756,7 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     site = next(shape(p) for i, _, p in found["areas"] if i == place.site)
     paved = {"footway": 1.9, "path": 1.8, "cycleway": 2.4, "service": 3.4, "steps": 2}
     solid = unary_union([own_shapes.buffer(3.2)] + [Polygon(b["ring"]).buffer(2.5) for b in around if b["far"] < 1200])
-    streets = unary_union([LineString(p).buffer(paved.get(k, w / 2 + 1.5)) for k, w, p, level, *_ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300] + [net.tar.buffer(2)])
+    streets = unary_union([LineString(p).buffer(max(paved[k], w / 2 + 0.6) if k in paved else w / 2 + 1.5) for k, w, p, level, *_ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300] + [net.tar.buffer(2)])
     play = unary_union([s for k, s in areas if k in ("playground", "pitch", "works", "parking", "school") and s.distance(Point(0, 0)) < 1300])
     open_lawn = unary_union([shape(p) for _, t, p in found["areas"] if t.get("natural") == "grassland" and shape(p).distance(Point(0, 0)) < 400])
     blocked = unary_union([solid, streets, play, open_lawn, river.buffer(3)])
@@ -760,8 +781,21 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     scatter(river_park, 520, 6, 12, 7)
     islets = unary_union([shape(p) for _, t, p in found["areas"] if t.get("place") == "islet" and shape(p).area > 8000] or [Point(9e5, 9e5).buffer(1)])
     scatter(islets.intersection(box(-1000, -700, 1100, 900)).buffer(-4), 150, 6, 13, 6)
-    others = unary_union([s for k, s in areas if k in ("site", "park", "garden", "wood") and s.distance(Point(0, 0)) < 900]).difference(site.buffer(4)).difference(river_park).difference(islets)
-    scatter(others.buffer(-2).intersection(Point(0, 0).buffer(620)), 330, 6, 12, 7.5)
+    known = unary_union([planned(found, name) for name in PLANS])
+    for plan in PLANS.values():  # in rows along the avenues
+        for wide, *points in plan.ways:
+            for side in (1, -1) if wide >= 7 else ():
+                row = LineString(points).parallel_offset(wide / 2 + 1.7, "left" if side > 0 else "right")
+                for s in np.arange(4 + side, row.length - 3, 8.0):
+                    p = row.interpolate(s)
+                    if known.contains(p) and not contains_xy(blocked, p.x, p.y):
+                        out.append((p.x, p.y, luck.uniform(7, 9)))
+    rows = unary_union([Point(x, y).buffer(5) for x, y, _ in out if known.contains(Point(x, y))])
+    scatter(known.buffer(-2).difference(rows), 74, 4.5, 9.5, 5.2)
+    others = unary_union([s for k, s in areas if k in ("site", "park", "garden", "wood") and s.distance(Point(0, 0)) < 900]).difference(site.buffer(4)).difference(river_park).difference(islets).difference(known.buffer(3))
+    groves = unary_union([s for k, s in areas if k == "park" and any(s.contains(Point(at)) for at in place.groves)]).difference(site.buffer(4)).difference(river_park).difference(known)
+    scatter(groves.buffer(-2), 62, 6, 11.5, 4.8)
+    scatter(others.difference(groves).buffer(-2).intersection(Point(0, 0).buffer(620)), 330, 6, 12, 7.5)
     out += net.trees(luck)  # along the streets
     return np.round(np.array([t for t in out if not dug(t[0], t[1], ground, under)]) * 10).astype("<i2")
 
@@ -838,6 +872,20 @@ def doors(own: list[dict], lines) -> None:
         b["door"] = [round(v, 2) for v in best[1:]]
 
 
+def entries(around: list[dict], place: Place) -> list[dict]:
+    """The doors of the blocks with a plan: the building, the wall and the metres along it, and like for the blocks of the complex the spot and where it looks to."""
+    out = []
+    for i, b in enumerate(around):
+        plan = PLANS.get(place.looks[b["look"] - 1][0]) if b["look"] else None
+        for wall, s in plan.doors.get(b["name"].replace("동", ""), ()) if plan else ():
+            a, c = b["ring"][wall], b["ring"][(wall + 1) % len(b["ring"])]
+            long = math.dist(a, c)
+            ux, uy = (c[0] - a[0]) / long, (c[1] - a[1]) / long
+            assert 1 < s < long - 1, (b["name"], wall, s, long)
+            out.append({"row": [i, wall, round(s * 100)], "name": f"{b['name']} ({place.looks[b['look'] - 1][0]})", "door": [a[0] + ux * s, a[1] + uy * s, uy, -ux]})
+    return out
+
+
 def approaches(own: list[dict], around: list[dict], lines, net: Streets) -> list[tuple[str, float, list, int, bool]]:
     """A paved way from the square before each door to the path or street next to it. Rows like those of the footways."""
     ways = [LineString(p) for k, _, p, level, *_ in lines if level == 0 and k in ("footway", "path", "pedestrian", "service", "residential")]
@@ -862,6 +910,43 @@ def approaches(own: list[dict], around: list[dict], lines, net: Streets) -> list
         for part in lines_of(LineString([(x + nx * 3, y + ny * 3), front, to]).difference(net.town)):
             if part.length > 1:
                 out.append(("footway", 3.2, list(part.coords), 0, False))
+    return out
+
+
+def spurs(gates: list[dict], around: list[dict], lines, net: Streets) -> list[tuple[str, float, list, int, bool]]:
+    """Short ways from the doors of the neighbours: straight on to the next path, or with one right angle."""
+    ways = unary_union([LineString(p) for k, _, p, level, *_ in lines if level == 0 and k in ("footway", "path", "pedestrian") and LineString(p).distance(Point(0, 0)) < 700])
+    solid = unary_union([Polygon(b["ring"]) for b in around if b["far"] < 700])
+    prepare(solid)
+    out, left = [], list(gates)
+    for g in left:  # what finds no path comes again at the end, when the others have theirs
+        x, y, nx, ny = g["door"]
+        found = []
+        for ahead in np.arange(2.4, 34, 0.4):
+            p = x + nx * ahead, y + ny * ahead
+            if solid.distance(LineString([(x + nx * 1.9, y + ny * 1.9), p])) < 1.4:
+                break
+            if ways.distance(Point(p)) < 0.3:
+                found.append((ahead, [p]))
+                break
+            for side in (1, -1) if ahead > 3 else ():
+                aside = LineString([p, (p[0] - ny * side * 46, p[1] + nx * side * 46)])
+                hits = aside.intersection(ways)
+                if not hits.is_empty:
+                    far = aside.project(Point(min((c for h in getattr(hits, "geoms", [hits]) for c in h.coords), key=lambda c: math.dist(c, p))))
+                    if far > 1 and solid.distance(LineString([p, aside.interpolate(far)])) > 1.6:
+                        found.append((ahead + far + 3, [p, aside.interpolate(far).coords[0]]))
+        if not found:
+            if left.count(g) == 1:
+                left.append(g)
+            else:
+                print("no way to the door of", g["name"])
+            continue
+        spur = LineString([(x + nx * 0.3, y + ny * 0.3), *min(found)[1]])
+        ways = ways.union(spur)
+        for part in lines_of(spur.difference(net.town)):
+            if part.length > 1:
+                out.append(("footway", 3.0, list(part.coords), 0, False))
     return out
 
 
@@ -979,6 +1064,7 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
 
 def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | None = None) -> dict:
     place, start = PLACES[complex_no], time.time()
+    repave(found)
     say = lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True)
     frame = Frame(place.lat, place.lng)
     own = blocks(found, place)
@@ -1005,14 +1091,15 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
     lines, areas = roads(net) + footways(found, net), greens(found, place.site)
     doors(own, lines)
-    steps = approaches(own, around, lines, net)
+    gates = entries(around, place)
+    steps = approaches(own, around, lines, net) + spurs(gates, around, lines, net)
     under = tunnels(found, place, ground)
     trees = plant(found, place, shapes, around, lines, areas, river, ground, under, net)
     lines += steps
     say(f"{len(trees)} trees, {len(lines)} roads and paths, {len(areas)} areas")
 
-    entries = unary_union([LineString(p).buffer(2.5) for _, _, p, *_ in steps])
-    trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) and not contains_xy(entries, x / 10, y / 10) for x, y, _ in trees]]
+    free = unary_union([LineString(p).buffer(2.5) for _, _, p, *_ in steps] + [Point(b["door"][:2]).buffer(5) for b in gates])
+    trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) and not contains_xy(free, x / 10, y / 10) for x, y, _ in trees]]
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
 
     return {
@@ -1030,6 +1117,7 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
         "dress": [[i, b["use"], b["look"]] for i, b in enumerate(around) if b["use"] or b["look"]],
         "looks": [list(look) for look in place.looks],
         "labels": [[i, b["name"].replace("동", "")] for i, b in enumerate(around) if b["look"] and b["name"].replace("동", "").isdigit()],
+        "entries": [b["row"] for b in gates],
         "trades": [[label, kind] for _, label, kind in TRADES],
         "shops": [[i, b["shops"]] for i, b in enumerate(around) if b["shops"]],
         "listed": listed,

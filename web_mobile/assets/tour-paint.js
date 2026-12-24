@@ -42,7 +42,7 @@ export const CURB = 0.12; // 찻길이 보도보다 낮은 정도(m)
 
 const COLOR = {
   city: "#9C978E", site: "#66783F", home: "#67783F", park: "#65773E", wood: "#516236", garden: "#637A3D", school: "#B7A17C",
-  works: "#A08A6D", pitch: "#4F7E50", playground: "#B0704A", parking: "#68696B", walk: "#A29B8F", asphalt: "#58595B", cycle: "#8B5847",
+  works: "#A08A6D", pitch: "#4F7E50", playground: "#B0704A", parking: "#68696B", walk: "#A29B8F", asphalt: "#4B4C4E", cycle: "#8B5847",
 };
 const SOFT = new Set(["site", "home", "park", "wood", "garden"]);
 const DRIVE = { trunk: 2, motorway: 2, primary: 2, secondary: 2, tertiary: 1, residential: 1, unclassified: 1, trunk_link: 0, motorway_link: 0, primary_link: 0 };

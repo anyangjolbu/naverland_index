@@ -174,6 +174,23 @@ def test_a_paved_way_leads_to_every_door(park):
         assert min(beside(tree, a, b) for tree in planted(park) for a, b in zip(way[0], way[0][1:])) > 2.3, block["name"]
 
 
+def test_the_doors_read_from_a_plan_lie_on_their_walls_and_on_a_path(park):
+    """The lobbies of the neighbours are built where these rows say: the building, the wall and centimetres along it."""
+    ways = [(width / 20, unpack(line)) for kind, width, line, level, *_ in park["roads"] if kind == "footway" and level == 0]
+    ways = [(half, a, b) for half, line in ways for a, b in zip(line, line[1:])]
+    names = dict(park["labels"])
+    assert len({names[i] for i, _, _ in park["entries"]}) >= 23
+    for i, wall, s in park["entries"]:
+        ring = unpack(park["around"][i][0])
+        a, b = ring[wall], ring[(wall + 1) % len(ring)]
+        long = math.dist(a, b)
+        assert 1 < s / 100 < long - 1, names[i]
+        ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
+        before = a[0] + ux * s / 100 + uy * 2.2, a[1] + uy * s / 100 - ux * 2.2
+        assert not inside(before, ring), names[i]
+        assert min(beside(before, *way) - half for half, *way in ways) < 1, names[i]
+
+
 def test_no_tree_stands_in_a_building_or_an_underpass(park):
     trees = planted(park)
     assert len(trees) > 3000

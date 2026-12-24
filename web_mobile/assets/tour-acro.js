@@ -1,8 +1,8 @@
 // 3D 임장: 아크로리버파크의 생김새. 실제 사진에서 잰 칸, 색, 벽마다의 배치, 지붕의 높낮이, 옥상.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224m";
-import { STAIR } from "./tour-facade.js?v=20261224m";
-import { paint } from "./tour-world.js?v=20261224m";
+import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224n";
+import { STAIR } from "./tour-facade.js?v=20261224n";
+import { paint } from "./tour-world.js?v=20261224n";
 
 const T = 3.1, LOW = 0.5, HIGH = 2.5; // 한 층, 창이 놓이는 골의 아래와 위. 그 사이가 흰 띠로 남는다
 const TWO = "v50 h38", band = [[], [LOW - 0.06, HIGH + 0.06]], full = [[0], [LOW - 0.06, HIGH + 0.06]];
@@ -87,7 +87,7 @@ const paints = {
   silver: { wall: "#AAB3BA", frame: "#33383A", glass: "#6E8A90", shine: 0.2, gloss: 0.08, wear: 0.05, print: 0.12 },
   lit: { wall: "#E7E6E2", wear: 0.05, print: 0.2, lamp: 0.55 }, // 밤에 벽을 훑어 올리는 조명
   dark: { wall: "#5E676C", frame: "#2B2F31", glass: "#6E8A90", shine: 0.22, gloss: 0.08, wear: 0.05, print: 0.12 },
-  stone: { wall: "#4C4F50", skin: GRANITE, alt: "#3C4042", altSkin: GRANITE, frame: "#2B2F31", glass: "#7F9F9E", shine: 0.2, gloss: 0.12, altGloss: 0.1, wear: 0.06, print: 0.3 },
+  stone: { wall: "#524F4D", skin: GRANITE, alt: "#403E3C", altSkin: GRANITE, frame: "#2B2F31", glass: "#7F9F9E", shine: 0.2, gloss: 0.12, altGloss: 0.1, wear: 0.06, print: 0.3 },
   sky: { wall: "#6F8A9B", skin: SHEET, alt: "#C6CCCF", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.38, altGloss: 0.15, wear: 0.03, print: 0 },
   crown: { wall: "#6F8B9D", skin: SHEET, alt: "#D3D8DA", frame: "#2C3335", glass: "#7FA3AC", shine: 0.26, gloss: 0.42, altGloss: 0.15, wear: 0.03, print: 0, lamp: 0.4 },
   deep: { wall: "#2F4C63", skin: SHEET, alt: "#8C9CA8", frame: "#2C3335", glass: "#5F8391", shine: 0.26, gloss: 0.45, altGloss: 0.15, wear: 0.03, print: 0 }, // 꼭대기 골의 짙은 유리

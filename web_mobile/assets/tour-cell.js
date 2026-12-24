@@ -3,12 +3,13 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188b";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261224m";
-import { hex } from "./tour-matter.js?v=20261224m";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261224n";
+import { hex } from "./tour-matter.js?v=20261224n";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
 const BARE = 8; // 창 없이 한 단 들어간 벽
+export const LOBBY = 9; // 1층의 환한 로비가 들여다보이는 유리
 export const PANEL = 0, GRANITE = 1, SHEET = 2, GRAVEL = 3, SEDUM = 4; // 재질: 도장 판, 화강석, 뒷면을 칠한 유리, 옥상 자갈, 옥상 풀
 
 // ── 칸 그리기 ───────────────────────────────────────────────

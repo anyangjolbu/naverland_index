@@ -1,8 +1,8 @@
 // 3D 임장의 단지 문주와 스카이브릿지. 첫 인자는 kit = { solid, glass, boards }이고, at = { x, y, h, u, n }에서 u는 단지 안쪽, n은 오른쪽이다.
 import {
-  add, block, board, card, chamferRect, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sum, sweep, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261224m";
-import { paint } from "./tour-world.js?v=20261224m";
+  add, block, board, card, chamferRect, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
+} from "./tour-solid.js?v=20261224n";
+import { paint } from "./tour-world.js?v=20261224n";
 
 // 경비실과 차단기(공통 부속)
 function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {
@@ -125,6 +125,127 @@ export function acroGate(kit, at, { car = 13, name = "ACRO RIVER PARK" } = {}) {
   barrierGate(kit, walls, F, 2.3, -half - 0.28, 1, half - 0.7);
   barrierGate(kit, walls, F, 2.3, half + 0.28, -1, half - 0.7);
   return { walls, lights, keep: [[-deep / 2 - 1.5, spanL - 1], [6.5, spanL - 1], [6.5, spanR + 1], [-deep / 2 - 1.5, spanR + 1]].map(([a, b]) => xy(F.P(a, b))) };
+}
+
+// ── 래미안 원베일리 스카이브릿지 ─────────────────────────
+
+export function oneBridge(kit, { a, b, h, tall = 6.2, deep = 9, over = 8 }) {
+  const p = kit.solid, g = kit.glass, lights = [];
+  const dx = b[0] - a[0], dy = b[1] - a[1], span = Math.hypot(dx, dy) || 1;
+  const u = [dx / span, dy / span], n = [-u[1], u[0]];
+  const F = place({ x: a[0], y: a[1], h, u, n }), { U, N } = F;
+
+  const champ = metal("#C4BEB9"), champHi = metal("#D6D1CC"), mullion = metal("#2A3037"), truss = metal("#4A3F38");
+  const floorStone = stone("#B2B6B9"), ceilDark = metal("#3F352E"), glass = pane("#7892A8");
+  const warmLed = led("#FFE0AC", 1.44), starLed = led("#FFEBBE", 1.46), loungeGlow = led("#FFD896", 1.28), seam = paint("#74706D");
+
+  // 앞뒤(+N, -N) 두 면의 돌출 샴페인 은색 직사각형 액자 틀(건물 외벽 각도 오차에도 겹침부가 깔끔히 앞으로 돌출!)
+  const frameT = 0.82, collarOut = 1.12, s0 = -over, s1 = span + over, totalL = s1 - s0, midS = (s0 + s1) / 2;
+  const halfD = deep / 2, innerLow = frameT, innerHigh = tall - frameT, glassH = innerHigh - innerLow;
+
+  for (const s of [-1, 1]) {
+    const outB = s * (halfD + collarOut), inB = s * (halfD + 0.46), midB = (outB + inB) / 2, colD = collarOut - 0.36, facing = mul(N, s);
+    block(p, F, midS, midB, 0, totalL, colD, frameT, champ, 0.03, 1, 3);
+    block(p, F, midS, midB, innerHigh, totalL, colD, frameT, champHi, 0.03, 1, 3);
+    for (const endS of [s0 + frameT / 2, s1 - frameT / 2]) block(p, F, endS, midB, innerLow, frameT, colD, glassH, champ, 0.02, 1, 0);
+
+    // 액자 안쪽 테두리를 한 바퀴 선명하게 두르는 따뜻한 LED 선(사진 10)
+    const ledB = s * (halfD + collarOut - 0.16);
+    card(p, rect(F.P(midS, ledB, innerLow + 0.01), U, N, totalL - frameT * 2, 0.1), UP, warmLed);
+    card(p, rect(F.P(midS, ledB, innerHigh - 0.01), U, N, totalL - frameT * 2, 0.1), [0, 0, -1], warmLed);
+    card(p, rect(F.P(s0 + frameT + 0.01, ledB, tall / 2), N, UP, 0.1, glassH), U, warmLed);
+    card(p, rect(F.P(s1 - frameT - 0.01, ledB, tall / 2), N, UP, 0.1, glassH), mul(U, -1), warmLed);
+    card(p, rect(F.P(midS, outB + s * 0.008, innerLow - 0.04), U, UP, totalL - frameT * 1.9, 0.07), facing, warmLed);
+    card(p, rect(F.P(midS, outB + s * 0.008, innerHigh + 0.04), U, UP, totalL - frameT * 1.9, 0.07), facing, warmLed);
+    card(p, rect(F.P(s0 + frameT - 0.04, outB + s * 0.008, tall / 2), U, UP, 0.07, glassH + 0.14), facing, warmLed);
+    card(p, rect(F.P(s1 - frameT + 0.04, outB + s * 0.008, tall / 2), U, UP, 0.07, glassH + 0.14), facing, warmLed);
+
+    // 통유리 커튼월 + 양끝 over 날개의 밝은 반사 유리 뒷판(낮에 한 장의 유리 액자로 읽히고 밤에는 따뜻한 간접등이 번진다)
+    card(g, rect(F.P(midS, inB, innerLow + glassH / 2), U, UP, totalL - frameT * 2, glassH), facing, glass);
+    for (const [os0, os1] of [[s0 + frameT, 0.02], [span - 0.02, s1 - frameT]]) {
+      if (os1 - os0 > 0.2) {
+        card(p, rect(F.P((os0 + os1) / 2, inB - s * 0.02, innerLow + glassH / 2), U, UP, os1 - os0, glassH), facing, paint("#6A7C8E"));
+        card(p, rect(F.P((os0 + os1) / 2, inB - s * 0.012, innerHigh - 0.35), U, UP, os1 - os0 - 0.2, 0.48), facing, led("#E8B968", 1.15));
+      }
+    }
+    const bayN = Math.max(8, Math.min(26, Math.round((totalL - frameT * 2) / 1.9)));
+    for (let i = 1; i < bayN; i++) {
+      const ms = lerp(s0 + frameT, s1 - frameT, i / bayN);
+      block(p, F, ms, inB + s * 0.03, innerLow, 0.075, 0.09, glassH, mullion, 0, 1, 0);
+    }
+    for (const f of [0.3, 0.68]) block(p, F, midS, inB + s * 0.03, innerLow + glassH * f, totalL - frameT * 2, 0.08, 0.065, mullion, 0, 1, 3);
+    for (let ms = s0 + 3.2; ms < s1 - 2.5; ms += 4.0) {
+      card(p, rect(F.P(ms, outB + s * 0.006, frameT / 2), U, UP, 0.022, frameT - 0.08), facing, seam);
+      card(p, rect(F.P(ms, outB + s * 0.006, innerHigh + frameT / 2), U, UP, 0.022, frameT - 0.08), facing, seam);
+    }
+  }
+
+  // 경간(0 ~ span) 지붕과 바닥 슬래브 + 실내 바닥·별빛 천장·라운지 의자 실루엣(사진 04·05·10!)
+  block(p, F, span / 2, 0, innerHigh + 0.02, span + 0.4, deep + 0.92, frameT - 0.02, champ, 0, 1, 2);
+  block(p, F, span / 2, 0, 0.04, span + 0.4, deep + 0.92, frameT - 0.04, floorStone, 0, 1, 2);
+  // 천장은 낮엔 짙은 브론즈 거울천장, 밤엔 은은한 황금빛으로 우러난다
+  card(p, rect(F.P(span / 2, 0, innerHigh - 0.02), U, N, span - 0.1, deep + 0.6), [0, 0, -1], paint("#6A5134", 0.85));
+  for (const s of [-1, 1]) {
+    card(p, rect(F.P(span / 2, s * (halfD - 0.95), innerHigh - 0.035), U, N, span - 0.5, 0.36), [0, 0, -1], loungeGlow);
+    card(p, rect(F.P(span / 2, s * (halfD - 0.7), innerLow + 0.02), U, N, span - 0.7, 0.22), UP, led("#FFDC9E", 0.92));
+  }
+  const starCols = Math.max(6, Math.min(14, Math.round(span / 1.8)));
+  for (let i = 0; i < starCols; i++) {
+    for (let j = 0; j < 4; j++) {
+      const sx = lerp(0.8, span - 0.8, (i + 0.5) / starCols), sy = lerp(-halfD + 0.8, halfD - 0.8, (j + 0.5) / 4);
+      const off = ((i * 7 + j * 13) % 5 - 2) * 0.16;
+      card(p, rect(F.P(sx + off, sy, innerHigh - 0.03), U, N, 0.12, 0.12), [0, 0, -1], starLed);
+    }
+  }
+  const pierN = Math.max(2, Math.round(span / 7.0));
+  for (let i = 1; i < pierN; i++) {
+    const ps = (span * i) / pierN;
+    block(p, F, ps, 0, innerLow, 0.52, 0.52, glassH, metal("#35343A"), 0.02, 1, 0);
+    for (const s of [-1, 1]) card(p, rect(F.P(ps, s * 0.27, innerLow + glassH / 2), U, UP, 0.08, glassH - 0.16), mul(N, s), led("#F2C97E", 1.32));
+    lights.push([...F.P(ps, 0, innerHigh - 0.4), 0.68]);
+  }
+  // 창가 라운지 암체어(좌석+등받이)와 작은 원탁 실루엣(사진 04·05의 라운지 가구 리듬!)
+  const seatN = Math.max(3, Math.min(7, Math.round(span / 3.0)));
+  for (let i = 0; i < seatN; i++) {
+    const sx = lerp(1.6, span - 1.6, (i + 0.5) / seatN);
+    for (const s of [-1, 1]) {
+      const sb = s * (halfD - 1.55);
+      block(p, F, sx, sb, innerLow + 0.08, 0.64, 0.58, 0.34, paint("#34383E"), 0.12, 1, 2);
+      block(p, F, sx, sb - s * 0.2, innerLow + 0.42, 0.64, 0.18, 0.36, paint("#2D3036"), 0.06, 1, 2);
+      if (i < seatN - 1 && i % 2 === 0) block(p, F, sx + 1.15, sb, innerLow + 0.44, 0.52, 0.52, 0.06, stone("#787A7E"), 0.24, 2, 3);
+    }
+  }
+
+  const vCount = Math.max(1, Math.min(3, Math.round(span / 8.5)));
+  for (const s of [-1, 1]) {
+    const tb = s * (halfD - 0.12);
+    for (let i = 0; i < vCount; i++) {
+      const x0 = (span * i) / vCount, xm = (span * (i + 0.5)) / vCount, x1 = (span * (i + 1)) / vCount;
+      const pTopL = F.P(x0 + 0.14, tb, innerHigh - 0.06), pBot = F.P(xm, tb, innerLow + 0.06), pTopR = F.P(x1 - 0.14, tb, innerHigh - 0.06);
+      for (const [q0, q1] of [[pTopL, pBot], [pBot, pTopR]]) sweep(p, planeFrames([q0, q1], N), chamferRect(0.36, 0.26, 0.02), truss, { caps: 0 });
+    }
+  }
+
+  // 밑면의 밤에만 빛나는 대칭 순환 유체 물결 미디어파사드(끊김 없는 시안·코발트·보라 파도, 사진 10!)
+  const wCols = Math.max(26, Math.min(36, Math.round(span * 1.6))), wRows = 14;
+  const palette = ["#0E236C", "#133CA4", "#1B6AC8", "#24A6DC", "#5CE8FA", "#38C8E6", "#1F78CE", "#294EB8", "#4A36B4", "#6B38C8", "#4635B0", "#193A9E"];
+  const grid = Array.from({ length: wCols + 1 }, (_, i) => Array.from({ length: wRows + 1 }, (_, j) => {
+    const u0 = i / wCols, v0 = j / wRows;
+    const edge = Math.sin(v0 * Math.PI) * Math.sin(u0 * Math.PI);
+    const shift = edge * Math.sin(u0 * TAU * 1.8 + v0 * 4.5) * (deep / wRows) * 0.85;
+    return F.P(u0 * span, -halfD - 0.36 + v0 * (deep + 0.72) + shift, 0.008);
+  }));
+  for (let i = 0; i < wCols; i++) {
+    for (let j = 0; j < wRows; j++) {
+      const u0 = (i + 0.5) / wCols, v0 = (j + 0.5) / wRows;
+      const stream = u0 * 2.0 + v0 * 4.0 + Math.sin(u0 * TAU * 1.6 + v0 * 2.6) * 0.82;
+      const idx = Math.abs(Math.floor(stream * 2.4)) % palette.length;
+      const gVal = Math.min(1.48, 1.16 + 0.31 * Math.sin(stream * 4.6));
+      card(p, [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], [0, 0, -1], paint(palette[idx], gVal));
+    }
+  }
+  lights.push([...F.P(span * 0.25, 0, -0.35), 0.78], [...F.P(span * 0.75, 0, -0.35), 0.78]);
+  return { walls: [], lights };
 }
 
 // ── 래미안 원펜타스: 스카이브릿지, 1층 필로티, 모서리의 물결 살 ──
