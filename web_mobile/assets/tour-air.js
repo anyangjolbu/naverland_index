@@ -5,7 +5,7 @@ import {
   CanvasTexture, Color, DataTexture, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { cover } from "./tour-matter.js?v=20261224l";
+import { cover } from "./tour-matter.js?v=20261224m";
 
 const RAD = Math.PI / 180;
 

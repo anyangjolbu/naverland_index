@@ -429,6 +429,8 @@ class Streets:
                 s = LineString(line)
                 width, shift = self._wide(kind, name, tags, s, level, oneway)
                 self.streets.append(Street(kind, aside(s, shift).simplify(0.12), width, level, oneway, name))
+        for ax, ay, bx, by, wide in self.place.drives:
+            self.streets.append(Street("service", LineString([(ax, ay), (bx, by)]), wide, 0, False, ""))
 
     def _wide(self, kind: str, name: str, tags: dict, line: LineString, level: int, oneway: bool) -> tuple[float, float]:
         lanes = number(tags.get("lanes"))

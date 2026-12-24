@@ -1,8 +1,8 @@
 // 3D 임장: 아크로리버파크의 생김새. 실제 사진에서 잰 칸, 색, 벽마다의 배치, 지붕의 높낮이, 옥상.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224l";
-import { STAIR } from "./tour-facade.js?v=20261224l";
-import { paint } from "./tour-world.js?v=20261224l";
+import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261224m";
+import { STAIR } from "./tour-facade.js?v=20261224m";
+import { paint } from "./tour-world.js?v=20261224m";
 
 const T = 3.1, LOW = 0.5, HIGH = 2.5; // 한 층, 창이 놓이는 골의 아래와 위. 그 사이가 흰 띠로 남는다
 const TWO = "v50 h38", band = [[], [LOW - 0.06, HIGH + 0.06]], full = [[0], [LOW - 0.06, HIGH + 0.06]];
@@ -463,4 +463,27 @@ function porch(kit, { door: [x, y, nx, ny], name }) {
   kit.word(f, half - 0.31, 1.9, name, { cap: 0.17, out: deep + 0.02, ink: "#F2F1EC", glow: 1 });
 }
 
-export const acro = { name: "acro", skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch };
+// ── 마당 ────────────────────────────────────────────────────
+
+const SEORI = [[-175.4, -74.7], [-125.7, -46.5], [-108.1, -46.8], [-99.4, -42.4], [-41.9, 5.3], [-10.9, 23.7], [27.4, 29.8], [86.9, 81.3], [112.8, 83], [142.5, 98.8]]; // 단지를 가로지르는 서리길
+
+// 단지 안내도의 이름과 사진에서 읽은 자리다(tour-yard.js)
+const yard = [
+  ["acroGate", 82.5, -38.2, 330.4, { car: 11 }], // 107동과 113동 사이의 정문(GATE 2)
+  ["rockFalls", -104.5, -113.5, 150.5, { wide: 23, deep: 17, seed: 3 }], // 기암어초원
+  ["zigzag", 125, 72, 60.5, { wide: 13, deep: 9 }], // 입구마당
+  ["waterWall", -141.5, -24.5, 118, { wide: 11.5, tall: 2.6 }], // 노르딕티가든
+  ["pavilion", 39, 17.5, 330.5, { wide: 9, deep: 4.8 }], ["pavilion", -30.5, 46.5, 150.5, { wide: 8.2, deep: 4.5 }], ["pavilion", 65.5, 102.5, 150.5, { wide: 6.6, deep: 4.2 }], ["pavilion", 118, 26.5, 330.5, { wide: 8, deep: 4.5 }], // 서리마당, 선의정원, 화담정원, 플라워리버가든
+  ["mosaic", 4.5, -32.8, 330.5, { seed: 2 }], // 허브노트가든
+  ["playground", -169.5, -89.5, 60.5, { kind: 0 }], ["playground", -21.5, 31, 150.5, { kind: 1 }], ["playground", 74, 87.5, 150.5, { kind: 2 }],
+  ["gym", -117.5, -182, 60.5], ["gym", 64.5, 36, 330.5],
+  ["rampRoof", -60.6, -129.3, 60.8, { wide: 7.4, long: 13.5 }], ["rampRoof", 61.7, -1.6, 150.4, { wide: 7.4, long: 13.5 }], ["rampRoof", 24.8, 75, 329.7, { wide: 7.4, long: 13.5 }], // GATE 1, 2, 3 안쪽의 지하주차장 입구
+  ["slabPath", SEORI, { wide: 1.9 }],
+  ["corten", [[-122.8, -44.5], [-107.6, -44.2], [-99, -39.3], [-82.7, -25.8]]], ["corten", [[-43.9, 0.9], [-39.6, 4.2], [-11.8, 20.7], [-7.1, 22.2], [8.9, 24.7]]], ["corten", [[34.3, 38.6], [83.5, 81.1]]],
+  ...[
+    [-163.5, -65.3], [-144.3, -59.7], [-129.2, -46], [-108.8, -48.9], [-94.3, -35.3], [-76.6, -26.4], [-64.5, -10.6], [-46.8, -1.7], [-33.4, 13], [-14.6, 18.9], [2.6, 28.1], [23.1, 26.9], [36.9, 41], [54.4, 50.2], [66.1, 66.3], [83.4, 75.3], [119.6, 84.1], [134.9, 97.4],
+    [-90, -104], [-118, -124], [-72, -40], [-90, -52], [32, 11], [46, 22], [12, -27], [-4, -37], [110, 21], [126, 31], [-134, -18], [132, 80],
+  ].map(([x, y]) => ["lantern", x, y, 0]),
+];
+
+export const acro = { name: "acro", skin: "white", stone: "stone", rail: { high: 0.55, tint: clear }, cells, paints, plan, mass, roof, loft, porch, yard };

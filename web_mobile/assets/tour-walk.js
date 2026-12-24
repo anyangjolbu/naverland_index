@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224l";
-import { ISLET } from "./tour-sight.js?v=20261224l";
-import { postsOf } from "./tour-town.js?v=20261224l";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224m";
+import { ISLET } from "./tour-sight.js?v=20261224m";
+import { postsOf } from "./tour-town.js?v=20261224m";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -35,7 +35,7 @@ export class Footing {
     for (const polygon of water) for (const ring of polygon) if (near(ring)) this.ring(ring, -99, -6.6);
 
     for (const { ring, top } of bridges) if (near(ring)) {
-      this.decks.push({ top, box: boxOf(ring), on: (x, y) => inside(x, y, ring) });
+      this.deck(ring, top);
       ring.forEach((a, i) => { // 난간. 땅과 이어지는 곳은 트여 있다
         const b = ring[(i + 1) % ring.length];
         if (ground.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < top - 1.2) this.wall(a, b, top - 1, top + 1);
@@ -48,7 +48,7 @@ export class Footing {
       for (const o of [half, -half]) this.wall(at(from + half * 2, o), at(to - half * 2, o), FOOTBRIDGE - 1, FOOTBRIDGE + 1);
     }
     for (const { ring, houses } of floats) {
-      this.decks.push({ top: ISLET, box: boxOf(ring), on: (x, y) => inside(x, y, ring) });
+      this.deck(ring, ISLET);
       for (const house of houses) this.solid(house);
     }
 
@@ -74,6 +74,8 @@ export class Footing {
     });
     for (let i = 0; i < trees.length; i += 3) if (Math.hypot(trees[i], trees[i + 1]) < 950) this.post(trees[i], trees[i + 1], trees[i + 2] * 0.022, ground.at(trees[i], trees[i + 1]) + trees[i + 2] * 0.5);
   }
+
+  deck(ring, top) { this.decks.push({ top, box: boxOf(ring), on: (x, y) => inside(x, y, ring) }); } // 땅보다 높이 딛는 곳
 
   solid(ring, top) {
     this.solids.push({ ring, box: boxOf(ring) });

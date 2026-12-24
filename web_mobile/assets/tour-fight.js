@@ -1,14 +1,14 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188b";
-import { air } from "./tour-air.js?v=20261224l";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224l";
-import { spot, WRIST } from "./tour-body.js?v=20261224l";
-import { Burst } from "./tour-burst.js?v=20261224l";
-import { season } from "./tour-tree.js?v=20261224l";
-import { ease, mix } from "./tour-mold.js?v=20261224l";
-import { Sound } from "./tour-sound.js?v=20261224l";
-import { inside } from "./tour-world.js?v=20261224l";
+import { air } from "./tour-air.js?v=20261224m";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224m";
+import { spot, WRIST } from "./tour-body.js?v=20261224m";
+import { Burst } from "./tour-burst.js?v=20261224m";
+import { season } from "./tour-tree.js?v=20261224m";
+import { ease, mix } from "./tour-mold.js?v=20261224m";
+import { Sound } from "./tour-sound.js?v=20261224m";
+import { inside } from "./tour-world.js?v=20261224m";
 
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];
@@ -345,12 +345,12 @@ export class Fight {
   }
 
   glazed({ at: [x, y, h], n, wall }) { // 맞은 벽이 유리인지
-    const { towers, shape } = this.tour;
+    const { towers, estates, shape } = this.tour;
     if (!wall) return false;
-    for (const w of towers.walls) {
+    for (const w of [...towers.walls, ...estates.walls]) {
       if (w.nx * n[0] + w.ny * n[1] < 0.99 || Math.abs((x - w.a[0]) * w.nx + (y - w.a[1]) * w.ny) > 0.05) continue;
       const s = -(x - w.a[0]) * w.ny + (y - w.a[1]) * w.nx;
-      if (s >= 0 && s <= w.long) return towers.glassAt(w, s, h);
+      if (s >= 0 && s <= w.long) return (w.glassAt || towers.glassAt)(w, s, h);
     }
     const b = shape.around.find((o) => o.ring.some(([a, c]) => a === wall.ax && c === wall.ay));
     return !!b && (b.style === 6 && h - b.base < 2.6 ? Math.random() < 0.85 : h - b.base > 3.5 && Math.random() < 0.42);

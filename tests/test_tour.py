@@ -317,27 +317,43 @@ def test_the_files_offer_each_other_every_name_they_ask_for():
             assert asked <= offered[other], (name, other, asked - offered[other])
 
 
-def test_the_walls_are_written_in_words_that_the_code_knows():
+STYLES = sorted(name for name, text in CODE.items() if "\nconst paints = {" in text and "\nfunction plan(" in text)  # a file for each complex built by hand
+
+
+@pytest.mark.parametrize("name", STYLES)
+def test_the_walls_are_written_in_words_that_the_code_knows(name):
     """A row of windows is a line of text, like "corner wide mid*2 _ stair:3.6@silver^o". An unknown word would stop the whole tour."""
-    text = CODE["tour-acro.js"]
+    text = CODE[name]
     named = lambda what: set(re.findall(r"^  (\w+): ", re.search(rf"^const {what} = {{$(.*?)^}};", text, re.M | re.S)[1], re.M))
     cells, paints = named("cells") | {"_"}, named("paints")
-    assert len(cells) > 40 and len(paints) > 25
-    lines = re.findall(r'"([^"]*)"', re.sub(r"//.*", "", text[text.index("const GROUPS = ") : text.index("function plan(")]))
-    assert len(lines) > 180
+    assert len(cells) > 15 and len(paints) > 10
+    known = re.compile(r"((?:[a-z]\w*~?|_)(?:/[a-z]\w*~?)*)(?:\*\d+)?(?::[\d.]+)?(?:@(\w+))?(?:\^(?:[\d.]+|o))?")
+    zone = re.compile(r"=\d+|\^-?\d+|\||#\w+")  # floors of stone, from which floor on, the next stretch, the paint of a stretch
+    lines = []
+    for line in re.findall(r'"([^"]*)"', re.sub(r"//.*", "", text[text.index("\nconst paints = {") :])):
+        words = line.split()
+        if re.search(r"[@_:*|]", line) and all(known.fullmatch(word) or zone.fullmatch(word) for word in words):
+            lines.append(line)
+    assert len(lines) > 60
     for word in (word for line in lines for word in line.split()):
-        if re.fullmatch(r"=\d+|\^-?\d+|\|", word):  # floors of stone, from which floor on, the next stretch
+        if zone.fullmatch(word):
+            assert not word.startswith("#") or word[1:] in paints, word
             continue
-        if word.startswith("#"):
-            assert word[1:] in paints, word
-            continue
-        found = re.fullmatch(r"((?:[a-z]\w*~?|_)(?:/[a-z]\w*~?)*)(?:\*\d+)?(?::[\d.]+)?(?:@(\w+))?(?:\^(?:[\d.]+|o))?", word)
-        assert found, word
-        assert {name.rstrip("~") for name in found[1].split("/")} <= cells, word
+        found = known.fullmatch(word)
+        assert {part.rstrip("~") for part in found[1].split("/")} <= cells, word
         assert found[2] is None or found[2] in paints, word
     clothes = re.findall(r'clothe\("(\w+)", (?:"(\w+)")?', text)
-    assert clothes and {name for name, _ in clothes} <= cells
+    assert {cell for cell, _ in clothes} <= cells
     assert {*re.findall(r'flat\("(\w+)"', text), *(color for _, color in clothes if color)} <= paints
+
+
+def test_no_line_of_a_wall_is_misspelt():
+    """The test above passes over what does not look like a line at all, so in the first file every text of the walls must."""
+    text = CODE["tour-acro.js"]
+    lines = re.findall(r'"([^"]*)"', re.sub(r"//.*", "", text[text.index("const GROUPS = ") : text.index("function plan(")]))
+    assert len(lines) > 180
+    word = r"(?:[a-z]\w*~?|_)(?:/[a-z]\w*~?)*(?:\*\d+)?(?::[\d.]+)?(?:@\w+)?(?:\^(?:[\d.]+|o))?|=\d+|\^-?\d+|\||#\w+"
+    assert [part for line in lines for part in line.split() if not re.fullmatch(word, part)] == []
 
 
 def test_every_mark_on_the_road_has_a_look():

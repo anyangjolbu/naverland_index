@@ -3,10 +3,9 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188b";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261224l";
-import { hex } from "./tour-matter.js?v=20261224l";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261224m";
+import { hex } from "./tour-matter.js?v=20261224m";
 
-const WIDE = 320, TALL = 512; // 칸 그림의 화소
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
 const BARE = 8; // 창 없이 한 단 들어간 벽
@@ -40,7 +39,8 @@ export function pairs(words, story, low, high, bars = "v50 h38") {
 }
 
 function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams = [[], []] }, look, tone) {
-  for (const c of [look, tone]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === look ? "#000" : `rgb(${NEUTRAL},${NEUTRAL},${NEUTRAL})`; c.fillRect(0, 0, WIDE, TALL); c.setTransform(WIDE / wide, 0, 0, -TALL / tall, 0, TALL); }
+  const { width, height } = look.canvas;
+  for (const c of [look, tone]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === look ? "#000" : `rgb(${NEUTRAL},${NEUTRAL},${NEUTRAL})`; c.fillRect(0, 0, width, height); c.setTransform(width / wide, 0, 0, -height / tall, 0, height); }
   const mask = (color, x0, x1, y0, y1) => { look.fillStyle = color; look.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const dim = (level, x0, x1, y0, y1) => { tone.fillStyle = `rgb(${level},${level},${level})`; tone.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const rib = (x0, x1, y0, y1, step, level = NEUTRAL) => { // 가로 골: 위는 빛을 받고 아래 틈은 어둡다
@@ -76,16 +76,14 @@ function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams
 
 export const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilter; texture.needsUpdate = true; return texture; };
 
-// 여러 단지의 칸과 색을 한 장에 모은다
+// 한 단지의 칸과 색을 한 장에 모은다. size는 칸 하나의 화소
 export class Sheet {
-  constructor(styles, renderer) {
+  constructor({ cells, paints }, renderer, [WIDE, TALL] = [320, 512]) {
     this.cells = new Map();
     this.paints = new Map();
     const list = [], inks = [];
-    for (const { name, cells, paints } of styles) {
-      for (const [key, cell] of Object.entries(cells)) { this.cells.set(`${name}.${key}`, { layer: list.length, ...cell }); list.push(cell); }
-      for (const [key, p] of Object.entries(paints)) { this.paints.set(`${name}.${key}`, inks.length); inks.push(p); }
-    }
+    for (const [key, cell] of Object.entries(cells)) { this.cells.set(key, { layer: list.length, ...cell }); list.push(cell); }
+    for (const [key, p] of Object.entries(paints)) { this.paints.set(key, inks.length); inks.push(p); }
     // 칸마다 한 줄: [폭, 높이], 창의 네모 여덟, 창의 생김새 여덟, 가로 눈금에서 창을 찾는 표(아래 반과 위 반)
     const many = list.length, out = new Uint8Array(WIDE * TALL * 4 * many), row = 1 + HOLES * 2 + MAP * 2, plan = new Float32Array(row * many * 4);
     const canvases = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));

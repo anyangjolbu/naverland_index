@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188b";
-import { air, dress, SHADE } from "./tour-air.js?v=20261224l";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224l";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261224l";
-import { Streets } from "./tour-road.js?v=20261224l";
-import { inside, rgb } from "./tour-world.js?v=20261224l";
+import { air, dress, SHADE } from "./tour-air.js?v=20261224m";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224m";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261224m";
+import { Streets } from "./tour-road.js?v=20261224m";
+import { inside, rgb } from "./tour-world.js?v=20261224m";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -387,7 +387,8 @@ export class Trees {
       const x = trees[i], y = trees[i + 1];
       let tall = trees[i + 2], kind;
       const near = [[3, 0], [-3, 0], [0, 3], [0, -3]].flatMap(([a, b]) => streets.over(x + a, y + b)).find(([s]) => ["primary", "secondary", "tertiary", "residential"].includes(s.road.kind)), r = luck();
-      if (near) kind = [1, 2, 0][name(near[0].road) % 3];
+      if (i >= shape.pines) kind = PINE; // 조경에 딸린 소나무(tour-yard.js)
+      else if (near) kind = [1, 2, 0][name(near[0].road) % 3];
       else if (boxes.some((b, k) => x > b[0] && y > b[1] && x < b[2] && y < b[3] && inside(x, y, plots[k]))) kind = r < 0.3 ? PINE : r < 0.62 ? 0 : r < 0.84 ? 4 : r < 0.93 ? 2 : 1;
       else kind = r < 0.5 ? 0 : r < 0.66 ? 1 : r < 0.8 ? PINE : r < 0.92 ? 4 : 2;
       if (kind === PINE) tall *= 1.18;

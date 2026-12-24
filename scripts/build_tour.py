@@ -41,6 +41,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely import contains_xy, prepare
+from shapely.affinity import rotate
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -70,6 +71,8 @@ class Place:
     underpass_half: float = 6.4  # metres from its middle to its walls
     yard: tuple[int, int, int] = (-480, -470, 1010)  # where the ground is drawn in detail: west and south edge, metres along each side
     widths: dict[str, float] = field(default_factory=dict)  # carriageways that the room between the grounds does not tell
+    drives: tuple = ()  # ways into the grounds, wider than the map says: metres east and north of both ends, metres of asphalt
+    squares: tuple = ()  # more paved ground: metres east and north of its middle, degrees it looks to, metres across and deep
     avenues: tuple[Avenue, ...] = ()  # main roads with bus lanes in the middle
     zones: tuple[SchoolZone, ...] = ()  # streets with a red coat; a primary school gets one by itself
     boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
@@ -91,6 +94,8 @@ PLACES = {
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
         spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 131, 520, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
         widths={"신반포로15길": 13.2, "신반포로16길": 16.0, "반포대로": 13.4},
+        drives=((-24.7, -109.2, -54.4, -125.8, 7.4), (88.0, -47.9, 65.2, -7.8, 9.4), (5.6, 108.1, 21.2, 81.4, 7.4)),  # gates 1, 2 and 3, down to the car park
+        squares=((80.4, -34.0, 331, 27, 15),),  # around the main gate
         avenues=(
             Avenue(
                 "신반포로",
@@ -947,7 +952,8 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
     near = [(t, at) for t, at in found["points"] if math.hypot(*at) < 900]
     spot = lambda at: [round(at[0], 2), round(at[1], 2)]
     paved = unary_union([s.line.buffer(s.half + (5.4 if s.avenue else 3.0)) for s in net.streets if s.level == 0 and s.kind not in (*FAST, "service", "living_street") and s.line.distance(Point(0, 0)) < 1000])
-    paved = unary_union([paved, *(Point(x + ux * 3, y + uy * 3).buffer(7.5) for x, y, ux, uy in net.exits.values())]).simplify(0.3)
+    squares = [rotate(box(x - wide / 2, y - deep / 2, x + wide / 2, y + deep / 2), -deg) for x, y, deg, wide, deep in net.place.squares]
+    paved = unary_union([paved, *squares, *(Point(x + ux * 3, y + uy * 3).buffer(7.5) for x, y, ux, uy in net.exits.values())]).simplify(0.3)
     return {
         "tar": [[fine(line.coords[:-1]) for line in (p.exterior, *p.interiors)] for p in pieces(net.tar)],
         "pave": flat(paved),
