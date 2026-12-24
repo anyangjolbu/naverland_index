@@ -1,15 +1,15 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225q";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225q";
-import { spot } from "./tour-body.js?v=20261225q";
-import { Burst } from "./tour-burst.js?v=20261225q";
-import { HERO } from "./tour-hero.js?v=20261225q";
-import { season } from "./tour-tree.js?v=20261225q";
-import { ease, mix } from "./tour-mold.js?v=20261225q";
-import { Sound } from "./tour-sound.js?v=20261225q";
-import { inside } from "./tour-world.js?v=20261225q";
+import { air } from "./tour-air.js?v=20261225r";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225r";
+import { spot } from "./tour-body.js?v=20261225r";
+import { Burst } from "./tour-burst.js?v=20261225r";
+import { HERO } from "./tour-hero.js?v=20261225r";
+import { season } from "./tour-tree.js?v=20261225r";
+import { ease, mix } from "./tour-mold.js?v=20261225r";
+import { Sound } from "./tour-sound.js?v=20261225r";
+import { inside } from "./tour-world.js?v=20261225r";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
@@ -364,7 +364,7 @@ export class Fight {
   pose() {
     const { tour, raise, out } = this, { me, eye, first } = tour, sin = Math.sin(me.turn), cos = Math.cos(me.turn), go = Math.min(1, me.speed / 1.4), walking = tour.mode === "walk";
     const turnIn = ([x, y, h]) => [cos * x + sin * y, h, sin * x - cos * y], toBody = ([x, y, h]) => turnIn([x - me.x, y - me.y, h - me.h]);
-    Object.assign(me, { hands: null, twist: null, kick: 0, aim: 0, tilt: 0, brace: 0, slip: null, hide: [0, 0, 0, 0] });
+    Object.assign(me, { play: null, hands: null, twist: null, kick: 0, aim: 0, tilt: 0, brace: 0, slip: null, hide: [0, 0, 0, 0] });
     const steer = (s, want) => ({ at: [BAR[0] * s * Math.cos(me.bank) - BAR[1] * Math.sin(me.bank), BAR[1] * Math.cos(me.bank) + BAR[0] * s * Math.sin(me.bank), BAR[2]], want: want * me.ride, pole: [0.6, -1, -0.4] }); // 다른 손으로는 손잡이를 놓지 않는다
     this.held = null;
     if (out > 0.03) {
@@ -381,7 +381,7 @@ export class Fight {
         const carry = [-0.2, 1.06 + Math.abs(Math.sin(me.step)) * 0.02 * go, 0.23 + Math.cos(me.step) * 0.05 * go], hip = [-0.24, 0.92, -0.06];
         g = blend(blend(hip, carry, fresh), [reach[0] * 0.47 - 0.1, high + 0.03 + reach[1] * 0.45, reach[2] * 0.47 + 0.01], raise);
         f = unit(blend(unit([0.25, -0.75, 0.6]), to, raise));
-        Object.assign(me, { aim: raise, brace: raise, tilt: Math.asin(hold(aim[2], -1, 1)), twist: [0, (tour.riding ? hold(off, -1.1, 1.1) : -0.26) * raise, 0] });
+        Object.assign(me, { aim: raise, brace: raise, tilt: Math.asin(hold(aim[2], -1, 1)), twist: tour.riding ? [0, hold(off, -1.1, 1.1) * raise, 0] : null, play: { name: "aim", f: 0, k: raise } });
       }
       const swap = this.reload ? 1 - this.reload / RELOAD : 0, busy = swap ? ease(0, 0.18, swap) * (1 - ease(0.82, 1, swap)) : 0; // 탄창을 가는 동안 총을 가슴 앞으로 당겨 기울인다
       if (busy) { g = blend(g, first && walking ? toBody(near(0.05, -0.17, 0.36)) : [-0.07, 1.27, 0.27], busy); f = unit(blend(f, first && walking ? turnIn(near(-0.5, 0.42, 0.75).map((v, i) => v - [eye.x, eye.y, eye.h][i])) : [0.35, 0.45, 0.82], busy * 0.75)); }
@@ -408,6 +408,12 @@ export class Fight {
       }
       if (b?.leg) me.kick = t < b.at ? ease(0, b.at * 0.62, t) * 0.4 + ease(b.at * 0.62, b.at, t) * 0.6 : 1 - ease(b.at + 0.12, 1, t);
       me.brace = this.up;
+      if (!first && !tour.riding) { // 주먹은 애니메이터의 동작으로 지른다. 발차기는 가드를 올린 채 다리만
+        const f = b && !b.leg ? (t < b.at ? mix(0.12, 0.3, t / b.at) : mix(0.3, 0.92, (t - b.at) / (1 - b.at))) : 0;
+        me.play = { name: b && !b.leg && b.hand ? "cross" : "jab", f, k: this.up };
+        me.twist = null;
+        return me;
+      }
       me.hands = guard.map((at, i) => (tour.riding && !(b && b.hand === i) ? steer(i ? -1 : 1, this.up) : { at, want: this.up, pole: [0.7, -1, -0.15] }));
 // 주먹은 몸의 손가락을 그대로 쥔다
     }
