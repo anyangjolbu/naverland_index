@@ -1,7 +1,7 @@
 // 3D 임장 사람의 머리: 얼굴과 머리카락과 귀의 모양, 그리고 화소마다 그리는 눈썹·눈·코·입.
 // 머리카락과 살의 경계는 화소마다 셈해서, 바로 앞에서 봐도 삐죽하지 않다.
-import { brick, ease, melt, mold, tube } from "./tour-mold.js?v=20261225n";
-import { rgb } from "./tour-world.js?v=20261225n";
+import { brick, ease, melt, mold, tube } from "./tour-mold.js?v=20261225q";
+import { rgb } from "./tour-world.js?v=20261225q";
 
 // 큰 덩어리들. 모양을 떠낼 때와 화소에서 경계를 셈할 때 같은 숫자를 쓴다
 const SKULL = [0, 1.655, 0.012, 0, 1.64, 0.02, 0.09, 0.088, 0.86, 1.02], JAW = [0, 1.602, 0.034, 0, 1.588, 0.052, 0.056, 0.043, 0.9, 1], NECK = [0, 1.44, 0, 0, 1.58, 0.006, 0.054, 0.05, 1, 1];
