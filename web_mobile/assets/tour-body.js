@@ -329,6 +329,35 @@ export function flatShadow(name, uniforms = {}, head = "", move = "") {
   return flat;
 }
 
+// 몸을 두르는 외곽선. 멀어져도 화면에서 비슷한 굵기로 보이게 거리만큼 부풀린다
+// side 1은 뒷면(BackSide)이다. 줄여 묶은 라이브러리에는 그 이름이 없다
+function inked(herd, uniforms, line, most) {
+  const ink = new ShaderMaterial({
+    side: 1, uniforms: { ...uniforms, uNight: air.uNight },
+    vertexShader: `${PERSON_VERTEX_HEAD}
+      void main() {
+        vec3 transformed; ${PERSON_MOVE}
+        vec3 out_ = normalize(mat3(instanceMatrix) * (mat3(skin) * normal)), at = (instanceMatrix * vec4(transformed, 1.)).xyz;
+        float far = -(viewMatrix * vec4(at, 1.)).z, face = aPart < .5 ? smoothstep(.04, .08, position.z) * step(position.y, 1.7) : 0.;
+        at += out_ * ${line.width.toFixed(5)} * clamp(far / 3., .35, 4.) * (1. - .6 * face);
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
+      }`,
+    fragmentShader: `uniform float uNight; varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;
+      void main() {
+        float part = vPart;
+        if (vHide.z > .5) discard;
+        if (part > 5.5 && (vRest.x > 0. ? vHide.x : vHide.y) > .5 && vRest.y < 1.03) discard;
+        gl_FragColor = vec4((${line.color}) * (1. - .7 * uNight), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new InstancedMesh(herd.mesh.geometry, ink, most);
+  mesh.instanceMatrix = herd.mesh.instanceMatrix;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export const LOOSE = [0.046, 0.036]; // 멀리 있는 사람을 떠내는 칸
 
 export class People {
@@ -376,6 +405,7 @@ export class People {
     this.blob.frustumCulled = false;
     this.blob.renderOrder = 7;
     this.group = [this.herd.mesh, this.shadow, this.blob];
+    if (look?.line) this.group.push(this.line = inked(this.herd, uniforms, look.line, most));
   }
 
   // shades: 앞에서부터 몇 명까지 땅에 그림자를 눕히는지. list: [{x, y, h, turn, step, speed, still, air, size, luck: [넷], hide: [왼손, 오른손, 몸통]}]와 posed()가 읽는 값들
@@ -392,6 +422,7 @@ export class People {
     this.herd.done();
     this.blob.count = this.herd.mesh.count;
     this.shadow.count = Math.min(shades, this.blob.count);
+    if (this.line) this.line.count = this.blob.count;
     this.bones.needsUpdate = true;
   }
 }

@@ -1322,7 +1322,7 @@ class Tour {
       o.dispose?.();
     });
     if (this.towers) used.add(this.towers.marks).add(this.towers.uniforms.uCells.value);
-    for (const p of [this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
+    for (const p of [this.hero, this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
     for (const u of used) u.dispose();
     this.trees?.dispose();
     this.sky?.dispose();

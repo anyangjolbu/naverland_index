@@ -259,7 +259,7 @@ else {
   if (p.y > .03 && p.z > .02 && p.z < .1 && abs(abs(p.x) - .104) < .02) c = mix(c, ${rgb("#D8D5CE")}, .85 * smoothstep(.35, .15, abs(fract(p.z * 62.) - .5))); // 끈
 }
 { // 옷의 잔주름과 살결만큼 결을 기울인다
-  float k = part == 2 ? .5 : part == 3 ? .5 : part < 2 && hairy > .5 ? .16 : 0.;
+  float k = part == 2 ? .22 : part == 3 ? .3 : part < 2 && hairy > .5 ? .16 : 0.;
   vec2 q = part < 2 ? vec2(p.x * 9., p.z * 1.6 + p.y) : part == 3 ? vec2(p.x * 2. + p.z * 2., p.y * 2.6) : vec2(p.x * 1.5 + p.z, p.y * 2.2 + p.x);
   float e = .012;
   vec2 slope = vec2(texture2D(uNoise, q + vec2(e, 0.)).r - texture2D(uNoise, q - vec2(e, 0.)).r, texture2D(uNoise, q + vec2(0., e)).r - texture2D(uNoise, q - vec2(0., e)).r);
@@ -268,9 +268,22 @@ else {
 }
 diffuseColor.rgb = c;`;
 
+// 만화처럼 끊어지는 명암: 햇빛을 세 단으로 나누고, 그늘은 살은 붉게 옷은 푸르게 물들인다. 남이 드리운 그림자(cast)는 그대로 받는다
 const LIGHT = `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), half_ = normalize(v + uSun);
-  outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .45;
-  outgoingLight += sunHit * gloss * (.035 * pow(max(dot(n, half_), 0.), 22.) + .02 * pow(max(dot(n, half_), 0.), 90.)); // 살갗의 옅은 윤기
-  if (hairy > .5) { vec3 along = normalize(vec3(0., .5, 1.) - n * dot(n, vec3(0., .5, 1.))); float s = dot(along, half_); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .16; } }`;
+  float flesh = step(.5, gloss) * step(gloss, 1.5), facing = dot(n, uSun), whole = max(dot(uSunColor, vec3(.333)), 1e-3);
+  float shade = smoothstep(.02, .12, facing) * clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .05)), 0., 1.);
+  float lit = smoothstep(.1, .1 + mix(.09, .05, flesh), facing) * shade, full = smoothstep(.56, .68, facing) * shade;
+  float edge = lit * (1. - lit) * 4.;
+  vec3 sun = uSunColor * (lit * .66 + full * .2) * mix(vec3(1.), vec3(1.16, .9, .82), edge * flesh);
+  outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * (sun - sunHit);
+  outgoingLight *= mix(mix(vec3(.9, .96, 1.12), vec3(1.1, .95, .93), flesh), vec3(1.), lit);
+  float rim = smoothstep(.62, .78, 1. - max(dot(n, v), 0.)) * smoothstep(-.35, .35, facing);
+  outgoingLight += (diffuseColor.rgb * .8 + .03) * (uHorizon * .4 + uSunColor * .12 * shade) * rim; // 해를 등진 테두리에 걸리는 빛
+  outgoingLight += uSunColor * shade * flesh * .014 * smoothstep(.93, .96, dot(n, half_)); // 살갗의 윤기
+  if (gloss > 1.5) outgoingLight += uSunColor * shade * .12 * smoothstep(.9, .94, dot(n, half_)); // 버클
+  if (hairy > .5) { vec3 along = normalize(vec3(0., .5, 1.) - n * dot(n, vec3(0., .5, 1.))); float s = dot(along, half_); outgoingLight += (uSunColor * shade * .035 + uHorizon * .02) * smoothstep(.86, .93, 1. - s * s + (texture2D(uNoise, vec2(vRest.x * 14., .5)).a - .5) * .12); } }`; // 머리에 띠처럼 걸리는 윤기
 
-export const HERO = { rig, geometry, head: HEAD_CODE, color: COLOR, light: LIGHT };
+// 외곽선: 같은 몸을 조금 부풀려 뒷면만 그린다. 얼굴 안쪽에는 선이 서지 않게 가늘게 한다
+const LINE = { width: 0.0021, color: `part < 1.5 || part > 5.5 ? (vRest.y > 1.69 ? vec3(.006, .005, .005) : vec3(.075, .026, .018)) : part > 2.5 && part < 3.5 ? vec3(.012, .015, .024) : vec3(.012, .013, .016)` };
+
+export const HERO = { rig, geometry, head: HEAD_CODE, color: COLOR, light: LIGHT, line: LINE };
