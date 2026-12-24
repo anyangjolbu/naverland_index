@@ -1,14 +1,14 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225b";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225b";
-import { spot, WRIST } from "./tour-body.js?v=20261225b";
-import { Burst } from "./tour-burst.js?v=20261225b";
-import { season } from "./tour-tree.js?v=20261225b";
-import { ease, mix } from "./tour-mold.js?v=20261225b";
-import { Sound } from "./tour-sound.js?v=20261225b";
-import { inside } from "./tour-world.js?v=20261225b";
+import { air } from "./tour-air.js?v=20261225d";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225d";
+import { spot, WRIST } from "./tour-body.js?v=20261225d";
+import { Burst } from "./tour-burst.js?v=20261225d";
+import { season } from "./tour-tree.js?v=20261225d";
+import { ease, mix } from "./tour-mold.js?v=20261225d";
+import { Sound } from "./tour-sound.js?v=20261225d";
+import { inside } from "./tour-world.js?v=20261225d";
 
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];

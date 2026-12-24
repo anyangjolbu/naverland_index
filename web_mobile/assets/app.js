@@ -1948,7 +1948,7 @@ async function openVisit(no) {
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225b");
+    const { openTour } = await import("./tour.js?v=20261225d");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, deals, closed: basemap.wake });
   } catch {

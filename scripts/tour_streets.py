@@ -64,6 +64,29 @@ class Avenue:
 
 
 @dataclass(frozen=True)
+class Flyover:
+    """An elevated road between the two halves of a wide street. ``s`` counts metres from its north end."""
+
+    name: str
+    street: str  # the road on both sides of it
+    start: XY  # where it leaves the ground
+    long: float
+    slopes: tuple  # (s, metres up per metre), straight between them
+    open: tuple  # (first and last s) on piers; the rest stands on walls
+    half: float = 7.1  # from its middle to the inside of the parapet
+    rim: float = 0.4  # width of the parapet
+    thick: float = 1.4  # from the road down to the bottom of the girders
+    right: float = 13.0  # the carriageway on its right, looking along s
+    left: float = 8.4
+    beyond: float = 26.0  # the street where its halves have come together
+    merge: tuple = (48.0, 24.0)  # metres before and behind it in which the lanes come together
+
+    @property
+    def edge(self) -> float:
+        return self.half + self.rim
+
+
+@dataclass(frozen=True)
 class SchoolZone:
     """A street with a red coat in front of a school. Metres from the kerb of the main road where it begins."""
 
@@ -81,6 +104,8 @@ class Street:
     oneway: bool = False
     name: str = ""
     avenue: Avenue | None = None
+    deck: int = 0  # 1 for the first flyover of the place
+    apart: bool = False  # its lanes meet those of a flyover: they are linked one by one, not run on
 
     @property
     def half(self) -> float:
@@ -143,6 +168,18 @@ def aside(line: LineString, off: float) -> LineString:
     moved = line.offset_curve(-off, join_style="mitre", mitre_limit=2)
     parts = lines_of(moved)
     return max(parts, key=lambda p: p.length) if parts else line
+
+
+def smooth(points: list[XY], every: float = 4.0, reach: int = 3) -> LineString:
+    """The same way in even steps, its corners rounded. The ends stay."""
+    line = LineString(points)
+    n = max(2, round(line.length / every))
+    at = np.array([line.interpolate(k / n, normalized=True).coords[0] for k in range(n + 1)])
+    out = at.copy()
+    for k in range(1, n):
+        r = min(reach, k, n - k)
+        out[k] = at[k - r : k + r + 1].mean(axis=0)
+    return LineString(out)
 
 
 def chain(ways: list[tuple[dict, list[XY]]]) -> list[tuple[dict, list[XY]]]:
@@ -396,8 +433,17 @@ class Streets:
         self.room = Room(self.grounds, polygons(solid))
         self.streets: list[Street] = []
         self.avenues: list[Built] = []
+        self.flyovers: list[tuple[Flyover, LineString, list[float]]] = []  # plan, middle line, height above the ground at each of its points
+        self.middles: list = []  # between the two directions where a flyover has come down
+        self.patches: list = []  # asphalt where a flyover comes down between the lanes
         self._lay_out(found)
+        for plan in place.flyovers:
+            self._fly(plan, found)
         self._surface()
+        spans = [(line.buffer(p.edge, cap_style="flat"), unary_union([substring(line, a, b).buffer(p.edge, cap_style="flat") for a, b in ((0, p.open[0]), (p.open[1], line.length))])) for p, line, _ in self.flyovers]
+        self.above = unary_union([whole for whole, _ in spans])
+        self.solid = unary_union([self.solid, *(walled for _, walled in spans)])
+        prepare(self.solid)
         self.zones = self._school_zones(areas)
         self.walks = self._crossings(found)
         self.junctions, self.stops, self.masts, self.posts = self._lights(found)
@@ -414,10 +460,14 @@ class Streets:
 
     def _lay_out(self, found) -> None:
         ways: dict[tuple, list] = defaultdict(list)
+        high = {p.name for p in self.place.flyovers}
+        ends = [Point(p[k]) for t, p, _ in found["lines"] if t.get("name") in high for k in (0, -1)]
         plans = {a.name: a for a in self.place.avenues}
         self.dips = [end for t, p, _ in found["lines"] if t.get("tunnel") and t.get("name") and t["name"] == self.place.underpass for end in (p[0], p[-1])]
         for tags, line, _ in found["lines"]:
             kind, level = tags.get("highway"), -1 if tags.get("tunnel") else 1 if tags.get("bridge") else 0
+            if tags.get("name") in high or not tags.get("name") and kind == "primary" and any(e.distance(Point(line[k])) < 1 for e in ends for k in (0, -1)):
+                continue  # a flyover is laid out by itself, with what joins it to the street
             if kind in WIDTH and LineString(line).distance(Point(0, 0)) < (750 if kind == "service" else 1300 if kind in ("residential", "unclassified", "living_street") else 4300):
                 ways[kind, tags.get("name", ""), tags.get("oneway") == "yes", level, tags.get("lanes") if kind in FAST else ""].append((tags, line))
         for (kind, name, oneway, level, _), rows in ways.items():
@@ -431,6 +481,65 @@ class Streets:
                 self.streets.append(Street(kind, aside(s, shift).simplify(0.12), width, level, oneway, name))
         for ax, ay, bx, by, wide in self.place.drives:
             self.streets.append(Street("service", LineString([(ax, ay), (bx, by)]), wide, 0, False, ""))
+
+    def _fly(self, plan: Flyover, found) -> None:
+        """The flyover, and the street beside it: its halves keep clear of the walls and are cut where they cross an avenue."""
+        whole = LineString(max(([p for _, p in chain([(t, p if p[0][1] > p[-1][1] else p[::-1]) for t, p, _ in found["lines"] if t.get("name") == plan.name])]), key=lambda p: LineString(p).length))
+        first = whole.project(Point(plan.start))
+        axis = smooth(list(substring(whole, first, first + plan.long).coords))
+        steps = [axis.project(Point(p)) for p in axis.coords]
+        slope = np.interp(np.arange(0, axis.length + 0.5, 0.5), [s for s, _ in plan.slopes], [g for _, g in plan.slopes])
+        rise = np.concatenate([[0], np.cumsum((slope[1:] + slope[:-1]) / 4)])
+        rise -= rise[-1] * np.linspace(0, 1, len(rise))  # it ends on the ground
+        heights = [float(np.interp(s, np.arange(len(rise)) * 0.5, rise)) for s in steps]
+        self.flyovers.append((plan, axis, heights))
+        self.streets.append(Street("primary", axis, 2 * plan.half, 1, False, plan.name, deck=len(self.flyovers), apart=True))
+        aim = lambda s: heading(axis, s)
+
+        def off(s: float, o: float) -> XY:
+            p, (ux, uy) = axis.interpolate(s), aim(s)
+            return p.x + uy * o, p.y - ux * o
+
+        cross = [b.line for b in self.avenues]
+        meet: list[list[XY]] = [[], []]  # where the halves are when the flyover begins and ends
+        for street in [s for s in self.streets if s.name == plan.street and s.level == 0 and not s.apart]:
+            if not street.oneway:
+                if min(street.line.distance(Point(axis.coords[k])) for k in (0, -1)) < 900 and street.kind == "primary":
+                    street.width = plan.beyond
+                continue
+            line = street.line
+            if line.distance(axis) > 30 or line.length < plan.long / 2:
+                continue
+            a, b = line.project(Point(axis.coords[0])), line.project(Point(axis.coords[-1]))
+            along = 1 if b > a else -1
+            wide = plan.right if along > 0 else plan.left
+            middle, outer = plan.edge + 0.25 + wide / 2, plan.edge + 0.25 + wide
+            north, south = a - along * plan.merge[0], min(line.length, max(0.0, b + along * plan.merge[1]))
+            side = [off(s, along * middle) for s in np.arange(4, axis.length - 3, 4)]
+            to = along * (outer - street.half)
+            up = list(substring(line, *sorted((0 if along > 0 else line.length, north))).coords)
+            up = up if along > 0 else up[::-1]  # towards the flyover
+            down = list(substring(line, *sorted((south, line.length if along > 0 else 0))).coords) if 1 < south < line.length - 1 else [line.interpolate(south).coords[0]]
+            down = down if along > 0 else down[::-1]
+            meet[0].append(up[-1])
+            meet[1].append(down[0])
+            parts = [([*up, off(1, to), off(5, to)], street.width)]
+            hits = [LineString(side).intersection(c) for c in cross]
+            hits = sorted(LineString(side).project(h.centroid) for h in hits if not h.is_empty)
+            cuts = [0.0, *hits, LineString(side).length]
+            parts += [(list(substring(LineString(side), p, q).coords), wide) for p, q in zip(cuts, cuts[1:])]
+            parts.append(([off(axis.length - 5, to), off(axis.length - 1, to), *down], street.width))
+            self.streets.remove(street)
+            for k, (points, width) in enumerate(parts):
+                if LineString(points).length > 5:
+                    ends = k in (0, len(parts) - 1)
+                    self.streets.append(Street(street.kind, smooth(points if along > 0 else points[::-1], 4, 3 if ends else 1), width, 0, True, street.name, apart=ends))
+        for k, s in ((0, 0.0), (1, axis.length)):
+            if len(meet[k]) > 1:
+                there = np.mean(meet[k], axis=0)
+                into = [off(s + (d if k == 0 else -d), 0) for d in np.arange(48, 0, -4)]  # there is asphalt below the foot of the ramp too
+                self.patches.append(LineString([*into, off(s, 0), tuple(there)]).buffer(plan.edge + 0.4, cap_style="flat"))
+                self.middles.append(LineString([off(s, 0), tuple(there)]))
 
     def _wide(self, kind: str, name: str, tags: dict, line: LineString, level: int, oneway: bool) -> tuple[float, float]:
         lanes = number(tags.get("lanes"))
@@ -487,6 +596,22 @@ class Streets:
             out.append((p.x + uy * m, p.y - ux * m))
         return LineString(out).simplify(0.04)
 
+    def piers(self, plan: Flyover, axis: LineString) -> list[float]:
+        """Where the open part stands on the ground: about every twenty metres, but not on the asphalt or a crossing."""
+        a, b = plan.open
+        n = round((b - a) / 20)
+        never = unary_union([self.tar.buffer(0.9), *(LineString([w.a, w.b]).buffer(w.half + 1, cap_style="flat") for w in self.walks)])
+        out = []
+        for k in range(1, n):
+            for nudge in (0, 2, -2, 4, -4, 6, -6, 8, -8):
+                s = a + (b - a) * k / n + nudge
+                p, (ux, uy) = axis.interpolate(s), heading(axis, s)
+                foot = LineString([(p.x - uy * 4, p.y + ux * 4), (p.x + uy * 4, p.y - ux * 4)]).buffer(0.8)
+                if not foot.intersects(never) and all(abs(s - o) > 9 for o in out):
+                    out.append(s)
+                    break
+        return sorted(out)
+
     # asphalt and kerbs
 
     def _surface(self) -> None:
@@ -499,6 +624,7 @@ class Streets:
             if s.oneway and s.name and s.kind not in FAST:
                 twins[s.name].append(g)
         pairs = [unary_union(g).buffer(3.5).buffer(-3.5) for g in twins.values() if len(g) > 1]
+        pairs += self.patches
         tar = unary_union([g for _, g in main] + pairs)
         tar = unary_union([tar, *self._corners([s for s, _ in main])])
         side = unary_union([strip(s) for s in near if s.kind == "service"])
@@ -655,11 +781,13 @@ class Streets:
                             continue
                         out = heading(other.line, s + (3 if end == 0 else -3))
                         out = out if end == 0 else (-out[0], -out[1])  # away from the junction
+                        if other.oneway and end == 0:
+                            continue  # nobody comes from there
                         u = -out[0], -out[1]
                         own = [w for w in self.walks if w.street is other and abs(w.s - s) < 45]
                         back = max((abs(w.s - s) + w.half + 2 for w in own), default=other.line.project(p) * 0 + plan.half + built.line.distance(p) + 8)
                         c = other.line.interpolate(s + (back if end == 0 else -back))
-                        stop(other, (c.x, c.y), u, (0.0, other.half), number_, 1)
+                        stop(other, (c.x, c.y), u, (-other.half if other.oneway else 0.0, other.half), number_, 1)
                         across = built.line.interpolate(built.line.project(p))
                         reach = plan.half + 3
                         mast(number_, 1, (across.x + u[0] * reach, across.y + u[1] * reach), u, other.half, max(1, lanes_of(other)[0]))
@@ -771,7 +899,7 @@ class Streets:
 
     def clear(self, p: Point, pad: float = 0.0) -> bool:
         """Whether something may be put up here: not in front of a crossing, an exit, a stop, a junction or a wall."""
-        if self.tar.distance(p) < 0.3 or self.solid.distance(p) < 0.8 + pad / 2:
+        if self.tar.distance(p) < 0.3 or self.solid.distance(p) < 0.8 + pad / 2 or self.above.distance(p) < 1 + pad:
             return False
         if any(math.dist((p.x, p.y), q) < w.half + 1.6 + pad for w in self.walks for q in (w.a, w.b)):
             return False
@@ -854,7 +982,7 @@ class Streets:
         edge = unary_union([self.town.buffer(2.1), *boxes]).simplify(0.15)
         flat: list[LineString] = [g.simplify(0.2) for p in polygons(edge) for g in map(LineString, (p.exterior.coords, *(r.coords for r in p.interiors)))]
         rims = unary_union(flat)
-        self.strolls = [g for line in flat for g in lines_of(line.difference(self.solid.buffer(0.9)).difference(self.fast.buffer(1)).intersection(Point(0, 0).buffer(700))) if g.length > 25]
+        self.strolls = [g for line in flat for g in lines_of(line.difference(self.solid.buffer(0.9)).difference(self.fast.buffer(1)).difference(self.above.buffer(2)).intersection(Point(0, 0).buffer(700))) if g.length > 25]
         longer = lambda a, b, by=2.6: LineString([(a[0] - (b[0] - a[0]) / math.dist(a, b) * by, a[1] - (b[1] - a[1]) / math.dist(a, b) * by), (b[0] + (b[0] - a[0]) / math.dist(a, b) * by, b[1] + (b[1] - a[1]) / math.dist(a, b) * by)])
         flat += [longer(w.a, w.b) for w in self.walks]
         # over the mouth of a side street without a zebra
@@ -1007,7 +1135,9 @@ class Streets:
         for a, b in zip(self.dips[::2], self.dips[1::2]):
             u = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
             dug.append(LineString([(a[0] - u[0] * 37, a[1] - u[1] * 37), (b[0] + u[0] * 37, b[1] + u[1] * 37)]).buffer(self.place.underpass_half + 0.5, cap_style="flat"))
-        never = unary_union([zebras, *dug])
+        never = unary_union([zebras, *dug, self.above])
+        for middle in self.middles:
+            out += [("yellow", 0.13, 0, 0, list(aside(part, side).coords)) for part in lines_of(middle.intersection(self.yard).difference(zebras)) if part.length > 4 for side in (-0.17, 0.17)]
         here = [s for s in self.streets if s.level == 0 and s.kind != "service" and s.line.intersects(self.yard)]
         for street in here:
             if street.avenue or street.kind == "living_street" or street.width < 5.5:
@@ -1057,7 +1187,7 @@ class Streets:
         """Where the yellow blocks for the blind lie: in the middle of the wider pavements, along the kerb."""
         boxes = [LineString([(x - ux * 4, y - uy * 4), (x + ux * 9, y + uy * 9)]).buffer(EXIT / 2 + 0.5, cap_style="flat") for x, y, ux, uy in self.exits.values()]
         boxes += [LineString([(x - ux * 6, y - uy * 6), (x + ux * 6, y + uy * 6)]).buffer(2.4, cap_style="flat") for x, y, ux, uy, _ in self.shelters]
-        never = unary_union([self.solid.buffer(0.7), self.fast.buffer(3), *boxes])
+        never = unary_union([self.solid.buffer(0.7), self.fast.buffer(3), self.above.buffer(2), *boxes])
         wide = unary_union([s.line.buffer(s.half + 3.4, cap_style="flat") for s in self.streets if s.level == 0 and s.kind in ("primary", "secondary", "tertiary")])
         return [part.simplify(0.04) for line in self.rows(2.05) for part in lines_of(line.intersection(wide).difference(never).intersection(self.yard)) if part.length > 8]
 
@@ -1090,7 +1220,7 @@ class Streets:
                     out_of = out_of if along == front else (-out_of[0], -out_of[1])
                     best = None
                     for t in rest:
-                        if id(t) in used or t.oneway != first.oneway or (t.kind == "trunk") != (first.kind == "trunk"):
+                        if id(t) in used or t.apart or first.apart or t.oneway != first.oneway or (t.kind == "trunk") != (first.kind == "trunk"):
                             continue
                         for way, s in ((True, 0.0), (False, t.line.length)):
                             if t.oneway and not way:
@@ -1125,12 +1255,12 @@ class Streets:
                         if cut.length > 12 and len(row) > 1:
                             moved = list(substring(cut, 3, cut.length - 3).coords)
                         pts += moved
-                    out.append((0, SPEED[first.kind], share, pts))
+                    out.append((0, SPEED[first.kind], share, pts, first.deck))
         done = []
-        for bus, speed, share, pts in out:
+        for bus, speed, share, pts, *deck in out:
             line = LineString(pts).simplify(0.12)
             gates = []
-            for stop in self.stops:
+            for stop in () if any(deck) else self.stops:
                 hit = line.intersection(LineString([stop.a, stop.b]))
                 if hit.is_empty:
                     continue
@@ -1138,7 +1268,7 @@ class Streets:
                 u = heading(line, s)
                 if u[0] * stop.way[0] + u[1] * stop.way[1] > 0.6:
                     gates.append((round(s, 1), stop.junction, stop.group))
-            done.append((bus, speed, share, list(line.coords), sorted(gates)))
+            done.append((bus, speed, share, list(line.coords), sorted(gates), *deck))
         return done
 
 

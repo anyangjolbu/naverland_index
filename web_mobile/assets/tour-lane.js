@@ -7,10 +7,10 @@ export const bend = (ax, ay, bx, by) => Math.atan2(ay * bx - ax * by, ax * bx + 
 
 export class Lane {
   // link: 옮겨 타는 짧은 길이면 그 꼴(on, right, left, back)
-  constructor(pts, { speed, bus = false, share = 1, gates = [], link = "" }) {
+  constructor(pts, { speed, bus = false, share = 1, gates = [], link = "", deck = 0 }) {
     const at = [0];
     for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + far(pts[i], pts[i - 1]));
-    Object.assign(this, { pts, at, long: at[at.length - 1], speed, bus, share, gates, link, cars: [], exits: [], rests: [], zebras: [], open: false, dead: false });
+    Object.assign(this, { pts, at, long: at[at.length - 1], speed, bus, share, gates, link, deck, cars: [], exits: [], rests: [], zebras: [], open: false, dead: false });
     // 굽이마다 낼 수 있는 빠르기. 굽이 앞에서 미리 줄인다
     this.most = Float32Array.from(at, (s) => { const [, , ax, ay] = this.on(s - 4), [, , bx, by] = this.on(s + 4); return Math.min(speed, Math.max(2.3, Math.sqrt(2.3 / Math.max(Math.abs(bend(ax, ay, bx, by)) / 8, 1e-4)))); });
     for (let i = at.length - 2; i >= 0; i--) this.most[i] = Math.min(this.most[i], Math.sqrt(this.most[i + 1] ** 2 + 3.2 * (at[i + 1] - at[i])));
@@ -49,10 +49,10 @@ const curve = (p, c, d, q, n) => Array.from({ length: n + 1 }, (_, k) => { const
 // street: tour-paint.js의 shape.street, paved(x, y): 그 자리가 찻길인지
 export function weave(street, paved) {
   const lanes = [];
-  for (const { bus, speed, share, pts, gates } of street.drives) {
+  for (const { bus, speed, share, pts, gates, deck } of street.drives) {
     const cut = clip(pts);
     if (cut.pts.length < 2) continue;
-    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
+    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
     if (lane.long < 30) continue;
     lane.open = cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
     lane.fresh = cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길
@@ -64,6 +64,7 @@ export function weave(street, paved) {
   const longer = (lane) => { const [ax, ay] = lane.on(-REACH), [bx, by] = lane.on(lane.long + REACH); return [[ax, ay], ...lane.pts, [bx, by]]; };
   for (const lane of lanes) {
     lane.reach = longer(lane);
+    if (lane.deck) continue; // 고가도로는 밑의 길과 만나지 않는다. 두 끝만 따로 잇는다
     lane.reach.slice(1).forEach((b, i) => {
       const a = lane.reach[i], n = Math.max(1, Math.ceil(far(a, b) / 10)), seen = new Set();
       for (let k = 0; k <= n; k++) { const id = key(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n); if (!seen.has(id)) { seen.add(id); (cells.get(id) || cells.set(id, []).get(id)).push([lane, i]); } }
@@ -129,7 +130,7 @@ export function weave(street, paved) {
   // ── 모퉁이 돌기 ── 두 번째에는 갈 곳이 없는 차로만 다시 보아, 맨 바깥 차로가 아니어도 돌게 한다
   const stuck = (a) => !a.open && !a.bus && !a.exits.some((e) => e.from > a.long - 60), single = (a) => !flanked(a, a.long - 9, 1) && !flanked(a, a.long - 9, -1);
   for (const loose of [false, true]) for (const a of lanes) {
-    if (a.bus || (loose && !stuck(a))) continue;
+    if (a.bus || a.deck || (loose && !stuck(a))) continue;
     for (const { lane: b, s: sb, along } of meets(a.reach, [a])) {
       const sa = along - REACH, last = sa > a.long - 24;
       if (b.bus || sa < 12 || sb > b.long - 12 || (loose && !last)) continue;
@@ -144,6 +145,25 @@ export function weave(street, paved) {
       const c = [p[0] + p[2] * arm(x - p[0], y - p[1]), p[1] + p[3] * arm(x - p[0], y - p[1])], d = [q[0] - q[2] * arm(x - q[0], y - q[1]), q[1] - q[3] * arm(x - q[0], y - q[1])];
       link(a, from, b, to, kind, last ? 0.5 : kind === "right" ? (a.speed > 10 && !a.gates.some((g) => from - g.at < 45 && g.at < from + 4) ? 0.06 : 0.2) : 0.15, curve(p, c, d, q, 12));
     }
+  }
+  // ── 고가도로의 두 끝 ── 앞뒤로 30m쯤 되는 곳에서, 가운데 쪽 차로부터 차례로 짝을 짓는다
+  const decks = lanes.filter((a) => a.deck);
+  for (const end of [false, true]) for (const a of decks) {
+    const [x, y, ux, uy] = a.on(end ? a.long : 0), sign = end ? 1 : -1, found = [];
+    const rank = decks.filter((o) => { const [px, py, vx, vy] = o.on(end ? o.long : 0); return Math.hypot(px - x, py - y) < 9 && vx * ux + vy * uy > 0.9 && (px - x) * uy - (py - y) * ux < -0.5; }).length;
+    for (const b of lanes) {
+      if (b.deck || b.bus) continue;
+      let best = null;
+      for (let s = 3; s < b.long - 3; s += 1.5) {
+        const [px, py, vx, vy] = b.on(s), on = ((px - x) * ux + (py - y) * uy) * sign, off = (px - x) * uy - (py - y) * ux, far = Math.abs(on - 30);
+        if (on > 12 && on < 48 && Math.abs(off) < 14 && vx * ux + vy * uy > 0.85 && (!best || far < best.far)) best = { b, s, off, far };
+      }
+      if (best) found.push(best);
+    }
+    const kept = found.sort((p, q) => p.off - q.off).filter((p, i, all) => !all.some((q, j) => j !== i && Math.abs(q.off - p.off) < 1.2 && (q.far < p.far || (q.far === p.far && j < i)))), to = kept[Math.min(rank, kept.length - 1)]; // 이어지는 두 토막이 겹치면 가까운 것 하나만
+    if (!to) continue;
+    const from = end ? a : to.b, p = end ? a.on(a.long) : to.b.on(to.s), q = end ? to.b.on(to.s) : a.on(2), l = far(p, q) / 3;
+    link(from, end ? a.long : to.s, end ? to.b : a, end ? to.s : 2, "on", end ? 1 : 0.5, curve(p, [p[0] + p[2] * l, p[1] + p[3] * l], [q[0] - q[2] * l, q[1] - q[3] * l], q, 10));
   }
   // ── 곧장 이어지는 길 ── 끊어진 차로의 다음 토막, 또는 지나가는 차로에 끼어들기
   for (const a of lanes) {
