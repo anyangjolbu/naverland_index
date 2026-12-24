@@ -1,15 +1,17 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225d";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225d";
-import { spot, WRIST } from "./tour-body.js?v=20261225d";
-import { Burst } from "./tour-burst.js?v=20261225d";
-import { season } from "./tour-tree.js?v=20261225d";
-import { ease, mix } from "./tour-mold.js?v=20261225d";
-import { Sound } from "./tour-sound.js?v=20261225d";
-import { inside } from "./tour-world.js?v=20261225d";
+import { air } from "./tour-air.js?v=20261225e";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225e";
+import { spot } from "./tour-body.js?v=20261225e";
+import { Burst } from "./tour-burst.js?v=20261225e";
+import { HERO } from "./tour-hero.js?v=20261225e";
+import { season } from "./tour-tree.js?v=20261225e";
+import { ease, mix } from "./tour-mold.js?v=20261225e";
+import { Sound } from "./tour-sound.js?v=20261225e";
+import { inside } from "./tour-world.js?v=20261225e";
 
+const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];
 const ROUNDS = 12, PACE = 0.16, RELOAD = 1.2, RANGE = 240; // 한 탄창, 이어 쏘는 간격(초), 갈아 끼우는 시간(초), 닿는 거리(m)
@@ -391,7 +393,7 @@ export class Fight {
       me.hide[0] = both > 0.9 && !busy ? 1 : 0;
       me.hide[1] = out > 0.3 ? 1 : 0;
       if (first && walking) { // 몸은 안 보이므로, 총 든 손이 닿게 몸을 옮긴다
-        const need = on(GRIP).map((v, i) => v - [-0.185, 1.405, 0][i]), far = Math.hypot(...need), k = Math.max(0, far - 0.44) / far;
+        const need = on(GRIP).map((v, i) => v - [-SHOULDER[0], SHOULDER[1], SHOULDER[2]][i]), far = Math.hypot(...need), k = Math.max(0, far - 0.44) / far;
         me.slip = need.map((v) => v * k);
         me.hands = me.hands.map((hand) => ({ ...hand, at: hand.at.map((v, i) => v - me.slip[i]) }));
       }
@@ -418,7 +420,7 @@ export class Fight {
     const { tour, held } = this, { me } = tour, sin = Math.sin(me.turn), cos = Math.cos(me.turn), out = ([x, y, z]) => [me.x + cos * x + sin * z, me.y + sin * x - cos * z, me.h + y], person = new Matrix4().set(cos, 0, sin, me.x, 0, 1, 0, me.h, -sin, 0, cos, -me.y, 0, 0, 0, 1);
     this.gun.visible = !!held && this.out > 0.3 && shown;
     if (held) {
-      const { l, u, f, on } = held, flat = ([x, y, z]) => [cos * x + sin * z, sin * x - cos * z, y], arm = tour.self.frames[0]?.[6];
+      const { l, u, f, on } = held, flat = ([x, y, z]) => [cos * x + sin * z, sin * x - cos * z, y], arm = tour.hero.frames[0]?.[6];
       const wrist = arm && spot(arm, [-WRIST[0], WRIST[1], WRIST[2]]), want = on(GRIP), off = wrist ? wrist.map((v, i) => v + (me.slip?.[i] || 0) - want[i]) : [0, 0, 0], g = held.g.map((v, i) => v + off[i]); // 팔이 못 미친 만큼 총을 손에 맞춘다
       this.gun.matrix.set(l[0], u[0], f[0], g[0], l[1], u[1], f[1], g[1], l[2], u[2], f[2], g[2], 0, 0, 0, 1).premultiply(person);
       this.gun.matrixWorldNeedsUpdate = true;
@@ -427,11 +429,11 @@ export class Fight {
       [this.tip, this.port] = [MUZZLE, PORT].map((p) => out(on(p).map((v, i) => v + off[i])));
       this.side = flat(l.map((v) => -v));
     }
-    const fists = !held && this.up > 0.6 && shown && tour.self.frames[0];
+    const fists = !held && this.up > 0.6 && shown && tour.hero.frames[0];
     [this.left, this.right].forEach((mesh, i) => {
       mesh.visible = !!fists && !!me.hide[i];
       if (!mesh.visible) return;
-      mesh.matrix.set(...tour.self.frames[0][i ? 6 : 4], 0, 0, 0, 1).premultiply(person);
+      mesh.matrix.set(...tour.hero.frames[0][i ? 6 : 4], 0, 0, 0, 1).premultiply(person);
       mesh.matrixWorldNeedsUpdate = true;
     });
   }

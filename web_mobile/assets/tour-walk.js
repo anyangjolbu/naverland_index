@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225d";
-import { ISLET } from "./tour-sight.js?v=20261225d";
-import { postsOf } from "./tour-town.js?v=20261225d";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225e";
+import { ISLET } from "./tour-sight.js?v=20261225e";
+import { postsOf } from "./tour-town.js?v=20261225e";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
@@ -395,6 +395,3 @@ export function namer(data, shape, unpack) {
     return { spot: street || data.dong, area: "" };
   };
 }
-
-// 초마다 걸음이 얼마나 도는지. 두 걸음이 2π이고 보폭은 빠를수록 길다
-export const stride = (speed) => (speed / (speed < 2.2 ? 0.52 + speed * 0.17 : 0.7 + speed * 0.13)) * Math.PI;
