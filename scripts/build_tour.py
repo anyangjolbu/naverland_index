@@ -130,7 +130,7 @@ PLACES = {
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
         spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 144, 514, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
         widths={"신반포로15길": 13.2, "신반포로16길": 16.0, "반포대로": 13.4},
-        drives=((-24.7, -109.2, -54.4, -125.8, 7.4), (88.0, -47.9, 65.2, -7.8, 9.4), (5.6, 108.1, 21.2, 81.4, 7.4)),  # gates 1, 2 and 3, down to the car park
+        drives=((-24.7, -109.2, -54.4, -125.8, 7.4), (88.0, -47.9, 65.2, -7.8, 9.4), (5.6, 108.1, 21.2, 81.4, 7.4), (205.2, 21.7, 235.1, 37.9, 7.0)),  # gates 1, 2 and 3, and that of 원베일리, down to the car parks
         squares=((80.4, -34.0, 331, 27, 15),),  # around the main gate
         groves=((205, 250),),  # between the river road and the complexes
         avenues=(
@@ -152,7 +152,7 @@ PLACES = {
             (4.5, (427.9, 399.5, 7.9), (443, 398, 7.6), (457, 396.5, 7.2), (472.6, 402.8, 6.3), (561, 451, 3.2)),
             (4.5, (458.3, 333.3, 4.3), (455.2, 356.8, 5.5), (456.2, 377.3, 6.4), (465.3, 396.7, 6.6), (472.6, 402.8, 6.3)),
         ),
-        pits=((382, 481.5, 21, PARK),),  # the roundabout under the bridge
+        pits=((382, 481.5, 21, PARK), (400, 464, 1, PARK)),  # the roundabout under the bridge, and where the foot tunnel comes out
         dips=(
             Dip("잠수교 가는 길", ((469.9, 264.6, None), (463.3, 282.2, 0.6), (447, 323.6, -1.9), (388.8, 465.8, PARK)), 4.3, marks=((0, 1, 0),), clear=5.2, wall="#5C4037", sign="잠수교"),
             Dip("잠수교 보행로", ((469.2, 284.5, None), (452.9, 325.9, 0.2), (396.2, 464.8, PARK)), 1.7, car=0, clear=2.9, wall="#5C4037"),
@@ -1237,6 +1237,11 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]] + [Polygon(b["ring"]) for b in around if b["far"] < 1200 and b["use"] != 7])
     decks = bridges(found, place)
     net = Streets(found, place, tagged, solid, (x0, y0, x0 + side, y0 + side), [Polygon(b["ring"]) for b in decks])
+    for deck in decks:  # the map draws a bridge we drive up to a little too narrow for its outer lanes
+        if any(name == deck["name"] for name, *_ in place.landings):
+            whole = Polygon(deck["ring"])
+            lanes = [s.line.buffer(s.half + 0.7, cap_style="flat") for s in net.streets if s.level > 0 and s.line.intersection(whole).length > 0.9 * s.line.length > 300]
+            deck["ring"] = ring_of(max(pieces(unary_union([whole, *lanes])), key=lambda p: p.area), 0.4)
     points, pairs = net.web(found)
     say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
     lines, areas = roads(net) + footways(found, net), greens(found, place.site)

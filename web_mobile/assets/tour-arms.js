@@ -2,11 +2,9 @@
 // 총의 축: x는 왼쪽, y는 위, z는 총구 쪽. 원점은 엄지와 검지 사이가 닿는 손잡이 위쪽이다.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261225q";
-import { HERO } from "./tour-hero.js?v=20261225q";
 import { brick, melt, mold, tube } from "./tour-mold.js?v=20261225q";
 import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261225q";
 
-const { elbow: ELBOW, wrist: WRIST } = HERO.rig;
 export const MUZZLE = [0, 0.031, 0.18], PORT = [-0.013, 0.036, 0.08]; // 총구와 탄피가 나오는 곳
 export const GRIP = [-0.006, -0.04, -0.078], HOLD = [0.052, -0.072, -0.058]; // 쥔 손과 받친 손의 손목
 
@@ -82,23 +80,12 @@ function holdHand() {
   return mold(round(0.0055, palm, thumb, ...fingers), [-0.062, -0.115, -0.1], [0.09, 0.02, 0.1], 0.0048);
 }
 
-// 꽉 쥔 왼주먹. 몸을 떠낸 그대로의 자리에 있어 아래팔의 뼈를 따라 움직인다
-function fist() {
-  const u = less(WRIST, ELBOW).map((v) => v / Math.hypot(...less(WRIST, ELBOW))), side = [0, 0, 1].map((v, i) => v - u[i] * u[2]), l = Math.hypot(...side), b = side.map((v) => v / l), c = cross(b, u); // 앞, 엄지 쪽, 손등 쪽
-  const at = (p, q, r) => WRIST.map((v, i) => v + u[i] * p + b[i] * q + c[i] * r), line = (points, r) => bent(points.map((p) => at(...p)), r), out = (x, y, z) => { const d = [x - WRIST[0], y - WRIST[1], z - WRIST[2]]; return [dot(d, u), dot(d, b), dot(d, c)]; };
-  const block = brick(0.054, 0.001, 0.001, 0.034, 0.041, 0.0165, 0.013), palm = (x, y, z) => block(...out(x, y, z)), wrist = tube(...at(-0.035, 0, 0), ...at(0.03, 0, 0), 0.029, 0.029, 1, 1);
-  const fingers = [0.03, 0.0105, -0.0095, -0.028].map((q, i) => line([[0.084 - i * 0.003, q, 0.006], [0.091 - i * 0.004, q, -0.032], [0.063 - i * 0.002, q, -0.041], [0.054, q, -0.022]], 0.0102 - i * 0.0005)), thumb = line([[0.028, 0.034, -0.008], [0.062, 0.044, -0.026], [0.079, 0.014, -0.05]], 0.0112);
-  const low = at(0.03, 0, -0.01).map((v) => v - 0.1), high = low.map((v) => v + 0.2);
-  return mold(round(0.006, round(0.016, palm, wrist), thumb, ...fingers), low, high, 0.0048);
-}
-
 const SKIN = { color: "diffuseColor.rgb *= mix(.9, 1.06, texture2D(uNoise, vAt.xy * 3. + vAt.z).r);", light: "{ vec3 v = normalize(cameraPosition - vAt); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(normalize((vec4(normal, 0.) * viewMatrix).xyz), v), 0.), 3.) * .4; }" };
 
-// 쥔 손, 받친 손, 왼주먹, 오른주먹
+// 총을 쥔 손과 받친 손. 장갑을 꼈다
 export function hands() {
-  const material = dress(new MeshLambertMaterial({ color: new Color("#C8987A") }), "hands", SKIN), left = fist();
-  const right = { at: left.at.map((v, i) => (i % 3 ? v : -v)), normal: left.normal.map((v, i) => (i % 3 ? v : -v)), index: left.index.map((_, i, all) => all[i - (i % 3) + 2 - (i % 3)]) };
-  return [gripHand(), holdHand(), left, right].map(({ at, normal, index }) => {
+  const material = dress(new MeshLambertMaterial({ color: new Color("#2A2C33") }), "hands", SKIN);
+  return [gripHand(), holdHand()].map(({ at, normal, index }) => {
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
     g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));

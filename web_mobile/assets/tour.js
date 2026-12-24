@@ -4,12 +4,12 @@ import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, 
 import { Air, air, TONE } from "./tour-air.js?v=20261225q";
 import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225q";
 import { LOOSE, People } from "./tour-body.js?v=20261225q";
-import { Feet, stride } from "./tour-gait.js?v=20261225q";
-import { HERO } from "./tour-hero.js?v=20261225q";
+import { Feet } from "./tour-gait.js?v=20261225q";
+import { Glow } from "./tour-glow.js?v=20261225q";
+import { fetchHero, Hero } from "./tour-hero.js?v=20261225q";
 import { Fight } from "./tour-fight.js?v=20261225q";
 import { Folk } from "./tour-folk.js?v=20261225q";
 import { Gaze } from "./tour-gaze.js?v=20261225q";
-import { Glow } from "./tour-glow.js?v=20261225q";
 import { groundOf, layLand } from "./tour-land.js?v=20261225q";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225q";
 import { Lamps, pourLight } from "./tour-life.js?v=20261225q";
@@ -79,7 +79,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
   document.body.append(root);
   document.body.classList.add("tour-on");
   const tiles = new Tiles(), listed = tiles.open(), first = tile, where = () => (tile === first ? { name, place } : tile === HOME ? { name: "반포동", place: "서초구 반포동" } : { name: tiles.list[tile]?.name || name, place: tiles.list[tile]?.dong || place });
-  let load = null, tour = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
+  let load = null, tour = null, body = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
   const ears = new AbortController(), cover = () => { load = curtain(root, { ...where(), desk }); }, leave = () => { if (!left) history.back(); left = true; };
   const clear = () => { // 세우다 만 것을 걷어 낸다
     tour?.dispose();
@@ -105,9 +105,9 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
     for (;;) {
       let lost = false;
       try {
-        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering()]);
+        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering(), fetchHero().then((v) => { body = v; })]);
         if (gone) return;
-        tour = new Tour(root, unfold(JSON.parse(text)), { area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
+        tour = new Tour(root, unfold(JSON.parse(text)), { body, area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
         await tour.build({ step(part, say) { load.step(part, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
         if (gone) { tour.dispose(); return; }
         load.lift();
@@ -187,7 +187,8 @@ function style() { // 모양은 처음 열 때만 받는다
 const lettering = () => Promise.race([document.fonts?.load('700 47px Pretendard', "가"), new Promise((done) => setTimeout(done, 5000))]);
 
 class Tour {
-  constructor(root, data, { area, deals, leave, back, cut, tiles, tile, pass, at }) {
+  constructor(root, data, { body, area, deals, leave, back, cut, tiles, tile, pass, at }) {
+    this.body = body;
     Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
     this.stop = new AbortController();
     root.classList.toggle("plain", this.plain);
@@ -228,7 +229,7 @@ class Tour {
     step("땅과 한강을 그리는 중", () => {
       const landOf = (name) => unpack(data.zones[0].find((z) => z[0] === name)[2][0][0]);
       this.site = this.plain ? [[-3, -3], [3, -3], [3, 3], [-3, 3]] : landOf(data.name);
-      this.yard = layYard(this.plain ? [] : acro.yard, this.shape, this.ground, pile, glow);
+      this.yard = layYard(this.plain ? [] : [acro, ...NEIGHBOURS].flatMap((style) => style.yard || []), this.shape, this.ground, pile, glow);
       this.shape.plots = this.plain ? [] : [{ ring: this.site, beds: acro.beds }, ...NEIGHBOURS.map((style) => ({ ring: landOf(style.of), beds: style.beds }))]; // 공들여 가꾸는 땅
       this.land = layLand(this.shape, this.ground, renderer, (canvas, box) => {
         this.beds = bedsOf(this.shape, this.ground, this.shape.plots, this.yard.bare);
@@ -284,7 +285,7 @@ class Tour {
     step("사람과 차를 부르는 중", () => {
       const schools = data.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((p) => unpack(p[0])));
       this.folk = new Folk(this.shape, this.footing, tier.folk, schools);
-      this.hero = new People(1, 0, 0, HERO); // 나
+      this.hero = new Hero(this.body); // 나
       this.feet = new Feet();
       this.self = new People(4, 0.0175, 0.009); // 바로 앞의 몇 사람. 멀어질수록 성긴 몸으로 그린다
       this.crowd = new People(14, 0.03, 0.018);
@@ -708,7 +709,7 @@ class Tour {
     me.turn = Math.PI - me.face;
     me.ride = drift(me.ride, this.riding ? 1 : 0, 10, dt);
     me.bank = drift(me.bank, this.riding ? hold((gap(aim, me.face) / Math.max(dt, 1e-3)) * me.speed * 0.012, -0.42, 0.42) : 0, 7, dt); // 도는 쪽으로 몸을 기울인다
-    me.step += stride(me.speed) * dt * (back ? -1 : 1);
+    me.step += this.hero.stride(me.speed) * dt * (back ? -1 : 1);
     me.still += dt;
     // 위아래: 바닥을 따라가고, 바닥이 꺼지면 떨어진다
     const under = footing.floor(me.x, me.y, me.h, true);
@@ -722,6 +723,8 @@ class Tour {
     this.place = under.place;
     me.roof = under.roof;
     this.feet.move(me, dt, (x, y, h) => footing.floor(x, y, h, true).h, view.heading);
+    me.under = this.feet.feet.map((f) => f.h);
+    this.hero.move(me, dt);
     if (this.auto) {
       this.stuck = me.speed < 0.6 && !this.waits ? (this.stuck || 0) + dt : 0;
       if (this.route && this.route.at > (this.tried?.at ?? -9) + 6) this.tried = null;
@@ -1390,6 +1393,7 @@ class Tour {
       o.dispose?.();
     });
     if (this.towers) for (const t of [this.towers.marks, this.towers.uniforms.uCells.value]) if (t) used.add(t);
+    if (this.hero) used.add(this.hero.bones).add(this.hero.skin);
     for (const p of [this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
     for (const u of used) u.dispose();
     this.trees?.dispose();

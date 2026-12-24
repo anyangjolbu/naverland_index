@@ -1513,11 +1513,11 @@ export function playground(kit, at, { kind = 0 } = {}) {
 
   const palettes = [
     // 0: 숲속 목재 캐빈 (세이지 그린 + 따뜻한 오트밀 + 테라코타)
-    { pad: "#C6BDAE", pad2: "#8EA08E", accent: "#B46D55", wood: "#9A7250", roof: "#677D6D", slide: "#C27556", steel: "#43484D", rope: "#C4B79C" },
+    { pad: "#6F8F69", pad2: "#C98F48", accent: "#B46D55", wood: "#9A7250", roof: "#677D6D", slide: "#C27556", steel: "#43484D", rope: "#C4B79C" },
     // 1: 모던 피라미드 네트·웨이브 (슬레이트 블루 + 모래 베이지 + 차콜)
-    { pad: "#C5C5C1", pad2: "#7E94A2", accent: "#5A768A", wood: "#8D684B", roof: "#526B7E", slide: "#668599", steel: "#3C4148", rope: "#C9C2B3" },
+    { pad: "#4F7C99", pad2: "#D3A23F", accent: "#5A768A", wood: "#8D684B", roof: "#526B7E", slide: "#668599", steel: "#3C4148", rope: "#C9C2B3" },
     // 2: 스카이 타워·스파이럴 (테라코타 클레이 + 웜그레이 + 딥슬레이트, 사진 02 놀이터3 톤!)
-    { pad: "#C9B0A1", pad2: "#A66553", accent: "#54768A", wood: "#956D4D", roof: "#4B687C", slide: "#BA6F55", steel: "#3D4145", rope: "#C6BAA4" },
+    { pad: "#A9573F", pad2: "#4A7D84", accent: "#54768A", wood: "#956D4D", roof: "#4B687C", slide: "#BA6F55", steel: "#3D4145", rope: "#C6BAA4" },
   ];
   const pal = palettes[k];
   const padLook = paint(pal.pad), pad2Look = paint(pal.pad2), accentLook = paint(pal.accent);

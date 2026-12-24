@@ -140,7 +140,7 @@ export function weave(street, paved) {
       if (b.bus || sa < 12 || sb > b.long - 12 || (loose && !last)) continue;
       const [x, y] = b.on(sb), [, , ax, ay] = a.on(Math.min(a.long - 0.1, sa - 9)), [, , bx, by] = b.on(Math.max(0.1, sb + 9)), turn = bend(ax, ay, bx, by), size = Math.abs(turn);
       if (size < 0.6 || size > 2.5) continue;
-      const kind = turn > 0 ? "right" : "left", round = (kind === "right" ? 5.6 : 9.5) * Math.tan(size / 2), from = Math.min(a.long, sa - round), to = Math.max(0, sb + round);
+      const kind = turn > 0 ? "right" : "left", round = (kind === "right" ? 5.6 : 9.5) * Math.tan(size / 2), from = Math.min(a.long, a.apart(sa - round) ? a.part.to : sa - round), to = Math.max(0, b.apart(sb + round) ? b.part.from : sb + round); // 지하차도의 벽을 가로질러 돌지 않는다
       if (from < 8 || to > b.long - 6 || (kind === "left" && a.speed > 10 && !last)) continue;
       const side = kind === "right" ? 1 : -1;
       if (!loose && (flanked(a, from, side) || (flanked(b, Math.min(b.long, to + 3), side) && !(last && single(a))))) continue; // 오른쪽으로 도는 차는 맨 오른쪽 차로에서 맨 오른쪽 차로로

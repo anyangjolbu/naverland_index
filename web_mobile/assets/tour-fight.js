@@ -30,11 +30,11 @@ export class Fight {
     this.sound = new Sound();
     this.burst = new Burst((x, y, h) => tour.footing.floor(x, y, h).h);
     [this.frame, this.slide] = pistol();
-    [this.grip, this.palm, this.left, this.right] = hands();
+    [this.grip, this.palm] = hands();
     this.gun = new Group();
     this.gun.add(this.frame, this.slide, this.grip, this.palm);
-    for (const o of [this.gun, this.left, this.right]) { o.matrixAutoUpdate = false; o.visible = false; }
-    this.group = [this.gun, this.left, this.right, ...this.burst.group];
+    this.gun.matrixAutoUpdate = this.gun.visible = false;
+    this.group = [this.gun, ...this.burst.group];
     tour.folk.event = (what, p) => { this.sound.play(what, [p.x, p.y], what === "crash" ? 1 : 0.7); if (what === "crash") { this.burst.pow([p.x, p.y, p.h + 1.1], [0, 0, 1], 1.2); this.shake = 0.7; } };
   }
 
@@ -409,7 +409,7 @@ export class Fight {
       if (b?.leg) me.kick = t < b.at ? ease(0, b.at * 0.62, t) * 0.4 + ease(b.at * 0.62, b.at, t) * 0.6 : 1 - ease(b.at + 0.12, 1, t);
       me.brace = this.up;
       me.hands = guard.map((at, i) => (tour.riding && !(b && b.hand === i) ? steer(i ? -1 : 1, this.up) : { at, want: this.up, pole: [0.7, -1, -0.15] }));
-      me.hide = [0, 1].map((i) => (this.up > 0.6 && (!tour.riding || b?.hand === i) ? 1 : 0)).concat(0, 0);
+// 주먹은 몸의 손가락을 그대로 쥔다
     }
     const [sx, sh, sz] = me.slip || [0, 0, 0];
     return me.slip ? { ...me, x: me.x + cos * sx + sin * sz, y: me.y + sin * sx - cos * sz, h: me.h + sh } : me;
@@ -429,13 +429,6 @@ export class Fight {
       [this.tip, this.port] = [MUZZLE, PORT].map((p) => out(on(p).map((v, i) => v + off[i])));
       this.side = flat(l.map((v) => -v));
     }
-    const fists = !held && this.up > 0.6 && shown && tour.hero.frames[0];
-    [this.left, this.right].forEach((mesh, i) => {
-      mesh.visible = !!fists && !!me.hide[i];
-      if (!mesh.visible) return;
-      mesh.matrix.set(...tour.hero.frames[0][i ? 6 : 4], 0, 0, 0, 1).premultiply(person);
-      mesh.matrixWorldNeedsUpdate = true;
-    });
   }
 
   // 걷지 않는 동안에도 날아가던 조각은 마저 떨어진다

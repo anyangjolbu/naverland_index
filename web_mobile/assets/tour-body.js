@@ -217,7 +217,7 @@ function gait(p) {
 // 사람 p의 지금 자세를 뼈마다의 행렬로 만든다. 걸음 위에 차례로 얹는 것들은 모두 0~1이다.
 // fall 쓰러진 정도(front면 엎어진다), rise 일어난 정도, cower 웅크림, fear 손을 듦, hurt 맞고 휘청임, kick 발차기(0.4까지 무릎을 들고 1에서 다 뻗는다),
 // aim 겨눔(tilt는 위아래 각), brace 발을 벌려 버팀, side는 보는 쪽에서 잰 걷는 쪽의 각, hands는 [왼손, 오른손]이 갈 자리
-function posed(p, rig) {
+export function posed(p, rig) {
   const { fall = 0, rise = 0, cower = 0, fear = 0, hurt = 0, kick = 0, aim = 0, tilt = 0, twist } = p, brace = (p.brace || 0) * Math.max(0, 1 - p.speed / 1.2) * (1 - (p.ride || 0));
   const { angles: a, lift, g, t } = gait(p), posing = Math.max(fall, cower, Math.min(1, kick * 2.5), brace);
   if (p.side) { // 골반은 가는 쪽으로, 가슴은 보는 쪽으로
@@ -329,22 +329,32 @@ export function flatShadow(name, uniforms = {}, head = "", move = "") {
   return flat;
 }
 
+// 발밑에 늘 있는 옅은 그늘
+export function blob(most) {
+  const quad = new BufferGeometry();
+  quad.setAttribute("position", new BufferAttribute(new Float32Array([-0.42, 0.03, 0.42, 0.42, 0.03, 0.42, 0.42, 0.03, -0.42, -0.42, 0.03, -0.42]), 3));
+  quad.setIndex([0, 1, 2, 0, 2, 3]);
+  return new InstancedMesh(quad, new ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: `varying vec2 vQ; void main() { vQ = position.xz / .42; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`,
+    fragmentShader: `varying vec2 vQ; void main() { gl_FragColor = vec4(0., 0., 0., .42 * pow(max(0., 1. - length(vQ)), 1.4)); }`,
+  }), most);
+}
+
 export const LOOSE = [0.046, 0.036]; // 멀리 있는 사람을 떠내는 칸
 
 export class People {
-  // look: 옷과 몸이 따로 있는 사람(tour-hero.js). 주지 않으면 행인이다
-  constructor(most, fine, face, look = null) {
+  constructor(most, fine, face) {
     this.most = most;
-    this.rig = look?.rig || FOLK;
     this.values = new Float32Array(WIDE * most * 4);
     this.frames = []; // 방금 그린 사람들의 뼈
     this.bones = new DataTexture(this.values, WIDE, most, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    const geometry = look ? look.geometry() : personGeometry(fine, face), uniforms = { uBones: { value: this.bones } };
-    const material = dress(new MeshLambertMaterial(), look ? "hero" : "people", {
+    const geometry = personGeometry(fine, face), uniforms = { uBones: { value: this.bones } };
+    const material = dress(new MeshLambertMaterial(), "people", {
       uniforms, vertexHead: PERSON_VERTEX_HEAD, vertex: PERSON_MOVE,
-      head: `varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;\n${SHORT}\n${FACE_HEAD}\n${look?.head || ""}`, color: look?.color || PERSON_COLOR,
-      light: look?.light || `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .5;
+      head: `varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;\n${SHORT}\n${FACE_HEAD}`, color: PERSON_COLOR,
+      light: `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .5;
         if (hairy > .5) { vec3 along = normalize(vec3(0., 1., 0.) - n * n.y); float s = dot(along, normalize(v + uSun)); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .3; } }`, // 머릿결을 가로지르는 윤기
     });
     const move = material.onBeforeCompile;
@@ -355,7 +365,7 @@ export class People {
     };
     this.herd = new Herd(geometry, material, most);
 
-    const flat = look ? look.geometry(true) : personGeometry(...LOOSE); // 그림자는 성긴 몸으로도 티가 나지 않는다
+    const flat = personGeometry(...LOOSE); // 그림자는 성긴 몸으로도 티가 나지 않는다
     flat.setAttribute("aLuck", this.herd.luck);
     this.shadow = new InstancedMesh(flat, flatShadow("people-shadow", uniforms, PERSON_VERTEX_HEAD, PERSON_MOVE), most);
     this.shadow.instanceMatrix = this.herd.mesh.instanceMatrix;
@@ -363,15 +373,7 @@ export class People {
     this.shadow.receiveShadow = true;
     this.shadow.renderOrder = 8;
 
-    // 발밑에 늘 있는 옅은 그늘
-    const quad = new BufferGeometry();
-    quad.setAttribute("position", new BufferAttribute(new Float32Array([-0.42, 0.03, 0.42, 0.42, 0.03, 0.42, 0.42, 0.03, -0.42, -0.42, 0.03, -0.42]), 3));
-    quad.setIndex([0, 1, 2, 0, 2, 3]);
-    this.blob = new InstancedMesh(quad, new ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: `varying vec2 vQ; void main() { vQ = position.xz / .42; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`,
-      fragmentShader: `varying vec2 vQ; void main() { gl_FragColor = vec4(0., 0., 0., .42 * pow(max(0., 1. - length(vQ)), 1.4)); }`,
-    }), most);
+    this.blob = blob(most);
     this.blob.instanceMatrix = this.herd.mesh.instanceMatrix;
     this.blob.frustumCulled = false;
     this.blob.renderOrder = 7;
@@ -382,7 +384,7 @@ export class People {
   draw(list, shades = list.length) {
     this.herd.clear();
     this.frames = list.slice(0, this.most).map((p, i) => {
-      const world = posed(p, this.rig), row = i * WIDE * 4;
+      const world = posed(p, FOLK), row = i * WIDE * 4;
       world.forEach((m, b) => this.values.set(m, row + b * 12));
       this.values.set(p.hide || NONE, row + BONES * 12);
       this.values[row + BONES * 12 + 3] = p.cry || 0; // 표정
