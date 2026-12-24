@@ -1944,7 +1944,7 @@ async function openVisit(no, button) {
   }))).flat();
   button.classList.add("busy");
   try {
-    const { openTour } = await import("./tour.js?v=20261224h");
+    const { openTour } = await import("./tour.js?v=20261224j");
     openTour(no, { name, place, area: state.area, deals });
   } catch {
     showToast("3D 임장을 열지 못했습니다", "잠시 후 다시 시도해 주세요.");

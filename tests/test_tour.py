@@ -19,12 +19,12 @@ ROOT = WEB_MOBILE_DIR.parent
 CODE = {p.name: p.read_text(encoding="utf-8") for p in sorted(ASSETS.glob("tour*.js"))}
 
 
-def unpack(steps: list[int]) -> list[tuple[float, float]]:
+def unpack(steps: list[int], unit: int = 10) -> list[tuple[float, float]]:
     x = y = 0
     points = []
     for dx, dy in zip(steps[::2], steps[1::2]):
         x, y = x + dx, y + dy
-        points.append((x / 10, y / 10))
+        points.append((x / unit, y / unit))
     return points
 
 
@@ -47,6 +47,21 @@ def inside(point, ring) -> bool:
     return hit
 
 
+class Flat:
+    """The ground inside some shapes with holes: its edges are sorted by rows, for there are thousands of them."""
+
+    def __init__(self, shapes):
+        self.rows = defaultdict(list)
+        for ring in (r for shape in shapes for r in shape):
+            for a, b in zip(ring, ring[1:] + ring[:1]):
+                for row in range(int(min(a[1], b[1]) // 5), int(max(a[1], b[1]) // 5) + 1):
+                    self.rows[row].append((a, b))
+
+    def __contains__(self, point) -> bool:
+        x, y = point
+        return sum((ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax for (ax, ay), (bx, by) in self.rows[int(y // 5)]) % 2 == 1
+
+
 def beside(point, a, b) -> float:
     """Metres from the point to the way from a to b, as long as it is neither before a nor after b."""
     (x, y), (ax, ay), (bx, by) = point, a, b
@@ -58,6 +73,12 @@ def beside(point, a, b) -> float:
 @pytest.fixture(scope="module")
 def park() -> dict:
     return json.loads((ASSETS / "tour" / "107613.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def tar(park) -> Flat:
+    """What the cars drive on. The kerbs run along its edge."""
+    return Flat([[unpack(ring, 100) for ring in shape] for shape in park["street"]["tar"]])
 
 
 @pytest.fixture(scope="module")
@@ -151,15 +172,55 @@ def test_one_can_walk_from_the_station_to_the_river(park):
         joined[a].append(b)
         joined[b].append(a)
     nearest = lambda x, y: min(range(len(points)), key=lambda i: math.dist(points[i], (x, y)))
-    reached, queue = set(), [nearest(*park["exits"]["1"])]
+    reached, queue = set(), [nearest(*park["exits"]["1"][:2])]
     while queue:
         node = queue.pop()
         if node not in reached:
             reached.add(node)
             queue += joined[node]
-    goals = {name: (x, y) for name, _, x, y, _ in park["spots"]} | {"start": park["start"][:2], "2": park["exits"]["2"]}
+    goals = {name: (x, y) for name, _, x, y, _ in park["spots"]} | {"start": park["start"][:2]} | {name: at[:2] for name, at in park["exits"].items()}
     assert {name for name, at in goals.items() if nearest(*at) not in reached} == set()
     assert park["tunnels"][0]["car"] == 0  # the way under the riverside road
+
+
+def test_nothing_that_belongs_on_the_pavement_stands_on_the_road(park, tar):
+    street = park["street"]
+    for name, (x, y, _) in park["exits"].items():
+        assert (x, y) not in tar, name  # the station stood in the middle of the road once
+    for what in ("lamps", "masts", "posts", "stops", "boards"):
+        assert street[what] and [at for at in street[what] if (at[0], at[1]) in tar] == [], what
+    assert [at for at in street["bikes"] if (at[0], at[1]) in tar] == []
+    assert [tree for tree in planted(park) if tree in tar] == []
+
+
+def test_the_crossings_lead_from_kerb_to_kerb(park, tar):
+    street = park["street"]
+    assert len(street["walks"]) > 20
+    for ax, ay, bx, by, half, light, group in street["walks"]:
+        long = math.dist((ax, ay), (bx, by))
+        ux, uy = (bx - ax) / long, (by - ay) / long
+        for x, y, out in ((ax, ay, -0.3), (bx, by, 0.3)):
+            assert (x + ux * out, y + uy * out) not in tar and (x - ux * out, y - uy * out) in tar, (ax, ay)
+        assert half > 1 and -1 <= light < len(street["lights"]) and group in (0, 1)
+
+
+def test_the_lanes_lie_on_the_road(park, tar):
+    under = [(unpack(t["line"]), t["half"]) for t in park["tunnels"] if t["car"]]
+    lanes = [(bus, unpack(line, 100)) for bus, _, _, line, *_ in park["street"]["drives"]]
+    assert sum(bus for bus, _ in lanes) == 2  # one each way in the middle of 신반포로
+    for _, line in lanes:
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            many = int(math.dist((ax, ay), (bx, by)) // 5) + 1
+            for x, y in [(ax + (bx - ax) * i / many, ay + (by - ay) * i / many) for i in range(many)]:
+                if math.hypot(x, y) < 400 and (x, y) not in tar:
+                    assert any(beside((x, y), a, b) < half for way, half in under for a, b in zip(way, way[1:])), (x, y)
+
+
+def test_the_main_road_is_as_wide_as_in_reality(park, tar):
+    (x, y, along), (px, py, _) = park["exits"]["1"], park["exits"]["4"]  # on both sides of 신반포로
+    ux, uy = math.sin(math.radians(along + 90)), math.cos(math.radians(along + 90))
+    assert 28 < (px - x) * ux + (py - y) * uy < 36
+    assert 22 < sum((x + ux * d / 4, y + uy * d / 4) in tar for d in range(140)) / 4 < 32
 
 
 def test_the_shops_are_in_buildings_that_are_drawn(park):
@@ -182,7 +243,7 @@ def test_no_phone_number_got_into_the_data(park):
 
 def test_every_named_building_has_a_costume_that_the_code_knows(park):
     town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]
-    kits = set(re.findall(r"^  (\w+): \{ front:", town, re.M))
+    kits = set(re.findall(r"^  (\w+): \{ front:", town, re.M)) | set(re.findall(r'\?\.\[1\] === "(\w+)"', town))
     paints = set(re.findall(r'^  (\w+): \["#', facade, re.M))
     assert {kit for _, kit, _ in park["looks"]} <= kits and {paint for *_, paint in park["looks"]} <= paints
     looks = {at: look for at, _, look in park["dress"] if look}
@@ -235,7 +296,7 @@ def test_the_files_offer_each_other_every_name_they_ask_for():
 
 def test_every_mark_on_the_road_has_a_look():
     road = CODE["tour-road.js"]
-    looks = {name: int(n) for name, n in re.findall(r"(\w+): (\d)", re.search(r"const PAINT = \{([^}]*)\}", road)[1])}
+    looks = {name: int(n) for name, n in re.findall(r"(\w+): (\d+)", re.search(r"const PAINT = \{([^}]*)\}", road)[1])}
     assert sorted(looks.values()) == list(range(len(looks)))
     assert set(re.findall(r"PAINT\.(\w+)", road)) == set(looks)
 

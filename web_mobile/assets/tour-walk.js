@@ -1,18 +1,28 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224h";
-import { ISLET } from "./tour-sight.js?v=20261224h";
-import { postsOf } from "./tour-town.js?v=20261224h";
+import { bytes, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261224j";
+import { ISLET } from "./tour-sight.js?v=20261224j";
+import { postsOf } from "./tour-town.js?v=20261224j";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
-const CELL = 8, BODY = 0.34, STEP = 0.75, TALL = 1.7, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
+const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
+export const BODY = 0.34, STEP = 0.75, HOOD = 0.35, TALL = 1.7; // 몸의 반지름, 한 번에 오를 수 있는 높이, 뛰지 않고 차에 오를 수 있는 높이, 키(m)
 
 const boxOf = (ring) => ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
 const bent = (ring) => ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) / 2;
 
+// 움직이는 것 m(모서리가 둥근 네모)과 (x, y)의 거리 d, 밀려날 쪽 n, m의 앞뒤로 어디쯤인지 a
+export function brush({ x: mx, y: my, ux, uy, long, wide }, x, y) {
+  const dx = x - mx, dy = y - my, a = dx * ux + dy * uy, b = dy * ux - dx * uy, sa = a < 0 ? -1 : 1, sb = b < 0 ? -1 : 1, r = Math.min(0.42, wide * 0.8), p = Math.abs(a) - long + r, q = Math.abs(b) - wide + r;
+  let d, na, nb;
+  if (p > 0 && q > 0) { const l = Math.hypot(p, q); d = l - r; na = (p / l) * sa; nb = (q / l) * sb; } else if (p > q) { d = p - r; na = sa; nb = 0; } else { d = q - r; na = 0; nb = sb; }
+  return { d, a, nx: ux * na - uy * nb, ny: uy * na + ux * nb };
+}
+
 export class Footing {
   constructor(shape, ground) {
     this.ground = ground;
+    this.movers = []; // 내 둘레의 차. tour-drive.js의 Cars.bodies
     this.cells = new Map();
     this.solids = [];
     this.decks = [];
@@ -119,7 +129,8 @@ export class Footing {
   }
 
   // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
-  floor(x, y, h) {
+  // riding이면 차의 보닛과 지붕도 디딘다
+  floor(x, y, h, riding = false) {
     let land = this.ground.foot(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
     const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
     for (const t of this.tunnels) {
@@ -132,7 +143,12 @@ export class Footing {
     }
     if (land !== null) offer(land, "land");
     for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
-    return best > -1e9 ? { h: best, place, roof } : { h: lowest, place: "high", roof };
+    let on = null;
+    if (riding) for (const m of this.movers) {
+      const dx = x - m.x, dy = y - m.y, a = dx * m.ux + dy * m.uy, v = m.h + m.top(a);
+      if (Math.abs(a) < m.long && Math.abs(dy * m.ux - dx * m.uy) < m.wide && v <= h + STEP && v > best) { best = v; place = "car"; on = m.car; }
+    }
+    return best > -1e9 ? { h: best, place, roof, on } : { h: lowest, place: "high", roof, on };
   }
 
   // p를 (dx, dy)만큼 옮긴다. 벽에 닿으면 벽을 따라 미끄러진다. 더 갈 수 없는 끝이면 "edge"를 돌려준다
@@ -143,13 +159,22 @@ export class Footing {
       // 앞이 물이면 옆으로라도 비켜 간다
       const went = [[dx, dy], [dx, 0], [0, dy]].some(([ax, ay]) => {
         let x = p.x + ax / parts, y = p.y + ay / parts;
-        for (let turn = 0; turn < 3; turn++) for (const w of this.near(x, y)) {
-          if (p.h + 0.4 > w.high || p.h + TALL < w.low) continue;
-          const [d, cx, cy] = reach(w, x, y), gap = BODY + w.thick;
-          if (d >= gap) continue;
-          const push = gap - d, l = d || 1;
-          x += d ? ((x - cx) / l) * push : push;
-          y += d ? ((y - cy) / l) * push : 0;
+        for (let turn = 0; turn < 3; turn++) {
+          for (const m of this.movers) {
+            const t = brush(m, x, y);
+            if (t.d >= BODY || p.h + TALL < m.h + 0.1 || p.h + (p.on === m.car ? STEP : HOOD) > m.h + m.top(t.a)) continue;
+            x += t.nx * (BODY - t.d);
+            y += t.ny * (BODY - t.d);
+            p.touch = { car: m.car, nx: t.nx, ny: t.ny };
+          }
+          for (const w of this.near(x, y)) {
+            if (p.h + 0.4 > w.high || p.h + TALL < w.low) continue;
+            const [d, cx, cy] = reach(w, x, y), gap = BODY + w.thick;
+            if (d >= gap) continue;
+            const push = gap - d, l = d || 1;
+            x += d ? ((x - cx) / l) * push : push;
+            y += d ? ((y - cy) / l) * push : 0;
+          }
         }
         if (Math.hypot(x, y) > EDGE) { edge = "edge"; return false; }
         const f = this.floor(x, y, p.h);
@@ -174,6 +199,12 @@ export class Footing {
       if (Math.abs(cross) < 1e-9) continue;
       const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / cross, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / cross, h = h0 + (h1 - h0) * t;
       if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < w.high) best = t;
+    }
+    if (!all) for (const m of this.movers) { // 지나가는 버스가 눈을 가리면 그 앞으로 다가선다
+      const ox = x0 - m.x, oy = y0 - m.y, from = [ox * m.ux + oy * m.uy, oy * m.ux - ox * m.uy, h0 - m.h], to = [dx * m.ux + dy * m.uy, dy * m.ux - dx * m.uy, h1 - h0], low = [-m.long, -m.wide, 0], high = [m.long, m.wide, m.tall];
+      let near = 0, last = best;
+      for (let k = 0; k < 3; k++) { const s = 1 / (Math.abs(to[k]) < 1e-9 ? 1e-9 : to[k]), a = (low[k] - from[k]) * s, b = (high[k] - from[k]) * s; near = Math.max(near, Math.min(a, b)); last = Math.min(last, Math.max(a, b)); }
+      if (near > 0.02 && near < last) best = near;
     }
     return best;
   }

@@ -1,10 +1,11 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224h";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261224h";
-import { matter } from "./tour-matter.js?v=20261224h";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224h";
+import { dress } from "./tour-air.js?v=20261224j";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261224j";
+import { matter } from "./tour-matter.js?v=20261224j";
+import { buildOldMall } from "./tour-old.js?v=20261224j";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261224j";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 
@@ -196,10 +197,16 @@ function framework(pile, stuff, ring, ground) {
 
 // 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
 export function buildTown(data, shape, ground, renderer, stuff) {
-  const near = new Walls(60000), far = new Walls(90000), plans = new Map();
+  const near = new Walls(60000), far = new Walls(90000), plans = new Map(), own = []; // own: 따로 지은 건물
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
     if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }
+    if (away < NEAR && data.looks[b.look - 1]?.[1] === "old") { // 수십 년 된 상가는 창과 배관까지 하나씩 만든다
+      const { group, plan } = buildOldMall({ solid: stuff }, { ring: b.ring, base: b.base, height: b.height, seed: dice(i + 3)() });
+      own.push(group);
+      plans.set(i, plan);
+      return;
+    }
     const plan = raise(away < NEAR ? near : far, b, i, data.looks);
     if (away < NEAR) { plans.set(i, plan); crown(near, stuff, b, plan); if (plan.kit === "church") steeple(near, stuff, b, plan); }
     else if (b.height > 24 && away < 4200) { // 먼 건물은 지붕의 기계실만 얹어 윤곽을 만든다
@@ -231,5 +238,5 @@ export function buildTown(data, shape, ground, renderer, stuff) {
     return mesh;
   });
   meshes[0].userData.textures = Object.values(facades).map((u) => u.value);
-  return { meshes, plans, sites };
+  return { meshes: [...meshes, ...own], plans, sites };
 }

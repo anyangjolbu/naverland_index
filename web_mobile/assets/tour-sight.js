@@ -1,11 +1,9 @@
-// 3D 임장의 볼거리와 표지: 세빛섬, 달빛무지개분수, 멀리 선 타워, 공사장, 간판과 안내판, 역 출입구,
-// 현관의 빛기둥, 땅에 그리는 길 안내선, 내다보는 방.
+// 3D 임장의 볼거리와 표지: 달빛무지개분수, 멀리 선 타워, 공사장, 이름을 거는 곳, 현관의 빛기둥, 땅에 그리는 길 안내선, 내다보는 방.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, MeshLambertMaterial,
-  ShaderMaterial, SRGBColorSpace,
+  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
 } from "./vendor/three.js?v=188b";
-import { AIR, air, dress } from "./tour-air.js?v=20261224h";
-import { GLASS, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, stuffMaterial } from "./tour-world.js?v=20261224h";
+import { AIR, air } from "./tour-air.js?v=20261224j";
+import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224j";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -29,40 +27,6 @@ function loft(pile, ring, steps, look, roof) {
     });
   });
   if (roof) pile.cap(ring.map((p) => at(steps[steps.length - 1], p).slice(0, 2)), steps[steps.length - 1][0], roof);
-}
-
-// ── 세빛섬 ──────────────────────────────────────────────────
-
-const TALL = { 가빛섬: 25, 채빛섬: 20, 솔빛섬: 12.5 };
-
-export function buildIslets(shape) {
-  const base = new Pile(4000), glass = new Pile(4000), deck = paint("#A79A86"), side = paint("#C9CCCB");
-  shape.floats.forEach(({ name, ring, houses }, k) => {
-    base.prism(ring, -11.6, ISLET, side, deck);
-    for (const house of houses) {
-      const tall = TALL[name] || 12;
-      loft(glass, house, [[0, 0.84], [0.16, 0.95], [0.42, 1], [0.7, 0.93], [0.88, 0.78], [1, 0.6]].map(([t, s]) => [ISLET + t * tall, s]), [k / 4, tall, 0, 0], [k / 4, tall, 0, 1]);
-    }
-    if (!houses.length) { // 예빛섬에는 큰 화면이 서 있다
-      const [x, y] = middle(ring);
-      glass.box(x, y, [0.62, -0.78], 15, 0.7, ISLET + 1.2, ISLET + 9.6, [k / 4, 0, 0, 2], true);
-      for (const s of [-6, 6]) base.box(x + 0.62 * s, y - 0.78 * s, [0.62, -0.78], 0.6, 0.6, ISLET, ISLET + 1.2, paint("#5B5F63"));
-    }
-  });
-  const body = new Mesh(base.geometry(), stuffMaterial());
-  body.receiveShadow = true;
-  const shell = new Mesh(glass.geometry(), dress(new MeshLambertMaterial(), "islets", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS,
-    color: `float bars = max(1. - band(vWall.x / 2.6, .03, .97, fwidth(vWall.x) / 2.6 + 1e-4), 1. - band(vWall.y / 3.3, .025, .975, fwidth(vWall.y) / 3.3 + 1e-4));
-      if (vLook.w > .5) bars = vLook.w > 1.5 ? 0. : .55;
-      diffuseColor.rgb = mix(vec3(.36, .43, .47), vec3(.8, .82, .82), bars);
-      glass = 1. - bars; behind = vec3(.05, .065, .075);`,
-    light: `outgoingLight = throughGlass(outgoingLight, .26);
-      vec3 led = .5 + .5 * cos(6.283 * (uTime * .025 + vLook.x * 1.3 + vWall.y * .016 + vec3(0., .33, .67)));
-      if (vLook.w > 1.5) led *= .5 + 1.4 * texture2D(uNoise, vWall.xy * .03 + uTime * vec2(.02, .013)).g;
-      outgoingLight += (led * led * 1.1 + .04) * uNight * (.22 + .5 * bars);`,
-  }));
-  return [body, shell];
 }
 
 // ── 달빛무지개분수 ──────────────────────────────────────────
@@ -167,78 +131,11 @@ function crane(pile, x, y, foot, tall, turn, look) {
   bar(1.8, 1.8, 1.6, top - 2.2, top - 0.1, paint("#E4E3DD"));
 }
 
-// ── 간판과 안내판 ───────────────────────────────────────────
+// ── 이름을 거는 곳 ──────────────────────────────────────────
 
-// boards: [{text, x, y, h, nx, ny, tall, ink, paper, round}]. 글자 그림은 한 장에 모아 한 번에 그린다
-function boardMesh(boards) {
-  const canvas = document.createElement("canvas"), LINE = 88, rows = Math.ceil(boards.length / 2), ctx = canvas.getContext("2d");
-  canvas.width = 2048;
-  canvas.height = rows * LINE;
-  ctx.textBaseline = "middle";
-  const font = '700 52px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif', at = [], normal = [], uv = [], index = [];
-  boards.forEach((b, i) => {
-    const x0 = (i % 2) * 1024, y0 = Math.floor(i / 2) * LINE;
-    ctx.font = font;
-    const badge = b.badge ? 74 : 0, wide = Math.min(1016, ctx.measureText(b.text).width + 56 + badge);
-    ctx.fillStyle = b.paper || "#26445F";
-    ctx.fillRect(x0, y0, wide, LINE);
-    if (b.badge) {
-      ctx.fillStyle = b.badge[1];
-      ctx.beginPath();
-      ctx.arc(x0 + 56, y0 + LINE / 2, 32, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.textAlign = "center";
-      ctx.fillText(b.badge[0], x0 + 56, y0 + LINE / 2 + 3);
-    }
-    ctx.textAlign = "left";
-    ctx.fillStyle = b.ink || "#FFFFFF";
-    ctx.fillText(b.text, x0 + 28 + badge, y0 + LINE / 2 + 3, 1016 - 56 - badge);
-    const long = Math.min(b.most || 99, (wide / LINE) * b.tall), tall = (long * LINE) / wide, n = at.length / 3;
-    for (const [s, t] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
-      at.push(b.x - b.ny * s * long, b.h + t * tall, -(b.y + b.nx * s * long));
-      normal.push(b.nx, 0, -b.ny);
-      uv.push((x0 + (s + 0.5) * wide) / 2048, 1 - (y0 + (1 - t) * LINE) / canvas.height);
-    }
-    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  });
-  const map = new CanvasTexture(canvas), geometry = new BufferGeometry();
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 8;
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
-  geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
-  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
-  geometry.setIndex(index);
-  const mesh = new Mesh(geometry, dress(new MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "signs", { light: `outgoingLight += diffuseColor.rgb * uNight * .9;` }));
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-// 역 출입구의 유리 지붕을 pile에 더하고, 간판을 모은 한 덩어리와 출입구마다 막힌 벽, 들어서는 자리를 돌려준다
-export function buildBoards(data, shape, ground, pile) {
-  const boards = [], walls = [], fronts = {}, roads = shape.roads.filter((r) => ["primary", "secondary"].includes(r.kind)), steel = paint("#5A6066"), glass = paint("#B9CBD3"), dim = paint("#2A2C2E"), lamp = paint("#FFE7C2", 1.6);
-  for (const [ref, [x, y]] of Object.entries(data.exits)) {
-    let best = 1e9, dir = [1, 0], side = 1;
-    for (const { pts } of roads) pts.slice(1).forEach((b, i) => {
-      const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], s = Math.min(l, Math.max(0, (x - a[0]) * u[0] + (y - a[1]) * u[1])), far = Math.hypot(a[0] + u[0] * s - x, a[1] + u[1] * s - y);
-      if (far < best) { best = far; dir = u; side = Math.sign((x - a[0]) * -u[1] + (y - a[1]) * u[0]) || 1; }
-    });
-    const h = ground.at(x, y), across = [-dir[1] * side, dir[0] * side], at = (s, o) => [x + dir[0] * s + across[0] * o, y + dir[1] * s + across[1] * o];
-    pile.box(...at(3.5, 0), dir, 7.4, 3.1, h - 0.1, h + 0.16, paint("#A7A69F"));
-    pile.box(...at(3.9, 0), dir, 5.6, 2.2, h + 0.1, h + 0.18, dim); // 아래로 내려가는 계단 구멍
-    for (let k = 0; k < 7; k++) pile.box(...at(1.5 + k * 0.34, 0), dir, 0.3, 2.1, h + 0.18, h + 0.19, paint(["#8F8E88", "#7D7C77", "#6A6965", "#575652", "#454441", "#343330", "#252422"][k]));
-    for (const o of [-1.5, 1.5]) { pile.box(...at(3.9, o), dir, 6.4, 0.08, h + 0.16, h + 1.25, glass); for (const s of [0.4, 3.6, 6.9]) pile.box(...at(s, o), dir, 0.12, 0.12, h, h + 2.9, steel); }
-    pile.box(...at(6.95, 0), dir, 0.08, 3, h + 0.16, h + 1.25, glass);
-    for (const o of [-0.75, 0, 0.75]) pile.box(...at(6.95, o), dir, 0.07, 0.07, h + 1.2, h + 2.9, steel);
-    pile.box(...at(3.4, 0), dir, 8, 3.7, h + 2.9, h + 3.12, steel, true);
-    pile.box(...at(3.4, 0), dir, 5, 0.2, h + 2.84, h + 2.89, lamp, true);
-    for (const o of [-1.5, 1.5]) walls.push([at(0.4, o), at(7, o)]);
-    walls.push([at(7, -1.5), at(7, 1.5)], [at(1, -1.5), at(1, 1.5)]);
-    fronts[ref] = { at: at(-1.6, 0), face: Math.atan2(dir[0], dir[1]) };
-    const board = { text: `${data.station}역 ${ref}`, badge: data.line.slice(1), paper: "#F4F2EC", ink: "#23272B", tall: 0.62 };
-    boards.push({ ...board, x: at(-0.62, 0)[0], y: at(-0.62, 0)[1], h: h + 3.12, nx: -dir[0], ny: -dir[1] });
-    for (const o of [-1.87, 1.87]) boards.push({ ...board, x: at(3.4, o)[0], y: at(3.4, o)[1], h: h + 3.14, nx: across[0] * Math.sign(o), ny: across[1] * Math.sign(o) });
-  }
+// 이름을 걸 곳: 나들목 어귀, 이름이 알려진 둘레 건물, 세빛섬으로 건너는 다리. 표지판의 기둥은 pile에 더한다
+export function boardsOf(data, shape, ground, pile) {
+  const boards = [], steel = paint("#5A6066");
   const gate = shape.tunnels.find((t) => !t.car);
   if (gate) { // 나들목 입구의 보에 붙인 안내
     const roofed = gate.pts.slice(1).flatMap((b, i) => {
@@ -268,7 +165,7 @@ export function buildBoards(data, shape, ground, pile) {
     pile.box(x, y, u, 0.3, 5.5, h + 3.1, h + 4.05, paint("#35506B"), true);
     for (const s of [-1, 1]) boards.push({ text: "세빛섬", x: x + u[0] * 0.17 * s, y: y + u[1] * 0.17 * s, h: h + 3.2, nx: u[0] * s, ny: u[1] * s, tall: 0.75, paper: "#35506B" });
   }
-  return { mesh: boardMesh(boards), walls, fronts };
+  return boards;
 }
 
 // ── 현관의 빛기둥과 길 안내 ─────────────────────────────────

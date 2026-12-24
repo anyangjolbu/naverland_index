@@ -1,10 +1,10 @@
 // 3D 임장의 움직이지 않는 세상: 단지, 다리, 지하보도, 현관, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, Group, Mesh, MeshLambertMaterial, NearestFilter,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, Group, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, ShapeUtils, SRGBColorSpace, Vector2, Vector4,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224h";
+import { dress } from "./tour-air.js?v=20261224j";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -266,13 +266,42 @@ export function buildTowers(data, shape) {
 
 // ── 다리, 지하보도, 현관 ────────────────────────────────────
 
-// 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기. aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
+// 비치는 정도: 면이 하늘과 해를 되비춘다
+const GLOSS = /* glsl */ `
+vec3 glossy(vec3 c, float gloss, out float edge) {
+  vec3 v = normalize(vAt - cameraPosition), n = normalize(vFace), r = reflect(v, n);
+  edge = .05 + .95 * pow(1. - abs(dot(v, n)), 4.);
+  float sun = pow(max(dot(r, uSun), 0.), 120.);
+  r.y = abs(r.y) + .03;
+  return mix(c, skyColor(normalize(r)) * .95, clamp(edge * gloss, 0., 1.)) + uSunColor * sun * gloss * .5;
+}`;
+
+// 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기(1.5보다 크면 늘 켜져 있다). 넷째 값이 0보다 작으면 재질이다.
+// aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
+export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4 };
+
 export function stuffMaterial() {
   return dress(new MeshLambertMaterial(), "stuff", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT,
-    color: `diffuseColor.rgb = vLook.rgb * mix(.9, 1.07, texture2D(uNoise, vWall.xy * .19).r) * (vWall.w < -1.5 ? .5 : 1.);`,
+    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLOSS,
+    color: `int made = vLook.a < -.5 ? int(.5 - vLook.a) : 0;
+      diffuseColor.rgb = vLook.rgb * mix(.9, 1.07, texture2D(uNoise, vWall.xy * .19).r) * (vWall.w < -1.5 ? .5 : 1.);
+      if (made == 3) { // 화강석: 고운 반점과 판 사이의 줄눈
+        vec2 q = vWall.xy / vec2(.9, .6), w = fwidth(q) + 1e-4;
+        diffuseColor.rgb *= mix(.7, 1.3, smoothstep(.25, .75, texture2D(uNoise, vWall.xy * 3.3).a)) * (.94 + .12 * hash(floor(q)));
+        diffuseColor.rgb *= 1. - .45 * (1. - band(q.x, .006, .994, w.x) * band(q.y, .009, .991, w.y));
+      } else if (made == 4) diffuseColor.rgb *= mix(.72, 1.18, texture2D(uNoise, vWall.xy * vec2(.35, 5.)).g);`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
-      outgoingLight += vLook.rgb * vLook.a * (vLook.a > 1.5 ? 1. : uNight);`,
+      if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }
+      outgoingLight += vLook.rgb * max(vLook.a, 0.) * (vLook.a > 1.5 ? 1. : uNight);`,
+  });
+}
+
+// 비쳐 보이는 유리: 승차대, 출입구, 담장
+export function paneMaterial() {
+  return dress(new MeshLambertMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), "panes", {
+    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLOSS,
+    color: `diffuseColor = vec4(vLook.rgb, .24);`,
+    light: `{ float edge; outgoingLight = glossy(outgoingLight, 1., edge); diffuseColor.a = mix(diffuseColor.a, 1., clamp(edge, 0., 1.)); }`,
   });
 }
 
@@ -282,41 +311,6 @@ function dark(pile, build) { // 해가 들지 않는 지하보도 안
   const from = pile.count;
   build();
   for (let i = from; i < pile.count; i++) pile.data[i * STRIDE + 9] = -1;
-}
-
-export function buildBridges(pile, shape, ground) {
-  const deck = paint("#6F7275"), side = paint("#B9B6AE"), rail = paint("#D5D3CB"), leg = paint("#A5A29A");
-  for (const { ring, top, thick } of shape.bridges) {
-    pile.cap(ring, top, deck);
-    pile.cap(ring, top - thick, side, true);
-    ring.forEach((a, i) => {
-      const b = ring[(i + 1) % ring.length], over = ground.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < top - 1.2;
-      pile.wall(a, b, top - thick, top + (over ? 0.95 : 0), side);
-      if (over) pile.wall(b, a, top, top + 0.95, rail);
-    });
-    // 다리 기둥: 가장 먼 두 점을 잇는 줄을 따라가며 폭을 재서 세운다
-    let ends = [ring[0], ring[1]], most = 0;
-    for (const a of ring) for (const b of ring) { const l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (l > most) { most = l; ends = [a, b]; } }
-    const ux = (ends[1][0] - ends[0][0]) / most, uy = (ends[1][1] - ends[0][1]) / most;
-    for (let s = 20; s < most - 10; s += top > 0 ? 48 : 24) {
-      const x = ends[0][0] + ux * s, y = ends[0][1] + uy * s, hits = [];
-      ring.forEach((a, i) => {
-        const b = ring[(i + 1) % ring.length], da = (a[0] - x) * ux + (a[1] - y) * uy, db = (b[0] - x) * ux + (b[1] - y) * uy;
-        if (da < 0 !== db < 0) { const t = da / (da - db); hits.push((a[0] + (b[0] - a[0]) * t - x) * -uy + (a[1] + (b[1] - a[1]) * t - y) * ux); }
-      });
-      if (hits.length !== 2) continue;
-      const m = (hits[0] + hits[1]) / 2, wide = Math.abs(hits[0] - hits[1]), px = x - uy * m, py = y + ux * m, foot = ground.at(px, py);
-      if (foot < top - thick - 2) pile.box(px, py, [-uy, ux], wide * (top > 0 ? 0.62 : 0.8), top > 0 ? 3 : 1.4, foot - 1, top - thick, leg);
-    }
-  }
-  for (const { half, a, dir, from, to } of spans(shape, ground)) {
-    const at = (s, o = 0) => [a[0] + dir[0] * s - dir[1] * o, a[1] + dir[1] * s + dir[0] * o];
-    pile.box(...at((from + to) / 2), dir, to - from, half * 2, FOOTBRIDGE - 0.5, FOOTBRIDGE, paint("#A08C74"), true);
-    for (const s of [-1, 1]) {
-      pile.box(...at((from + to) / 2, s * half), dir, to - from, 0.06, FOOTBRIDGE + 0.98, FOOTBRIDGE + 1.05, paint("#6E665C"), true);
-      for (let k = from; k <= to; k += 1.6) pile.box(...at(k, s * half), dir, 0.05, 0.05, FOOTBRIDGE, FOOTBRIDGE + 1, paint("#6E665C"));
-    }
-  }
 }
 
 export const FOOTBRIDGE = -5.1; // 강 위로 걷는 다리의 높이

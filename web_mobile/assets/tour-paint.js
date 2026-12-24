@@ -1,14 +1,41 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
-export function unpack(flat) {
+// 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
+export function unpack(flat, unit = 10) {
   const out = [];
   for (let i = 0, x = 0, y = 0; i < flat.length; i += 2) {
     x += flat[i];
     y += flat[i + 1];
-    out.push([x / 10, y / 10]);
+    out.push([x / unit, y / unit]);
   }
   return out;
+}
+
+const toward = (degrees) => [Math.sin((degrees * Math.PI) / 180), Math.cos((degrees * Math.PI) / 180)]; // 북쪽에서 잰 방위를 [동, 북]으로
+
+// 길에 있는 것: 아스팔트의 윤곽, 횡단보도, 선, 울타리, 정류장, 가로등, 신호등, 차로
+function streetOf(s) {
+  const fine = (flat) => unpack(flat, 100), stand = (rows, name) => rows.map(([x, y, turn, ...more]) => ({ x, y, [name]: toward(turn), more }));
+  return {
+    tar: s.tar.map((p) => p.map(fine)),
+    pave: s.pave.map((p) => p.map((ring) => unpack(ring))),
+    walks: s.walks.map(([ax, ay, bx, by, half, light, yellow]) => ({ a: [ax, ay], b: [bx, by], half, light, yellow })),
+    lines: s.lines.map(([color, wide, on, off, pts]) => ({ color, wide: wide / 100, on: on / 10, off: off / 10, pts: fine(pts) })),
+    bands: s.bands.map(([one, two]) => [fine(one), fine(two)]),
+    marks: s.marks.map(([what, x, y, turn, size]) => ({ what, x, y, u: toward(turn), size })),
+    guides: s.guides.map(fine), fences: s.fences.map(fine),
+    isles: s.isles.map(([name, side, ax, ay, bx, by]) => ({ name, side, a: [ax, ay], b: [bx, by] })),
+    lamps: stand(s.lamps, "n").map(({ more: [tall, arm], ...at }) => ({ ...at, tall, arm })),
+    masts: stand(s.masts, "u").map(({ more: [light, group, arm, lanes], ...at }) => ({ ...at, light, group, arm, lanes })),
+    posts: stand(s.posts, "n").map(({ more: [light, group], ...at }) => ({ ...at, light, group })),
+    lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
+    stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
+    drives: s.drives.map(([bus, speed, share, pts, gates]) => ({ bus, speed, share, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
+    strolls: s.strolls.map((line) => unpack(line)),
+    boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
+    bikes: s.bikes, gates: s.gates,
+  };
 }
 
 export const CURB = 0.12; // 찻길이 보도보다 낮은 정도(m)
@@ -49,15 +76,16 @@ export function shapes(data) {
   const dress = new Map(data.dress.map(([i, ...rest]) => [i, rest])); // 교회(5), 상가(6), 지붕만 있는 곳(7)과 따로 정해 둔 생김새
   return {
     blocks, turn,
-    water: data.water.map((p) => p.map(unpack)),
-    areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map(unpack))]),
-    roads: data.roads.map(([kind, width, pts, level, oneway]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway })),
+    water: data.water.map((p) => p.map((ring) => unpack(ring))),
+    areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map((ring) => unpack(ring)))]),
+    roads: data.roads.map(([kind, width, pts, level, oneway, lanes = 1, avenue = 0]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway, lanes, avenue })),
+    street: streetOf(data.street), yard: data.yard,
     around: data.around.map(([ring, height, style, base], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look }; }),
     bridges: rings(data.bridges),
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
-    rails: data.rails.map(unpack),
-    floats: data.floats.map(({ name, ring, houses }) => ({ name, ring: unpack(ring), houses: houses.map(unpack) })),
+    rails: data.rails.map((line) => unpack(line)),
+    floats: data.floats.map(({ name, ring, houses }) => ({ name, ring: unpack(ring), houses: houses.map((ring) => unpack(ring)) })),
     fountain: unpack(data.fountain),
     trees: Array.from(new Int16Array(Uint8Array.from(atob(data.trees), (c) => c.charCodeAt(0)).buffer), (v) => v / 10),
   };
@@ -90,16 +118,19 @@ export function paintGround(shape, box, size, kindSize, ramps) {
 
   const near = shape.around.filter(({ ring }) => seen(ring, 0)).map(({ ring }) => ring);
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
-  const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30));
-  const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service" && r.kind !== "crossing");
+  const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30)), { tar, pave } = shape.street;
+  const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service"), beyond = (r) => r.pts.some(([x, y]) => Math.hypot(x, y) > 950); // 가까운 길은 윤곽이 따로 있다
   if (fine) { // 건물 둘레의 포장
     for (const ring of own) both((ctx, look) => { trace(ctx, [ring]); ctx.strokeStyle = look; ctx.lineWidth = 6.4; ctx.setLineDash([]); ctx.stroke(); }, COLOR.walk, "rgb(0,255,0)");
     for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => line(ctx, [[x, y], [x + nx * 9, y + ny * 9]], 7, look), COLOR.walk, "rgb(0,255,0)");
   }
 
-  for (const r of drive) if (DRIVE[r.kind]) both((ctx, look) => line(ctx, r.pts, r.width + (r.kind === "trunk" ? 2.5 : 6), look), COLOR.walk, "rgb(0,255,0)");
+  const spread = (list, look, sort) => { for (const p of list) both((ctx, tone) => { ctx.fillStyle = tone; trace(ctx, p); ctx.fill("evenodd"); }, look, sort); };
+  spread(pave, COLOR.walk, "rgb(0,255,0)");
+  for (const r of drive) if (DRIVE[r.kind] && (beyond(r) || r.kind === "trunk")) both((ctx, look) => line(ctx, r.pts, r.width + (r.kind === "trunk" ? 2.5 : 6), look), COLOR.walk, "rgb(0,255,0)");
   for (const r of foot) both((ctx, look) => line(ctx, r.pts, r.width, look), r.kind === "cycleway" ? COLOR.cycle : COLOR.walk, r.kind === "cycleway" ? level : "rgb(0,255,0)");
-  for (const r of open) if (r.kind === "service" || r.kind in DRIVE) both((ctx, look) => line(ctx, r.pts, r.width, look), COLOR.asphalt, "rgb(0,0,0)");
+  for (const r of drive) if (beyond(r)) both((ctx, look) => line(ctx, r.pts, r.width, look), COLOR.asphalt, "rgb(0,0,0)");
+  spread(tar, COLOR.asphalt, "rgb(0,0,0)");
   k.fillStyle = "rgb(0,0,0)";
   for (const { x, y, t, n, half, deep } of ramps) {
     trace(k, [[[-half, -0.4], [half, -0.4], [half, deep], [-half, deep]].map(([o, b]) => [x + t[0] * o + n[0] * b, y + t[1] * o + n[1] * b])]);
@@ -145,7 +176,7 @@ export function paintPlan(shape, [x0, y0, span], size) {
   for (const { ring } of shape.floats) fill([ring], "#8C939C");
   const open = shape.roads.filter((r) => r.level >= 0), foot = (r) => !(r.kind in DRIVE) && r.kind !== "service";
   for (const r of open) if (foot(r)) line(c, r.pts, Math.max(2.4, r.width * 0.8), "#7C8791");
-  for (const r of open) if (!foot(r)) line(c, r.pts, r.width + 1, r.kind === "service" ? "#6B747F" : "#8C96A1");
+  for (const r of open) if (!foot(r)) line(c, r.pts, r.width, r.kind === "service" ? "#6B747F" : "#8C96A1");
   for (const { half, pts } of shape.footbridges) line(c, pts, half * 2, "#8C96A1");
   for (const { ring } of shape.bridges) fill([ring], "#A3ACB6");
   for (const { ring } of shape.around) if (Math.hypot(ring[0][0], ring[0][1]) < span) fill([ring], "#565F6B");

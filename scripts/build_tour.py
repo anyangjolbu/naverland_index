@@ -10,6 +10,7 @@ Cutting the surroundings out of the extract takes two or three minutes. The cut 
 
 What is in the model:
   * the blocks of the complex with every wing and its floors, the buildings, roads, paths, water and parks around it
+  * the streets with their real width, kerbs, lanes, crossings, lights, lamps and trees (see tour_streets.py)
   * the ground, with the river bed, the riverside park and the hills on the horizon
   * for every window bay on every floor: how many degrees of the river can be seen, and how long the sun shines in on
     the shortest day. Other buildings are counted, trees, noise barriers and balconies are not.
@@ -44,6 +45,8 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
+from tour_streets import FAST, WIDTH, Avenue, SchoolZone, Streets, lanes_of, lines_of
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web_mobile" / "assets" / "tour"
 
@@ -60,9 +63,16 @@ class Place:
     station: str = ""
     line: tuple[str, ...] = ()  # the metro line: name, sign, colour
     exits: tuple[str, ...] = ()
+    booth: str = ""  # the exit with a telephone box next to it
     river_gate: str = ""  # the underpass to the riverside
     embankment: str = ""  # the road on the river wall
     underpass: str = ""  # a street that dips below the gardens
+    underpass_half: float = 6.4  # metres from its middle to its walls
+    yard: tuple[int, int, int] = (-480, -470, 1010)  # where the ground is drawn in detail: west and south edge, metres along each side
+    widths: dict[str, float] = field(default_factory=dict)  # carriageways that the room between the grounds does not tell
+    avenues: tuple[Avenue, ...] = ()  # main roads with bus lanes in the middle
+    zones: tuple[SchoolZone, ...] = ()  # streets with a red coat; a primary school gets one by itself
+    boards: tuple = ()  # blue signs over a main road: its name, metres from its start, side (1 drives on from the start), the places ahead
     fountain: str = ""  # jets along a bridge
     start: tuple[int, int, int] = (0, 0, 0)  # where a visit begins: metres east and north of the middle, degrees to look
     spots: tuple = ()  # places by the river to walk to: name, note, metres east and north, degrees to look
@@ -75,15 +85,26 @@ PLACES = {
         "아크로리버파크", 37.50632, 126.99402, "w412614475",
         levels={("w412477947", str(n)): v for n, v in {101: 32, 102: 32, 103: 31, 104: 30, 105: 35, 106: 35}.items()},
         floors={"w543323180": 31},  # half of 110, 20 on the map: 105 has the same outline, homes and height, and 31 floors there
-        dong="반포동", station="신반포", line=("9호선", "9", "#B79A5B"), exits=("1", "2"),
+        dong="반포동", station="신반포", line=("9호선", "9", "#B79A5B"), exits=("1", "2", "3", "4"), booth="2",
         river_gate="반포안내센터 나들목", embankment="올림픽대로", underpass="신반포지하보차도", fountain="달빛무지개분수",
         start=(-6, -154, 330),  # on the way from the station, with blocks rising on both sides
         spots=(("반포한강공원", "편의점 앞", 12, 236, 29), ("세빛섬 앞", "", 131, 520, -20), ("잠수교", "", 366, 498, -21), ("서래섬", "", -250, 214, 11)),
+        widths={"신반포로15길": 13.2, "신반포로16길": 16.0, "반포대로": 13.4},
+        avenues=(
+            Avenue(
+                "신반포로",
+                platforms=(("신반포역.세화여중고", 1, 838, 903), ("신반포역", -1, 949, 1015), ("구반포역", 1, 326, 392.5), ("구반포역", -1, 401.5, 467)),
+                pockets=((1, 1118, 1174),), gaps=((900, 952), (1172, 1204)), crossings=(397,),
+                signals=(("구반포역", 393, 401), ("신반포역 사거리", 903, 949), ("신반포로19길", 1174, 1204)), words=("고속/터미널", "이수/교차로"),
+            ),
+        ),
+        zones=(SchoolZone("신반포로15길", red=((14, 62), (88, 152), (176, 206)), crossings=(64, 86, 110, 134, 154, 174)),),
+        boards=(("신반포로", 806, 1, ("고속터미널",)), ("신반포로", 1262, -1, ("구반포역", "이수교차로")), ("신반포로", 210, 1, ("신반포역", "고속터미널")), ("신반포로", 560, -1, ("이수교차로",))),
         sights=(("세빛섬", 171, 684, 18), ("서래섬", -396, 165, 4), ("반포대교", 230, 850, 14), ("잠수교", 330, 610, -2), ("동작대교", -1010, 640, 16), ("한남대교", 1750, 2080, 14)),
         looks=(
             ("래미안원베일리", "curtain", "onebailey"), ("래미안원펜타스", "modern", "pentas"), ("신반포센트럴자이", "modern", "xi"), ("반포 힐스테이트", "modern", "hillstate"),
             ("래미안 퍼스티지", "painted", "firstige"), ("반포푸르지오", "painted", "prugio"), ("신반포2차", "slab", "shin2"),
-            ("신반포상가", "arcade", "arcade"), ("원베일리 스퀘어", "mall", "mall"), ("래미안퍼스티지중심상가", "mall", "mall2"), ("래미안퍼스티지신반포역상가", "office", "granite"),
+            ("신반포상가", "old", "arcade"), ("원베일리 스퀘어", "mall", "mall"), ("래미안퍼스티지중심상가", "mall", "mall2"), ("래미안퍼스티지신반포역상가", "office", "granite"),
             ("반포성당", "church", "chapel1"), ("남서울교회", "church", "chapel1"), ("신반포교회", "church", "chapel2"), ("남서울교회 비전센터", "office", "brick1"),
         ),
     ),
@@ -637,34 +658,28 @@ def pack(values) -> str:
 
 # ── things on the ground ────────────────────────────────────────────────────
 
-ROADS = {  # width in metres per lane count is only known for some
-    "motorway": 16, "trunk": 14, "primary": 14, "secondary": 12, "tertiary": 9, "motorway_link": 7, "trunk_link": 7, "primary_link": 7,
-    "secondary_link": 7, "tertiary_link": 7, "residential": 7.5, "unclassified": 7, "living_street": 6, "service": 5,
-    "pedestrian": 5, "footway": 2.6, "path": 2.2, "cycleway": 3.2, "steps": 2.6, "crossing": 5,
-}  # fmt: skip
-WALKABLE = {"footway", "path", "pedestrian", "steps", "residential", "living_street", "service", "tertiary", "secondary", "unclassified", "primary", "cycleway"}
+FOOTWAY = {"pedestrian": 5, "footway": 2.6, "path": 2.2, "cycleway": 3.2, "steps": 2.6}  # metres
 
 
-def roads(found: dict[str, list]) -> list[tuple[str, float, list, int, bool]]:
-    """Kind, width, line, level (-1 under the ground, 1 on a bridge) and whether cars only go along the line."""
+def footways(found: dict[str, list], net: Streets) -> list[tuple[str, float, list, int, bool]]:
+    """Paths, without the parts that run on the asphalt. Rows like those of the streets."""
     out = []
     for tags, line, _ in found["lines"]:
-        kind = tags.get("highway")
-        if kind not in ROADS:
+        kind, s = tags.get("highway"), LineString(line)
+        if kind not in FOOTWAY or tags.get("footway") == "crossing" or tags.get("crossing") or s.distance(Point(0, 0)) > 750:
             continue
-        if tags.get("footway") == "crossing" or tags.get("crossing"):
-            kind = "crossing"
-        s = LineString(line)
-        far = s.distance(Point(0, 0))
-        small = kind in ("footway", "path", "steps", "cycleway", "service", "crossing", "pedestrian")
-        if far > (750 if small else 1300 if kind in ("residential", "unclassified", "living_street") else 4300):
-            continue
-        lanes = number(tags.get("lanes"))
-        width = number(tags.get("width")) or (lanes * 3.3 + 1 if lanes and not small else ROADS[kind])
         level = -1 if tags.get("tunnel") else 1 if tags.get("bridge") else 0
-        out.append((kind, min(width, 20), list(s.simplify(0.2 if far < 500 else 1.5).coords), level, tags.get("oneway") == "yes"))
-    order = list(ROADS)
-    return sorted(out, key=lambda r: -order.index(r[0]))
+        for part in lines_of(s.difference(net.town)) if level == 0 else [s]:
+            if part.length > 1.5:
+                out.append((kind, min(number(tags.get("width")) or FOOTWAY[kind], 20), list(part.simplify(0.2).coords), level, False))
+    return out
+
+
+def roads(net: Streets) -> list[tuple[str, float, list, int, bool, int, bool]]:
+    """Kind, width, line, level (-1 under the ground, 1 on a bridge), whether cars only go along the line, lanes on each side, and whether it is an avenue."""
+    order = list(WIDTH)
+    rows = [(s.kind, s.width, list(s.line.simplify(0.02 if s.line.distance(Point(0, 0)) < 620 else 1.0).coords), s.level, s.oneway, lanes_of(s)[0], bool(s.avenue)) for s in net.streets]
+    return sorted(rows, key=lambda r: -order.index(r[0]))
 
 
 def floats(found: dict[str, list], river) -> list[dict]:
@@ -708,13 +723,13 @@ def greens(found: dict[str, list], site_id: str) -> list[tuple[str, Polygon]]:
     return sorted(out, key=lambda g: -g[1].area)
 
 
-def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, river, ground: Ground, under: list[dict]) -> np.ndarray:
+def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, river, ground: Ground, under: list[dict], net: Streets) -> np.ndarray:
     """Trees: x, y, height in tenths. The map has only a few, the rest is placed at random where grass would be."""
     luck = random.Random(3)
     site = next(shape(p) for i, _, p in found["areas"] if i == place.site)
     paved = {"footway": 1.9, "path": 1.8, "cycleway": 2.4, "service": 3.4, "steps": 2}
     solid = unary_union([own_shapes.buffer(3.2)] + [Polygon(b["ring"]).buffer(2.5) for b in around if b["far"] < 1200])
-    streets = unary_union([LineString(p).buffer(paved.get(k, w / 2 + 1.5)) for k, w, p, level, _ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300])
+    streets = unary_union([LineString(p).buffer(paved.get(k, w / 2 + 1.5)) for k, w, p, level, *_ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 1300] + [net.tar.buffer(2)])
     play = unary_union([s for k, s in areas if k in ("playground", "pitch", "works", "parking", "school") and s.distance(Point(0, 0)) < 1300])
     open_lawn = unary_union([shape(p) for _, t, p in found["areas"] if t.get("natural") == "grassland" and shape(p).distance(Point(0, 0)) < 400])
     blocked = unary_union([solid, streets, play, open_lawn, river.buffer(3)])
@@ -741,19 +756,7 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     scatter(islets.intersection(box(-1000, -700, 1100, 900)).buffer(-4), 150, 6, 13, 6)
     others = unary_union([s for k, s in areas if k in ("site", "park", "garden", "wood") and s.distance(Point(0, 0)) < 900]).difference(site.buffer(4)).difference(river_park).difference(islets)
     scatter(others.buffer(-2).intersection(Point(0, 0).buffer(620)), 330, 6, 12, 7.5)
-    asphalt = unary_union([LineString(p).buffer(w / 2 + 0.4) for _, w, p, level, _ in lines if level >= 0 and LineString(p).distance(Point(0, 0)) < 720])
-    taken = unary_union([solid, asphalt])
-    prepare(taken)
-    for kind, width, line, level, _ in lines:  # along the streets
-        s = LineString(line)
-        if level or kind not in ("residential", "tertiary", "secondary", "primary") or s.distance(Point(0, 0)) > 620:
-            continue
-        for side in (-1, 1):
-            edge = s.parallel_offset(width / 2 + 2.2, "left" if side < 0 else "right")
-            for k in range(int(edge.length // 8.5)):
-                p = edge.interpolate(k * 8.5 + 3)
-                if not contains_xy(taken, p.x, p.y):
-                    out.append((p.x, p.y, luck.uniform(6.5, 9.5)))
+    out += net.trees(luck)  # along the streets
     return np.round(np.array([t for t in out if not dug(t[0], t[1], ground, under)]) * 10).astype("<i2")
 
 
@@ -810,7 +813,7 @@ def landmarks(frame: Frame, ground: Ground) -> list[list]:
 
 def doors(own: list[dict], lines) -> None:
     """Where to step into each block. The map does not say, so it is the wall closest to a path."""
-    ways = [LineString(p) for k, _, p, level, _ in lines if level == 0 and k in ("footway", "path", "pedestrian", "service", "residential")]
+    ways = [LineString(p) for k, _, p, level, *_ in lines if level == 0 and k in ("footway", "path", "pedestrian", "service", "residential")]
     ways = unary_union([w for w in ways if w.distance(Point(0, 0)) < 400])
     solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]])
     prepare(solid)
@@ -850,7 +853,7 @@ def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
         length, ramp = math.dist(a, b), 36
         ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
         points = [(a[0] - ux * ramp, a[1] - uy * ramp), a, b, (b[0] + ux * ramp, b[1] + uy * ramp)]
-        out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": 6.4, "car": 1})
+        out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": place.underpass_half, "car": 1})
     return out
 
 
@@ -872,26 +875,6 @@ def zones(found: dict[str, list], site_id: str) -> list[list]:
     return [sorted(out, key=lambda z: z[1]), sorted(streets.items())]
 
 
-# ── on foot ─────────────────────────────────────────────────────────────────
-
-
-def web(found: dict[str, list]) -> list[str]:
-    """The streets and footpaths as points in decimetres and pairs of them. The browser finds its way along them."""
-    at: dict[int, tuple[float, float]] = {}
-    joined: set[tuple[int, int]] = set()
-    for tags, line, nodes in found["lines"]:
-        if tags.get("highway") not in WALKABLE or tags.get("foot") == "no" or tags.get("access") in ("no", "private") and tags.get("highway") == "service":
-            continue
-        if min(math.hypot(*p) for p in line) > 1500:
-            continue
-        at.update(zip(nodes, line))
-        joined.update((min(pair), max(pair)) for pair in zip(nodes, nodes[1:]) if pair[0] != pair[1])
-    keep = sorted(n for n, p in at.items() if math.hypot(*p) < 1100)
-    place = {n: i for i, n in enumerate(keep)}
-    pairs = sorted((place[a], place[b]) for a, b in joined if a in place and b in place)
-    return [pack(np.round(np.array([at[n] for n in keep]) * 10).astype("<i2")), pack(np.array(pairs, dtype="<u2"))]
-
-
 # ── writing it down ─────────────────────────────────────────────────────────
 
 
@@ -909,13 +892,52 @@ def flat(geometry) -> list[list[list[int]]]:
     return [[tenths(line.coords[:-1]) for line in (p.exterior, *p.interiors)] for p in pieces(geometry)]
 
 
-def street_things(found: dict[str, list]) -> dict[str, list]:
-    """Traffic lights, bus stops, shared bicycles and garage entrances where the map has them."""
+def fine(points) -> list[int]:
+    """Like tenths, but in centimetres: a painted line shows it when a point is off by a hand."""
+    out, last = [], (0, 0)
+    for x, y in points:
+        p = round(x * 100), round(y * 100)
+        out += [p[0] - last[0], p[1] - last[1]]
+        last = p
+    return out
+
+
+def thin(points, slack: float = 0.012):
+    return LineString(points).simplify(slack).coords
+
+
+def turn(u) -> float:
+    """A direction as degrees from north."""
+    return round(math.degrees(math.atan2(u[0], u[1])) % 360, 1)
+
+
+PAINTS = {"white": 0, "yellow": 1, "blue": 2, "red": 3}
+
+
+def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
+    """Everything the streets are made of, besides the lines of their middles."""
     near = [(t, at) for t, at in found["points"] if math.hypot(*at) < 900]
-    spot = lambda at: [round(at[0], 1), round(at[1], 1)]
+    spot = lambda at: [round(at[0], 2), round(at[1], 2)]
+    paved = unary_union([s.line.buffer(s.half + (5.4 if s.avenue else 3.0)) for s in net.streets if s.level == 0 and s.kind not in (*FAST, "service", "living_street") and s.line.distance(Point(0, 0)) < 1000])
+    paved = unary_union([paved, *(Point(x + ux * 3, y + uy * 3).buffer(7.5) for x, y, ux, uy in net.exits.values())]).simplify(0.3)
     return {
-        "signals": [spot(at) for t, at in near if t.get("highway") == "traffic_signals"],
-        "stops": [[*spot(at), t.get("name", "")] for t, at in near if t.get("highway") == "bus_stop"],
+        "tar": [[fine(line.coords[:-1]) for line in (p.exterior, *p.interiors)] for p in pieces(net.tar)],
+        "pave": flat(paved),
+        "walks": [[*spot(w.a), *spot(w.b), w.half, w.junction, int(w.yellow)] for w in net.walks],
+        "lines": [[PAINTS[c], round(wide * 100), round(on * 10), round(off * 10), fine(thin(pts))] for c, wide, on, off, pts in net.lines],
+        "bands": [[fine(one), fine(two)] for b in net.avenues for one, two in b.bands],
+        "marks": [[what, *spot((x, y)), turn(u), round(size, 2)] for what, x, y, u, size in net.marks if net.yard.contains(Point(x, y))],
+        "guides": [fine(line.coords) for line in net.guides],
+        "fences": [fine(thin(pts)) for b in net.avenues for pts in b.fence],
+        "isles": [[name, side, *spot(a), *spot(b)] for b_ in net.avenues for name, side, _, a, b in b_.isles],
+        "lamps": [[*spot((x, y)), turn((nx, ny)), tall, arm] for x, y, nx, ny, tall, arm in net.lamps],
+        "masts": [[*spot((x, y)), turn((ux, uy)), junction, group, arm, lanes] for x, y, ux, uy, junction, group, arm, lanes in net.masts],
+        "posts": [[*spot((x, y)), turn((nx, ny)), junction, group] for x, y, nx, ny, junction, group in net.posts],
+        "lights": [[name, round(x, 1), round(y, 1)] for name, x, y in net.junctions],
+        "stops": [[*spot((x, y)), turn((ux, uy)), name] for x, y, ux, uy, name in net.shelters],
+        "drives": [[bus, speed, share, fine(pts), [[round(s * 10), junction, group] for s, junction, group in gates]] for bus, speed, share, pts, gates in net.drives],
+        "strolls": [tenths(line.coords) for line in net.strolls],
+        "boards": [[*spot(b.at(s, side * (b.plan.half + 0.95))), turn(b.way(s) if side > 0 else tuple(-v for v in b.way(s))), list(lines)] for name, s, side, lines in net.place.boards for b in net.avenues if b.plan.name == name],
         "bikes": [[*spot(at), t.get("name", "")] for t, at in near if t.get("amenity") == "bicycle_rental"],
         "gates": [[*spot(at), t["name"]] for t, at in near if t.get("amenity") == "parking_entrance" and t.get("name")],
     }
@@ -941,14 +963,19 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
     grids = squares(ground)
     base = ground.at(np.array([b["at"][0] for b in around]), np.array([b["at"][1] for b in around]))
     say("ground")
-    lines, areas = roads(found), greens(found, place.site)
+    x0, y0, side = place.yard
+    tagged = [(t, shape(p)) for _, t, p in found["areas"] if "building" not in t and min(math.hypot(*c) for c in p[0][0]) < 1500]
+    solid = unary_union([Polygon(w.ring) for b in own for w in b["wings"]] + [Polygon(b["ring"]) for b in around if b["far"] < 1200 and b["use"] != 7])
+    net = Streets(found, place, tagged, solid, (x0, y0, x0 + side, y0 + side))
+    points, pairs = net.web(found)
+    say(f"{len(net.streets)} streets, {len(net.walks)} crossings, {len(points)} points to walk along")
+    lines, areas = roads(net) + footways(found, net), greens(found, place.site)
     under = tunnels(found, place, ground)
-    trees = plant(found, place, shapes, around, lines, areas, river, ground, under)
+    trees = plant(found, place, shapes, around, lines, areas, river, ground, under, net)
     say(f"{len(trees)} trees, {len(lines)} roads and paths, {len(areas)} areas")
 
     doors(own, lines)
     trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) for x, y, _ in trees]]
-    exits = {t["ref"]: at for t, at in found["points"] if t.get("railway") == "subway_entrance" and t.get("description", "").startswith(place.station + "역") and t.get("ref") in place.exits}
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
 
     return {
@@ -969,17 +996,18 @@ def build(found: dict[str, list], complex_no: str, folder: Path, trade: Path | N
         "trades": [[label, kind] for _, label, kind in TRADES],
         "shops": [[i, b["shops"]] for i, b in enumerate(around) if b["shops"]],
         "listed": listed,
-        "street": street_things(found),
+        "yard": place.yard,
+        "street": street_things(found, net),
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
         "ground": {"side": SIDE, "sizes": RINGS, "heights": grids},
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
         "areas": [[k, flat(s)] for k, s in areas],
-        "roads": [[k, round(w * 10), tenths(p), level, int(oneway)] for k, w, p, level, oneway in lines],
+        "roads": [[k, round(w * 10), tenths(p), level, int(oneway), *(int(v) for v in more)] for k, w, p, level, oneway, *more in lines],
         "bridges": [{**b, "ring": tenths(b["ring"])} for b in bridges(found)],
         "trees": pack(trees),
-        "exits": {ref: [round(v, 1) for v in at] for ref, at in exits.items()},
-        "dong": place.dong, "station": place.station, "line": place.line, "start": place.start, "spots": place.spots, "sights": place.sights,
-        "paths": web(found),
+        "exits": {ref: [round(x, 1), round(y, 1), turn((ux, uy))] for ref, (x, y, ux, uy) in net.exits.items()},
+        "dong": place.dong, "station": place.station, "line": place.line, "booth": place.booth, "start": place.start, "spots": place.spots, "sights": place.sights,
+        "paths": [pack(np.round(np.array(points) * 10).astype("<i2")), pack(np.array(pairs, dtype="<u2"))],
         "tunnels": [{**t, "line": tenths(t["line"])} for t in under],
         "rails": [tenths(line) for line in pieces_of_line(ground.wall.buffer(15.5).boundary.intersection(box(-700, -700, 700, 700)).simplify(0.8)) if LineString(line).length > 30],
         "footbridges": [

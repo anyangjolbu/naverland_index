@@ -1,7 +1,7 @@
 // 3D 임장의 탈것: 퀵보드. 앞이 z 쪽이고, 발판 위에 선 사람과 같이 움직인다.
 import { Group, Mesh } from "./vendor/three.js?v=188b";
-import { flatShadow } from "./tour-body.js?v=20261224h";
-import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224h";
+import { flatShadow } from "./tour-body.js?v=20261224j";
+import { paint, Pile, stuffMaterial } from "./tour-world.js?v=20261224j";
 
 export const DECK = 0.15; // 발판의 높이(m)
 

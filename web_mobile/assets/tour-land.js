@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188b";
-import { dress } from "./tour-air.js?v=20261224h";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224h";
-import { CURB, paintGround } from "./tour-paint.js?v=20261224h";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261224h";
-import { season } from "./tour-tree.js?v=20261224h";
-import { bytes, inside, rgb } from "./tour-world.js?v=20261224h";
+import { dress } from "./tour-air.js?v=20261224j";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261224j";
+import { CURB, paintGround } from "./tour-paint.js?v=20261224j";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261224j";
+import { season } from "./tour-tree.js?v=20261224j";
+import { bytes, inside, rgb } from "./tour-world.js?v=20261224j";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -78,8 +78,8 @@ function roadGeometry({ grids: [g], side, sizes: [s], low, lies }, whole) {
 
 // ── 땅의 생김새 ─────────────────────────────────────────────
 
-// 땅 그림은 가까울수록 촘촘한 세 장을 겹친다: [서쪽 끝, 남쪽 끝, 한 변(m)], 색 그림과 종류 그림의 크기
-const SHEETS = [[[-420, -380, 921.6], 2048, 2048], [[-1228.8, -1228.8, 2457.6], 2048, 1024], [[-8192, -8192, 16384], 2048, 1024]];
+// 땅 그림은 가까울수록 촘촘한 세 장을 겹친다: [서쪽 끝, 남쪽 끝, 한 변(m)], 색 그림과 종류 그림의 크기. 가장 촘촘한 장의 자리는 단지마다 다르다
+const sheetsOf = ({ yard }) => [[yard, 2048, 2048], [[-1228.8, -1228.8, 2457.6], 2048, 1024], [[-8192, -8192, 16384], 2048, 1024]];
 const LAY = 1024; // 포장의 결을 적은 그림의 크기
 
 const LAND = /* glsl */ `
@@ -278,7 +278,7 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
   ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
   const low = ground.low = new Float32Array(wide * wide), lies = ground.lies = new Uint8Array(side * side);
   for (let o = 0; o < low.length; o++) {
-    const x = ((o % wide) - side / 2) * size, y = (Math.floor(o / wide) - side / 2) * size, t = Math.min(1, Math.max(0, Math.min(x - box[0], y - box[1], box[2] - x, box[3] - y) / 40));
+    const x = ((o % wide) - side / 2) * size, y = (Math.floor(o / wide) - side / 2) * size, t = Math.min(1, Math.max(0, Math.min(x - box[0], y - box[1], box[2] - x, box[3] - y) / 14));
     low[o] = CURB * t * t * (3 - 2 * t);
   }
   const part = (v, from, d) => Math.min(side - 1, Math.max(0, Math.floor((from + (v + 0.5) * cell + d) / size + side / 2)));
@@ -478,7 +478,7 @@ function layOf(shape, [x0, y0, span], base) {
 }
 
 export function layLand(shape, ground, renderer) {
-  const streets = new Streets(shape), walks = crossings(shape, streets), [ux, uy] = shape.turn, uniforms = { ...matter, uSeason: season.uSeason, uTurn: { value: (Math.atan2(uy, ux) / Math.PI + 2) % 1 } }, used = [];
+  const SHEETS = sheetsOf(shape), streets = new Streets(shape), walks = crossings(shape), [ux, uy] = shape.turn, uniforms = { ...matter, uSeason: season.uSeason, uTurn: { value: (Math.atan2(uy, ux) / Math.PI + 2) % 1 } }, used = [];
   SHEETS.forEach(([box, size, kindSize], i) => {
     const { color, kind } = paintGround(shape, box, Math.min(size, renderer.capabilities.maxTextureSize), kindSize, i === 0 ? walks.ramps : []);
     const fine = i === 0 ? sinkRoads(ground, kind, box, walks.ramps) : null;

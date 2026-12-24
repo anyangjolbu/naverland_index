@@ -1,14 +1,14 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188b";
-import { air } from "./tour-air.js?v=20261224h";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224h";
-import { spot, WRIST } from "./tour-body.js?v=20261224h";
-import { Burst } from "./tour-burst.js?v=20261224h";
-import { season } from "./tour-tree.js?v=20261224h";
-import { ease, mix } from "./tour-mold.js?v=20261224h";
-import { Sound } from "./tour-sound.js?v=20261224h";
-import { inside } from "./tour-world.js?v=20261224h";
+import { air } from "./tour-air.js?v=20261224j";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261224j";
+import { spot, WRIST } from "./tour-body.js?v=20261224j";
+import { Burst } from "./tour-burst.js?v=20261224j";
+import { season } from "./tour-tree.js?v=20261224j";
+import { ease, mix } from "./tour-mold.js?v=20261224j";
+import { Sound } from "./tour-sound.js?v=20261224j";
+import { inside } from "./tour-world.js?v=20261224j";
 
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];
@@ -44,7 +44,7 @@ export class Fight {
     Object.assign(this, { armed: on, blow: null, queue: 0, look: null, mark: null, heat: on ? 0.8 : 0 });
     hud.armed(on, this.rounds);
     this.sound.play("draw", null, 0.7);
-    if (on && !this.told) { this.told = true; hud.say("쏘기를 누른 채 밀면 조준이 움직여요. 화면을 톡 눌러도 그곳을 쏴요.", 4600); }
+    if (on && !this.told) { this.told = true; hud.say(this.tour.gaze.desk ? "왼쪽 단추로 쏘고, 오른쪽 단추로 당겨서 겨눠요" : "쏘기를 누른 채 밀면 조준이 움직여요. 화면을 톡 눌러도 그곳을 쏴요.", 4600); }
   }
 
   // 화면의 한 점을 눌러 그곳을 쏜다
@@ -61,8 +61,8 @@ export class Fight {
 
   // 걷기 전에 부른다. 돌려주는 값은 몸이 볼 쪽(face)과 걸음이 느려지는 몫(slow)이다
   move(dt) {
-    const { tour, sound } = this, { me, pad, folk, hud } = tour, press = pad.take("pulled");
-    let held = pad.trigger;
+    const { tour, sound } = this, { me, pad, folk, hud } = tour, press = me.down ? pad.take("pulled") * 0 : pad.take("pulled"); // 넘어져 있을 때는 아무것도 못 한다
+    let held = pad.trigger && !me.down;
     for (const name of ["heat", "wait", "guard"]) this[name] = Math.max(0, this[name] - dt);
     this.kick *= Math.exp(-13 * dt);
     this.shake *= Math.exp(-9 * dt);
@@ -121,7 +121,7 @@ export class Fight {
     }
     if (!b) return {};
     if (b.foe) b.to = Math.atan2(b.foe.x - me.x, b.foe.y - me.y);
-    if (b.foe && tour.first) view.heading += gap(view.heading, b.to) * (1 - Math.exp(-9 * dt));
+    if (b.foe && tour.first) { if (performance.now() - pad.looking > 250) view.heading += gap(view.heading, b.to) * (1 - Math.exp(-9 * dt)); } // 스스로 둘러보는 동안에는 시선을 끌지 않는다
     else if (b.foe && performance.now() - pad.looking > 500) { // 상대가 내 등에 가리지 않게 눈이 비스듬히 돌아간다
       view.heading += gap(view.heading, b.to + (gap(b.to, view.heading) > 0.3 ? 0.62 : -0.62)) * (1 - Math.exp(-3.2 * dt));
       view.pitch = drift(view.pitch, -0.1, 3, dt);
@@ -162,6 +162,15 @@ export class Fight {
     sound.play(hit.car ? "crash" : hit.what === "wall" ? "punch" : "metal", null, 0.6);
     if (hit.car) { hit.car.waited = 99; hit.car.held = true; }
     this.shake = 0.3;
+  }
+
+  // 차와 부딪혔다. power는 0.15(스침)에서 1(받힘)까지
+  bump(car, power) {
+    if (!due(this, "bumped", 0.35)) return;
+    const { me } = this.tour, { burst, sound } = this, at = [me.x, me.y, me.h + 0.8];
+    sound.play(power > 0.3 ? "crash" : "metal", null, 0.3 + power * 0.7);
+    if (power > 0.3) { burst.pow(at, [0, 0, 1], 0.9 + power * 0.5); burst.sparks(at, [0, 0, 1], 9); setTimeout(() => sound.play("horn", [car.x, car.y], 0.9), 260); }
+    this.shake = Math.max(this.shake, power * 0.9);
   }
 
   // ── 쏘기 ──────────────────────────────────────────────────

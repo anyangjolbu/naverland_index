@@ -11,6 +11,7 @@ const ICON = {
   fist: svg('<path d="M5.2 11.6V8.9a1.75 1.75 0 0 1 3.5 0V7.4a1.75 1.75 0 0 1 3.5 0v.7a1.75 1.75 0 0 1 3.4 0v1a1.7 1.7 0 0 1 3.300.5v4.300c0 3.700-2.500 6.300-6.200 6.300h-1.700c-3.500 0-5.800-2.300-5.800-5.700z"/><path d="M8.700 8.900v2.400M12.200 8.100v3.200M15.600 9.100v2.200M5.200 11.600h6.200a2 2 0 0 1 0 4H9.600"/>'),
   gun: svg('<path d="M2.800 6.800h18v4.300h-8.200l-1.300 3.200H8.400L7 19.200H3.200l1.600-7.300-2-1.600z"/><path d="M8.400 14.300l1.200-3.200"/>'),
   aim: svg('<circle cx="12" cy="12" r="6.200"/><path d="M12 2.800v5M12 16.200v5M2.800 12h5M16.200 12h5"/>'),
+  lean: svg('<rect x="7.500" y="3" width="9" height="18" rx="2.200"/><path d="M3.800 8.500a8 8 0 0 0 0 7M20.200 8.500a8 8 0 0 1 0 7"/>'),
   eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
   lift: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.4 10L12 7.2l2.6 2.8M9.4 14l2.6 2.8 2.6-2.8"/>'),
@@ -41,7 +42,11 @@ export class Pad {
     this.pinch = 1;
     this.pan = { x: 0, y: 0 };
     this.looking = this.touched = 0; // 마지막으로 시선을 돌린 때, 마지막으로 만진 때
+    this.turned = { x: 0, y: 0 }; // 폰을 돌린 만큼(라디안). tour-gaze.js가 쌓는다
     this.trigger = false; // 때리기를 누르고 있는지
+    this.sight = false; // 마우스 오른쪽 단추로 당겨 보고 있는지
+    this.mute = false; // 다음 누름을 흘려보낼지
+    this.caught = false; // 마우스를 붙잡고 있는지. 그동안 누르는 것은 tour-gaze.js가 읽는다
     this.pulled = 0; // 아직 쓰지 않은 때리기 누름
     this.fingers = new Map();
     this.keys = new Set();
@@ -69,7 +74,7 @@ export class Pad {
     });
     for (const type of ["pointerup", "pointercancel"]) on(button, type, (e) => { if (this.grab?.id === e.pointerId) this.pull(false); });
     on(button, "contextmenu", (e) => e.preventDefault());
-    const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+    const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
     on(window, "keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== "Escape") return;
       this.touched = performance.now();
@@ -101,7 +106,7 @@ export class Pad {
   }
 
   down(e) {
-    if (e.pointerType === "mouse" && e.button > 1) return;
+    if (this.caught || (e.pointerType === "mouse" && e.button > 1)) return;
     try { this.view.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 손가락 */ }
     this.touched = performance.now();
     const { clientWidth: w, clientHeight: h } = this.view, left = !this.free && !this.held && e.pointerType !== "mouse" && e.clientX < w * (w > h ? 0.42 : 0.5) && e.clientY > h * (w > h ? 0.35 : 0.52);
@@ -147,11 +152,12 @@ export class Pad {
   }
 
   up(e, real) {
-    const f = this.fingers.get(e.pointerId);
+    const f = this.fingers.get(e.pointerId), { mute } = this;
     this.fingers.delete(e.pointerId);
+    this.mute = false;
     if (!f) return;
     if (f === this.held) this.rest();
-    if (real && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && this.fingers.size)) this.onTap(f.x, f.y);
+    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && this.fingers.size)) this.onTap(f.x, f.y);
   }
 
   // 스틱과 자판을 합친 나아갈 방향
@@ -159,7 +165,7 @@ export class Pad {
     const k = (...codes) => codes.some((c) => this.keys.has(c)), x = k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"), y = k("KeyW", "ArrowUp") - k("KeyS", "ArrowDown");
     if (!x && !y) return this.stick;
     const l = Math.hypot(x, y);
-    return { x: x / l, y: y / l, power: 0.62 };
+    return { x: x / l, y: y / l, power: k("ShiftLeft", "ShiftRight") ? 1 : 0.62 };
   }
 
   take(name) { // 쌓인 움직임을 가져가고 비운다
@@ -173,29 +179,36 @@ export class Pad {
 
 // ── 화면 ────────────────────────────────────────────────────
 
+// PC의 조작. 처음 내려섰을 때 보이고 H로 다시 연다
+const KEYS = [["W A S D", "걷기"], ["Shift", "더 빨리"], ["Space", "점프"], ["마우스", "둘러보기"], ["왼쪽_단추", "때리기, 쏘기"], ["오른쪽_단추", "당겨 보기"], ["휠", "멀리, 가까이"], ["G", "총 꺼내기"], ["R", "퀵보드"], ["E", "엘리베이터"], ["C", "가운데 집의 조망과 햇빛"], ["V", "1인칭, 3인칭"], ["M T F", "이동, 시간, 드론"], ["Esc", "마우스 꺼내기"], ["H", "이 안내"]];
+
 const PAGE = `
 <canvas class="tour-view" tabindex="0" aria-label="3D로 걷는 화면"></canvas>
 <div class="tour-tags" aria-hidden="true"></div>
 <div class="tour-cross" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 4l5 5M20 4l-5 5M4 20l5-5M20 20l-5-5"/></svg></div>
+<div class="tour-dot" aria-hidden="true"></div>
 <div class="tour-hud">
   <button class="tour-radar" data-do="places" aria-label="지도 열기"><canvas></canvas></button>
   <div class="tour-where" aria-live="polite"><b></b><span></span></div>
   <div class="tour-tools">
     <button data-do="close">${ICON.close}<span>나가기</span></button>
-    <button data-do="time">${ICON.sun}<span class="num" data-clock></span></button>
-    <button data-do="places">${ICON.pin}<span>이동</span></button>
-    <button data-do="drone">${ICON.drone}<span>드론</span></button>
+    <button data-do="time" data-key="T">${ICON.sun}<span class="num" data-clock></span></button>
+    <button data-do="places" data-key="M">${ICON.pin}<span>이동</span></button>
+    <button data-do="drone" data-key="F">${ICON.drone}<span>드론</span></button>
+    <button data-do="lean" aria-pressed="false" hidden>${ICON.lean}<span>자이로</span></button>
   </div>
   <div class="tour-route" hidden><div><b></b><span class="num"></span></div><button data-do="auto"></button><button data-do="unroute" aria-label="길 안내 끝내기">${ICON.close}</button></div>
-  <button class="tour-act" data-do="act" hidden></button>
+  <button class="tour-act" data-do="act" data-key="E" hidden></button>
   <div class="tour-stick" aria-hidden="true"><i></i></div>
   <div class="tour-pad">
-    <button data-do="jump">${ICON.jump}<span>점프</span></button>
-    <button data-do="gun" aria-pressed="false">${ICON.gun}<span>총</span></button>
-    <button data-do="hit"></button>
-    <button data-do="eye"></button>
-    <button data-do="board" aria-pressed="false">${ICON.board}<span>퀵보드</span></button>
+    <button data-do="jump" data-key="Space">${ICON.jump}<span>점프</span></button>
+    <button data-do="gun" data-key="G" aria-pressed="false">${ICON.gun}<span>총</span></button>
+    <button data-do="hit" data-key="Q"></button>
+    <button data-do="eye" data-key="V"></button>
+    <button data-do="board" data-key="R" aria-pressed="false">${ICON.board}<span>퀵보드</span></button>
   </div>
+  <div class="tour-keys" hidden><dl>${KEYS.map(([keys, what]) => `<div><dt>${keys.split(" ").map((k) => `<kbd>${k.replace("_", " ")}</kbd>`).join("")}</dt><dd>${what}</dd></div>`).join("")}</dl></div>
+  <button class="tour-help" data-do="keys"><kbd>H</kbd>조작 안내</button>
   <div class="tour-show" role="tablist" aria-label="건물 색칠"><button data-show="0">기본</button><button data-show="1">한강 조망</button><button data-show="2">겨울 햇빛</button><button data-show="3">실거래</button></div>
   <div class="tour-legend" hidden></div>
   <div class="tour-card" hidden></div>
@@ -228,6 +241,13 @@ export class Hud {
 
   mode(name) { this.root.dataset.mode = name; }
 
+  // PC인지 폰인지에 따라 보이는 것이 다르다
+  desk(on) { this.root.classList.toggle("desk", on); this.$('[data-do="lean"]').hidden = on || !("DeviceOrientationEvent" in window); }
+
+  keys(on = this.$(".tour-keys").hidden) { this.$(".tour-keys").hidden = !on; }
+
+  leaning(on) { const b = this.$('[data-do="lean"]'); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
+
   where({ spot, area }) {
     const key = `${spot}|${area}`;
     if (key === this.spot) return;
@@ -244,7 +264,7 @@ export class Hud {
 
   pressed(name, on) { const b = this.$(`.tour-pad [data-do="${name}"]`); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
-  first(on) { this.$('[data-do="eye"]').innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
+  first(on) { this.root.classList.toggle("mine", on); this.$('[data-do="eye"]').innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
 
   // 총을 꺼냈는지에 따라 단추가 때리기와 쏘기로 바뀐다
   armed(on, rounds) {
@@ -452,16 +472,19 @@ export function homeHtml({ title, floor, most, spots, spot, river, view, sun, ru
     <div><dt>동짓날 햇빛</dt><dd class="num"><b class="sun">${long(sun)}</b><small>${run >= 5 ? `이어서 ${long(run)}` : ""}</small></dd></div>
   </dl>
   ${deals ? `<p class="tour-deals num"><span>가까운 층 실거래</span><span>${deals}</span></p>` : ""}
-  ${open ? '<footer><button data-do="lookout" class="pri">여기서 내다보기</button></footer>' : ""}`;
+  ${open ? '<footer><button data-do="lookout" data-key="E" class="pri">여기서 내다보기</button></footer>' : ""}`;
 }
 
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-export function curtain(root, { name, place }) {
+const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
+const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
+
+export function curtain(root, { name, place, desk }) {
   root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
     <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
     <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
-    <ul><li>왼쪽 아래를 누른 채 밀면 달려요</li><li>화면을 문지르면 둘러봐요</li><li>멀리 갈 때는 퀵보드를 타요</li><li>오른쪽 아래에서 때리거나 총을 꺼내 쏴요</li><li>동 현관의 빛기둥에서 엘리베이터를 타요</li></ul></div>
+    <ul>${(desk ? DESK : TIPS).map((t) => `<li>${t}</li>`).join("")}</ul></div>
     <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
   return {

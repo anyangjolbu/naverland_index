@@ -87,6 +87,24 @@ body.tour-on { overflow: hidden; }
 .tour-cross.hot { color: #FF5B47; }
 .tour:not([data-mode="walk"]) .tour-cross { display: none; }
 
+/* PC: 마우스로 둘러보는 동안의 가운데 점, 자판 이름, 조작 안내 */
+.tour-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.25px rgba(0, 0, 0, 0.45); pointer-events: none; display: none; }
+.tour.desk.mine[data-mode="walk"] .tour-dot { display: block; }
+.tour-cross:not([hidden]) ~ .tour-dot { display: none !important; }
+.tour.desk .tour-stick, .tour:not(.desk) :is(.tour-keys, .tour-help) { display: none; }
+.tour kbd { display: inline-block; min-width: 23px; padding: 1px 6px 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.35); font: inherit; font-size: 12px; font-weight: 700; text-align: center; }
+.tour-keys { position: absolute; left: var(--left); bottom: calc(var(--bottom) + 10px); padding: 14px 18px 15px; border-radius: 18px; background: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-size: 13.5px; font-weight: 600; }
+.tour-keys dl { display: grid; gap: 6px; }
+.tour-keys dl div { display: grid; grid-template-columns: 116px auto; align-items: center; }
+.tour-keys dt { display: flex; gap: 3px; }
+.tour-help { position: absolute; left: var(--left); bottom: calc(var(--bottom) + 10px); display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 9px !important; border-radius: 12px; background: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px !important; font-weight: 700 !important; }
+.tour-keys:not([hidden]) + .tour-help, .tour:not([data-mode="walk"]) :is(.tour-keys, .tour-help) { display: none; }
+.tour.desk :is(.tour-tools, .tour-pad) button { position: relative; }
+.tour.desk [data-key]::after { content: attr(data-key); position: absolute; right: -3px; top: -4px; min-width: 19px; padding: 0 5px; border-radius: 6px; background: #F2F4F6; color: #14181E; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+.tour.desk .tour-act[data-key]::after, .tour.desk .tour-card [data-key]::after { position: static; margin-left: 10px; }
+.tour-tools .on { background: var(--amber); color: #201703; box-shadow: none; }
+.tour:not([data-mode="home"]):not([data-mode="walk"].mine) [data-do="lean"] { display: none; }
+
 /* 이름표 */
 .tour-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .tour-tag { position: absolute; left: 0; top: 0; padding: 3px 9px 4px; border-radius: 9px; background: rgba(13, 17, 23, 0.72); font-size: 12.5px; line-height: 1.25; white-space: nowrap; text-align: center; will-change: transform; }
@@ -266,6 +284,7 @@ body.tour-on { overflow: hidden; }
   .tour-card, .tour[data-mode="drone"] .tour-card { left: 50%; right: auto; width: 440px; margin-left: -220px; }
   .tour-show { left: 50%; right: auto; width: 440px; margin-left: -220px; }
   .tour-legend { left: 50%; right: auto; width: 440px; margin-left: -220px; }
+  .tour.desk[data-mode="walk"] .tour-card { bottom: calc(var(--bottom) + 34px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour *, .tour *::after { animation-duration: 0.01s !important; }
