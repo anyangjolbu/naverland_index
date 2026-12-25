@@ -88,6 +88,14 @@ export const SITES = [
   { name: "서울역", gu: "용산구", book: "station", at: [-2010, 5335, 56], stand: [-1960, 5372], drops: [[-2057.5, 5367.8, 6], [-1971.7, 5409.4, 6], [-1982, 5453, 6]], parts: [["station", -2050, 5360, true]] },
   { name: "문화역서울284", gu: "중구", book: "station", at: [-1976, 5500, 48], stand: [-1936, 5490], drops: [[-1979.3, 5500.1, 4], [-1997.8, 5533.9, 4]], parts: [["culture", -1979, 5500, true]] },
   { name: "서울스퀘어", gu: "중구", book: "station", at: [-1790, 5459, 102], stand: [-1846, 5470], drops: [[-1788.4, 5459.1, 6]], parts: [["square", -1788, 5459, true]] },
+  { name: "신세계백화점 본점", short: "신세계 본점", gu: "중구", book: "sogong", at: [-1130, 6064, 40], stand: [-1112, 6106], drops: [[-1137.2, 6061.1, 4]], parts: [["shinsegae", -1137, 6061, true]] },
+  { name: "신세계백화점 신관", short: "신세계 신관", gu: "중구", book: "sogong", at: [-1166, 5998, 106], stand: [-1108, 5996], drops: [[-1170.1, 5996.9, 4]], parts: [["annex", -1170, 5997, true]] },
+  { name: "신세계 더 헤리티지", short: "더 헤리티지", gu: "중구", book: "sogong", at: [-1192, 6076, 36], stand: [-1186, 6104], drops: [[-1192.4, 6074.3, 4]], parts: [["heritage", -1192, 6074, true]] },
+  { name: "한국은행 화폐박물관", short: "화폐박물관", gu: "중구", book: "sogong", at: [-1190, 6180, 36], stand: [-1160, 6146], drops: [[-1197.1, 6187.3, 5]], parts: [["bokmuseum", -1197, 6187, true], ["fountain", -1139, 6126]] },
+  { name: "한국은행", gu: "중구", book: "sogong", at: [-1256, 6240, 78], stand: [-1232, 6218], drops: [[-1260.9, 6237.4, 5]], parts: [["bok", -1255, 6240, true]] },
+  { name: "롯데백화점 본점", short: "롯데 본점", gu: "중구", book: "sogong", at: [-1070, 6540, 60], stand: [-1032, 6562], drops: [[-1150.1, 6551.9, 5]], parts: [["lotte", -1110, 6550, true]] },
+  { name: "롯데호텔 서울", short: "롯데호텔", gu: "중구", book: "sogong", at: [-1120, 6541, 156], stand: [-1150, 6592], drops: [], parts: [] },
+  { name: "롯데백화점 에비뉴엘", short: "에비뉴엘", gu: "중구", book: "sogong", at: [-1083, 6482, 120], stand: [-1042, 6470], drops: [[-1083.1, 6482.5, 5]], parts: [["avenuel", -1083, 6482, true]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -108,6 +116,7 @@ const BOOKS = {
   gates: () => import("./tour-site-gates.js?v=20261226songpa"),
   cityhall: () => import("./tour-site-cityhall.js?v=20261226songpa"),
   station: () => import("./tour-site-station.js?v=20261226songpa"),
+  sogong: () => import("./tour-site-sogong.js?v=20261226songpa"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
