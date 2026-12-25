@@ -1486,13 +1486,14 @@ function buildWedge(buf, level) {
     const mid = a.map((v, i) => (v + b[i] + c[i] + d[i]) / 4), p = c.map((v, i) => v - a[i]), q = d.map((v, i) => v - b[i]);
     return (p[1] * q[2] - p[2] * q[1]) * mid[0] + (p[2] * q[0] - p[0] * q[2]) * (mid[1] - 0.42) + (p[0] * q[1] - p[1] * q[0]) * mid[2] * 0.35 > 0;
   };
+  // over면 차 안쪽을 보게 감는다(낮은 자리의 윗면).
   // 두 모서리 선 사이를 좌우에 붙인다. 앞뒤로는 매끈하고, 선에서만 꺾인다. 가까이에서는 우그러질 수 있게 잘게 나눈다
-  const strip = (a, b, part = 0, shade = 0.92, wheel = null, cells = fine) => {
+  const strip = (a, b, part = 0, shade = 0.92, wheel = null, cells = fine, over = false) => {
     const at = (line, i) => { const k = Math.min(line.length - 2, Math.floor(i / cells)); return between(line[k], line[k + 1], i / cells - k); };
     const rings = Array.from({ length: cells + 1 }, (_, j) => Array.from({ length: (a.length - 1) * cells + 1 }, (_, i) => between(at(a, i), at(b, i), j / cells)));
-    buf.loftSym(rings, part, { shade, wheel, flip: !outward([a[0], a[1], b[1], b[0]]) });
+    buf.loftSym(rings, part, { shade, wheel, flip: outward([a[0], a[1], b[1], b[0]]) === over });
   };
-  const face = ([a, b, c, d], part, shade, wheel, cells) => strip([a, b], [d, c], part, shade, wheel, cells);
+  const face = ([a, b, c, d], part, shade, wheel, cells, over) => strip([a, b], [d, c], part, shade, wheel, cells, over);
   const wedge = (a, b, c, part, shade, wheel) => face([a, b, c, between(c, a, 0.5)], part, shade, wheel);
   const rod = (points, r, part, shade) => { for (const s of [1, -1]) buf.tube(points.map(([x, y, z]) => [x * s, y, z]), points.map(() => r), 4, part, { shade }); };
   const glassLow = [hood[3], [0.745, 0.845, 0], [0.80, 0.885, -0.62]], brow = [0, 1.125, -0.03], crown = [0, 1.155, -0.50], roofA = [0.50, 1.085, -0.08], roofB = [0.50, 1.10, -0.50], spur = [0.60, 0.985, -1.45], ridge = [0, 0.995, -1.45], kickA = [0, 0.95, -2.16], kickB = [0.615, 0.935, -2.13], kickC = between(shoulder[6], shoulder[7], 0.84), lipA = [0, 0.985, -2.42], lipB = [0.62, 0.965, -2.36]; // kick에서 lip까지는 살짝 들린 꼬리
@@ -1521,12 +1522,18 @@ function buildWedge(buf, level) {
   face([spine[0], hood[0], chinB, chinA], 0, 0.9);
   face([hood[0], shoulder[0], cheekB, cheekA], 0, 0.9);
   wedge(hood[0], cheekA, chinB, 0, 0.88);
+  face([chinB, cheekA, [0.40, 0.21, 2.25], [0.40, 0.21, 2.29]], 0, 0.84);
+  wedge(shoulder[0], waist[0], cheekB, 0, 0.88);
+  face([cheekB, waist[0], sill[0], [0.83, 0.21, 2.07]], 0, 0.84);
+  face([[0, 0.21, 2.34], [0.40, 0.21, 2.29], [0.44, 0.21, 2.33], [0, 0.21, 2.39]], 4, 0.7, null, 1, true);
+  face([[0.40, 0.21, 2.25], [0.83, 0.21, 2.07], [0.87, 0.21, 2.11], [0.44, 0.21, 2.33]], 4, 0.7, null, 1, true);
+  face([[0, 0.15, 2.38], [0.5, 0.15, 2.28], [0.5, 0.15, -2.05], [0, 0.15, -2.05]], 4, 0.2, null, 1); // 바닥
   face([cheekA, cheekB, [0.83, 0.21, 2.07], [0.40, 0.21, 2.25]], 4, 0.22);
   face([chinA, chinB, [0.40, 0.21, 2.29], [0, 0.21, 2.34]], 4, 0.3);
   face([[0, 0.21, 2.39], [0.44, 0.21, 2.33], [0.42, 0.15, 2.32], [0, 0.15, 2.38]], 4, 0.6);
   face([[0.44, 0.21, 2.33], [0.87, 0.21, 2.11], [0.82, 0.15, 2.12], [0.42, 0.15, 2.32]], 4, 0.6);
   // 뒤: 어두운 띠에 등, 범퍼, 아래로 말려 올라간 바닥
-  const midA = [0, 0.67, -2.39], midB = [0.62, 0.67, -2.36], lowA = [0, 0.36, -2.36], lowB = [0.60, 0.36, -2.33], lowC = [0.90, 0.42, -2.23];
+  const midA = [0, 0.67, -2.39], midB = [0.62, 0.67, -2.36], lowA = [0, 0.36, -2.36], lowB = [0.60, 0.36, -2.33], lowC = between(waist[7], sill[7], 0.57);
   const inner = [lipA, lipB, midB, midA], outer = [lipB, shoulder[7], waist[7], midB], lamp = (s, t) => { const [x, y, z] = s < 1 ? on(inner, s, t) : on(outer, s - 1, t); return [x, y, z - 0.008]; };
   face(inner, 4, 0.3);
   face(outer, 4, 0.3);
@@ -1539,10 +1546,10 @@ function buildWedge(buf, level) {
   face([[0.3, 0.1], [0.95, 0.1], [0.98, 0.62], [0.52, 0.4]].map(([s, t]) => raise(on(lens, s, t))), 1, 0.3, null, 1);
   const beam = level === 2 ? 0.02 : 0.0095;
   rod([eye(0.36, 0.17), eye(0.66, 0.25), eye(0.93, 0.5)], beam, 6, 0.9);
-  rod([lamp(0.6, 0.5), lamp(1.05, 0.5), lamp(1.92, 0.18)], beam * 1.5, 7, 0.9);
+  rod([lamp(0.6, 0.5), lamp(1.05, 0.5), lamp(1.92, 0.18)], beam * 1.2, 7, 0.9);
   if (level < 2) {
     rod([eye(0.66, 0.25), eye(0.9, 0.17)], beam, 6, 0.9);
-    rod([lamp(1.05, 0.5), lamp(1.92, 0.74)], beam * 1.5, 7, 0.9);
+    rod([lamp(1.05, 0.5), lamp(1.92, 0.74)], beam * 1.2, 7, 0.9);
     rod([lamp(1.2, 0.9), lamp(1.9, 0.92)], 0.009, 8, 0.8);
     rod([[0.875, 0.45, 2.085], [0.955, 0.50, 1.87]], 0.008, 8, 0.8);
   }
@@ -1551,22 +1558,34 @@ function buildWedge(buf, level) {
   const skin = (i, t) => { const k = Math.floor(i), pick = (line) => between(line[k], line[k + 1], i - k), [x, y, z] = t > 0 ? between(pick(waist), pick(shoulder), t) : between(pick(waist), pick(sill), -t); return [x + 0.009, y, z]; }; // 옆구리의 자리
   strip([skin(4.7, 0.62), skin(5, 0.74), skin(5.3, 0.84)], [skin(4.74, 0), skin(5, 0), skin(5.36, 0)], 4, 0.16, null, 1);
   strip([skin(4.74, 0), skin(5, 0), skin(5.36, 0)], [skin(4.9, -0.42), skin(5, -0.5), skin(5.26, -0.56)], 4, 0.16, null, 1);
-  face([[0.968, 0.205, 0.92], [0.99, 0.215, -0.86], [0.998, 0.12, -0.86], [0.975, 0.12, 0.92]], 4, 0.6, null, 1);
+  const blade = [[0.968, 0.205, 0.94], [0.992, 0.215, -0.87], [0.998, 0.12, -0.87], [0.975, 0.12, 0.94]], root = blade.map(([, y, z]) => [0.93, y + 0.012, z]);
+  face(blade, 4, 0.6, null, 1);
+  face([blade[0], blade[1], root[1], root[0]], 4, 0.7, null, 1, true);
+  for (const [a, b] of [[0, 3], [1, 2]]) face([blade[a], blade[b], root[b], root[a]], 4, 0.5, null, 1);
   if (level < 2) for (const s of [1, -1]) { // 거울
-    buf.tube([[s * 0.80, 0.83, 0.26], [s * 0.985, 0.905, 0.21]], [0.012, 0.012], 4, 4, { shade: 0.5 });
-    buf.box(s * 1.045, 0.92, 0.2, 0.17, 0.08, 0.075, 0, 0.94);
-    buf.panel([s * 1.045 + 0.075, 0.887, 0.161], [s * 1.045 - 0.075, 0.887, 0.161], [s * 1.045 - 0.075, 0.953, 0.161], [s * 1.045 + 0.075, 0.953, 0.161], 1, 0.85);
+    buf.tube([[s * 0.86, 0.79, 0.73], [s * 1.0, 0.9, 0.58]], [0.014, 0.011], 5, 4, { shade: 0.5 });
+    if (level === 0) buf.roundBox(s * 1.045, 0.925, 0.565, 0.18, 0.085, 0.09, 0.028, 2, 0, 0.94); else buf.box(s * 1.045, 0.925, 0.565, 0.17, 0.08, 0.08, 0, 0.94);
+    buf.panel([s * 1.045 + 0.074, 0.893, 0.518], [s * 1.045 - 0.074, 0.893, 0.518], [s * 1.045 - 0.074, 0.957, 0.518], [s * 1.045 + 0.074, 0.957, 0.518], 1, 0.85);
   }
   for (let i = 0; i < (level === 0 ? 6 : level === 1 ? 3 : 0); i++) { // 엔진 덮개의 살
     const t = (i + 0.6) / (level === 0 ? 6 : 3), y = mix(1.135, 1.0, t) + 0.012, z = mix(-0.56, -1.4, t), x = mix(0.44, 0.54, t);
     for (const s of [1, -1]) buf.panel([s * x, y - 0.03, z + 0.045], [0, y, z + 0.045], [0, y - 0.012, z - 0.06], [s * x, y - 0.042, z - 0.06], 4, 0.85, null, s < 0);
   }
   if (level === 0) {
-    for (const s of [1, -1]) { buf.tube([[s * 0.1, 0.3, -2.2], [s * 0.1, 0.3, -2.4]], [0.062, 0.066], 6, 5, { shade: 0.6, capB: false }); buf.tube([[s * 0.1, 0.3, -2.3], [s * 0.1, 0.3, -2.392]], [0.05, 0.052], 6, 4, { shade: 0.1 }); }
+    for (const s of [1, -1]) { buf.tube([[s * 0.1, 0.31, -2.1], [s * 0.1, 0.31, -2.4]], [0.058, 0.062], 12, 5, { shade: 0.6, capB: false }); buf.tube([[s * 0.1, 0.31, -2.36], [s * 0.1, 0.31, -2.394]], [0.055, 0.055], 12, 4, { shade: 0.05 }); }
     for (const x of [-0.5, -0.27, 0.27, 0.5]) buf.box(x, 0.25, -2.24, 0.014, 0.13, 0.26, 4, 0.5);
     buf.tube([[0.02, 0.832, 0.80], [0.52, 0.87, 0.67]], [0.008, 0.006], 5, 4, { shade: 0.2 });
   }
-  addWheelWells(buf, [[1.38, 0.345, 0.26], [-1.32, 0.36, 0.3]], 0.985, 0.15, level, 0.84);
+  // 바퀴집: 셰이더가 둥글게 오려 낸 구멍의 테두리에서 안쪽으로 이어진다
+  const side = (z, y) => { const cut = (line) => { let k = 0; while (k < line.length - 2 && line[k + 1][2] > z) k++; return between(line[k], line[k + 1], (z - line[k][2]) / (line[k + 1][2] - line[k][2])); }, [a, b, c] = [shoulder, waist, sill].map(cut); return y > b[1] ? mix(b[0], a[0], (y - b[1]) / (a[1] - b[1])) : mix(b[0], c[0], (y - b[1]) / (c[1] - b[1])); };
+  for (const [z, , r] of level === 2 ? [] : [front, rear]) {
+    const n = level === 0 ? 22 : 9, ring = Array.from({ length: n + 1 }, (_, i) => { const a = mix(-0.5, PI + 0.5, i / n); return [z + Math.cos(a) * (r + 0.045), Math.max(0.13, r + Math.sin(a) * (r + 0.045))]; });
+    buf.loftSym([ring.map(([at, y]) => [0.5, y, at, 0.03]), ring.map(([at, y]) => [side(at, y) - 0.001, y, at, 0.08])], 4);
+    for (const s of [1, -1]) {
+      const mid = buf.v(s * 0.5, r, z, s, 0, 0, 4, 0.04), rim = ring.map(([at, y]) => buf.v(s * 0.5, y, at, s, 0, 0, 4, 0.04));
+      for (let i = 0; i < n; i++) s > 0 ? buf.tri(mid, rim[i + 1], rim[i]) : buf.tri(mid, rim[i], rim[i + 1]);
+    }
+  }
   for (const s of [1, -1]) { addWheel(buf, s * 0.845, 1.38, 0.345, 0.26, level, { rimRatio: 0.74, dish: 0.05 }); addWheel(buf, s * 0.835, -1.32, 0.36, 0.31, level, { rimRatio: 0.74, dish: 0.07 }); }
 }
 
