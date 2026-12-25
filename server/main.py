@@ -113,7 +113,7 @@ def create_app(
         finally:
             sched.stop()
 
-    app = FastAPI(title="서울 59㎡ 최저매물 모니터", lifespan=lifespan)
+    app = FastAPI(title="임장온라인", lifespan=lifespan)
     app.add_middleware(SecurityMiddleware)
     app.state.scheduler = sched
     app.state.bus = bus

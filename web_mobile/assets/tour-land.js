@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { soon, tier, upload } from "./tour-tier.js?v=20261225y";
-import { dress } from "./tour-air.js?v=20261225y";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225y";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225y";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225y";
-import { season } from "./tour-tree.js?v=20261225y";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225y";
+import { soon, tier, upload } from "./tour-tier.js?v=20261225z";
+import { dress } from "./tour-air.js?v=20261225z";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225z";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225z";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225z";
+import { season } from "./tour-tree.js?v=20261225z";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225z";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 

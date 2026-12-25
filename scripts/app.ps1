@@ -47,7 +47,7 @@ switch ($Action) {
         $link.Save()
         # 윈도우 알림에 "Windows PowerShell" 대신 이 앱의 이름과 아이콘이 보이게 한다
         New-Item -Path $appKey -Force | Out-Null
-        Set-ItemProperty -Path $appKey -Name DisplayName -Value '서울 59㎡ 호가'
+        Set-ItemProperty -Path $appKey -Name DisplayName -Value '임장온라인'
         Set-ItemProperty -Path $appKey -Name IconUri -Value (Join-Path $root 'web\assets\icon.png')
         Write-Host '이제 윈도우에 로그인하면 자동으로 켜집니다.'
     }
