@@ -840,8 +840,8 @@ a {
 .top10-head p { margin: 0; font-size: 12px; letter-spacing: -0.02em; color: #64748B; }
 .top10-table th { position: static; }
 .top10-table td { height: 47px; }
-.top10-table .top10-rank { width: 35px; padding-left: 0; text-align: center; }
-.top10-table td.top10-rank { padding-top: 8px; font-size: 14px; font-weight: 800; line-height: 19px; color: #64748B; }
+.top10-table .top10-rank { width: 36px; }
+.top10-table td.top10-rank { padding: 8px 0 0 3px; text-align: center; font-size: 14px; font-weight: 800; line-height: 19px; color: #64748B; }
 .top10-table tr:nth-child(-n + 3) td.top10-rank { color: #2563EB; }
 .top10-table .honey-c-name { text-align: left; }
 .top10-table .honey-c-price { width: 60px; }
