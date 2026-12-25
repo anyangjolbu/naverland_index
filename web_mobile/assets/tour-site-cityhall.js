@@ -1,6 +1,6 @@
 // 서울시청 앞: 물결처럼 굽은 유리 신청사와 옛 청사(서울도서관), 성공회성당, 환구단 황궁우
-import { circle, rect } from "./tour-mason.js?v=20261226cards8";
-import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226cards8";
+import { circle, rect } from "./tour-mason.js?v=20261226dosim";
+import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226dosim";
 import { balustrade, GRANITE, put, RED, TILES } from "./tour-site-hanok.js?v=20261226dosim";
 import { cornice, gable, hip, spire, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards8";

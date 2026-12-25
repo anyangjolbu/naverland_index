@@ -3,7 +3,7 @@
 // 고리는 위에서 볼 때 시계 반대 방향이고, 벽은 바깥에서 볼 때 a가 왼쪽이다.
 import { ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
 import { Glow } from "./tour-glow.js?v=20261226cards8";
-import { cellOf, holed, RECIPE } from "./tour-grand.js?v=20261226cards8";
+import { cellOf, holed, RECIPE } from "./tour-grand.js?v=20261226dosim";
 import { MADE, near, paint, Pile } from "./tour-world.js?v=20261226cards8";
 
 

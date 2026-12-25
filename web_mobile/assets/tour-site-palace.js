@@ -1,6 +1,6 @@
 // 경복궁: 광화문과 흥례문, 근정전과 경회루, 침전과 동궁, 향원정과 건청궁, 동십자각, 국립민속박물관과 국립고궁박물관
-import { circle, rect } from "./tour-mason.js?v=20261226cards8";
-import { mix, sheet } from "./tour-site-kit.js?v=20261226cards8";
+import { circle, rect } from "./tour-mason.js?v=20261226dosim";
+import { mix, sheet } from "./tour-site-kit.js?v=20261226dosim";
 import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards8";
 

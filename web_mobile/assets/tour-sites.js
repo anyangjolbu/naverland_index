@@ -116,12 +116,12 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6], [812.4, 6820.4, 5], [1
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226cards8"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226cards8"),
-  coex: () => import("./tour-site-coex.js?v=20261226cards8"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226cards8"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226cards8"),
-  magic: () => import("./tour-site-magic.js?v=20261226cards8"),
+  arts: () => import("./tour-site-arts.js?v=20261226dosim"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226dosim"),
+  coex: () => import("./tour-site-coex.js?v=20261226dosim"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226dosim"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226dosim"),
+  magic: () => import("./tour-site-magic.js?v=20261226dosim"),
   palace: () => import("./tour-site-palace.js?v=20261226dosim"),
   gates: () => import("./tour-site-gates.js?v=20261226dosim"),
   cityhall: () => import("./tour-site-cityhall.js?v=20261226dosim"),
@@ -131,10 +131,10 @@ const BOOKS = {
   ddp: () => import("./tour-site-ddp.js?v=20261226dosim"),
   hwamun: () => import("./tour-site-hwamun.js?v=20261226dosim"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226dosim"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226cards8"),
-  sports: () => import("./tour-site-sports.js?v=20261226cards8"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226cards8"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226cards8"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226dosim"),
+  sports: () => import("./tour-site-sports.js?v=20261226dosim"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226dosim"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226dosim"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심

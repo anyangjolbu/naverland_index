@@ -1,6 +1,6 @@
 // 동대문디자인플라자(DDP): 은빛 판을 이어 붙인 물결 같은 건물. 가장자리의 고리를 따라 배부른 벽을 말아 올리고, 지붕은 세 개의 기운 판으로 잇는다
-import { area, circle } from "./tour-mason.js?v=20261226cards8";
-import { sheet } from "./tour-site-kit.js?v=20261226cards8";
+import { area, circle } from "./tour-mason.js?v=20261226dosim";
+import { sheet } from "./tour-site-kit.js?v=20261226dosim";
 import { put } from "./tour-site-hanok.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards8";
 

@@ -7,10 +7,10 @@ import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Line
 import { air } from "./tour-air.js?v=20261226cards8";
 import { wireMaterial } from "./tour-alley.js?v=20261226cards8";
 import { glowMaterial } from "./tour-glow.js?v=20261226cards8";
-import { SITES, VISITS } from "./tour-sites.js?v=20261226cards8";
-import { grandMaterial } from "./tour-grand.js?v=20261226cards8";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226dosim";
+import { grandMaterial } from "./tour-grand.js?v=20261226dosim";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226cards8";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226cards8";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226dosim";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226cards8";
 import { Lane } from "./tour-lane.js?v=20261226cards8";
 import { Lamps } from "./tour-life.js?v=20261226cards8";
@@ -19,14 +19,14 @@ import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226cards8";
 import { unpack } from "./tour-paint.js?v=20261226cards8";
 import { isletGlass } from "./tour-river.js?v=20261226cards8";
 import { paintMaterial } from "./tour-road.js?v=20261226cards8";
-import { buildFar } from "./tour-sight.js?v=20261226cards8";
+import { buildFar } from "./tour-sight.js?v=20261226dosim";
 import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226cards8";
 import { Spans } from "./tour-span.js?v=20261226cards8";
 import { storesMaterial } from "./tour-stores.js?v=20261226cards8";
 import { tier } from "./tour-tier.js?v=20261226cards8";
 import { townMaterial } from "./tour-town.js?v=20261226cards8";
 import { season } from "./tour-tree.js?v=20261226cards8";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226cards8";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226dosim";
 import { wordMaterial } from "./tour-word.js?v=20261226cards8";
 import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226cards8";
 
@@ -170,7 +170,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261226cards8", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226dosim", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
