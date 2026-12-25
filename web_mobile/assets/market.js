@@ -13,7 +13,8 @@ const FEW = 12; // 기록이 이보다 적은 달이면 평균을 내지 않는�
 
 const answers = new Map(); // "seoul/59" → { at, text, data }. 못 받았으면 data 가 없다
 const asking = new Set();
-const view = { key: null, data: null, open: new Set() }; // 고른 범위, 지금 그려 둔 자료, 펼쳐 둔 지표
+const view = { key: null, data: null, open: new Set(), span: "2020~" }; // 고른 범위, 지금 그려 둔 자료, 펼쳐 둔 지표, 차트의 기간
+const SPANS = { "2020~": "2020~", all: "전체" };
 const charts = new Map(); // 상자 → 그리는 함수. 폭이 바뀌면 다시 그린다
 let shown = null, width = 0;
 
@@ -70,6 +71,10 @@ function redraw() {
   const now = shown.root.clientWidth;
   if (!now || now === width) return;
   width = now;
+  drawCharts();
+}
+
+function drawCharts() {
   for (const [box, draw] of charts) if (box.isConnected) draw(); else charts.delete(box);
 }
 
@@ -90,6 +95,16 @@ function moved(change, digits) {
 
 const monthText = (ym) => `${ym.slice(0, 4)}년 ${Number(ym.slice(5))}월`;
 const periodText = (ym, quarterly) => (quarterly ? `${ym.slice(0, 4)}년 ${Math.ceil(Number(ym.slice(5)) / 3)}분기` : monthText(ym));
+
+/** 고른 기간의 값만 남긴다. 줄(rows)들은 모두 from 달부터 달마다 하나씩이다 */
+function inSpan(from, ...rows) {
+  const before = (2020 - Number(from.slice(0, 4))) * 12 + 1 - Number(from.slice(5, 7)), skip = view.span === "all" ? 0 : Math.max(0, before);
+  return [addMonths(from, skip), ...rows.map((row) => row.slice(skip))];
+}
+
+/** 2020년 전의 기록이 있는 차트에만 기간 단추를 단다. 하나를 바꾸면 모든 차트가 바뀐다 */
+const spanHTML = (from) => (from >= "2020" ? "" : `<div class="seg-group mk-span" role="group" aria-label="차트 기간">${Object.entries(SPANS).map(([id, label]) =>
+  `<button data-mk-span="${id}" class="seg-btn ${id === view.span ? "active" : ""}" aria-pressed="${id === view.span}">${label}</button>`).join("")}</div>`);
 
 const extremes = (values) => { const known = values.filter((v) => v != null); return [Math.min(...known), Math.max(...known)]; };
 
@@ -164,6 +179,7 @@ function pastHTML(d) {
   return `<section class="card-soft mk-card">
     <div class="mk-head"><h3 class="section-title">그때 샀다면 어떻게 됐을까</h3></div>
     <p class="mk-lead">바탕색은 그 달의 판정, 선은 그 달의 평균 집값입니다. 그때 이미 나와 있던 자료만 써서 매겼습니다.</p>
+    ${spanHTML(d.past.from)}
     <div class="mk-chart" data-mk-past></div>
     <table class="mk-table num">
       <thead><tr><th>산 때의 판정</th>${YEARS_LATER.map((t) => `<th>${t}</th>`).join("")}</tr></thead>
@@ -181,7 +197,7 @@ function doublings(low, high) {
 }
 
 function drawPast(box, d, { eok }) {
-  const { from, scores, prices } = d.past, [low, high] = extremes(prices), [worst, best] = d.limits;
+  const [from, scores, prices] = inSpan(d.past.from, d.past.scores, d.past.prices), [low, high] = extremes(prices), [worst, best] = d.limits;
   const zoneOf = (score) => (score < worst ? "bad" : score > best ? "good" : "fair");
   const runs = [];
   scores.forEach((s, i) => {
@@ -191,7 +207,7 @@ function drawPast(box, d, { eok }) {
   });
   drawChart(box, {
     values: prices, height: 214, log: true, low: low * 0.9, high: high * 1.12, label: "지난 판정과 평균 집값",
-    marks: monthMarks(from, prices.length), levels: doublings(low, high * 1.05), tag: { text: `${(prices.filter(Boolean).pop() / 10000).toFixed(1)}억`, color: "#1E293B" },
+    marks: monthMarks(from, prices.length), levels: [...doublings(low, high * 1.05), ...[low, high].map((value) => ({ value, text: `${(value / 10000).toFixed(1)}억` }))], tag: { text: `${(prices.filter(Boolean).pop() / 10000).toFixed(1)}억`, color: "#1E293B" },
     back: ({ x, right, bottom }) => runs.map((r) => {
       const half = (x(1) - x(0)) / 2, start = r.from ? x(r.from) - half : 0, end = r.to === scores.length - 1 ? right : x(r.to) + half;
       return `<rect x="${start.toFixed(1)}" y="0" width="${(end - start).toFixed(1)}" height="${bottom}" fill="${TINT[r.zone]}" />
@@ -249,6 +265,7 @@ function detailHTML(x, d, { scope, esc }) {
   const standing = s.rule ? "" : x.position < 50 ? `지난 기록의 ${100 - x.position}%보다 불리한 값입니다. ` : `지난 기록의 ${x.position}%보다 유리한 값입니다. `;
   return `
     <p>${s.why(x, { area: d.area })}${more ? ` ${more}` : ""}</p>
+    ${spanHTML(x.from)}
     <div class="mk-chart"></div>
     <p><b>${standing}</b>${ruleText(x)}</p>
     ${known ? `<h4>이 구간일 때 샀다면 2년 뒤 집값은</h4>
@@ -258,13 +275,13 @@ function detailHTML(x, d, { scope, esc }) {
 }
 
 function drawSignal(box, x) {
-  const s = SIGNALS[x.id], tick = s.tick ?? s.show, [bad, good] = x.limits, [lowest, highest] = extremes(x.values);
+  const s = SIGNALS[x.id], tick = s.tick ?? s.show, [bad, good] = x.limits, [from, values] = inSpan(x.from, x.values), [lowest, highest] = extremes(values);
   const low = Math.min(lowest, bad, good), high = Math.max(highest, bad, good), room = (high - low) * 0.08 || 1;
   const up = x.good === "high" ? 1 : -1, beyond = (v, limit, side) => (s.rule ? (v - limit) * side > 0 : (v - limit) * side >= 0);
   const zoneOf = (v) => (beyond(v, bad, -up) ? "bad" : beyond(v, good, up) ? "good" : "fair");
   drawChart(box, {
-    values: x.values, height: 178, low: low - room, high: high + room, label: `${s.name} 기록`,
-    marks: monthMarks(x.from, x.values.length), tag: { text: tick(x.value), color: INK[x.zone] },
+    values, height: 178, low: low - room, high: high + room, label: `${s.name} 기록`,
+    marks: monthMarks(from, values.length), tag: { text: tick(x.value), color: INK[x.zone] },
     levels: [good, bad, highest, lowest].map((value) => ({ value, text: tick(value) })),
     back: ({ y, right, bottom, free }) => {
       const [upper, lower] = [Math.max(bad, good), Math.min(bad, good)].map((v) => Math.min(bottom, Math.max(0, y(v))));
@@ -277,8 +294,8 @@ function drawSignal(box, x) {
       return band(0, upper, good > bad ? "good" : "bad") + band(upper, lower, "fair") + band(lower, bottom, good > bad ? "bad" : "good");
     },
     read: (i) => (i == null
-      ? { title: `${periodText(x.from, s.quarterly)}부터`, text: `최저 ${s.show(lowest)} · 최고 ${s.show(highest)}` }
-      : { title: periodText(addMonths(x.from, i), s.quarterly), text: `${chip(zoneOf(x.values[i]))} ${s.show(x.values[i])}` }),
+      ? { title: `${periodText(from, s.quarterly)}부터`, text: `최저 ${s.show(lowest)} · 최고 ${s.show(highest)}` }
+      : { title: periodText(addMonths(from, i), s.quarterly), text: `${chip(zoneOf(values[i]))} ${s.show(values[i])}` }),
   });
 }
 
@@ -372,12 +389,19 @@ function goTo(el) {
 }
 
 function onClick(e) {
-  const { mk, mkGroup, mkJump, mkRetry } = e.target.closest("button")?.dataset ?? {};
+  const { mk, mkGroup, mkJump, mkRetry, mkSpan } = e.target.closest("button")?.dataset ?? {};
   if (mk) setOpen(mk, !view.open.has(mk));
   else if (mkGroup) goTo(shown.root.querySelector(`#mk-group-${mkGroup}`));
   else if (mkJump) {
     if (!view.open.has(mkJump)) setOpen(mkJump, true);
     goTo(shown.root.querySelector(`#mk-${mkJump}`));
+  } else if (mkSpan) {
+    view.span = mkSpan;
+    for (const b of shown.root.querySelectorAll("[data-mk-span]")) {
+      b.classList.toggle("active", b.dataset.mkSpan === mkSpan);
+      b.setAttribute("aria-pressed", b.dataset.mkSpan === mkSpan);
+    }
+    drawCharts();
   } else if (mkRetry != null) {
     answers.delete(view.key);
     renderMarket(shown.root, shown.ctx);

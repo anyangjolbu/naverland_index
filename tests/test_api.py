@@ -234,6 +234,42 @@ def test_highest_deals_since_2020(client: TestClient, populated_db: Path):
     assert {"date": "2021-10-02", "price": 230000, "floor": 15}.items() <= next(d for d in deals if d["date"] == "2021-10-02").items()
 
 
+def test_quarters_since_2020(client: TestClient, populated_db: Path):
+    def quarters(no: str = "111515", area: str = "59") -> dict | None:
+        rows = client.get(f"/api/mobile/dashboard?area={area}").json()["listings"]
+        return next(x for x in rows if x["complex_no"] == no)["quarters"]
+
+    today = queries._today()
+    until_now = (today.year - 2020) * 4 + (today.month - 1) // 3 + 1
+    before = quarters()
+    assert len(before["mid"]) == len(before["count"]) == until_now
+    # The two deals of the fixture, both of the last quarter of 2026
+    assert before["mid"][27] == 23.55 and before["count"][27] == 2
+    assert sum(before["count"]) == 2 and before["mid"][:27] == [None] * 27
+
+    # The answer is kept between requests, new deals have to replace it
+    with db.session(populated_db) as conn:
+        unit = conn.execute("SELECT id FROM unit_types WHERE complex_no = '111515' AND area_band = '59'").fetchone()["id"]
+        repo.save_deals(
+            conn,
+            unit,
+            [
+                Deal("2019-12-31", 300000, 59.96, 20, "101"),  # too early
+                Deal("2020-01-01", 100000, 59.96, 7, "101"),
+                Deal("2020-03-31", 120000, 59.96, 8, "101"),
+                Deal("2020-04-01", 150000, 59.96, 9, "102"),  # the next quarter
+                Deal("2020-04-02", 290000, 84.95, 9, "104"),  # another size
+            ],
+            AT2,
+        )
+    after = quarters()
+    assert after["mid"][:3] == [11.0, 15.0, None]
+    assert after["count"][:3] == [2, 1, 0]
+
+    # No deals of this size at all
+    assert quarters("109") is None and quarters(area="84") is None
+
+
 def test_dashboards_take_turns(client: TestClient, monkeypatch):
     """Threads working on dashboards at the same time slow each other down, so there may only be one at a time."""
     build, at_work, most = queries.mobile_dashboard, [], []
