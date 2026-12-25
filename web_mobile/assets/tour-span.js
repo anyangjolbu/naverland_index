@@ -7,18 +7,18 @@ const [ROAD, FOOT, RAIL, STAIRS] = [0, 1, 2, 3], CELL = 40, NEAR = 950;
 const THICK = [1.1, 0.5, 1.4, 0.35], RAILING = [0.95, 1.1, 0.9, 1];
 
 export class Spans {
-  constructor(rows, ground) {
+  constructor(rows, ground, most = 1500) { // most: 이보다 먼 판은 디디지 않는다(m)
     this.cells = new Map();
     this.list = rows.map(({ kind, half, pts, high }) => {
       const n = pts.length, way = pts.slice(1).map((b, i) => { const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
       const side = pts.map((_, i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1, k = Math.min(1.5, 2 / l); return [(y / l) * k, (-x / l) * k]; }); // 오른쪽. 꺾인 곳에서는 조금 길다
-      const top = high.map((h, i) => (Math.hypot(...pts[i]) < 1500 ? Math.max(h, ground.at(...pts[i]) + 0.05) : h));
+      const top = high.map((h, i) => (Math.hypot(...pts[i]) < most ? Math.max(h, ground.at(...pts[i]) + 0.05) : h));
       return { kind, half, pts, top, side, way };
     });
     this.list.forEach((d, n) => {
       for (let i = 0; i < d.pts.length - 1; i++) {
         const [a, b] = [d.pts[i], d.pts[i + 1]], r = d.half + 1;
-        if (Math.min(Math.hypot(...a), Math.hypot(...b)) > 1500) continue;
+        if (Math.min(Math.hypot(...a), Math.hypot(...b)) > most) continue;
         for (let u = Math.floor((Math.min(a[0], b[0]) - r) / CELL); u <= Math.floor((Math.max(a[0], b[0]) + r) / CELL); u++) for (let v = Math.floor((Math.min(a[1], b[1]) - r) / CELL); v <= Math.floor((Math.max(a[1], b[1]) + r) / CELL); v++) {
           const key = u * 4096 + v, cell = this.cells.get(key);
           if (cell) cell.push([n, i]); else this.cells.set(key, [[n, i]]);

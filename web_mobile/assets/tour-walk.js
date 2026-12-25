@@ -103,6 +103,8 @@ export class Footing {
     }
   }
 
+  beyond(x, y) { return Math.hypot(x, y) > EDGE; } // 더 갈 수 없는 곳인지
+
   near(x, y) { return this.cells.get(Math.floor(x / CELL) * 10007 + Math.floor(y / CELL)) || []; }
 
   // 건물 안인지. pad만큼 가까워도 안으로 친다
@@ -188,7 +190,7 @@ export class Footing {
             y += d ? ((y - cy) / l) * push : 0;
           }
         }
-        if (Math.hypot(x, y) > EDGE) { edge = "edge"; return false; }
+        if (this.beyond(x, y)) { edge = "edge"; return false; }
         const f = this.floor(x, y, p.h);
         if (f.place === "high" || this.blocked(x, y) || (f.h < -8 && p.h > -7.4)) return false;
         p.x = x;

@@ -71,6 +71,13 @@ export class Folk {
     this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
   }
 
+  // 새로 엮은 길로 갈아탄다. 걷던 사람은 제 길을 이어 걷고, 없어진 길의 사람은 다시 세울 때까지 치워 둔다
+  rewire(net) {
+    const ways = new Map(net.ways.map((w) => [w.id, w]));
+    Object.assign(this, { ways: net.ways, zebras: net.zebras, spots: net.spots });
+    for (const p of this.list) if (p.way) { const way = ways.get(p.way.id); if (way) p.way = way; else Object.assign(p, { way: null, y: 1e5 }); }
+  }
+
   on(way, s) { return onWay(way, s); }
 
   joints(way, end) { return jointsOf(this.ways, way, end); }

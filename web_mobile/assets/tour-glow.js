@@ -58,12 +58,14 @@ export class Glow extends Pile {
   pool(x, y, reach = 8, power = 0.6) { this.pools.push({ x, y, reach, power }); }
 
   mesh() {
-    const mesh = new Mesh(this.geometry(), new ShaderMaterial({ uniforms: { ...air }, vertexShader: VERTEX, fragmentShader: `${AIR}\n${FRAGMENT}`, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
+    const mesh = new Mesh(this.geometry(), glowMaterial());
     mesh.frustumCulled = false;
     mesh.renderOrder = 58;
     return mesh;
   }
 }
+
+export const glowMaterial = () => new ShaderMaterial({ uniforms: { ...air }, vertexShader: VERTEX, fragmentShader: `${AIR}\n${FRAGMENT}`, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
 
 // 벽에 붙은 면이 벽에 파묻히지 않게 눈 쪽으로 조금 당긴다. 멀수록 깊이의 눈금이 성겨 더 당긴다
 const VERTEX = /* glsl */ `

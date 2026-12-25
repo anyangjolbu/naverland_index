@@ -249,11 +249,16 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0) -> dict:
     big = [row for g in groups for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
     roads = [[kind, wide, part, level] for kind, wide, flat, level, *_ in model["roads"] if kind in (*STREETS, "residential", "unclassified") and level == 0 for _, part in cut.lines(flat, 10)]
     decks = [[kind, half, part, high] for kind, half, flat, heights_ in model.get("decks", ()) if kind in (0, 2) for part, high in _deck(cut, flat, heights_)]
+    trees = np.frombuffer(base64.b64decode(model["trees"]), dtype="<i2").reshape(-1, 3).astype(np.int64)
+    woods = []  # the trees of each near piece, as near() has them
+    for _, x, y in cuts(0, 0, step):
+        mine = trees[(np.abs(trees[:, 0] - (cx + x) * 10 + 0.5) <= SIDE * 5) & (np.abs(trees[:, 1] - (cy + y) * 10 + 0.5) <= SIDE * 5)]
+        woods.append(pack(mine - [round((cx + x) * 10), round((cy + y) * 10), 0]))
     areas = [[kind, p] for kind, polygons in model["areas"] if kind != "works" and (p := coarse(cut.rings(polygons, 10), 2, 150))]
     water, pools = coarse(cut.rings(model["water"], 10), 1.5, 40), coarse(cut.rings(model.get("pools", []), 10), 1.5, 40)
     return {
         "mid": {
-            "houses": [houses(g) for g in groups], "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, step, MID_CELL, 10))},
+            "houses": [houses(g) for g in groups], "trees": woods, "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, step, MID_CELL, 10))},
             "areas": areas, "water": water, "pools": pools, "roads": roads, "decks": decks,
         },
         "far": {
@@ -314,8 +319,8 @@ def save(path: Path, data: object) -> int:
     return len(raw)
 
 
-def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tuple[dict, dict, int]:
-    """The files of one tile, and of the unbuilt ones that it has to show. Gives back the far parts and what every tile has."""
+def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tuple[dict, dict, int, list, dict]:
+    """The files of one tile, and of the unbuilt ones that it has to show. Gives back the far parts, what every tile has, where a walk begins and the landmarks as seen from tile 0,0."""
     i, j = map(int, name.split("_"))
     model = load(folder, name)
     ground, far, size = Ground(model), {}, 0
@@ -325,7 +330,8 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
         parts_ = mid(model, ground, step, (a - i) * step, (b - j) * step)
         size += save(folder / "m" / f"{a}_{b}.json.br", parts_["mid"])
         far[f"{a}_{b}"] = parts_["far"]
-    return far, {key: model[key] for key in BASE}, size
+    landmarks = {row[0]: [row[0], round(row[1] + i * step, 1), round(row[2] + j * step, 1), *row[3:]] for row in model["landmarks"]}
+    return far, {key: model[key] for key in BASE}, size, model["start"], landmarks
 
 
 def main() -> None:
@@ -346,18 +352,23 @@ def main() -> None:
                     lent[f"{i}_{j}"].append((a, b))
     todo = [n for n in names if not ask.only or n.replace("_", ",") in ask.only]
     blocks: dict[str, dict] = {}
+    starts, landmarks = {}, {}
     if ask.only:  # the others keep what they have
         import brotli
 
+        old = json.loads(brotli.decompress((folder / "pieces.json.br").read_bytes()))
+        starts, landmarks = old["starts"], {row[0]: row for row in old["landmarks"]}
         blocks = {p.name.split(".")[0]: json.loads(brotli.decompress(p.read_bytes())) for p in (folder / "f").glob("*.br")}
     with ProcessPoolExecutor(ask.jobs) as pool:
-        for n, (far, base, size) in zip(todo, pool.map(split, [folder] * len(todo), todo, [step] * len(todo), [lent[n] for n in todo])):
+        for n, (far, base, size, start, seen) in zip(todo, pool.map(split, [folder] * len(todo), todo, [step] * len(todo), [lent[n] for n in todo])):
             print(n, size // 1024, "KB", flush=True)
+            starts[n] = start
+            landmarks |= seen
             for tile, part in far.items():
                 a, b = map(int, tile.split("_"))
                 blocks.setdefault(f"{a // BLOCK}_{b // BLOCK}", {})[tile] = part
     size = sum(save(folder / "f" / f"{name}.json.br", part) for name, part in blocks.items())
-    row = {"near": sorted(p.name.split(".")[0] for p in (folder / "n").glob("*.br")), "mid": sorted(p.name.split(".")[0] for p in (folder / "m").glob("*.br")), "far": sorted(blocks), "side": SIDE, "block": BLOCK, **base}
+    row = {"near": sorted(p.name.split(".")[0] for p in (folder / "n").glob("*.br")), "mid": sorted(p.name.split(".")[0] for p in (folder / "m").glob("*.br")), "far": sorted(blocks), "side": SIDE, "block": BLOCK, "starts": starts, "landmarks": list(landmarks.values()), **base}
     size += save(folder / "pieces.json.br", row)
     print("far", size // 1024, "KB,", len(row["near"]), "near pieces")
 

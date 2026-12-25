@@ -9,6 +9,7 @@ import { tread } from "./tour-folk.js?v=20261225river";
 import { Glow } from "./tour-glow.js?v=20261225river";
 import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225river";
 import { weave } from "./tour-lane.js?v=20261225river";
+import { drawLight } from "./tour-life.js?v=20261225river";
 import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225river";
 import { furnish, Kits } from "./tour-props.js?v=20261225river";
 import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225river";
@@ -30,7 +31,10 @@ const BARE = { bands: [], isles: [], flyovers: [] };
 let base = null, origin = [0, 0]; // 어느 조각에나 같은 표, 세상의 원점
 const nets = new Map(), mids = new Map(), fars = new Map(); // 다시 쓰려고 들고 있는 것
 
-const text = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+// 파일을 받는다. 앞일이 끝나기 전에 미리 받아 둘 수도 있다
+const kept = new Map();
+const load = (url) => { if (!kept.has(url)) { const wait = fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }); wait.catch(() => kept.delete(url)); kept.set(url, wait); } return kept.get(url); };
+const text = async (url) => { try { return JSON.parse(await load(url)); } finally { kept.delete(url); } };
 
 // ── 넘길 것을 모으기 ────────────────────────────────────────
 
@@ -42,12 +46,12 @@ class Crate {
   // 겉면 하나. 자리를 세상의 자리로 옮긴다
   add(skin, geometry, more = {}) {
     if (!geometry?.index?.count) return;
-    const { ox, oy } = this, attributes = {};
+    const { ox, oy } = this, attributes = {}, low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9];
     for (const [name, { array, itemSize, normalized }] of Object.entries(geometry.attributes)) {
-      if (name === "position") for (let i = 0; i < array.length; i += 3) { array[i] += ox; array[i + 2] -= oy; }
+      if (name === "position") for (let i = 0; i < array.length; i += 3) { array[i] += ox; array[i + 2] -= oy; for (let k = 0; k < 3; k++) { const v = array[i + k]; if (v < low[k]) low[k] = v; if (v > high[k]) high[k] = v; } }
       attributes[name] = { array: this.give(array), itemSize, normalized };
     }
-    this.parts.push({ skin, attributes, index: this.give(geometry.index.array), ...more });
+    this.parts.push({ skin, ball: [...low.map((v, k) => (v + high[k]) / 2), Math.hypot(...low.map((v, k) => high[k] - v)) / 2], attributes, index: this.give(geometry.index.array), ...more });
   }
 
   pile(skin, pile, more) { if (pile.used) this.add(skin, pile.geometry(), more); }
@@ -118,6 +122,7 @@ function near(name, model, ox, oy) {
     strolls: street.strolls.map((pts, i) => ({ id: id(`s${i}`), pts: out.ring(pts), width: 2.2 })), roads: shape.roads.map((r, i) => ({ ...r, id: id(`r${i}`), pts: out.ring(r.pts) })).filter((r) => r.pts.every(([x, y]) => Math.abs(x - ox) < SIDE / 2 + 60 && Math.abs(y - oy) < SIDE / 2 + 60)),
     schools: model.zones[0].filter(([n]) => /학교|칼리지|유치원|어린이집/.test(n)).flatMap(([, , polygons]) => polygons.map((p) => out.ring(unring(p[0])))),
   });
+  Object.assign(nets.get(name), { lamps: [...props.lamps, ...glow.pools].map(({ x, y, reach, power }) => ({ x: x + ox, y: y + oy, reach, power })), glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]) });
   const plan = paintPlan(shape, [-HALF, -HALF, HALF * 2], 512).transferToImageBitmap();
   out.given.push(plan);
   const word = (map) => map && { array: out.give(map.image.data), wide: map.image.width, high: map.image.height };
@@ -127,8 +132,8 @@ function near(name, model, ox, oy) {
     words: word(words.map), marks: word(land.marks.userData.words), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
     walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
-    trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)), pools: glow.pools.map((p) => out.spot(p)),
-    glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]), panels: signs.panels.map((p) => ({ ...p, a: out.ring([p.a])[0] })),
+    trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)),
+    paths: model.paths.map((flat) => out.ring(unring(flat))), panels: signs.panels.map((p) => ({ ...p, a: out.ring([p.a])[0] })),
     streets: signs.streets.map((s) => ({ ...s, at: out.ring([s.at])[0] })), fronts: Object.fromEntries(Object.entries(props.fronts).map(([ref, f]) => [ref, { ...f, at: out.ring([f.at])[0] }])),
     around: shape.around.map(({ ring, base: foot, height, look, style }) => ({ ring: out.ring(ring), base: foot, height, look, style })),
     model: { zones: model.zones, exits: model.exits, station: model.station, line: model.line, dong: model.dong, names: model.names, schools: model.schools, labels: model.labels, floats: shape.floats },
@@ -186,15 +191,19 @@ const decksOf = (rows) => rows.map(([kind, half, pts, high]) => ({ kind, half: h
 
 function mid(name, model, ox, oy) {
   const out = new Crate(ox, oy), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true), groups = model.houses.map(housesOf);
+  const roads = model.roads.map(([kind, wide, pts, level]) => ({ kind, width: wide / 10, pts: unring(pts), level })), areas = model.areas.map(([kind, p]) => [kind, metres(p)]);
+  const woods = [];
   quarters(decksOf(model.decks)).forEach((decks, q) => { // 칸의 차례는 groups와 같다: 서남, 서북, 동남, 동북
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     out.pile("stuff", pile, spot);
+    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
+    woods.push(Trees.prototype.plant.call(null, { trees: flat, roads, areas }, ground).map((t) => out.spot(t)));
   });
   mids.set(name, keep(model, groups.flat(), out));
-  return [{ name, at: [ox, oy], parts: out.parts, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
+  return [{ name, at: [ox, oy], parts: out.parts, woods, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
 }
 
 function far(name, block, i0, j0) {
@@ -222,12 +231,19 @@ function keep(model, houses, out) {
   };
 }
 
+const read = (canvas) => { const n = canvas.width, d = canvas.getContext("2d").getImageData(0, 0, n, n).data, up = new Uint8Array(d.length), line = n * 4; for (let j = 0; j < n; j++) up.set(d.subarray(j * line, (j + 1) * line), (n - 1 - j) * line); return up; }; // 남쪽부터
+
+// 등불이 닿는 바닥의 그림
+function light({ box }) {
+  const seen = [...nets.values()], color = read(drawLight({ blocks: [] }, seen.flatMap((o) => o.lamps), seen.flatMap((o) => o.glows), box));
+  return [{ box, color, size: tier.glow }, [color.buffer]];
+}
+
 // 멀리까지의 땅 그림 한 장
 function sheet({ from, box, size, kinds }) {
   const [x0, y0, span] = box, seen = [...(from === "mid" ? mids : fars).values()].filter(({ x, y }) => x + 440 > x0 && x - 440 < x0 + span && y + 440 > y0 && y - 440 < y0 + span), all = (key) => seen.flatMap((o) => o[key]);
   const order = ["works", "city"], areas = all("areas").sort((a, b) => order.indexOf(b[0]) - order.indexOf(a[0]));
   const { color, kind } = paintGround({ rough: true, areas, water: all("water"), pools: all("pools"), around: all("around"), roads: all("roads"), blocks: [], trees: [], street: { tar: [], pave: [] } }, box, size, kinds, []);
-  const read = (canvas) => { const n = canvas.width, d = canvas.getContext("2d").getImageData(0, 0, n, n).data, up = new Uint8Array(d.length), line = n * 4; for (let j = 0; j < n; j++) up.set(d.subarray(j * line, (j + 1) * line), (n - 1 - j) * line); return up; };
   const pixels = { from, box, size, kinds, color: read(color), kind: read(kind) };
   return [pixels, [pixels.color.buffer, pixels.kind.buffer]];
 }
@@ -280,10 +296,10 @@ function net(names) {
 const JOBS = {
   async open({ level, common, at, url, font }) {
     use(level);
+    JOBS.url = url;
     base = common;
     origin = at;
     if (font && self.fonts) { try { const face = new FontFace("Pretendard", `url(${font})`, { weight: "100 900" }); self.fonts.add(face); await face.load(); } catch { /* 없으면 기기의 글꼴로 쓴다 */ } }
-    JOBS.url = url;
     return [{}, []];
   },
   async near({ name }) { const [i, j] = name.split("_").map(Number); return near(name, await text(JOBS.url("n", name)), i * SIDE - SIDE / 2 - origin[0], j * SIDE - SIDE / 2 - origin[1]); },
@@ -291,11 +307,13 @@ const JOBS = {
   async far({ name }) { const [i, j] = name.split("_").map(Number); return far(name, await text(JOBS.url("f", name)), i, j); },
   async drop({ kind, name }) { ({ near: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
   async sheet(ask) { return sheet(ask); },
+  async light(ask) { return light(ask); },
   async net({ names }) { return net(names); },
 };
 
 let line = Promise.resolve(); // 한 번에 하나씩
 self.onmessage = ({ data: { id, job, ...ask } }) => {
+  if (job === "ahead") { load(JOBS.url(ask.kind, ask.name)).catch(() => {}); return; }
   if (job === "open") { const { root, tag } = ask; ask.url = (kind, name) => `${root}${kind}/${name}.json.br${tag}`; }
   line = line.then(async () => {
     const t = performance.now();
