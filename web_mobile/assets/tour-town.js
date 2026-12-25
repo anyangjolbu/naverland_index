@@ -147,7 +147,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       pile.pane(side, whole || base > 14 ? low : base, y, look(STONE));
       if (top - y > 0.05) pile.pane(side, y, top, look(PLAIN));
       if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN));
-      out.walls.push({ ...side, kind: "" });
+      out.walls.push({ ...side, foot, kind: "" });
       continue;
     }
     if (whole || base > 14) pile.pane(side, low, foot || !whole ? base : base + 0.5, look(STONE));
@@ -169,7 +169,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
     }
     if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(trim));
     if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
-    out.walls.push({ ...side, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
+    out.walls.push({ ...side, foot, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
   pile.cap(ring, rough ? top : roof, look(ROOF));
   return { ...out, roof, look, luck };

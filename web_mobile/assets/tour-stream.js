@@ -724,7 +724,7 @@ export class Stream {
     this.group.add(buildFar({ landmarks: this.landmarks().filter(([name]) => list.includes(name)) }, this.shape.around.length ? { ...NONE } : NONE, this.ground, []));
   }
 
-  lots() { return this.parks ||= [...this.near.values()].map((p) => p.lot ||= { rows: p.out.parked, cars: [] }); } // 세워 둔 차의 자리(tour-park.js)
+  lots() { return this.parks ||= [...this.near.values()].map((p) => p.lot ||= { rows: p.out.parked, cars: [], bits: p.out.bits, things: [] }); } // 세워 둔 차와 골목 살림살이의 자리(tour-park.js, tour-strew.js)
 
   schools() { return this.yards ||= [...this.near.values()].flatMap((p) => p.out.model.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((q) => unpack(q[0]).map(([x, y]) => [x + p.x, y + p.y])))); }
 

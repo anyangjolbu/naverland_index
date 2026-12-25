@@ -736,7 +736,7 @@ export class Cars {
 
 // ── 바닥에 깔리는 것 ────────────────────────────────────────
 
-function plate(high) {
+export function plate(high) {
   const quad = new BufferGeometry();
   quad.setAttribute("position", new BufferAttribute(new Float32Array([-1, high, 1, 1, high, 1, 1, high, -1, -1, high, -1]), 3));
   quad.setIndex([0, 1, 2, 0, 2, 3]);
@@ -744,7 +744,7 @@ function plate(high) {
 }
 
 // 차 밑에 늘 있는 그늘. aLuck은 폭과 길이의 절반이다
-const gloom = () => new ShaderMaterial({
+export const gloom = () => new ShaderMaterial({
   transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   vertexShader: `attribute vec4 aLuck; varying vec2 vQ; flat varying vec2 vHalf;
     void main() { vHalf = aLuck.xy; vQ = position.xz * (aLuck.xy + .7); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(vQ.x, position.y, vQ.y, 1.); }`,

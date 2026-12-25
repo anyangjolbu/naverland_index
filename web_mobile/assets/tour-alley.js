@@ -27,7 +27,7 @@ export class Grid {
 
 // 줄 하나는 늘 눈을 마주 보는 띠다. 화소보다 가늘어지면 한 화소 너비로 두고 그만큼 옅게 그려, 계단 현상 없이 멀어진다
 export class Wires {
-  constructor() { Object.assign(this, { spots: [], lines: [], index: [] }); }
+  constructor() { Object.assign(this, { spots: [], lines: [], index: [], poles: [] }); } // poles: 줄을 맨 전봇대
 
   // a에서 b까지 sag(m)만큼 늘어진 굵기(반지름) r의 줄
   hang(a, b, sag, r, parts = 6) {
@@ -195,6 +195,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot) {
     if (!mine) continue;
     if (lamp) { const [x, y, h] = p.hook.light; props.lamps.push({ x, y, h, reach: 15, power: 0.62, size: 0.8 }); }
     props.posts.push([p.x, p.y, big ? 0.18 : 0.16, p.h + tall]);
+    wires.poles.push(p);
     // 집집마다 들어가는 줄
     const doors = homes.at(p.x, p.y).filter((h) => h.known && h.high > 3 && h.high < 30 && !h.open).map((h) => [h, ...wall(h, p.x, p.y)]).filter(([, d]) => d > 1.6 && d < 12).sort((a, b) => a[1] - b[1]).slice(0, 3);
     doors.forEach(([h, d, x, y], i) => wires.hang(p.hook.low[1 + (i % 2)], [x, y, Math.min(h.top - 0.35, p.h + 5.4 - i * 0.5)], 0.12 + d * 0.025, 0.007, 4));

@@ -13,6 +13,7 @@ import { Folk } from "./tour-folk.js?v=20261226wall1";
 import { fetchFolk } from "./tour-look.js?v=20261226wall1";
 import { Gaze } from "./tour-gaze.js?v=20261226wall1";
 import { groundOf, layLand } from "./tour-land.js?v=20261226wall1";
+import { Clutter } from "./tour-clutter.js?v=20261226wall1";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261226wall1";
 import { fetchExotics } from "./tour-car.js?v=20261226wall1";
 import { Lamps, pourLight } from "./tour-life.js?v=20261226wall1";
@@ -365,7 +366,8 @@ class Tour {
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
       Object.assign(this.sky.sun.shadow.boxes[1], { x: stream.spot[0], z: -stream.spot[1] });
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
-      scene.add(...this.garage.group, stream.group);
+      this.clutter = new Clutter();
+      scene.add(...this.garage.group, ...this.clutter.group, stream.group);
     });
     step("동네를 세우는 중", async () => {
       let drawn = false;
@@ -697,6 +699,7 @@ class Tour {
       height: (x, y, ux, uy, lane) => this.onBridge(x, y, ux, uy, lane) ?? this.footing.floor(x, y, this.carHigh(x, y, ux, uy, lane)).h,
     });
     if (me && !this.wheel.car) this.jostle();
+    this.clutter?.move(dt, { lots: this.stream.lots(), eye, minute: this.minute, cars: this.cars.near, me: driving ? null : me, footing: this.footing, sound: this.fight.sound });
     if (this.time - (this.bounded || 0) > (this.mode === "drone" ? 0.1 : 0.25)) { // 드론은 빨라서 더 자주 살핀다
       this.bounded = this.time;
       this.border();
