@@ -150,7 +150,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 서울을 800m 네모(구역)로 나눠, 단지를 따로 짓지 않은 곳도 자료만으로 만든다. 구역은 아크로리버파크를 `0_0`으로 하여 동쪽과 북쪽으로 센다. `0_0`은 위의
 `107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다.
 
-- **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 `0_0`(아크로리버파크)을 오갈 때만 전용 모델로 전환된다.
+- **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 세 단지(아크로리버파크, 원펜타스, 원베일리)의 집과 정원은 `scripts/tour_core.py`가 `core.json.br`로 뽑고, 그 땅의 조각이 필요해질 때 워커가 함께 지어 얹는다(`tour-core.js`). 12km 넘게 떨어진 곳에서 시작했을 때만 아크로리버파크를 새로 연다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
 땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 화면 아래에 두 출처를 함께 적는다.

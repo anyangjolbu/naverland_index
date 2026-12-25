@@ -3,9 +3,9 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261225leap";
-import { hex } from "./tour-matter.js?v=20261225leap";
-import { soon, tier } from "./tour-tier.js?v=20261225leap";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261225core";
+import { hex } from "./tour-matter.js?v=20261225core";
+import { easel, soon, tier } from "./tour-tier.js?v=20261225core";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
@@ -78,6 +78,18 @@ function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams
 
 export const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilter; texture.needsUpdate = true; return texture; };
 
+export function sheetTexture(data, wide, tall, many, sharp = 8) {
+  const sheet = new DataArrayTexture(data, wide, tall, many);
+  sheet.format = RGBAFormat;
+  sheet.wrapT = RepeatWrapping; // 위아래로는 층이 이어지고 옆으로는 다른 칸이 온다
+  sheet.magFilter = LinearFilter;
+  sheet.minFilter = LinearMipmapLinearFilter;
+  sheet.generateMipmaps = true;
+  sheet.anisotropy = sharp;
+  sheet.needsUpdate = true;
+  return sheet;
+}
+
 // 한 단지의 칸과 색을 한 장에 모은다. size는 칸 하나의 화소
 export class Sheet {
   constructor({ cells, paints }, renderer, size = [320, 512]) {
@@ -89,7 +101,7 @@ export class Sheet {
     for (const [key, p] of Object.entries(paints)) { this.paints.set(key, inks.length); inks.push(p); }
     // 칸마다 한 줄: [폭, 높이], 창의 네모 여덟, 창의 생김새 여덟, 가로 눈금에서 창을 찾는 표(아래 반과 위 반)
     const many = list.length, out = new Uint8Array(WIDE * TALL * 4 * many), row = 1 + HOLES * 2 + MAP * 2, plan = new Float32Array(row * many * 4);
-    const canvases = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));
+    const canvases = [0, 1].map(() => { const c = easel(); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));
     list.forEach((cell, j) => {
       const { wide, tall, holes = [] } = cell, base = j * WIDE * TALL * 4, put = (i, v) => plan.set(v, (j * row + i) * 4);
       sketch(cell, look, tone);
@@ -108,14 +120,7 @@ export class Sheet {
       });
     });
     for (const c of canvases) c.width = c.height = 1;
-    const sheet = new DataArrayTexture(out, WIDE, TALL, many);
-    sheet.format = RGBAFormat;
-    sheet.wrapT = RepeatWrapping; // 위아래로는 층이 이어지고 옆으로는 다른 칸이 온다
-    sheet.magFilter = LinearFilter;
-    sheet.minFilter = LinearMipmapLinearFilter;
-    sheet.generateMipmaps = true;
-    sheet.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    sheet.needsUpdate = true;
+    const sheet = sheetTexture(out, WIDE, TALL, many, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     const ink = new Float32Array(INKS * inks.length * 4);
     inks.forEach(({ wall, skin = PANEL, alt = wall, altSkin = PANEL, frame = "#3A3F40", glass = "#8AA6AC", shine = 0.2, wear = 0.1, gloss = 0, altGloss = 0, lamp = 0, glow = 0, print = 0.3 }, j) => {
       [[...hex(wall), skin], [...hex(alt), altSkin], [...hex(frame), glow ? -glow : lamp], [...hex(glass), shine], [wear, gloss, altGloss, print]].forEach((v, i) => ink.set(v, (j * INKS + i) * 4));

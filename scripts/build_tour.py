@@ -35,7 +35,7 @@ import time
 import urllib.request
 import zipfile
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -91,6 +91,7 @@ class Place:
     booth: str = ""  # the exit with a telephone box next to it
     river_gate: str = ""  # the underpass to the riverside
     embankment: str = ""  # the road on the river wall
+    offset: tuple = (0, 0)  # metres from 아크로리버파크, where tour_plans.py counts from
     underpass: str = ""  # a street that dips below the gardens
     underpass_half: float = 6.4  # metres from its middle to its walls
     yard: tuple[int, int, int] = (-390, -480, 1080)  # where the ground is drawn in detail: west and south edge, metres along each side
@@ -826,9 +827,17 @@ def planned(found: dict[str, list], name: str):
     return unary_union([shape(p) for _, t, p in found["areas"] if "building" not in t and re.sub(r"\s*아파트$", "", t.get("name", "")) == name])
 
 
-def repave(found: dict[str, list]) -> None:
+def plans_at(place: Place) -> dict:
+    """The plans of the grounds in reach, their ways in metres from the middle of the place."""
+    dx, dy = place.offset
+    if math.hypot(dx, dy) > 1300:
+        return {}
+    return {name: replace(plan, ways=tuple((wide, *((x - dx, y - dy) for x, y in points)) for wide, *points in plan.ways)) for name, plan in PLANS.items()}
+
+
+def repave(found: dict[str, list], plans: dict) -> None:
     """The paths of a ground with a plan take the place of those the map has there."""
-    for name, plan in PLANS.items():
+    for name, plan in plans.items():
         ground = planned(found, name)
         kept = []
         for tags, line, nodes in found["lines"]:
@@ -927,7 +936,7 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     scatter(river_park, 520, 6, 12, 7)
     islets = unary_union([shape(p) for _, t, p in found["areas"] if t.get("place") == "islet" and shape(p).area > 8000] or [Point(9e5, 9e5).buffer(1)])
     scatter(islets.intersection(box(-1000, -700, 1100, 900)).buffer(-4), 150, 6, 13, 6)
-    plans = {} if place.tile else PLANS
+    plans = plans_at(place)
     known = unary_union([planned(found, name) for name in plans])
     for plan in plans.values():  # in rows along the avenues
         for wide, *points in plan.ways:
@@ -1241,8 +1250,7 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
 def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None = None, say=None) -> dict:
     start = time.time()
     found = moved(found, place)
-    if not place.tile:  # the plans are counted from the middle of 아크로리버파크: in a tile their ways would lie anywhere
-        repave(found)
+    repave(found, plans_at(place))
     say = say or (lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True))
     frame = Frame(place.lat, place.lng)
     own = [] if place.tile else blocks(found, place)

@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225leap";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225leap";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225leap";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225leap";
-import { trim } from "./tour-trim.js?v=20261225leap";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225leap";
+import { dress } from "./tour-air.js?v=20261225core";
+import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261225core";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261225core";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225core";
+import { trim } from "./tour-trim.js?v=20261225core";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261225core";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -530,12 +530,15 @@ function raise(style, blocks, renderer, size, glow) {
   return { sheet, shell, rails, boards, porches, walls, lamps, bars, kit, bay };
 }
 
-function meshesOf({ sheet, shell, rails }, uniforms) {
-  const material = dress(new MeshLambertMaterial(), "towers", {
-    uniforms: { ...uniforms, ...sheet.uniforms, ...matter }, vertexHead: centered(PILE_HEAD), vertex: PILE_VERTEX, head: centered(PILE_FRAGMENT) + TOWER_HEAD, color: TOWER_COLOR,
+export function towerMaterial(uniforms) {
+  return dress(new MeshLambertMaterial(), "towers", {
+    uniforms: { ...uniforms, ...matter }, vertexHead: centered(PILE_HEAD), vertex: PILE_VERTEX, head: centered(PILE_FRAGMENT) + TOWER_HEAD, color: TOWER_COLOR,
     light: `outgoingLight = polished(outgoingLight + diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight), sunHit) + diffuseColor.rgb * (lamp + painted * uNight * .5 + spill * (1. - glass));`, // 흰 벽끼리 주고받는 빛
   });
-  const body = new Mesh(shell.geometry(), material), glass = new Mesh(rails.geometry(), paneMaterial());
+}
+
+function meshesOf({ sheet, shell, rails }, uniforms) {
+  const body = new Mesh(shell.geometry(), towerMaterial({ ...uniforms, ...sheet.uniforms })), glass = new Mesh(rails.geometry(), paneMaterial());
   body.castShadow = body.receiveShadow = glass.receiveShadow = true;
   glass.renderOrder = 6;
   body.userData.textures = [...Object.values(sheet.uniforms), uniforms.uCells, uniforms.uMarks].map((u) => u.value);
@@ -543,7 +546,7 @@ function meshesOf({ sheet, shell, rails }, uniforms) {
 }
 
 // 벽의 s, h(m) 자리에 유리가 끼어 있는지
-const glassOf = (kit) => (wall, s, h) => {
+export const glassOf = (kit) => (wall, s, h) => {
   const level = (h - wall.plinth) / wall.story, t = wall.strips.find((o) => s >= o.from && s <= o.to && level >= o.low && level < o.high);
   if (!t) return false;
   const row = Math.floor((level - t.first) / t.step), { name, turn } = t.by[row % t.by.length], { wide, holes = [] } = kit.cell(name), u = (((s - t.from) / (t.to - t.from)) * t.many) % 1, x = (turn ? 1 - u : u) * wide, y = (level - t.first - row * t.step) * wall.story;
@@ -584,7 +587,7 @@ export function buildEstates(data, shape, renderer, styles, stuff, glow) {
     meshes.push(...meshesOf(made, { uCells: { value: empty }, uMarks: { value: empty }, uShow: { value: 0 }, uPick: { value: new Vector4() }, uFloor: { value: new Vector2(plinth, story) } }));
     boards.push(...made.boards);
     porches.push(...made.porches);
-    walls.push(...made.walls.map((w) => ({ ...w, glassAt })));
+    walls.push(...made.walls.map((w) => ({ ...w, glassAt, of: style.of })));
   }
   return { meshes, boards, porches, walls, bars, lights };
 }

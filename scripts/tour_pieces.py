@@ -147,10 +147,17 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
     points = np.frombuffer(base64.b64decode(model["paths"][0]), dtype="<i2").reshape(-1, 2) / 10
     pairs = np.frombuffer(base64.b64decode(model["paths"][1]), dtype="<u2").reshape(-1, 2)
     ways = [p for a, b in pairs for _, p in cut.lines(into([points[a], points[b]], 10), 10)]
+    blocks = []  # the houses that tour-core.js puts up
+    for b in model.get("blocks", ()):
+        at = np.concatenate([out_of(w["ring"], 10) for w in b["wings"]])
+        if cut.has(*(at.min(axis=0) + at.max(axis=0)) / 2):
+            blocks.append({**b, "door": [round(b["door"][0] - cx, 2), round(b["door"][1] - cy, 2), *b["door"][2:]], **{k: [{**w, "ring": move(w["ring"], 10)} for w in b[k]] for k in ("wings", "crown")}})
+    grafted = {"blocks": blocks, "skip": [number[i] for i in model["skip"] if i in number], "pines": [[*cut.spot(x / 10, y / 10), tall / 10] for x, y, tall in model["pines"] if cut.has(x / 10, y / 10)]} if "skip" in model else {}
     decks = []
     for kind, half, flat, high in model.get("decks", ()):
         decks += [[kind, half, part, tops] for part, tops in _deck(cut, flat, high)]
     return {
+        **grafted,
         "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
         "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
         "ground": {"side": SIDE // CELL, "size": CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, SIDE, CELL, 10))},
@@ -235,19 +242,20 @@ def coarse(shape_rings: list, slack: float, least: float) -> list:
     return out
 
 
-def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0) -> dict:
-    """A whole tile, its houses by the near piece they belong to. cx, cy: its middle, when it is a neighbour of the model's."""
+def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: list | None = None) -> dict:
+    """A whole tile, its houses by the near piece they belong to. cx, cy: its middle, when it is a neighbour of the model's. core: the houses that go when tour-core.js puts up its own."""
     cut, n = Knife(cx, cy, step), step // SIDE
     uses = {i: (use, look) for i, use, look in model["dress"]}
     groups: list[list] = [[] for _ in range(n * n)]
+    own, apart = [], set(core or ())
     for i, (flat, height, style, base, *luck) in enumerate(model["around"]):
         at = out_of(flat, 10)
         x, y = (at.min(axis=0) + at.max(axis=0)) / 2
         if cut.has(x, y):
             use, look = uses.get(i, (0, 0))
             flat = [flat[0] - round(cx * 10), flat[1] - round(cy * 10), *flat[2:]]
-            groups[int((x - cx + step / 2) // SIDE) * n + int((y - cy + step / 2) // SIDE)].append([flat, height, use or style, base, luck[0] if luck else i, look])
-    big = [row for g in groups for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
+            (own if i in apart else groups[int((x - cx + step / 2) // SIDE) * n + int((y - cy + step / 2) // SIDE)]).append([flat, height, use or style, base, luck[0] if luck else i, look])
+    big = [row for g in (*groups, own) for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
     roads = [[kind, wide, part, level] for kind, wide, flat, level, *_ in model["roads"] if kind in (*STREETS, "residential", "unclassified") and level == 0 for _, part in cut.lines(flat, 10)]
     decks = [[kind, half, part, high] for kind, half, flat, heights_ in model.get("decks", ()) if kind in (0, 2) for part, high in _deck(cut, flat, heights_)]
     trees = np.frombuffer(base64.b64decode(model["trees"]), dtype="<i2").reshape(-1, 3).astype(np.int64)
@@ -259,7 +267,7 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0) -> dict:
     water, pools = coarse(cut.rings(model["water"], 10), 1.5, 40), coarse(cut.rings(model.get("pools", []), 10), 1.5, 40)
     return {
         "mid": {
-            "houses": [houses(g) for g in groups], "trees": woods, "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, step, MID_CELL, 10))},
+            "houses": [houses(g) for g in groups], **({"core": houses(own)} if own else {}), "trees": woods, "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, step, MID_CELL, 10))},
             "areas": areas, "water": water, "pools": pools, "roads": roads, "decks": decks,
         },
         "far": {
@@ -322,17 +330,23 @@ def save(path: Path, data: object) -> int:
 
 def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tuple[dict, dict, int, list, dict]:
     """The files of one tile, and of the unbuilt ones that it has to show. Gives back the far parts, what every tile has, where a walk begins and the landmarks as seen from tile 0,0."""
+    import brotli
+
     i, j = map(int, name.split("_"))
     model = load(folder, name)
     ground, far, size = Ground(model), {}, 0
+    from tour_core import TILES, graft
+
+    core = folder / "core.json.br"
+    whole = graft(model, json.loads(brotli.decompress(core.read_bytes())), *TILES[name]) if name in TILES and core.exists() else model
     for piece, cx, cy in cuts(i, j, step):
-        size += save(folder / "n" / f"{piece}.json.br", near(model, ground, cx, cy))
+        size += save(folder / "n" / f"{piece}.json.br", near(whole, ground, cx, cy))
     for a, b in ((i, j), *lent):
-        parts_ = mid(model, ground, step, (a - i) * step, (b - j) * step)
+        parts_ = mid(model, ground, step, (a - i) * step, (b - j) * step, whole.get("old"))
         size += save(folder / "m" / f"{a}_{b}.json.br", parts_["mid"])
         far[f"{a}_{b}"] = parts_["far"]
     landmarks = {row[0]: [row[0], round(row[1] + i * step, 1), round(row[2] + j * step, 1), *row[3:]] for row in model["landmarks"]}
-    return far, {key: model[key] for key in BASE}, size, landing(model), landmarks
+    return far, {key: model[key] for key in BASE}, size, whole["start"] if name == "0_0" and "old" in whole else landing(model), landmarks
 
 
 def landing(model: dict) -> list[int]:
@@ -350,6 +364,17 @@ def landing(model: dict) -> list[int]:
     return model["start"]
 
 
+def beside_core(folder: Path) -> list[str]:
+    """The near pieces with ground of the estates that were made by hand."""
+    import brotli
+
+    if not (folder / "core.json.br").exists():
+        return []
+    plots = json.loads(brotli.decompress((folder / "core.json.br").read_bytes()))["plots"]
+    square = lambda i, j: box(i * SIDE - SIDE, j * SIDE - SIDE, i * SIDE, j * SIDE)
+    return [f"{i}_{j}" for i in range(-1, 5) for j in range(-1, 4) if any(square(i, j).intersects(Polygon(p)) for p in plots)]
+
+
 def main() -> None:
     ask = argparse.ArgumentParser()
     ask.add_argument("--jobs", type=int, default=4)
@@ -357,7 +382,7 @@ def main() -> None:
     ask = ask.parse_args()
     folder = Path(os.environ.get("TOUR_TILES") or Path(__file__).resolve().parents[1] / "web_mobile/assets/tour/t")
     listed = json.loads((folder / "tiles.json").read_text(encoding="utf-8"))
-    step, names = listed["step"], [n for n in listed["tiles"] if (folder / f"{n}.json.br").exists()]
+    step, names = listed["step"], [n for n in {"0_0": 0, **listed["tiles"]} if (folder / f"{n}.json.br").exists()]
     built = {tuple(map(int, n.split("_"))) for n in names}
     lent: dict[str, list] = {n: [] for n in names}  # each unbuilt tile to the nearest built one
     for a in range(min(i for i, _ in built) - SEEN, max(i for i, _ in built) + SEEN + 1):
@@ -384,7 +409,7 @@ def main() -> None:
                 a, b = map(int, tile.split("_"))
                 blocks.setdefault(f"{a // BLOCK}_{b // BLOCK}", {})[tile] = part
     size = sum(save(folder / "f" / f"{name}.json.br", part) for name, part in blocks.items())
-    row = {"near": sorted(p.name.split(".")[0] for p in (folder / "n").glob("*.br")), "mid": sorted(p.name.split(".")[0] for p in (folder / "m").glob("*.br")), "far": sorted(blocks), "side": SIDE, "block": BLOCK, "starts": starts, "landmarks": list(landmarks.values()), **base}
+    row = {"near": sorted(p.name.split(".")[0] for p in (folder / "n").glob("*.br")), "mid": sorted(p.name.split(".")[0] for p in (folder / "m").glob("*.br")), "far": sorted(blocks), "side": SIDE, "block": BLOCK, "starts": starts, **({"core": core} if (core := beside_core(folder)) else {}), "landmarks": list(landmarks.values()), **base}
     size += save(folder / "pieces.json.br", row)
     whole = json.loads((folder / "tiles.json").read_text(encoding="utf-8"))  # tells the browser that it can walk on without loading screens
     (folder / "tiles.json").write_text(json.dumps({"pieces": 1, **whole}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

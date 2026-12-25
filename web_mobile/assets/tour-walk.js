@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225leap";
-import { ISLET } from "./tour-sight.js?v=20261225leap";
-import { postsOf } from "./tour-town.js?v=20261225leap";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225core";
+import { ISLET } from "./tour-sight.js?v=20261225core";
+import { postsOf } from "./tour-town.js?v=20261225core";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 export const CELL = 8;
@@ -62,7 +62,7 @@ export class Footing {
       return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear };
     }));
     this.cuts = cutsOf({ tunnels }, ground);
-    for (const t of this.tunnels) {
+    for (const t of shape.bored ? [] : this.tunnels) { // bored: 벽은 다른 데서 세운다
       const n = Math.ceil(t.l / 1.5);
       for (let k = 0; k < n; k++) for (const o of [-t.half, t.half]) {
         const at = (s) => [t.a[0] + t.ux * s - t.uy * o, t.a[1] + t.uy * s + t.ux * o], p = at((t.l * k) / n), q = at((t.l * (k + 1)) / n);

@@ -1,13 +1,13 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261225leap";
+import { tier } from "./tour-tier.js?v=20261225core";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225leap";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225leap";
-import { light, schemeOf } from "./tour-glow.js?v=20261225leap";
-import { matter } from "./tour-matter.js?v=20261225leap";
-import { buildOldMall } from "./tour-old.js?v=20261225leap";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225leap";
+import { dress } from "./tour-air.js?v=20261225core";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225core";
+import { light, schemeOf } from "./tour-glow.js?v=20261225core";
+import { matter } from "./tour-matter.js?v=20261225core";
+import { buildOldMall } from "./tour-old.js?v=20261225core";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225core";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -225,9 +225,17 @@ export function townMaterial(renderer) {
 }
 
 // 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
-export function raiseTown(data, shape, ground, stuff, glow) {
-  const near = new Walls(20000), plans = new Map();
+// skip: 따로 지은 집의 번호. 그 가운데 수십 년 된 상가는 여기서 하나씩 만들어 malls로 돌려준다
+export function raiseTown(data, shape, ground, stuff, glow, skip = []) {
+  const near = new Walls(20000), plans = new Map(), malls = [];
   shape.around.forEach((b, i) => {
+    if (skip.includes(i)) {
+      if (data.looks[b.look - 1]?.[1] !== "old") return;
+      const mall = buildOldMall({ solid: stuff }, { ring: b.ring, base: b.base, height: b.height, seed: dice(b.luck + 3)() });
+      malls.push(mall);
+      plans.set(i, mall.plan);
+      return;
+    }
     if (b.style === 7) { shelter(stuff, b); return; }
     if (b.height > 500) { spire(near, b); return; }
     const plan = raise(near, b, i, data.looks);
@@ -236,7 +244,7 @@ export function raiseTown(data, shape, ground, stuff, glow) {
     if (plan.kit === "church") steeple(near, stuff, b, plan);
   });
   shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).forEach((ring) => framework(near, stuff, ring, ground));
-  return { pile: near, plans };
+  return { pile: near, plans, malls };
 }
 
 // 먼 집들: 벽 하나를 한 장으로 붙이고, 높은 건물에만 지붕의 기계실을 얹는다

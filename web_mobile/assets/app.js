@@ -1815,7 +1815,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261225leap").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261225core").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1823,8 +1823,8 @@ async function townOf({ lat, lng }) {
 async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않은 동네에서 설 자리
   if (document.querySelector(".visit-wait, .tour")) return;
   const { name, place, ...spot } = town || VISITS.find((v) => v.no === no);
-  const deals = async () => (await Promise.all(["59", "84"].map(async (band) => {
-    const r = await fetch(`/api/complexes/${no}?area=${band}`);
+  const deals = async (of = no) => (await Promise.all(["59", "84"].map(async (band) => {
+    const r = await fetch(`/api/complexes/${of}?area=${band}`);
     return r.ok ? (await r.json()).deals.map((d) => ({ ...d, band })) : [];
   }))).flat();
   const wait = document.createElement("div"); // 코드를 받는 동안에도 눌린 줄 알게 첫 슬라이드와 같은 모습으로 곧바로 화면을 덮는다
@@ -1834,7 +1834,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225leap");
+    const { openTour } = await import("./tour.js?v=20261225core");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {

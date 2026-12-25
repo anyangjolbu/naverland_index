@@ -44,13 +44,17 @@ export class Tiles {
     }
     const middle = (ids) => { const at = ids.map((id) => this.at(id)), [x, y] = [0, 1].map((k) => at.reduce((s, p) => s + p[k], 0) / at.length); return ids[at.map(([a, b]) => Math.hypot(a - x, b - y)).reduce((best, d, i, l) => (d < l[best] ? i : best), 0)]; };
     const sorted = (list) => list.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    if (all.has("서초구")) all.get("서초구").dongs.set("아크로리버파크", [HOME]);
     return sorted([...all].map(([name, { stations, dongs }]) => ({ name, stations: sorted([...stations.values()]), dongs: sorted([...dongs].map(([dong, ids]) => ({ name: dong, id: middle(ids) }))) })));
   }
 
   // 로딩 화면 없이 이어 걸을 수 있는 구역인지. 그러면 조각들의 목록을 돌려준다
   async flow(id) {
-    if (id === HOME || !this.pieces) return null;
-    try { return await (this.whole ||= fetch(new URL(`./tour/t/pieces.json.br${V}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })); } catch { this.whole = null; return null; }
+    if (!this.pieces) return null;
+    try {
+      const whole = await (this.whole ||= fetch(new URL(`./tour/t/pieces.json.br${V}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }));
+      return id === HOME && !whole.core ? null : whole;
+    } catch { this.whole = null; return null; }
   }
 
   core(x, y, pad) { return within(CORE, x, y, pad); } // 구역 0,0에서 본 자리가 손으로 다듬은 동네 안인지

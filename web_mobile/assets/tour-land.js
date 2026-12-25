@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225leap";
-import { dress } from "./tour-air.js?v=20261225leap";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225leap";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225leap";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225leap";
-import { season } from "./tour-tree.js?v=20261225leap";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225leap";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225core";
+import { dress } from "./tour-air.js?v=20261225core";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225core";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225core";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225core";
+import { season } from "./tour-tree.js?v=20261225core";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225core";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -500,7 +500,7 @@ function layOf(shape, [x0, y0, span], base, n = LAY) {
 export const landMaterial = (uniforms, low) => dress(new MeshLambertMaterial(), "land", {
   uniforms: { ...uniforms, uLow: { value: low } }, vertexHead: "varying vec3 vUp;", vertex: "vUp = normal;", head: `#define CUTS ${uniforms.uCutA.value.length}\nuniform float uTurn;\n${LAND}`, color: LAND_COLOR, light: LAND_LIGHT,
 });
-export const NO_CUTS = () => ({ uCutA: { value: [new Vector4(9e4, 9e4, 9e4 + 1, 9e4)] }, uCutB: { value: [new Vector4()] } }); // 지하보도가 없는 동네. 셰이더의 배열은 비어 있을 수 없다
+export const NO_CUTS = (many = 1) => ({ uCutA: { value: Array.from({ length: many }, () => new Vector4(9e4, 9e4, 9e4 + 1, 9e4)) }, uCutB: { value: Array.from({ length: many }, () => new Vector4()) } }); // 지하보도가 없는 동네. 셰이더의 배열은 비어 있을 수 없다
 
 // 땅의 둘레에 치마를 두른다. 옆의 성긴 땅과 높이가 조금 달라도 틈이 보이지 않는다. holds(i, j)는 그 칸에 땅이 있는지
 export function skirt(geometry, side, holds = () => true, deep = 2.5) {
@@ -514,8 +514,11 @@ export function skirt(geometry, side, holds = () => true, deep = 2.5) {
 }
 
 // 조각 하나의 땅(tour-maker.js). 그림은 화소로, 겉면은 꼴로 돌려준다
-export function layPiece(shape, ground, box, fine, kinds) {
-  const streets = new Streets(shape), walks = crossings(shape), { color, kind } = paintGround(shape, box, fine, kinds, walks.ramps), sheet = sinkRoads(ground, kind, box, walks.ramps), rows = pixelsOf(color, fine), up = new Uint8Array(rows.length), line = fine * 4;
+// garden(그림): 땅이 무엇인지 적은 뒤, 화단을 그림에 찍는다
+export function layPiece(shape, ground, box, fine, kinds, garden = () => {}) {
+  const streets = new Streets(shape), walks = crossings(shape), { color, kind } = paintGround(shape, box, fine, kinds, walks.ramps), sheet = sinkRoads(ground, kind, box, walks.ramps);
+  garden(color);
+  const rows = pixelsOf(color, fine), up = new Uint8Array(rows.length), line = fine * 4;
   for (let j = 0; j < fine; j++) up.set(rows.subarray(j * line, (j + 1) * line), (fine - 1 - j) * line); // 남쪽부터
   const { side, lies } = ground, whole = landGeometry(ground);
   return { color: up, kind: sheet.image.data, lay: layOf(shape, box, shape.turn, fine).image.data, top: skirt(whole, side), road: skirt(roadGeometry(ground, whole), side, (i, j) => lies[j * side + i]), curbs: buildCurbs(ground, shape, walks.ramps), marks: layRoads(shape, ground, streets, walks) };

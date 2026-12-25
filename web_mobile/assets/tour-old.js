@@ -4,11 +4,11 @@ import {
   DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial,
   RepeatWrapping, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225leap";
-import { PANE } from "./tour-facade.js?v=20261225leap";
-import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261225leap";
-import { soon, tier } from "./tour-tier.js?v=20261225leap";
-import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261225leap";
+import { dress } from "./tour-air.js?v=20261225core";
+import { PANE } from "./tour-facade.js?v=20261225core";
+import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261225core";
+import { easel, soon, tier } from "./tour-tier.js?v=20261225core";
+import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261225core";
 
 const TAU = Math.PI * 2;
 const steel = (hex) => paint(hex, MADE.metal);
@@ -26,7 +26,7 @@ let wearCache = null;
 function wearTexture() {
   if (wearCache?.image.data) return wearCache;
   const N = 1024, out = new Uint8Array(N * N * 4), luck = dice(19770604);
-  const canvas = document.createElement("canvas");
+  const canvas = easel();
   canvas.width = canvas.height = N;
   const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
   const wrap = (fn) => {
@@ -173,14 +173,17 @@ function wearTexture() {
     for (let v = 0; v < by; v++) for (let u = 0; u < by; u++) sum += out[((y * by + v) * N + x * by + u) * 4 + (i & 3)];
     small[i] = sum / (by * by);
   }
-  const tex = soon(new DataTexture(small, n, n, RGBAFormat));
+  return (wearCache = soon(wearSheet(small, n)));
+}
+
+export function wearSheet(data, n) {
+  const tex = new DataTexture(data, n, n, RGBAFormat);
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.magFilter = LinearFilter;
   tex.minFilter = LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   tex.anisotropy = 8;
   tex.needsUpdate = true;
-  wearCache = tex;
   return tex;
 }
 
@@ -966,6 +969,18 @@ function roofJunk(solid, x, y, h, dir, luck) {
   }
 }
 
+// 벽과 유리의 재료. floor: [땅, 1층 천장, 한 층, 키]
+export function mallMaterials(floor, wear = wearTexture()) {
+  const wallMat = dress(new MeshLambertMaterial(), "oldWall", {
+    uniforms: { ...matter, uWear: { value: wear }, uFloor: { value: new Vector4(...floor) } },
+    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + OLD_WALL_HEAD, color: OLD_WALL_COLOR, light: OLD_WALL_LIGHT,
+  });
+  const glassMat = dress(new MeshLambertMaterial(), "oldGlass", {
+    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + OLD_GLASS_HEAD, color: OLD_GLASS_COLOR, light: OLD_GLASS_LIGHT,
+  });
+  return { wall: wallMat, glass: glassMat, wear };
+}
+
 // ── 본체 조립 ───────────────────────────────────────────────
 
 export function buildOldMall(kit, { ring, base = 0, height = 12.5, seed = 0.42 }) {
@@ -1296,14 +1311,7 @@ export function buildOldMall(kit, { ring, base = 0, height = 12.5, seed = 0.42 }
   });
 
   // ── 3. 재질 2개와 그룹 ──
-  const wear = wearTexture();
-  const wallMat = dress(new MeshLambertMaterial(), "oldWall", {
-    uniforms: { ...matter, uWear: { value: wear }, uFloor: { value: new Vector4(base, first, story, height) } },
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + OLD_WALL_HEAD, color: OLD_WALL_COLOR, light: OLD_WALL_LIGHT,
-  });
-  const glassMat = dress(new MeshLambertMaterial(), "oldGlass", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + OLD_GLASS_HEAD, color: OLD_GLASS_COLOR, light: OLD_GLASS_LIGHT,
-  });
+  const { wall: wallMat, glass: glassMat, wear } = mallMaterials([base, first, story, height]);
 
   const group = new Group();
   const body = new Mesh(wallMesh.geometry(), wallMat);

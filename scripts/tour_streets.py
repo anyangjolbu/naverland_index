@@ -739,9 +739,9 @@ class Streets:
         out = []
         for plan in self.place.zones:
             street = max((s for s in self.streets if s.name == plan.street and s.kind in STREET), key=lambda s: s.line.length)
-            main = min((b for b in self.avenues), key=lambda b: b.line.distance(street.line))
+            main = min(self.avenues or [s for s in self.streets if s.name == "신반포로"], key=lambda b: b.line.distance(street.line))
             ends = [main.line.distance(Point(street.line.coords[k])) for k in (0, -1)]
-            kerb = main.plan.half - min(ends)  # from the end of the line to the kerb
+            kerb = (main.plan if self.avenues else main).half - min(ends)  # from the end of the line to the kerb
             put = lambda d, street=street, kerb=kerb, first=ends[0] < ends[1]: kerb + d if first else street.line.length - kerb - d
             out.append((street, [tuple(sorted((put(a), put(b)))) for a, b in plan.red], [put(d) for d in plan.crossings]))
         for tags, ground in areas:  # and every primary school

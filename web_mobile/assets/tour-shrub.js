@@ -1,12 +1,12 @@
 // 3D 임장의 조경 관목 무리와 조형소나무 버팀목.
 // 화단을 겹겹이 둥근 관목 덩이로 빈틈없이 채우고, 가까운 덩이에는 잔가지 사진을 얹어 가까이서는 잎이 낱낱이 보이고 멀어지면 고운 결로 이어진다.
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225leap";
-import { foliage, LEAF } from "./tour-matter.js?v=20261225leap";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261225leap";
-import { tube, wood } from "./tour-solid.js?v=20261225leap";
-import { season } from "./tour-tree.js?v=20261225leap";
-import { paint, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261225leap";
+import { dress } from "./tour-air.js?v=20261225core";
+import { foliage, LEAF } from "./tour-matter.js?v=20261225core";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261225core";
+import { tube, wood } from "./tour-solid.js?v=20261225core";
+import { season } from "./tour-tree.js?v=20261225core";
+import { paint, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261225core";
 
 const TAU = Math.PI * 2;
 const NEAR = 20, MIDDLE = 58, FAR = 190, TILE = 24; // 잔가지까지, 겉면만, 성긴 겉면을 그리는 거리와 나눠 담는 칸(m)
@@ -390,16 +390,25 @@ function shrubDepthMaterial() {
 
 const ROW = 11; // x, y, 땅 높이, 폭, 키, 종류, 방향, 흔들림 셋, 맨 바깥 줄인지
 
-export class Shrubs {
-  // spots: { x, y, h, wide, tall, shade, turn, luck, hue, phase, rim } (tour-bed.js의 bedsOf), pines: 버팀목을 세울 조형소나무 { x, y, h, tall, turn }
-  constructor(spots, pines = []) {
-    const tiles = new Map();
-    for (const s of spots) { const key = `${Math.floor(s.x / TILE)}.${Math.floor(s.y / TILE)}`; (tiles.get(key) || tiles.set(key, []).get(key)).push(s); }
-    this.tiles = [...tiles.values()].map((list) => ({
+// 심을 덩이들을 TILE로 나눠 숫자로 담는다
+export function rowsOf(spots) {
+  const tiles = new Map();
+  for (const s of spots) { const key = `${Math.floor(s.x / TILE)}.${Math.floor(s.y / TILE)}`; (tiles.get(key) || tiles.set(key, []).get(key)).push(s); }
+  const count = (test) => spots.filter(test).length, hedges = count((s) => s.shade === SHADE_ID.hedge), covers = count((s) => s.shade === SHADE_ID.cover);
+  return {
+    hedges, covers, mounds: spots.length - hedges - covers,
+    tiles: [...tiles.values()].map((list) => ({
       x: (Math.floor(list[0].x / TILE) + 0.5) * TILE, y: (Math.floor(list[0].y / TILE) + 0.5) * TILE,
       rows: Float32Array.from(list.flatMap((s) => [s.x, s.y, s.h, s.wide, s.tall, s.shade, s.turn, s.luck, s.hue, s.phase, s.rim ? 1 : 0])),
-    }));
-    const count = (test) => spots.filter(test).length, hedges = count((s) => s.shade === SHADE_ID.hedge), covers = count((s) => s.shade === SHADE_ID.cover), mounds = spots.length - hedges - covers;
+    })),
+  };
+}
+
+export class Shrubs {
+  // spots: rowsOf에 넣기 전이나 넣은 뒤의 것 { x, y, h, wide, tall, shade, turn, luck, hue, phase, rim } (tour-bed.js의 bedsOf), pines: 버팀목을 세울 조형소나무 { x, y, h, tall, turn }
+  constructor(spots, pines = []) {
+    const { tiles, hedges, covers, mounds } = Array.isArray(spots) ? rowsOf(spots) : spots;
+    this.tiles = tiles;
     const skin = shrubMaterial(), depth = shrubDepthMaterial();
     const make = (geometry, most, shadow) => {
       const herd = new Herd(geometry, skin, Math.max(1, most), { shadow });

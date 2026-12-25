@@ -173,8 +173,10 @@ def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place
     station = max(here, key=lambda s: (len(here[s]), -math.hypot(*stations[s][0])), default="")
     line = LINES.get((re.findall(r"[1-9D]", stations[station][1].get("ref", "")) or ["2"])[0], LINES["2"]) if station else ("", "", "#888888")
     return one.Place(
-        f"{dong}", lat, lng, "", dong=f"{district} {dong}", station=station, line=line, exits=tuple(here.get(station, ())), embankment=home.embankment, yard=(-540, -540, 1080),
+        f"{dong}", lat, lng, "", dong=f"{district} {dong}", station=station, line=line, exits=tuple(here.get(station, ())), embankment=home.embankment, yard=(-540, -540, 1080), offset=(i * STEP, j * STEP),
         looks=home.looks,
+        # the tile with the grounds made by hand keeps what was measured there
+        **({"widths": {name: home.widths[name] for name in ("신반포로15길", "신반포로16길")}, "zones": home.zones, "drives": home.drives, "squares": home.squares, "groves": home.groves} if (i, j) == (0, 0) else {}),
     )
 
 
@@ -259,7 +261,7 @@ def main() -> None:
                 name, row, took = job.result()
             except Exception as error:  # the others go on
                 failed.append(at)
-                print(at, "failed:", type(error).__name__, error, flush=True)
+                print(at, "failed:", type(error).__name__, error, str(error.__cause__ or "")[-700:], flush=True)
                 continue
             rows[name] = row
             part.write_text(json.dumps(dict(sorted(rows.items())), ensure_ascii=False, indent=0), encoding="utf-8")

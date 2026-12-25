@@ -2,8 +2,8 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225leap";
-import { cutsOf, paint, Pile, stuffMaterial } from "./tour-world.js?v=20261225leap";
+import { AIR, air } from "./tour-air.js?v=20261225core";
+import { cutsOf, paint, Pile, stuffMaterial } from "./tour-world.js?v=20261225core";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
@@ -177,7 +177,8 @@ export function boardsOf(data, shape, ground, pile) {
 const AMBER = "vec3(1., .62, .12)";
 
 export class Marks {
-  constructor(shape, ground) {
+  // most: 현관이 가장 많을 때의 수
+  constructor(shape, ground, most = shape.blocks.length) {
     const at = [], uv = [], index = [], sides = 28;
     for (let i = 0; i <= sides; i++) {
       const a = (i / sides) * Math.PI * 2;
@@ -199,10 +200,10 @@ export class Marks {
           gl_FragColor = vec4(${AMBER} * mix(1.25, .8, uNight), min(a, 1.) * (1. - smoothstep(160., 260., distance(vAt, cameraPosition)) * step(vTall, 9.)));
           ${DONE}
         }`,
-    }), shape.blocks.length + 1);
-    this.doors = shape.blocks.map(({ door: [x, y, nx, ny] }) => ({ x: x + nx * 6.2, y: y + ny * 6.2 }));
-    this.doors.forEach(({ x, y }, i) => this.put(i, x, ground.at(x, y), y, 0.95, 1.9));
-    this.put(this.doors.length, 0, -99, 0, 0.001, 0.001);
+    }), most + 1);
+    this.last = most;
+    this.open(shape.blocks, ground);
+    this.put(most, 0, -99, 0, 0.001, 0.001);
     this.pillars.frustumCulled = false;
     this.pillars.renderOrder = 61;
 
@@ -233,6 +234,12 @@ export class Marks {
     this.group = [this.pillars, this.line];
   }
 
+  // 현관마다 빛기둥을 세운다
+  open(blocks, ground) {
+    this.doors = blocks.map(({ door: [x, y, nx, ny] }) => ({ x: x + nx * 6.2, y: y + ny * 6.2 }));
+    for (let i = 0; i < this.last; i++) { const d = this.doors[i]; if (d) this.put(i, d.x, ground.at(d.x, d.y), d.y, 0.95, 1.9); else this.put(i, 0, -99, 0, 0.001, 0.001); }
+  }
+
   put(i, x, h, y, wide, tall) {
     this.pillars.instanceMatrix.array.set([wide, 0, 0, 0, 0, tall, 0, 0, 0, 0, wide, 0, x, h + 0.03, -y, 1], i * 16);
     this.pillars.instanceMatrix.needsUpdate = true;
@@ -240,7 +247,7 @@ export class Marks {
 
   // pts: [[x, y, 높이], …]. 땅에 깔리는 화살표 띠와 도착점의 빛기둥
   route(pts) {
-    const last = this.doors.length;
+    const { last } = this;
     if (!pts) { this.line.visible = false; this.put(last, 0, -99, 0, 0.001, 0.001); return; }
     const { position, uv } = this.line.geometry.attributes, n = Math.min(this.most, pts.length);
     let far = 0;

@@ -28,7 +28,7 @@ def main() -> None:
         for old in APP.glob(f"{kind}/*.br"):
             if not (work / kind / old.name).exists():
                 old.unlink()
-    for file in [*(f for kind in "nmf" for f in sorted((work / kind).glob("*.br"))), work / "pieces.json.br", *work.glob("*.part.json"), *(work / f.name for f in APP.glob("*_*.json.br"))]:
+    for file in [*(f for kind in "nmf" for f in sorted((work / kind).glob("*.br"))), work / "pieces.json.br", *work.glob("core.json.br"), *work.glob("*.part.json"), *(work / f.name for f in APP.glob("*_*.json.br"))]:
         goal = APP / file.relative_to(work)
         size += file.stat().st_size
         if not goal.exists() or not filecmp.cmp(file, goal, shallow=False):

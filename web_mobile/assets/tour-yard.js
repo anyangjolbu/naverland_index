@@ -4,9 +4,9 @@
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
-} from "./tour-garden.js?v=20261225leap";
-import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261225leap";
-import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225leap";
+} from "./tour-garden.js?v=20261225core";
+import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261225core";
+import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225core";
 
 const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate, oneArch, oneGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)
@@ -43,8 +43,9 @@ export function layYard(list, shape, ground, solid, glow) {
   shape.pines = trees.length; // 여기부터는 소나무
   shape.trees = [...trees, ...pines.flatMap(([x, y, tall]) => [x, y, tall])];
 
-  yard.meshes = [[kit.rock, rockMaterial, 0], [kit.leaf, leafMaterial, 0], [kit.water, waterMaterial, 15], [kit.glass, paneMaterial, 20]].filter(([pile]) => pile.count).map(([pile, material, order]) => {
+  yard.meshes = [["rock", kit.rock, rockMaterial, 0], ["leaf", kit.leaf, leafMaterial, 0], ["water", kit.water, waterMaterial, 15], ["pane", kit.glass, paneMaterial, 20]].filter(([, pile]) => pile.count).map(([skin, pile, material, order]) => {
     const mesh = new Mesh(pile.geometry(), material());
+    mesh.userData.skin = skin;
     mesh.renderOrder = order; // 물과 유리는 뒤에 그린다
     mesh.castShadow = !order;
     mesh.receiveShadow = true;
