@@ -53,7 +53,7 @@ export class Words {
     this.map.anisotropy = 8;
     this.map.generateMipmaps = this.map.needsUpdate = true;
     soon(this.map);
-    this.material = wordMaterial(this.map, this.high);
+    this.material = wordMaterial(this.map);
   }
 
   mesh(boards) {
@@ -93,14 +93,14 @@ export class Words {
   }
 }
 
-export function wordMaterial(map, high) {
+export function wordMaterial(map) {
   return dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "words", {
     uniforms: { uWords: { value: map } },
     vertexHead: "attribute vec3 aInk, aSpot; attribute vec4 aPaper; varying vec2 vCell; varying vec3 vSpot; flat varying vec3 vInk; flat varying vec4 vPaper;",
     vertex: "vCell = uv; vSpot = aSpot; vInk = aInk; vPaper = aPaper;",
     head: "uniform sampler2D uWords; varying vec2 vCell; varying vec3 vSpot; flat varying vec3 vInk; flat varying vec4 vPaper;",
     color: /* glsl */ `
-      float texel = max(length(fwidth(vCell * vec2(${WIDE}., ${high}.))) * .7, .16), mask = texture2D(uWords, vCell).r;
+      float texel = max(length(fwidth(vCell * vec2(textureSize(uWords, 0)))) * .7, .16), mask = texture2D(uWords, vCell).r;
       mask = clamp((mask - .5) * max(1., .8 / texel) + .5, 0., 1.); // 가까이 가도 가장자리가 흐려지지 않게
       if (vPaper.a < -.5 && length(vSpot.xy) > 1.) discard;
       if (abs(vPaper.a) < .5 && mask < .5) discard;

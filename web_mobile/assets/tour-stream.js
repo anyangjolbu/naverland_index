@@ -1,0 +1,574 @@
+// 3D 임장의 이어 걷기: 동네를 조각으로 나눠, 앞으로 갈 쪽은 미리 짓고 지나온 쪽은 치운다. 그래서 로딩 화면 없이 계속 걷는다.
+//   near  400m 조각. 걸어 다니는 곳. 걷는 사람에게서 AHEAD(m) 안의 것을 세운다
+//   mid   800m 구역. 수백 m 밖의 집과 땅. near가 서면 그 자리의 4분의 1을 감춘다
+//   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
+// 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
+import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
+import { air } from "./tour-air.js?v=20261225yard";
+import { glowMaterial } from "./tour-glow.js?v=20261225yard";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225yard";
+import { Lane } from "./tour-lane.js?v=20261225yard";
+import { Lamps } from "./tour-life.js?v=20261225yard";
+import { matter } from "./tour-matter.js?v=20261225yard";
+import { unpack } from "./tour-paint.js?v=20261225yard";
+import { isletGlass } from "./tour-river.js?v=20261225yard";
+import { paintMaterial } from "./tour-road.js?v=20261225yard";
+import { buildFar } from "./tour-sight.js?v=20261225yard";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225yard";
+import { Spans } from "./tour-span.js?v=20261225yard";
+import { storesMaterial } from "./tour-stores.js?v=20261225yard";
+import { tier } from "./tour-tier.js?v=20261225yard";
+import { townMaterial } from "./tour-town.js?v=20261225yard";
+import { season } from "./tour-tree.js?v=20261225yard";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225yard";
+import { wordMaterial } from "./tour-word.js?v=20261225yard";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225yard";
+
+const SIDE = 400, TILE = 800, BLOCK = 3200;
+const AHEAD = 350, TIME = 14, SLACK = 150; // near를 짓는 거리(m)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
+const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
+const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms)
+const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
+const CAST = new Set(["town", "stuff", "boards", "islet"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
+const ORDER = { mark: 1, prints: 8, pane: 20, glow: 58 };
+
+const key = (i, j) => i * 8192 + j;
+const at = (name) => name.split("_").map(Number);
+const gap = (x, y, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)); // 네모까지의 거리
+
+// 꼴을 감싸는 공. 꼴은 올리자마자 버리므로 일꾼이 잰 것을 그대로 쓴다
+const around = ([x, h, z, r]) => { const o = new BufferGeometry(); o.setAttribute("position", new BufferAttribute(new Float32Array([x - r - 1, h, z, x + r + 1, h, z]), 3)); o.computeBoundingSphere(); return o.boundingSphere; };
+
+// 이 브라우저가 화면 뒤에서 그림을 그릴 수 있는지. 아니면 구역마다 로딩 화면을 두는 예전 방식으로 걷는다
+export const able = () => typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap !== "undefined";
+
+// ── 발판 ────────────────────────────────────────────────────
+
+// 조각마다 따로 만든 벽을 하나처럼 읽는다
+class Floor extends Footing {
+  constructor(stream) {
+    super(NONE, stream.ground);
+    this.stream = stream;
+  }
+
+  beyond(x, y) { return !this.stream.under(x, y); } // 아직 짓지 않은 곳에는 들어서지 않는다
+
+  near(x, y) {
+    const spot = Math.floor(x / CELL) * 10007 + Math.floor(y / CELL);
+    let found = this.cells.get(spot);
+    if (!found) {
+      found = [];
+      for (const { walls } of this.stream.near.values()) { const more = walls.get(spot); if (more) found = found.length ? found.concat(more) : more; }
+      this.cells.set(spot, found);
+    }
+    return found;
+  }
+
+  // 서 있는 조각이 바뀌었다
+  weave() {
+    const list = [...this.stream.near.values()], decks = list.flatMap((p) => p.out.decks);
+    this.cells.clear();
+    this.solids = list.flatMap((p) => p.solids);
+    this.decks = list.flatMap((p) => p.floors);
+    this.spans = decks.length ? new Spans(decks, this.ground, 1e9) : null;
+  }
+}
+
+// ── 이어 걷기 ───────────────────────────────────────────────
+
+export class Stream {
+  // pieces: pieces.json, tile: 처음 연 구역, start: 처음 설 자리(그 구역에서 본 x, y)
+  constructor(tour, pieces, tile, start) {
+    const [i, j] = at(tile), home = [i * TILE + start[0], j * TILE + start[1]], origin = home.map((v) => Math.round(v / BLOCK) * BLOCK);
+    Object.assign(this, { tour, pieces, origin, shift: [i * TILE - origin[0], j * TILE - origin[1]], near: new Map(), mids: new Map(), fars: new Map(), grounds: new Map(), making: null, tray: [], dirty: new Set(), waits: new Map(), late: new Map(), goal: null, keep: new Map(), used: new Set() });
+    this.spot = [home[0] - origin[0], home[1] - origin[1]]; // 처음 설 자리(세상의 자리)
+    this.lists = { near: new Set(pieces.near), mid: new Set(pieces.mid), far: new Set(pieces.far) };
+    this.ground = { at: this.high, foot: (x, y) => { const p = this.under(x, y); return p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y); }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, farKind: () => 0 };
+    this.footing = new Floor(this);
+    const stream = this;
+    this.shape = { ...NONE, get spans() { return stream.footing.spans; }, get around() { return stream.around ||= [...stream.near.values()].flatMap((p) => p.out.around); } };
+    this.signs = { get panels() { return stream.panels ||= [...stream.near.values()].flatMap((p) => p.out.panels); }, crack: (id, panel) => { const sheet = panel?.piece?.sheet; if (sheet) breakSign(sheet, id); } };
+    this.trees = [];
+    this.lamps = null;
+    this.group = new Group();
+    this.sheets = {};
+    this.box = [0, 0, 1]; // 작은 지도의 네모
+  }
+
+  // 처음 연 구역에서 본 자리와 세상의 자리
+  into([x, y]) { return [x + this.shift[0], y + this.shift[1]]; }
+
+  home(x, y) { return [x + this.origin[0], y + this.origin[1]]; } // 구역 0,0에서 본 자리
+
+  // 그 자리에 서 있는 near
+  under(x, y) {
+    const { last, origin } = this;
+    if (last && x >= last.x - 200 && x < last.x + 200 && y >= last.y - 200 && y < last.y + 200) return last;
+    const p = this.near.get(key(Math.floor((x + origin[0] + SIDE) / SIDE), Math.floor((y + origin[1] + SIDE) / SIDE)));
+    if (p) this.last = p;
+    return p;
+  }
+
+  high = (x, y) => {
+    const p = this.under(x, y);
+    if (p) return p.ground.at(x - p.x, y - p.y);
+    const i = Math.round((x + this.origin[0]) / TILE), j = Math.round((y + this.origin[1]) / TILE), g = this.mids.get(key(i, j))?.ground || this.grounds.get(key(i, j));
+    return g ? g.at(x + this.origin[0] - i * TILE, y + this.origin[1] - j * TILE) : 0;
+  };
+
+  // ── 일꾼 ──────────────────────────────────────────────────
+
+  call(job, ask = {}) {
+    const id = (this.count = (this.count || 0) + 1);
+    return new Promise((done, fail) => { this.waits.set(id, { done, fail, job, ask }); this.worker.postMessage({ id, job, ...ask }); });
+  }
+
+  hire() {
+    const url = new URL("./tour-maker.js?v=20261225yard", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    this.worker = new Worker(url, { type: "module" });
+    this.worker.onmessage = ({ data: { id, out, error, took } }) => {
+      const wait = this.waits.get(id);
+      this.waits.delete(id);
+      if (!wait) return;
+      if (error) { wait.fail(new Error(`${wait.job} ${wait.ask.name || ""}: ${error}`)); return; }
+      (this.log ||= []).push([wait.job, wait.ask.name || "", Math.round(took)]);
+      wait.done(out);
+    };
+    this.worker.onerror = (e) => { const error = new Error(e.message || "worker"); this.broke = error; for (const { fail } of this.waits.values()) fail(error); this.waits.clear(); };
+    return this.call("open", { level: tier.level, common: { looks, trades, floor, listed, view, step }, at: this.origin, root: new URL("./tour/t/", import.meta.url).href, tag: new URL(import.meta.url).search, font: new URL("/assets/fonts/PretendardVariable.woff2", location.href).href });
+  }
+
+  // ── 열기 ──────────────────────────────────────────────────
+
+  // 막이 걷히기 전에: 설 자리의 둘레와 멀리까지의 땅을 세운다
+  async open(renderer, told, gone) {
+    this.renderer = renderer;
+    this.dot = new WebGLRenderTarget(1, 1);
+    this.blank = new ShaderMaterial({ vertexShader: "void main() { gl_Position = vec4(2., 2., 2., 1.); }", fragmentShader: "void main() { gl_FragColor = vec4(0.); }" });
+    this.dye();
+    await this.hire();
+    const first = this.wants(this.spot, 0).filter(({ kind, d }) => kind !== "near" || d < 180);
+    let n = 0;
+    for (const want of first) {
+      if (gone()) return;
+      const out = await this.call(want.kind, { name: want.name });
+      if (gone()) return;
+      this.receive(want, out);
+      while (this.tray.length) this.tray.shift()();
+      told(++n / (first.length + 3));
+    }
+    for (const from of ["far", "mid"]) { await this.repaint(from, this.spot); told(++n / (first.length + 3)); }
+    await this.pour(this.spot);
+    this.net = this.sew(await this.call("net", { names: this.names() }));
+    this.settle();
+    this.mark();
+  }
+
+  names() { return [...this.near.values()].map((p) => p.name); }
+
+  // 재료는 하나씩만 짓고 조각끼리 나눠 쓴다. 그림이 조각마다 다른 것(땅, 간판, 글자)만 따로 짓는다
+  dye() {
+    const town = townMaterial(this.renderer), slot = (value) => ({ value }), none = new Vector3(9e5, 9e5, 1);
+    this.soil = { ...matter, uSeason: season.uSeason, uTurn: slot(0), ...NO_CUTS(), uLand1: slot(null), uKind1: slot(null), uBox1: slot(none), uLand2: slot(null), uKind2: slot(null), uBox2: slot(none) };
+    const bare = { ...this.soil, uLand0: slot(null), uKind0: slot(null), uLay: slot(null), uBox0: slot(none), uYard: slot(new Vector4()) };
+    for (const t of town.textures) this.used.add(t);
+    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null) };
+    // 처음 보는 재료 때문에 걷다가 멈칫하지 않게, 조각마다 짓는 재료도 하나씩 미리 지어 쥐고 있는다
+    this.primer = new Group();
+    const dot = new BufferGeometry(), own = signMaterials({ uText: slot(null), uSigns: slot(null) });
+    dot.setAttribute("position", new BufferAttribute(new Float32Array(9), 3));
+    dot.setAttribute("normal", new BufferAttribute(new Float32Array(9), 3));
+    for (const [skin, material] of Object.entries({ ...this.skins, road: landMaterial(bare, 1), word: wordMaterial(null), boards: own.boards, prints: own.prints })) { const mesh = new Mesh(dot, material); mesh.receiveShadow = !DEAF.has(skin); mesh.frustumCulled = false; this.primer.add(mesh); }
+    this.group.add(this.primer);
+  }
+
+  // ── 무엇을 지을지 ─────────────────────────────────────────
+
+  // 자리 [x, y]에서 필요한 조각을 급한 차례로. ahead: 곧 가 있을 자리
+  wants([x, y], speed, ahead = [x, y]) {
+    const { origin } = this, reach = Math.max(AHEAD, speed * TIME), out = [], gx = x + origin[0], gy = y + origin[1], hx = ahead[0] + origin[0], hy = ahead[1] + origin[1];
+    const look = (kind, size, first, far, has, rank) => {
+      const [i0, i1, j0, j1] = [Math.min(gx, hx) - far, Math.max(gx, hx) + far, Math.min(gy, hy) - far, Math.max(gy, hy) + far].map((v) => Math.floor((v - first) / size));
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const name = `${i}_${j}`;
+        if (!this.lists[kind].has(name) || has.has(key(i, j))) continue;
+        const box = [first + i * size, first + j * size, first + (i + 1) * size, first + (j + 1) * size], d = Math.min(gap(gx, gy, box), gap(hx, hy, box) + 20);
+        if (d <= far) out.push({ kind, name, i, j, d, rank: rank(d) });
+      }
+    };
+    look("near", SIDE, -SIDE, reach, this.near, (d) => d);
+    look("mid", TILE, -TILE / 2, MID, this.mids, (d) => 120 + d * 0.25);
+    look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => 260 + d * 0.05);
+    return out.sort((a, b) => a.rank - b.rank);
+  }
+
+  // 0.25초마다: 멀어진 것을 치우고 다음 일을 시킨다
+  mind({ x, y, vx = 0, vy = 0 }) {
+    if (this.broke) return;
+    if (this.goal) [x, y] = this.goal;
+    const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD, speed * TIME) + SLACK, gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
+    this.eye = [x, y];
+    const far = (p, half) => Math.min(...[[gx, gy], [hx, hy]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
+    for (const p of [...this.near.values()]) if (far(p, SIDE / 2) > reach) this.drop(p);
+    for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 450) this.lose(p);
+    for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
+    if (this.making || this.tray.length) return;
+    const now = performance.now(), list = this.wants([x, y], speed, ahead).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), [next, ...after] = list;
+    // 급한 조각이 없으면 땅 그림과 길을 고친다
+    const chore = this.chore(x, y, next);
+    if (chore) { this.making = chore.catch((e) => console.error(e)).finally(() => { this.making = null; }); return; }
+    if (!next) return;
+    for (const { kind, name } of after.slice(0, 2)) if (!this.sent?.has(kind + name)) { (this.sent ||= new Set()).add(kind + name); this.worker.postMessage({ job: "ahead", kind: kind[0], name }); }
+    this.sent?.delete(next.kind + next.name);
+    this.making = this.call(next.kind, { name: next.name }).then((out) => this.receive(next, out), (error) => { // 받지 못했으면 잠시 뒤에 다시 해 본다
+      console.error(error);
+      this.late.set(next.kind + next.name, performance.now() + 4000);
+    }).finally(() => { this.making = null; });
+  }
+
+  chore(x, y, next) {
+    const { sheets, dirty } = this, off = (o, most) => !o || Math.hypot(x - o.x, y - o.y) > most, near = next?.kind === "near" ? next.d : 1e9;
+    if (dirty.has("net") && near > 60) { dirty.delete("net"); return this.call("net", { names: this.names() }).then((net) => this.tray.push(() => this.rewire(net))); }
+    if (off(sheets.mid, 380) || (dirty.has("mid") && next?.kind !== "mid")) return this.repaint("mid", [x, y]);
+    if (off(sheets.far, 1800) || (dirty.has("far") && next?.kind !== "far")) return this.repaint("far", [x, y]);
+    if (near > 100 && (off(this.lit, 260) || dirty.has("light"))) return this.pour([x, y]);
+    return null;
+  }
+
+  // 화면마다: 받아 둔 것을 조금씩 올린다
+  tick() {
+    const until = performance.now() + BUDGET;
+    while (this.tray.length && performance.now() < until) this.tray.shift()();
+    if (this.goal && this.under(...this.goal) && !this.tray.length) { const { done } = this; this.goal = this.done = null; done?.(); }
+  }
+
+  // 그 자리를 먼저 짓는다. 다 지으면 끝난다
+  rush(x, y) { this.goal = [x, y]; return new Promise((done) => { this.done = done; }); }
+
+  known(x, y) { return this.lists.near.has(`${Math.floor((x + this.origin[0] + SIDE) / SIDE)}_${Math.floor((y + this.origin[1] + SIDE) / SIDE)}`); } // 지을 수 있는 곳인지
+
+  receive(want, out) {
+    const { kind, i, j } = want, p = { ...want, out, group: new Group() };
+    if (kind === "near") Object.assign(p, { gx: i * SIDE - SIDE / 2, gy: j * SIDE - SIDE / 2 });
+    if (kind === "mid") Object.assign(p, { gx: i * TILE, gy: j * TILE });
+    if (kind === "far") Object.assign(p, { gx: i * BLOCK - TILE / 2 + BLOCK / 2, gy: j * BLOCK - TILE / 2 + BLOCK / 2 });
+    p.x = p.gx - this.origin[0];
+    p.y = p.gy - this.origin[1];
+    if (kind === "near") this.unpack(p);
+    const { parts } = out, skins = { ...this.skins, ...p.skins };
+    out.parts = null;
+    for (const part of parts) this.tray.push(() => {
+      const mesh = this.mesh(part, p.skins?.[part.skin] || skins[part.skin]);
+      if (kind !== "near") mesh.castShadow = false;
+      p.group.add(mesh);
+    });
+    this.tray.push(() => this[{ near: "stand", mid: "rise", far: "loom" }[kind]](p));
+  }
+
+  // 숫자를 꼴로 바꿔 바로 그래픽 카드로 넘긴다
+  mesh({ skin, ball, attributes, index, at: spot, square, tile }, material) {
+    const geometry = new BufferGeometry();
+    for (const [name, { array, itemSize, normalized }] of Object.entries(attributes)) geometry.setAttribute(name, new BufferAttribute(array, itemSize, normalized));
+    geometry.setIndex(new BufferAttribute(index, 1));
+    geometry.boundingSphere = around(ball);
+    for (const a of [...Object.values(geometry.attributes), geometry.index]) a.onUpload(function () { this.array = null; });
+    const mesh = new Mesh(geometry, material);
+    mesh.receiveShadow = !DEAF.has(skin);
+    mesh.castShadow = CAST.has(skin);
+    mesh.renderOrder = ORDER[skin] || 0;
+    Object.assign(mesh.userData, { skin, at: spot, square, tile });
+    const copy = new Mesh(geometry, this.blank), room = (this.room ||= new Scene()), { renderer } = this;
+    copy.frustumCulled = false;
+    room.children = [copy];
+    renderer.setRenderTarget(this.dot);
+    renderer.render(room, this.tour.camera);
+    renderer.setRenderTarget(null);
+    room.children = [];
+    return mesh;
+  }
+
+  texture(p, data, wide, high, { format, type, smooth = true, color = false }) {
+    const t = new DataTexture(data, wide, high, ...(format ? [format] : []));
+    if (type) t.type = type;
+    t.magFilter = smooth ? LinearFilter : NearestFilter;
+    t.minFilter = smooth ? LinearMipmapLinearFilter : NearestFilter;
+    t.generateMipmaps = smooth;
+    if (smooth) t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    if (color) t.colorSpace = SRGBColorSpace;
+    t.needsUpdate = true;
+    (p ? p.textures : this.used)[p ? "push" : "add"](t);
+    return t;
+  }
+
+  load(t) { this.renderer.initTexture(t); t.image.data = null; } // 올리고 원본은 버린다
+
+  // ── near ──────────────────────────────────────────────────
+
+  // 조각마다 다른 그림과 재료, 벽
+  unpack(p) {
+    const { out, x, y } = p, { land, words, marks, letters, sheet, walls } = out;
+    p.textures = [];
+    p.walls = new Map();
+    const color = this.texture(p, land.color, land.fine, land.fine, { color: true }), kind = this.texture(p, land.kind, land.kinds, land.kinds, { type: UnsignedShort5551Type }), lay = this.texture(p, land.lay, land.fine, land.fine, { format: RGFormat, smooth: false });
+    const [x0, y0, x1, y1] = out.ground.box, soil = { ...this.soil, uLand0: { value: color }, uKind0: { value: kind }, uLay: { value: lay }, uBox0: { value: new Vector3(...land.box) }, uYard: { value: new Vector4(x0 + x, y0 + y, x1 + x, y1 + y) } };
+    p.skins = { top: landMaterial(soil, 0), road: landMaterial(soil, 1) };
+    for (const t of [color, kind, lay]) this.tray.push(() => this.load(t));
+    for (const [skin, word, make] of [["word", words, wordMaterial], ["mark", marks, paintMaterial]]) if (word) {
+      const map = this.texture(p, word.array, word.wide, word.high, { format: RedFormat });
+      p.skins[skin] = make(map);
+      this.tray.push(() => this.load(map));
+    }
+    const signs = { uText: { value: null }, uSigns: { value: p.sheet = signSheet(sheet) } };
+    p.textures.push(p.sheet);
+    Object.assign(p.skins, signMaterials(signs));
+    if (letters.cells.length) this.tray.push(() => { const baked = bakeLetters(letters, this.renderer); signs.uText.value = baked.texture; p.textures.push(baked); });
+    // 벽은 수천 개라 나눠서 세운다
+    const book = Object.assign(Object.create(Footing.prototype), { cells: p.walls });
+    for (let from = 0; from < walls.length; from += 9 * 600) this.tray.push(() => { for (let i = from; i < Math.min(walls.length, from + 9 * 600); i += 9) book.wall([walls[i], walls[i + 1]], [walls[i + 2], walls[i + 3]], walls[i + 4], walls[i + 5], walls[i + 6], !!walls[i + 7], walls[i + 8]); });
+    this.tray.push(() => {
+      const pad = Object.assign(Object.create(Footing.prototype), { solids: [], decks: [], ring() {} });
+      for (const ring of out.solids) pad.solid(ring);
+      for (const { ring, top } of out.floors) pad.deck(ring, top);
+      Object.assign(p, { solids: pad.solids, floors: pad.decks });
+      const { grid, side, size, low, box, felt } = out.ground;
+      p.ground = Object.assign(firmGround(grid, side, size), { low, box });
+      feel(p.ground, felt);
+      for (const t of out.trees) Object.assign(t, { level: 2, old: -1, since: -9 });
+      for (const o of out.panels) o.piece = p;
+      out.walls = out.land = out.words = out.marks = out.letters = null;
+    });
+  }
+
+  // 다 올렸으니 세상에 끼운다
+  stand(p) {
+    this.near.set(key(p.i, p.j), p);
+    this.group.add(p.group);
+    this.hush();
+    this.changed();
+  }
+
+  drop(p) {
+    this.near.delete(key(p.i, p.j));
+    if (this.last === p) this.last = null;
+    this.clear(p);
+    p.out.plan.close();
+    this.worker.postMessage({ id: 0, job: "drop", kind: "near", name: p.name });
+    this.hush();
+    this.changed();
+  }
+
+  // 가까운 조각이 바뀌었다. 한 화면에 몰아서 하지 않고 차례로 고친다
+  changed() {
+    this.around = this.panels = this.web = this.yards = null;
+    this.dirty.add("net").add("light");
+    if (!this.lamps) return; // 여는 중에는 open이 끝에 한 번만 한다
+    for (const run of ["weave", "plant", "light", "chart"]) if (!this.tray.some((t) => t.run === run)) this.tray.push(Object.assign(() => this[run](), { run }));
+  }
+
+  settle() { for (const run of ["weave", "plant", "light"]) this[run](); }
+
+  weave() { this.footing.weave(); this.tour.edges = null; this.tour.seen = null; this.tour.sights = null; }
+
+  plant() { // 가까운 조각의 나무와, 그 밖의 먼 나무
+    this.trees = [...this.near.values()].flatMap((p) => p.out.trees);
+    const [x, y] = this.eye || this.spot, rest = []; // 가까운 숲부터. 멀리서 그릴 수 있는 나무의 수가 정해져 있다
+    for (const m of this.mids.values()) m.out.woods.forEach((list, q) => { if (!this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1)))) rest.push([Math.hypot(m.x + (q >> 1 ? 200 : -200) - x, m.y + (q & 1 ? 200 : -200) - y), list]); });
+    for (const [, list] of rest.sort((a, b) => a[0] - b[0])) for (const t of list) this.trees.push(t);
+    if (this.tour.trees) { this.tour.trees.all = this.trees; this.tour.sorted = null; this.tour.sky.shadows(); }
+  }
+
+  light() { // 가로등과 신호등
+    const list = [...this.near.values()], was = this.lamps, now = this.lamps = new Lamps(list.flatMap((p) => p.out.lamps), list.flatMap((p) => p.out.lenses));
+    this.group.add(...now.group);
+    if (!was) return;
+    for (const mesh of was.group) { this.group.remove(mesh); mesh.geometry.dispose(); mesh.dispose(); if (this.bulbs) mesh.material.dispose(); }
+    this.bulbs = true; // 맨 처음 재료는 버리지 않는다. 버리면 셰이더도 함께 사라졌다가 다시 지어진다
+  }
+
+  show(signals) { this.lamps.show(signals); }
+
+  // ── mid와 far ─────────────────────────────────────────────
+
+  rise(p) {
+    const { grid, side, size } = p.out.ground;
+    p.ground = firmGround(grid, side, size);
+    for (const list of p.out.woods) for (const t of list) Object.assign(t, { level: 2, old: -1, since: -9 });
+    this.mids.set(key(p.i, p.j), p);
+    this.group.add(p.group);
+    this.dirty.add("mid");
+    this.hush();
+    if (this.lamps && !this.tray.some((t) => t.run === "plant")) this.tray.push(Object.assign(() => this.plant(), { run: "plant" }));
+  }
+
+  lose(p) {
+    this.mids.delete(key(p.i, p.j));
+    this.clear(p);
+    this.worker.postMessage({ id: 0, job: "drop", kind: "mid", name: p.name });
+    this.hush();
+  }
+
+  loom(p) {
+    for (const [name, grid] of Object.entries(p.out.grounds)) this.grounds.set(key(...at(name)), firmGround(grid, TILE / 80, 80));
+    this.fars.set(key(p.i, p.j), p);
+    this.group.add(p.group);
+    this.dirty.add("far");
+    this.hush();
+  }
+
+  fade(p) {
+    for (const name of Object.keys(p.out.grounds)) this.grounds.delete(key(...at(name)));
+    this.fars.delete(key(p.i, p.j));
+    this.clear(p);
+    this.worker.postMessage({ id: 0, job: "drop", kind: "far", name: p.name });
+  }
+
+  clear(p) {
+    this.group.remove(p.group);
+    for (const mesh of p.group.children) mesh.geometry.dispose();
+    for (const t of p.textures || []) t.dispose();
+    for (const m of Object.values(p.skins || {})) m.dispose();
+  }
+
+  // 더 자세한 것이 선 자리는 감춘다
+  hush() {
+    for (const m of this.mids.values()) for (const mesh of m.group.children) { const q = mesh.userData.square; mesh.visible = !this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1))); }
+    for (const f of this.fars.values()) for (const mesh of f.group.children) mesh.visible = !this.mids.has(key(...at(mesh.userData.tile)));
+  }
+
+  // 멀리까지의 땅 그림을 [x, y]를 가운데로 새로 그려 갈아 끼운다
+  async repaint(from, [x, y]) {
+    const mid = from === "mid", span = mid ? 2457.6 : 16384, step = mid ? 2.4 : 16, [cx, cy] = [x, y].map((v) => Math.round(v / step) * step), n = mid ? 1 : 2;
+    this.dirty.delete(from);
+    const { box, size, kinds, color, kind } = await this.call("sheet", { from, box: [cx - span / 2, cy - span / 2, span], size: 1024, kinds: 1024 });
+    const fresh = [this.texture(null, color, size, size, { color: true }), this.texture(null, kind, kinds, kinds, {})], old = this.sheets[from]?.list || [];
+    const swap = () => {
+      [this.soil[`uLand${n}`].value, this.soil[`uKind${n}`].value] = fresh;
+      this.soil[`uBox${n}`].value = new Vector3(...box);
+      for (const t of old) { this.used.delete(t); t.dispose(); }
+    };
+    this.sheets[from] = { x, y, list: fresh };
+    const jobs = [...fresh.map((t) => () => this.load(t)), swap];
+    if (this.lamps) this.tray.push(...jobs); else for (const run of jobs) run();
+  }
+
+  async pour([x, y]) { // 밤에 바닥에 고이는 불빛
+    this.dirty.delete("light");
+    this.lit = { x, y };
+    const { box, color, size } = await this.call("light", { box: [Math.round(x) - 960, Math.round(y) - 960, 1920] }), map = this.texture(null, color, size, size, {}), old = this.pool;
+    map.minFilter = LinearFilter;
+    map.generateMipmaps = false;
+    this.pool = map;
+    const run = () => { this.load(map); air.uLamps.value = map; air.uLampBox.value.set(...box); if (old) { this.used.delete(old); old.dispose(); } };
+    if (this.lamps) this.tray.push(run); else run();
+  }
+
+  // ── 차와 사람 ─────────────────────────────────────────────
+
+  sew(net) { for (const lane of [...net.lanes, ...net.links]) Object.setPrototypeOf(lane, Lane.prototype); return net; } // 일꾼에게서 건너오면 숫자만 남는다
+
+  rewire(net) {
+    const { cars, folk } = this.tour;
+    this.net = this.sew(net);
+    cars.rewire(net);
+    cars.mind(net.zebras);
+    folk.rewire(net);
+  }
+
+  // ── 지도와 이름 ───────────────────────────────────────────
+
+  // 작은 지도를 [x, y]를 가운데로 다시 그린다
+  chart([x, y] = this.eye || this.spot) {
+    const canvas = (this.plan ||= document.createElement("canvas")), n = 1024, span = 819.2, box = this.box;
+    if (canvas.width !== n) canvas.width = canvas.height = n;
+    [box[0], box[1], box[2]] = [x - span / 2, y - span / 2, span];
+    this.draw(canvas.getContext("2d"), box, n);
+    this.drawn = [x, y];
+  }
+
+  draw(c, [x0, y0, span], n) {
+    c.fillStyle = "#39404A";
+    c.fillRect(0, 0, n, n);
+    for (const p of this.near.values()) { const k = n / span, wide = 409.6, left = p.x - wide / 2, top = p.y + wide / 2; if (left < x0 + span && left + wide > x0 && top > y0 && top - wide < y0 + span) c.drawImage(p.out.plan, (left - x0) * k, (y0 + span - top) * k, wide * k, wide * k); }
+  }
+
+  // 이동 창에 펴는 큰 지도: [그림, 네모]
+  atlas() {
+    const list = [...this.near.values()], x0 = Math.min(...list.map((p) => p.x)) - 205, y0 = Math.min(...list.map((p) => p.y)) - 205, span = Math.max(...list.map((p) => p.x - x0), ...list.map((p) => p.y - y0)) + 205, canvas = document.createElement("canvas"), n = canvas.width = canvas.height = tier.plans[1];
+    this.draw(canvas.getContext("2d"), [x0, y0, span], n);
+    return [canvas, [x0, y0, span]];
+  }
+
+  nameAt = (x, y, place) => {
+    const p = this.under(x, y);
+    if (!p) return { spot: "", area: "" };
+    p.name0 ||= namer(p.out.model, { floats: p.out.model.floats }, (flat) => unpack(flat));
+    return p.name0(x - p.x, y - p.y, place);
+  };
+
+  // 갈 수 있는 곳: 지금 서 있는 조각들 안의 역, 상가, 학교
+  places([mx, my]) {
+    const list = [...this.near.values()], spot = (id, name, to, note = "", face) => ({ id, name, at: to, note, face, far: Math.hypot(to[0] - mx, to[1] - my) }), sorted = (rows, most) => { const seen = new Set(); return rows.sort((a, b) => a.far - b.far).filter((r) => !seen.has(r.name) && seen.add(r.name)).slice(0, most); };
+    return [
+      { title: "지하철", list: sorted(list.flatMap((p) => Object.entries(p.out.fronts).map(([ref, o]) => spot(`exit${p.name}.${ref}`, `${p.out.model.station}역 ${ref}번 출구`, o.at, p.out.model.line[0], o.face))), 16) },
+      { title: "상가", hint: `간판은 ${this.pieces.listed} 상가 등록 자료`, list: sorted(list.flatMap((p) => p.out.streets.map((s, i) => spot(`shop${p.name}.${i}`, s.name, s.at, s.note, s.face))), 12) },
+      { title: "학교", list: sorted(list.flatMap((p) => p.out.model.schools.map(([name, x, y], i) => spot(`school${p.name}.${i}`, name, [x + p.x, y + p.y]))), 8) },
+    ].filter((g) => g.list.length);
+  }
+
+  // 드론에서 이름을 붙여 줄 곳: [이름, x, y, 높이]
+  sights() {
+    const seen = new Set(), out = this.landmarks().map(([name, x, y, foot, tall]) => [name, x, y, foot + (tall || 30)]), high = (x, y, r) => Math.max(8, ...this.shape.around.filter((b) => Math.hypot(b.ring[0][0] - x, b.ring[0][1] - y) < r).map((b) => b.base + b.height));
+    for (const { out: { model }, x, y } of this.near.values()) {
+      for (const [name, size, polygons] of model.zones[0]) if (size > 15000 && !/학교|공원|운동장|공사|섬|칼리지/.test(name)) { const ring = unpack(polygons[0][0]), a = ring.reduce((s, p) => s + p[0], 0) / ring.length + x, b = ring.reduce((s, p) => s + p[1], 0) / ring.length + y; out.push([name, a, b, high(a, b, 130) + 4]); }
+      for (const [name, a, b] of model.schools) out.push([name, a + x, b + y, 20]);
+      for (const [a, b] of Object.values(model.exits).slice(0, 1)) out.push([`${model.station}역`, a + x, b + y, 5]);
+    }
+    return out.filter(([name]) => !seen.has(name) && seen.add(name));
+  }
+
+  landmarks() { return this.pieces.landmarks.map(([name, x, y, ...more]) => [name, x - this.origin[0], y - this.origin[1], ...more]); }
+
+  mark() { // N서울타워와 롯데월드타워. 먼 조각에 든 것은 거기서 그린다
+    const list = this.pieces.landmarks.filter(([, x, y, , , look]) => look === "tower" || !this.lists.far.has(`${Math.floor(Math.round(x / TILE) / 4)}_${Math.floor(Math.round(y / TILE) / 4)}`)).map(([name]) => name);
+    this.group.add(buildFar({ landmarks: this.landmarks().filter(([name]) => list.includes(name)) }, this.shape.around.length ? { ...NONE } : NONE, this.ground, []));
+  }
+
+  schools() { return this.yards ||= [...this.near.values()].flatMap((p) => p.out.model.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((q) => unpack(q[0]).map(([x, y]) => [x + p.x, y + p.y])))); }
+
+  // 걷는 길의 그물. 길을 찾을 때 만든다
+  paths() {
+    if (this.web) return this.web;
+    const web = this.web = Object.assign(Object.create(Paths.prototype), { at: [], high: [], next: [], footing: this.footing }), found = new Map(), cell = (x, y) => x * 100003 + y;
+    const node = ([x, y]) => {
+      const i = Math.round(x), j = Math.round(y);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const n of found.get(cell(i + a, j + b)) || []) if (Math.hypot(web.at[n][0] - x, web.at[n][1] - y) < 0.4) return n;
+      const n = web.add(x, y, this.ground.at(x, y)), here = found.get(cell(i, j));
+      if (here) here.push(n); else found.set(cell(i, j), [n]);
+      return n;
+    };
+    for (const { out } of this.near.values()) for (const pts of out.paths) { let last = null; for (const p of pts) { const n = node(p); if (last !== null && n !== last) web.join(last, n, 1); last = n; } }
+    if (!web.at.length) { const [x, y] = this.eye || this.spot, a = node([x, y]), b = node([x + 2, y]); web.join(a, b, 1); }
+    web.streets = web.at.length;
+    return web;
+  }
+
+  // ── 보이는 것 ─────────────────────────────────────────────
+
+  // 먼 경계석과 차선은 그리지 않는다. tour-land.js의 follow와 같다
+  follow(x, y, high) {
+    for (const p of this.near.values()) for (const mesh of p.group.children) { const { skin, at: spot } = mesh.userData; if (spot) mesh.visible = high || Math.hypot(spot[0] - x, spot[1] - y) < (skin === "curb" ? 280 : 420); }
+    if (!this.drawn || Math.hypot(this.drawn[0] - x, this.drawn[1] - y) > 90) this.chart([x, y]);
+    const [, wide] = this.tour.sky.sun.shadow.boxes;
+    if (Math.hypot(wide.x - x, wide.z + y) > 200) { Object.assign(wide, { x, z: -y }); this.tour.sky.shadows(); }
+  }
+
+  dispose() {
+    this.worker?.terminate();
+    this.waits.clear();
+    this.tray.length = 0;
+    for (const t of this.used) t.dispose();
+    for (const p of this.near.values()) { this.clear(p); p.out.plan.close(); }
+    this.dot?.dispose();
+    this.blank?.dispose();
+  }
+}

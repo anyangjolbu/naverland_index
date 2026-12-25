@@ -332,7 +332,7 @@ export class Fight {
       burst.sparks(at, n, 9, { speed: 4 });
       burst.chips(at, back, 9, { size: 0.02, tint: [1.25, 1.25, 1.2], speed: 2.4 });
       burst.mark(at, n, 1, 0.17);
-      signs.crack(hit.sign.id);
+      signs.crack(hit.sign.id, hit.sign);
       sound.play("glass", spot, 0.9);
     } else if (what === "post") {
       const tree = hit.wall.thick > 0.15;
@@ -370,7 +370,7 @@ export class Fight {
       const s = -(x - w.a[0]) * w.ny + (y - w.a[1]) * w.nx;
       if (s >= 0 && s <= w.long) return (w.glassAt || towers.glassAt)(w, s, h);
     }
-    const b = shape.around.find((o) => o.ring.some(([a, c]) => a === wall.ax && c === wall.ay));
+    const b = shape.around.find((o) => o.ring.some(([a, c]) => Math.abs(a - wall.ax) < 0.02 && Math.abs(c - wall.ay) < 0.02));
     return !!b && (b.style === 6 && h - b.base < 2.6 ? Math.random() < 0.85 : h - b.base > 3.5 && Math.random() < 0.42);
   }
 

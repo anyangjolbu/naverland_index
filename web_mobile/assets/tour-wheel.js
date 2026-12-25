@@ -3,7 +3,7 @@
 import { Cabin } from "./tour-cabin.js?v=20261225yard";
 import { DOORS } from "./tour-car.js?v=20261225yard";
 import { SHAPE } from "./tour-drive.js?v=20261225yard";
-import { brush, BODY, EDGE, reach } from "./tour-walk.js?v=20261225yard";
+import { brush, BODY, reach } from "./tour-walk.js?v=20261225yard";
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
 // name 단추에 쓰는 이름, top과 back 앞뒤로 낼 수 있는 가장 빠른 시속(km/h), pull 힘껏 밟을 때의 가속(m/s²), stop 브레이크(m/s²), lock 앞바퀴가 꺾이는 각(라디안), grip 버티는 옆 쏠림(m/s²), mass 무게(t),
@@ -102,7 +102,7 @@ export class Wheel {
   // 차 옆의 자리가 비어 사람이 설 수 있는지
   open([side, along], h, car = this.car) {
     const { footing, cars } = this.tour, [x, y] = this.at(side, along, car), [ox, oy] = this.at(Math.sign(side) * SHAPE[car.kind].wide * 0.3, along, car), f = footing.floor(x, y, h);
-    return f.place !== "high" && Math.abs(f.h - h) < 1 && f.h > SHORE && Math.hypot(x, y) < EDGE && !footing.blocked(x, y, 0.4) && footing.clear(ox, oy, h + 0.9, x, y, h + 0.9) === 1
+    return f.place !== "high" && Math.abs(f.h - h) < 1 && f.h > SHORE && !footing.beyond(x, y) && !footing.blocked(x, y, 0.4) && footing.clear(ox, oy, h + 0.9, x, y, h + 0.9) === 1
       && !cars.near.some((c) => { if (c === car || !c.lane) return false; const { long, wide } = SHAPE[c.kind]; return Math.abs(c.h - h) < 2 && brush({ x: c.x, y: c.y, ux: c.ux, uy: c.uy, long: long / 2, wide: wide / 2 }, x, y).d < BODY; });
   }
 
@@ -426,7 +426,7 @@ export class Wheel {
     const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose), was = car.fixed ? car.axle : null, ends = [];
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
       const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
-      if (Math.hypot(x, y) > EDGE) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
+      if (footing.beyond(x, y)) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
       if (f.place === "high" || footing.blocked(x, y) || (car.fixed && f.h - high > KERB)) return false;
       ends.push(f);
     }
