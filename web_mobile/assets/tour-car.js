@@ -425,8 +425,8 @@ class Buf {
       const vs = ring.map((pt) => this.v(pt[0], pt[1], pt[2], nx, ny, nz, part, shade, wheel));
       for (let k = 0; k < sides; k++) rev ? this.tri(c, vs[(k + 1) % sides], vs[k]) : this.tri(c, vs[k], vs[(k + 1) % sides]);
     };
-    if (capA) cap(rings[0], pts[0], true);
-    if (capB) cap(rings[m - 1], pts[m - 1], false);
+    if (capA) cap(rings[0], pts[0], false);
+    if (capB) cap(rings[m - 1], pts[m - 1], true);
   }
 
   ellipsoid(cx, cy, cz, rx, ry, rz, segU, segV, part, shade = 0.88, wheel = null) {
@@ -1661,7 +1661,7 @@ function buildCoupe(buf, level) {
   const fine = level === 0 ? 4 : level === 1 ? 2 : 1, cells = level === 0 ? [6, 2, 2, 3, 3, 2, 2, 2] : level === 1 ? [3, 1, 1, 2, 1, 1, 1, 1] : [2, 1, 1, 1, 1, 1, 1, 1];
   const lines = FLOW.map((line, j) => flowing(line, { hard: j < 2 ? [0, 0, 0, 0, 0, 1] : [], before: nose[Math.max(0, j - 4)][Math.min(2, j)], after: j < 4 ? null : tail[j - 4][2] }));
   // 옆유리와 칠의 경계: 뒤로 갈수록 위로 좁아지는 쪽창
-  const parting = (u) => (u < 4 ? 0.5 : u < 5.3 ? mix(0.5, 1, (u - 4) / 1.3) : u < 8.1 ? 1 : u < 9.5 ? mix(1, 0.1, smooth(8.1, 9.6, u) ** 0.9) : mix(0.1, 0.5, smooth(9.5, 12, u)));
+  const parting = (u) => (u < 4 ? 0.5 : u < 5.3 ? mix(0.5, 1, (u - 4) / 1.3) : u < 7.7 ? 1 : u < 9 ? mix(1, 0.03, smooth(7.6, 9, u)) : mix(0.03, 0.5, smooth(9, 12, u)));
   const roofEdge = [0, 0, 0, 0, 0.3, 1, 1, 1, 1, 0.8, 0.5, 0.3, 0.2, 0.2], belt = [0, 0, 0, 0, 0, 0.7, 1, 1, 1, 0.8, 0.3, 0, 0, 0], sampled = (list, u) => { const k = Math.min(list.length - 2, Math.floor(u)); return mix(list[k], list[k + 1], u - k); };
   const slice = (u) => { const p = lines.map((line) => line(u)); return flowing(p, { hard: [0, sampled(roofEdge, u), sampled(belt, u)], before: [-p[1][0], p[1][1], p[1][2]] }); }; // 한 자리를 가로로 자른 선
   const skin = (u, w) => slice(u)(w);
@@ -1697,14 +1697,15 @@ function buildCoupe(buf, level) {
     buf.loftSym(grid, part, { shade });
   };
   // 앞유리 기둥에서 지붕 모서리를 지나 뒷유리 옆까지 흐르는 칠한 살, 옆유리 아래의 검은 고무
-  if (level < 2) rod(Array.from({ length: 6 * (level ? 1 : 3) + 1 }, (_, i, all = 6 * (level ? 1 : 3)) => skin(5 + (6 * i) / all, 1)), 0.016, 0, 0.92);
-  if (level === 0) rod(Array.from({ length: 12 }, (_, i) => { const u = 5.2 + (4.1 * i) / 11, p = skin(u, 1 + parting(u)); return [p[0] + 0.002, p[1], p[2]]; }), 0.007, 4, 0.3);
+  if (level < 2) rod(Array.from({ length: 6 * (level ? 1 : 3) + 1 }, (_, i, all = 6 * (level ? 1 : 3)) => { const [x, y, z] = skin(5 + (6.2 * i) / all, 1); return [x, i % all ? y : y - 0.017, z]; }), 0.016, 0, 0.92); // 양 끝은 몸속에 묻힌다
+  if (level === 0) rod(Array.from({ length: 12 }, (_, i) => { const u = 5.2 + (3.75 * i) / 11, p = skin(u, 1 + parting(u)); return [p[0] + 0.002, p[1], p[2]]; }), 0.007, 4, 0.3);
   // 등: 뒤로 흐르는 앞등과 그 안의 가는 불, 뒤에는 한쪽에 둘씩 떠 있는 납작한 등
   patch([[0.10, 1.75], [0.12, 2.82], [1.55, 2.78], [0.95, 2.05]], 1, 0.3, level === 0 ? 5 : 2, 0.003);
   const beam = level === 2 ? 0.018 : 0.0085, raised = (u, w) => { const [x, y, z] = skin(u, w); return [x + 0.004, y + 0.008, z + 0.005]; };
   rod([raised(0.32, 1.95), raised(0.52, 2.3), raised(0.85, 2.66), raised(1.25, 2.72)], beam, 6, 0.9);
-  for (const [a, b, d] of [[0.80, 1.36, 0.62], [1.60, 2.62, 0.64]]) rod([stern(a, d, 0.006), stern((a + b) / 2, d, 0.009), stern(b, d, 0.004)], beam * 2.3, 7, 0.9);
-  if (level < 2) rod([stern(1.70, 0.90, 0.005), stern(2.4, 0.92, 0.005)], 0.007, 8, 0.8);
+  const band = (c, drop, out) => { let a = 0, b = 1.6; for (let i = 0; i < 16; i++) { const m = (a + b) / 2, [x, y] = stern(c, m); if (y > 0.822 - x * x * 0.035 - drop) a = m; else b = m; } return stern(c, a, out); }; // 셰이더가 그리는 검은 띠 위의 자리
+  for (const [a, b] of [[0.80, 1.40], [1.62, 2.50]]) rod(Array.from({ length: level ? 3 : 6 }, (_, i, k = level ? 2 : 5) => band(mix(a, b, i / k), -0.004, 0.003)), level === 2 ? [0.014, 0.026] : [0.009, 0.0165], 7, 0.9);
+  if (level < 2) rod(Array.from({ length: 4 }, (_, i) => band(mix(1.62, 2.50, i / 3), 0.032, 0.003)), [0.006, 0.006], 8, 0.8);
   if (level < 2) rod([skin(1.35, 4.2), skin(1.75, 4.15)].map(([x, y, z]) => [x + 0.004, y, z]), 0.008, 8, 0.8);
   // 바닥과 번호판
   buf.panel([0.80, 0.145, 1.95], [-0.80, 0.145, 1.95], [-0.80, 0.145, -1.72], [0.80, 0.145, -1.72], 4, 0.1);
