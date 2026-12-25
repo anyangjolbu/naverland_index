@@ -96,6 +96,9 @@ export const SITES = [
   { name: "롯데백화점 본점", short: "롯데 본점", gu: "중구", book: "sogong", at: [-1070, 6540, 60], stand: [-1032, 6562], drops: [[-1150.1, 6551.9, 5]], parts: [["lotte", -1110, 6550, true]] },
   { name: "롯데호텔 서울", short: "롯데호텔", gu: "중구", book: "sogong", at: [-1120, 6541, 156], stand: [-1150, 6592], drops: [], parts: [] },
   { name: "롯데백화점 에비뉴엘", short: "에비뉴엘", gu: "중구", book: "sogong", at: [-1083, 6482, 120], stand: [-1042, 6470], drops: [[-1083.1, 6482.5, 5]], parts: [["avenuel", -1083, 6482, true]] },
+  { name: "명동성당", gu: "중구", book: "namsan", at: [-594, 6320, 58], stand: [-618, 6372], drops: [[-589.9, 6316.6, 5]], parts: [["myeongdong", -590, 6317, true]] },
+  { name: "N서울타워", gu: "용산구", book: "namsan", at: [-500, 4987, 250], stand: [-520, 5026], drops: [], parts: [["ntower", -500, 4987, true], ["octagon", -532, 5024]] },
+  { name: "동대문디자인플라자", short: "DDP", gu: "중구", book: "ddp", at: [1376, 6690, 44], stand: [1262, 6642], drops: [[1379.9, 6714.1, 6]], parts: [["ddp", 1370, 6690, true], ["mast", 1462, 6838]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -117,6 +120,8 @@ const BOOKS = {
   cityhall: () => import("./tour-site-cityhall.js?v=20261226songpa"),
   station: () => import("./tour-site-station.js?v=20261226songpa"),
   sogong: () => import("./tour-site-sogong.js?v=20261226songpa"),
+  namsan: () => import("./tour-site-namsan.js?v=20261226songpa"),
+  ddp: () => import("./tour-site-ddp.js?v=20261226songpa"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),

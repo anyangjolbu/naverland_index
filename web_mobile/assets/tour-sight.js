@@ -86,13 +86,12 @@ export class Jets {
 export function buildFar(data, shape, ground, sites) {
   const pile = new Pile(9000), white = paint("#D9D8D2", 0.1), grey = paint("#9A9C9C"), red = paint("#B5473A", 0.25);
   for (const [, x, y, foot, height, look] of data.landmarks) {
-    if (look === "tower") { // N서울타워
+    if (look === "tower") { // N서울타워. 가까이에서는 tour-site-namsan.js의 모양이 이 속대를 감싼다
       const h = (t) => foot + t;
-      loft(pile, round(x, y, 17), [[h(-14), 1], [h(12), 0.86]], grey, grey);
-      loft(pile, round(x, y, 5), [[h(8), 1], [h(118), 0.7]], paint("#CFCFC8", 0.22), white);
-      loft(pile, round(x, y, 11), [[h(108), 0.42], [h(114), 1], [h(134), 1], [h(140), 0.5]], paint("#8FA3B0", 0.5), white);
-      loft(pile, round(x, y, 11.3), [[h(119), 1], [h(129), 1]], paint("#4F8FD6", 1.2));
-      for (let k = 0; k < 6; k++) loft(pile, round(x, y, 3.4 - k * 0.45, 6), [[h(140 + (k * (height - 140)) / 6), 1], [h(140 + ((k + 1) * (height - 140)) / 6), 0.86]], k % 2 ? white : red, white);
+      loft(pile, round(x, y, 12.4), [[h(-14), 1], [h(10), 1]], grey, grey);
+      loft(pile, round(x, y, 4.2), [[h(8), 1], [h(112), 0.86]], paint("#CFCFC8", 0.22), white);
+      loft(pile, round(x, y, 8), [[h(107), 0.45], [h(113), 1], [h(127), 0.94], [h(130), 0.5], [h(138), 0.45]], paint("#8FA3B0", 0.5), white);
+      for (let k = 0; k < 6; k++) loft(pile, round(x, y, 1.4 - k * 0.17, 6), [[h(140 + (k * (height - 140)) / 6), 1], [h(140 + ((k + 1) * (height - 140)) / 6), 0.86]], k % 2 ? white : red, white);
     }
     if (look === "spire" && !shape.around.some((b) => b.height > 500)) loft(pile, round(x, y, 38, 8), [[foot, 1], [foot + height * 0.55, 0.84], [foot + height * 0.86, 0.52], [foot + height, 0.2]], paint("#A9BBC8", 0.35), grey); // 롯데월드타워
   }
