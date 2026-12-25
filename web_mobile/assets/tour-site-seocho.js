@@ -1,7 +1,7 @@
 // 서초동 법조타운과 반포대로의 큰 건물: 대법원, 법원종합청사, 검찰 청사, 서울성모병원, 국립중앙도서관, 사랑의교회.
 // 윤곽은 건축물대장의 도형이고, 층과 처마의 자리는 거리와 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, rect } from "./tour-mason.js?v=20261226cards7";
-import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cards7";
+import { arc, rect } from "./tour-mason.js?v=20261226dosim";
+import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards7";
 
 const GOLD = paint("#B99A55", MADE.metal), BRONZE = paint("#4B4038", MADE.metal), SKY = paint("#6E97A8", MADE.glass), STONE = paint("#CFC9BC", MADE.stone);

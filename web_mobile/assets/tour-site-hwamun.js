@@ -1,8 +1,8 @@
 // 광화문광장과 그 둘레: 세종대왕과 충무공 동상, 세종문화회관, 교보생명, 정부서울청사, 서울파이낸스센터, 종로타워
-import { circle, rect } from "./tour-mason.js?v=20261226cards7";
-import { DARK, helipad, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cards7";
-import { GRANITE, put } from "./tour-site-hanok.js?v=20261226songpa";
-import { STONE } from "./tour-site-stone.js?v=20261226songpa";
+import { circle, rect } from "./tour-mason.js?v=20261226dosim";
+import { DARK, helipad, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226dosim";
+import { GRANITE, put } from "./tour-site-hanok.js?v=20261226dosim";
+import { STONE } from "./tour-site-stone.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards7";
 
 const GOLD = "kingGold", BRONZE = "navyBronze", PIPE = paint("#D5DADB", MADE.metal);

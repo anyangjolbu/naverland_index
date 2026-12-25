@@ -8,7 +8,7 @@ import { flatShadow } from "./tour-body.js?v=20261226cards7";
 import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226cards7";
 import { bend, weave } from "./tour-lane.js?v=20261226cards7";
 import { dice, Herd } from "./tour-mold.js?v=20261226cards7";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226cards7";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226dosim";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임

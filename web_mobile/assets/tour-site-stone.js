@@ -1,6 +1,6 @@
 // 돌로 지은 서양식 건물의 꼴: 줄지은 둥근 기둥, 처마 돌림띠, 삼각 박공, 난간, 둥근 지붕과 뾰족지붕, 넓은 돌계단
-import { rect } from "./tour-mason.js?v=20261226cards7";
-import { inset, long, mix, out, shift } from "./tour-site-kit.js?v=20261226cards7";
+import { rect } from "./tour-mason.js?v=20261226dosim";
+import { inset, long, mix, out, shift } from "./tour-site-kit.js?v=20261226dosim";
 import { MADE, paint } from "./tour-world.js?v=20261226cards7";
 
 export const STONE = paint("#CDC5B6", MADE.stone), VERDE = paint("#5E7A6C"), IRON = paint("#2B2D2C");
