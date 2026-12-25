@@ -1,11 +1,12 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225y";
-import { ISLET } from "./tour-sight.js?v=20261225y";
-import { postsOf } from "./tour-town.js?v=20261225y";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225yard";
+import { ISLET } from "./tour-sight.js?v=20261225yard";
+import { postsOf } from "./tour-town.js?v=20261225yard";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
-const CELL = 8, EDGE = 930; // EDGE: 걸어 다닐 수 있는 반지름
+const CELL = 8;
+export const EDGE = 930; // 걸어 다닐 수 있는 반지름
 export const BODY = 0.34, STEP = 0.75, HOOD = 0.35, TALL = 1.7; // 몸의 반지름, 한 번에 오를 수 있는 높이, 뛰지 않고 차에 오를 수 있는 높이, 키(m)
 
 const boxOf = (ring) => ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]);
@@ -260,7 +261,7 @@ export class Footing {
   }
 }
 
-function reach({ ax, ay, bx, by }, x, y) {
+export function reach({ ax, ay, bx, by }, x, y) { // 벽까지의 거리와 가장 가까운 점
   const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey, t = l ? Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / l)) : 0, cx = ax + ex * t, cy = ay + ey * t;
   return [Math.hypot(x - cx, y - cy), cx, cy];
 }

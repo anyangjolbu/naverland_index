@@ -1,6 +1,6 @@
 // 3D 임장 사람의 걸음: 걷고 뛰는 관절의 각, 발이 땅을 딛는 자리, 그리고 내가 조종하는 사람의 몸놀림(무게, 기울기, 멈추는 발).
 // 관절의 각은 보행 분석에서 재는 한 걸음 동안의 곡선(엉덩이, 무릎, 발목)을 본떴다. 딛고 있는 발은 땅에 붙어 미끄러지지 않는다.
-import { ease, mix } from "./tour-mold.js?v=20261225y";
+import { ease, mix } from "./tour-mold.js?v=20261225yard";
 
 const RAD = Math.PI / 180, TURN = Math.PI * 2, HIP = 0.93, BONE = 0.42, SOLE = 0.09; // 서 있을 때 엉덩이의 높이, 허벅지와 정강이의 길이, 발목의 높이(m)
 const hold = (v, a, b) => Math.min(b, Math.max(a, v)), drift = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)), gap = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -106,7 +106,7 @@ export class Feet {
   move(me, dt, floor, gaze) {
     const sin = Math.sin(me.turn), cos = Math.cos(me.turn), out = ([x, z]) => [me.x + cos * x + sin * z, me.y + sin * x - cos * z], into = (x, y) => [cos * (x - me.x) + sin * (y - me.y), sin * (x - me.x) - cos * (y - me.y)];
     if (this.was && Math.hypot(me.x - this.was.x, me.y - this.was.y) > 2) this.reset(); // 다른 곳으로 옮겨졌다
-    const was = this.was || { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn }, loose = me.up || me.ride > 0.5, moving = Math.hypot(me.vx, me.vy);
+    const was = this.was || { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn }, loose = me.up || me.ride > 0.5 || !!me.sit, moving = Math.hypot(me.vx, me.vy);
     if (me.on && !loose) { const cx = me.x - was.x - me.vx * dt, cy = me.y - was.y - me.vy * dt; for (const f of this.feet) for (const at of [f, f.step]) if (at) { at.x += cx; at.y += cy; } } // 차에 실려 가는 동안에는 딛은 자리도 같이 간다
     this.weigh(me, was, dt, sin, cos, gaze, loose);
     this.was = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn };

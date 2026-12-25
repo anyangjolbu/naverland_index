@@ -1,15 +1,15 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225y";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225y";
-import { spot } from "./tour-body.js?v=20261225y";
-import { Burst } from "./tour-burst.js?v=20261225y";
-import { HERO } from "./tour-hero.js?v=20261225y";
-import { season } from "./tour-tree.js?v=20261225y";
-import { ease, mix } from "./tour-mold.js?v=20261225y";
-import { Sound } from "./tour-sound.js?v=20261225y";
-import { inside } from "./tour-world.js?v=20261225y";
+import { air } from "./tour-air.js?v=20261225yard";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225yard";
+import { spot } from "./tour-body.js?v=20261225yard";
+import { Burst } from "./tour-burst.js?v=20261225yard";
+import { HERO } from "./tour-hero.js?v=20261225yard";
+import { season } from "./tour-tree.js?v=20261225yard";
+import { ease, mix } from "./tour-mold.js?v=20261225yard";
+import { Sound } from "./tour-sound.js?v=20261225yard";
+import { inside } from "./tour-world.js?v=20261225yard";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
@@ -63,12 +63,9 @@ export class Fight {
 
   // 걷기 전에 부른다. 돌려주는 값은 몸이 볼 쪽(face)과 걸음이 느려지는 몫(slow)이다
   move(dt) {
-    const { tour, sound } = this, { me, pad, folk, hud } = tour, press = pad.take("pulled");
+    const { tour } = this, { me, pad, folk, hud } = tour, press = pad.take("pulled");
     let held = pad.trigger;
-    for (const name of ["heat", "wait", "guard"]) this[name] = Math.max(0, this[name] - dt);
-    this.kick *= Math.exp(-13 * dt);
-    this.shake *= Math.exp(-9 * dt);
-    this.back = Math.max(0, this.back - dt * 11);
+    this.calm(dt);
     if (this.look && (this.look.left -= dt) < 0) this.look = null;
     if ((press || held || this.armed) && this.quiet()) { // 학교에 들어서면 거둔다
       if (press || this.armed) hud.say("학교 안에서는 주먹과 총을 쓸 수 없어요");
@@ -86,8 +83,27 @@ export class Fight {
       if (this.mark && this.raise > 0.7 && Math.hypot(this.mark.x - me.x, this.mark.y - me.y) < 12) folk.threaten(this.mark, me.x, me.y);
     }
     hud.aim(this.armed, !!this.mark, 7 + this.kick * 15 + Math.min(9, me.speed * 1.1));
-    if (due(this, "honked", 0.4)) for (const c of tour.cars.cars) if (c.waited > 1.6 && c.seen) { c.waited = -2.5 - Math.random() * 3; sound.play("horn", [c.x, c.y], 0.9); }
     return stance;
+  }
+
+  // 흔들림과 반동이 잦아들고, 기다리다 못한 차가 경적을 울린다
+  calm(dt) {
+    const { tour, sound } = this;
+    for (const name of ["heat", "wait", "guard"]) this[name] = Math.max(0, this[name] - dt);
+    this.kick *= Math.exp(-13 * dt);
+    this.shake *= Math.exp(-9 * dt);
+    this.back = Math.max(0, this.back - dt * 11);
+    if (due(this, "honked", 0.4)) for (const c of tour.cars.cars) if (c.waited > 1.6 && c.seen) { c.waited = -2.5 - Math.random() * 3; sound.play("horn", [c.x, c.y], 0.9); }
+  }
+
+  // 탈것에 탄 동안에는 싸우지 않는다. 들고 있던 총은 거둔다
+  sheathe(dt) {
+    if (this.armed) this.arm(false);
+    this.blow = null;
+    this.queue = 0;
+    this.calm(dt);
+    this.guard = 0;
+    for (const name of ["out", "up", "raise"]) this[name] = drift(this[name], 0, 11, dt);
   }
 
   shooting(dt, held) {

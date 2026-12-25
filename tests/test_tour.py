@@ -469,6 +469,20 @@ def test_every_car_has_all_its_numbers():
     assert len(soft.split(",")) == engine.count("[") == len(re.findall(r"^  \[\[", tops, re.M)) == kinds
 
 
+def test_every_vehicle_can_be_driven_at_the_speed_of_a_city():
+    """The town is loaded as one goes, so no vehicle may outrun it."""
+    kinds = CODE["tour-car.js"].count("often:")
+    rides = re.findall(r"^  \{ (name: .+) \},$", re.search(r"export const RIDES = \[\n(.*?)\n\];", CODE["tour-wheel.js"], re.S)[1], re.M)
+    assert len(rides) == kinds and len({tuple(re.findall(r"(\w+): ", ride)) for ride in rides}) == 1
+    assert all(30 <= int(re.search(r"top: (\d+)", ride)[1]) <= 80 for ride in rides)
+    doors = re.search(r"export const DOORS = \[\n(.*?)\n\];", CODE["tour-car.js"], re.S)[1]
+    assert len(re.findall(r"^  (?:\{|null)", doors, re.M)) == kinds
+
+
+def test_both_pedals_are_on_the_screen():
+    assert set(re.findall(r'data-pedal="(\w+)"', CODE["tour-hud.js"])) == set(re.search(r"this\.pedals = \{ (\w+): 0, (\w+): 0 \}", CODE["tour-hud.js"]).groups())
+
+
 def test_nothing_knocks_the_hero_over():
     """People in the street fall and get up; the one who is played stays on their feet, and cars break instead."""
     assert re.search(r"\bp\.fall\b", CODE["tour-folk.js"])
@@ -511,10 +525,10 @@ def test_every_button_does_something():
 
 def test_every_sound_that_is_asked_for_is_made():
     """An unknown name would stop the frame it is played in."""
-    fight, folk, sound = (CODE[f"tour-{name}.js"] for name in ("fight", "folk", "sound"))
+    fight, wheel, folk, sound = (CODE[f"tour-{name}.js"] for name in ("fight", "wheel", "folk", "sound"))
     made = set(re.findall(r"^  (\w+)\(s, t, out\)", sound, re.M))
     asked = set(re.findall(r'this\.event\("(\w+)"', folk))
-    for call in re.findall(r"sound\.play\((.+?), (?:null|spot|\[)", fight):
+    for call in re.findall(r"sound\.play\((.+?), (?:null|spot|\[)", fight + wheel):
         asked |= set(re.findall(r'"(\w+)"', re.sub(r'=== "\w+"', "", call)))
     assert len(made) > 12 and asked == made
     assert set(re.findall(r"(\w+): ", re.search(r"const ECHO = \{([^}]*)\}", sound)[1])) <= made

@@ -1,9 +1,9 @@
 // 3D 임장의 권총과 그것을 쥔 손, 그리고 주먹. 총은 옆모습을 밀어내 모서리를 깎고, 손은 거리 함수에서 떠낸다.
 // 총의 축: x는 왼쪽, y는 위, z는 총구 쪽. 원점은 엄지와 검지 사이가 닿는 손잡이 위쪽이다.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225y";
-import { brick, melt, mold, tube } from "./tour-mold.js?v=20261225y";
-import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261225y";
+import { dress } from "./tour-air.js?v=20261225yard";
+import { brick, melt, mold, tube } from "./tour-mold.js?v=20261225yard";
+import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261225yard";
 
 export const MUZZLE = [0, 0.031, 0.18], PORT = [-0.013, 0.036, 0.08]; // 총구와 탄피가 나오는 곳
 export const GRIP = [-0.006, -0.04, -0.078], HOLD = [0.052, -0.072, -0.058]; // 쥔 손과 받친 손의 손목
@@ -37,6 +37,8 @@ const GUN = {
     outgoingLight = mix(outgoingLight, skyColor(normalize(vec3(r.x, abs(r.y) + .04, r.z))) * mix(vec3(1.), vLook.rgb * 1.6, .6), f * .75) + uSunColor * pow(max(dot(r, uSun), 0.), 60.) * vLook.a * .16; }`,
 };
 
+export const gear = () => dress(new MeshLambertMaterial(), "gun", GUN); // 운전석(tour-cabin.js)도 같은 재질을 쓴다
+
 // 몸통과, 쏠 때 뒤로 밀리는 위쪽(slide)
 export function pistol() {
   const body = new Pile(900), top = new Pile(700), steel = paint("#A4A8AE", 0.6), dark = paint("#4B4E53", 0.45), black = paint("#1C1D20", 0.1), rough = paint("#26272A", 0.04), bore = paint("#050505"), white = paint("#E8E6E0");
@@ -57,7 +59,7 @@ export function pistol() {
   slab(body, [[56, 0], [54.6, -12], [51.4, -22], [55.6, -23], [59.6, -12], [62, 0]].reverse(), 7, 1, dark);
   slab(body, [[28, 8.6], [60, 8.6], [60, 12], [28, 12]], 2.4, 0.6, dark, 13.4);
   slab(body, [[43, -9], [51, -9], [51, -2], [43, -2]], 2.4, 0.8, dark, 14.4);
-  return [body, top].map((pile) => { const mesh = new Mesh(pile.geometry(), dress(new MeshLambertMaterial(), "gun", GUN)); mesh.receiveShadow = true; return mesh; });
+  return [body, top].map((pile) => { const mesh = new Mesh(pile.geometry(), gear()); mesh.receiveShadow = true; return mesh; });
 }
 
 const round = (k, ...fields) => (x, y, z) => fields.reduce((d, f) => (d === null ? f(x, y, z) : melt(d, f(x, y, z), k)), null);

@@ -1,13 +1,15 @@
 // 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러졌다가 일어나 달아난다.
 // 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
-import { dice, ease, mix } from "./tour-mold.js?v=20261225y";
-import { stride } from "./tour-gait.js?v=20261225y";
-import { inside } from "./tour-world.js?v=20261225y";
+import { dice, ease, mix } from "./tour-mold.js?v=20261225yard";
+import { stride } from "./tour-gait.js?v=20261225yard";
+import { inside } from "./tour-world.js?v=20261225yard";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
 const SAY = {
   hurt: ["악!", "아야!", "왜 이러세요!", "으악!", "아프잖아요!", "뭐예요 진짜!"],
+  robbed: ["내 차 내놔요!", "도둑이야!", "왜 이러세요!", "제 차예요!", "경찰 불러요!", "거기 서요!"],
+  dive: ["으악!", "비켜요!", "위험해요!", "미쳤어요?!"],
   bump: ["어이쿠!", "조심하세요!", "앞 좀 보세요!", "깜짝이야!"],
   flee: ["도망쳐!", "꺄악!", "경찰 불러요!", "신고할 거예요!", "총이다!", "사람 살려!"],
   cower: ["살려주세요…", "쏘지 마세요!", "제발요…"],
@@ -148,6 +150,32 @@ export class Folk {
     } else { p.push = [ux * 2.4 * power, uy * 2.4 * power]; this.mood(p, "hurt", 0.85); }
     if (p.mood === "down" || this.luck() < 0.7) this.say(p, "hurt");
     return true;
+  }
+
+  // 달려오는 차를 피해 (dx, dy) 쪽으로 몸을 던지고 달아난다
+  dodge(p, dx, dy, from) {
+    this.fright = from;
+    p.cower = p.fear = 0;
+    p.to = Math.atan2(dx, -dy);
+    p.push = [dx, dy];
+    this.mood(p, "hurt", 0.5);
+    this.say(p, "dive");
+  }
+
+  // 탈것에서 내린 사람을 (x, y, h)에 세운다. [dx, dy] 쪽으로 밀려나고, power 1 이상이면 넘어졌다가 일어나 달아난다. 가까운 보도까지 난 길을 걷는다
+  eject([x, y, h], [dx, dy], power, from) {
+    const p = this.list.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) - (b.words ? 1e4 : 0) > Math.hypot(a.x - x, a.y - y) - (a.words ? 1e4 : 0) ? b : a), this.list[0]);
+    if (!p) return null;
+    let best = 60, to = [x + dx * 45, y + dy * 45];
+    for (const [, , a, b] of this.spots) { const far = Math.hypot(a - x, b - y); if (far < best && far > 9 && (a - x) * dx + (b - y) * dy > 0) { best = far; to = [a, b]; } }
+    const pts = [[x, y], to], at = length(pts), way = { pts, at, long: at[1], width: 1, cross: null, ends: [[], null], doors: [], busy: 0 };
+    this.place(p, way, 0);
+    Object.assign(p, { lane: 0, back: false, x, y, h, speed: 0, turn: Math.atan2(dx, -dy) });
+    this.fright = from;
+    if (power > 0) this.hit(p, dx, dy, power, from); else this.flee(p);
+    p.words = "";
+    this.say(p, "robbed");
+    return p;
   }
 
   // 몸의 세 곳: [x, y, 높이, 반지름]. 쓰러진 몸은 넘어간 쪽으로 눕는다
