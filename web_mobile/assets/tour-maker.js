@@ -5,31 +5,31 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { paintBeds } from "./tour-bed.js?v=20261225homes";
-import { STYLES } from "./tour-core.js?v=20261225homes";
-import { tread } from "./tour-folk.js?v=20261225homes";
-import { Glow } from "./tour-glow.js?v=20261225homes";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261225homes";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225homes";
-import { weave } from "./tour-lane.js?v=20261225homes";
-import { drawLight } from "./tour-life.js?v=20261225homes";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225homes";
-import { furnish, Kits } from "./tour-props.js?v=20261225homes";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225homes";
-import { sheetOf } from "./tour-homes.js?v=20261225homes";
-import { boardsOf } from "./tour-sight.js?v=20261225homes";
-import { hangSigns } from "./tour-signs.js?v=20261225homes";
-import { buildSpans, Spans } from "./tour-span.js?v=20261225homes";
-import { bare, steps } from "./tour-tiles.js?v=20261225homes";
-import { forget, tier, use } from "./tour-tier.js?v=20261225homes";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261225homes";
-import { rowsOf } from "./tour-shrub.js?v=20261225homes";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225homes";
-import { Trees } from "./tour-tree.js?v=20261225homes";
-import { Footing } from "./tour-walk.js?v=20261225homes";
-import { Words } from "./tour-word.js?v=20261225homes";
-import { buildRails, buildTunnels, cutsOf, Pile } from "./tour-world.js?v=20261225homes";
-import { layYard } from "./tour-yard.js?v=20261225homes";
+import { paintBeds } from "./tour-bed.js?v=20261225rows";
+import { STYLES } from "./tour-core.js?v=20261225rows";
+import { tread } from "./tour-folk.js?v=20261225rows";
+import { Glow } from "./tour-glow.js?v=20261225rows";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261225rows";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225rows";
+import { weave } from "./tour-lane.js?v=20261225rows";
+import { drawLight } from "./tour-life.js?v=20261225rows";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225rows";
+import { furnish, Kits } from "./tour-props.js?v=20261225rows";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225rows";
+import { sheetOf } from "./tour-homes.js?v=20261225rows";
+import { boardsOf } from "./tour-sight.js?v=20261225rows";
+import { hangSigns } from "./tour-signs.js?v=20261225rows";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225rows";
+import { bare, steps } from "./tour-tiles.js?v=20261225rows";
+import { forget, tier, use } from "./tour-tier.js?v=20261225rows";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261225rows";
+import { rowsOf } from "./tour-shrub.js?v=20261225rows";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225rows";
+import { Trees } from "./tour-tree.js?v=20261225rows";
+import { Footing } from "./tour-walk.js?v=20261225rows";
+import { Words } from "./tour-word.js?v=20261225rows";
+import { buildRails, buildTunnels, cutsOf, Pile } from "./tour-world.js?v=20261225rows";
+import { layYard } from "./tour-yard.js?v=20261225rows";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };

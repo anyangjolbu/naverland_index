@@ -1,4 +1,5 @@
 // 3D 임장의 아파트 단지마다의 생김새. 단지 하나가 한 줄이고, 사진과 견주어 적는다. 집을 짓는 것은 tour-homes.js, 단지와 동의 이름은 scripts/tour_homes.py가 준다.
+//   이름   흔한 이름은 뒤에 지은 해를 붙여 가린다(신동아@1978)
 //   set     창과 벽의 짜임: old 1990년대 초까지의 판상형, mid 2004년쯤까지의 칠한 아파트, new 2015년쯤까지, lux 그 뒤의 유리와 판을 섞은 외벽
 //   wall 벽, accent 포인트 색, dark 짙은 판, stone 아랫단 돌, glass 유리, frame 창틀, para 창 아래 난간벽
 //   gable   옆벽의 색(wall, accent, dark)과 stripe: 옆벽에 세로로 넣은 띠의 색
@@ -48,6 +49,12 @@ export const CARDS = {
   잠원롯데캐슬: { set: "mid", wall: "#E4E2DC", accent: "#B5664E", para: "#D9D6CE", dark: "#8A4E3E", stone: "#A8705E", glass: "#89A2AA", frame: "#DCDAD4", stair: "accent", gable: "wall", crown: "cap", logo: "LOTTE CASTLE", ink: "#7A3E2E", lit: 1.2, night: { hat: "warm" } },
   금호베스트빌: { set: "mid", wall: "#DEDCD4", accent: "#8C9A92", para: "#CFD0C8", dark: "#66756E", stone: "#A39C90", glass: "#88A0A4", frame: "#D6D6D0", stair: "accent", gable: "wall", stripe: "accent", crown: "box", ink: "#4C5A54" },
   오티에르반포: { set: "lux", wall: "#DDDAD3", accent: "#8A7F74", dark: "#4A4846", stone: "#75706A", glass: "#7C95A3", frame: "#3F4245", para: "#A9A5A0", stair: "dark", gable: "dark", stripe: "wall", pier: "wall", crown: "frame", logo: "HAUTERRE", ink: "#EFE9DD", lit: 2, night: { hat: "gold", edge: "gold", foot: "gold" } },
+  "강변@1987": { set: "old", wall: "#DEDAD1", accent: "#A79A8A", para: "#E8E5DD", dark: "#7C7064", stone: "#B0A698", glass: "#7F999C", frame: "#CACAC5", stair: "accent", gable: "wall", crown: "tank", ink: "#554B41", stripe: "accent" },
+  신반포청구: { set: "mid", wall: "#E3E0D6", accent: "#B3B09F", para: "#DAD7CC", dark: "#7D7B6C", stone: "#ABA496", glass: "#829C96", frame: "#D2D1CA", stair: "accent", gable: "wall", crown: "box", ink: "#55534A" },
+  반포한신타워: { set: "mid", wall: "#DFDAD5", accent: "#B49F98", para: "#D6D1CC", dark: "#80706A", stone: "#A89E96", glass: "#869CA3", frame: "#D2D0CC", stair: "accent", gable: "wall", crown: "box", ink: "#5A4B46", stripe: "accent" },
+  잠원훼미리: { set: "old", wall: "#E4E3DD", accent: "#A3B0A8", para: "#EBEAE4", dark: "#71807A", stone: "#AFA99E", glass: "#7C9A92", frame: "#CDCFCB", stair: "accent", gable: "wall", crown: "tank", ink: "#4A5751" },
+  잠원현대: { set: "old", wall: "#DFDED9", accent: "#9DA8A6", para: "#E8E7E2", dark: "#6E7A79", stone: "#ABA69C", glass: "#7D9A95", frame: "#CBCDCA", stair: "accent", gable: "wall", crown: "tank", ink: "#48524F", stripe: "accent" },
+  잠원중앙하이츠: { set: "mid", wall: "#DCD8D0", accent: "#A08C7C", para: "#D3CFC6", dark: "#75665A", stone: "#A39A8E", glass: "#859BA2", frame: "#D0CEC8", stair: "accent", gable: "wall", crown: "box", ink: "#54483F", stripe: "accent" },
   신반포궁전: { set: "old", wall: "#D9CDB8", accent: "#A6826A", para: "#E3D9C7", dark: "#8A6650", stone: "#AFA28E", glass: "#7F9B9B", frame: "#BEB9AC", stair: "accent", crown: "tank", ink: "#5B4A3D" },
   // ── 방배동 ──
   디에이치방배: { set: "lux", wall: "#E2DED5", accent: "#A3978A", dark: "#4A4947", stone: "#6F6A64", glass: "#8C9CA2", frame: "#3E4144", para: "#C6BFB3", stair: "dark", gable: "wall", stripe: "dark", pier: "wall", top: [2, "dark"], crown: "frame", logo: "THE H", ink: "#3A3835", lit: 2.2, night: { hat: "gold", edge: "gold", foot: "gold" } },
@@ -61,9 +68,40 @@ export const CARDS = {
   방배현대: { like: "방배현대홈타운" },
   방배삼호: { set: "old", wall: "#E4E3DE", accent: "#A9B2B4", para: "#EFEEEA", dark: "#8A9093", stone: "#9A9C9B", glass: "#7F9A9B", frame: "#CDCFCE", stair: "accent", gable: "wall", crown: "tank", ink: "#4E565A" },
   // ── 서초동, 양재동, 우면동 ──
+  방배래미안타워: { set: "new", wall: "#DCD3C5", accent: "#8E5F50", para: "#CFC6B8", dark: "#6A473C", stone: "#9C8C7C", glass: "#84A0AA", frame: "#CBC6BD", stair: "accent", gable: "wall", crown: "cap", ink: "#5E3C32", stripe: "accent", ...raemian },
+  "임광@1985": { set: "old", wall: "#E2D3C8", accent: "#C29E8C", para: "#EBE3DA", dark: "#94776A", stone: "#B3A396", glass: "#7F999B", frame: "#CDC9C3", stair: "accent", gable: "accent", crown: "tank", ink: "#624B41" },
+  래미안서초스위트: { set: "new", wall: "#D8D5CD", accent: "#8D8A84", para: "#C9C6BE", dark: "#5F5D59", stone: "#96908A", glass: "#83A0AC", frame: "#C6C5C1", stair: "accent", gable: "wall", crown: "cap", ink: "#45433F", stripe: "accent", ...raemian },
+  서초교대e편한세상: { set: "new", wall: "#E2DED5", accent: "#BC7A54", para: "#D5D0C6", dark: "#865640", stone: "#A48E7C", glass: "#84A0A9", frame: "#CFCCC5", stair: "accent", gable: "accent", crown: "cap", ink: "#F2ECE2" },
+  아크로비스타: { set: "lux", wall: "#A9B4B6", accent: "#5D7F86", para: "#93A1A4", dark: "#3F5A61", stone: "#8C8F8E", glass: "#5F8E98", frame: "#7E8B8E", stair: "accent", gable: "dark", crown: "frame", ink: "#EDF1F0", logo: "ACROVISTA" },
+  서초아트자이: { set: "new", wall: "#E3E2DE", accent: "#8FA3AE", para: "#D2D3D1", dark: "#5C6E79", stone: "#9A9691", glass: "#7CA0B2", frame: "#D0D2D2", stair: "accent", gable: "wall", crown: "frame", ink: "#445560", stripe: "accent" },
   방배우성: { set: "old", wall: "#E0DCD2", accent: "#B08A72", para: "#EAE6DD", dark: "#8A6A56", stone: "#B2A899", glass: "#7F9A9A", frame: "#CBCAC4", stair: "accent", gable: "accent", crown: "tank", ink: "#5C483C" },
   양재우성: { set: "old", wall: "#E3DFD5", accent: "#B59A80", para: "#ECE8DF", dark: "#8C735E", stone: "#B4AA9B", glass: "#7F9B9B", frame: "#CCCBC5", stair: "accent", gable: "wall", stripe: "accent", crown: "tank", ink: "#5C4C40" },
   서초래미안: { set: "mid", wall: "#DEDBD3", accent: "#8F9AA0", para: "#CFCEC8", dark: "#66727A", stone: "#A19A90", glass: "#87A0AA", frame: "#D5D4CF", stair: "accent", gable: "wall", stripe: "accent", crown: "cap", ...raemian, night: { hat: "white" } },
+  "진흥@1979": { set: "old", wall: "#E2E1DA", accent: "#9FAEA6", para: "#EAE9E3", dark: "#6F7F78", stone: "#AEA89D", glass: "#7B9A91", frame: "#CDCFCA", stair: "accent", gable: "wall", crown: "tank", ink: "#48564F" },
+  "신동아@1978": { set: "old", wall: "#E1D8C8", accent: "#A98468", para: "#E9E2D5", dark: "#83664F", stone: "#B1A492", glass: "#7F9999", frame: "#CBC8C0", stair: "accent", gable: "accent", crown: "tank", ink: "#574536" },
+  "신동아@1982": { set: "old", wall: "#DDCFB0", accent: "#B39A6E", para: "#E6DBC3", dark: "#86734F", stone: "#AFA088", glass: "#7F9896", frame: "#CBC6B8", stair: "accent", gable: "wall", crown: "tank", ink: "#5A4D35", stripe: "accent" },
+  "신동아@1984": { set: "old", wall: "#E6DCC9", accent: "#BE9C80", para: "#EBE8E0", dark: "#7B7067", stone: "#B1A99D", glass: "#7F9A9B", frame: "#CCCBC6", stair: "accent", gable: "wall", crown: "tank", ink: "#50483F", stripe: "accent" },
+  방배대우효령: { set: "old", wall: "#DEDCDA", accent: "#A9A3AE", para: "#E8E6E4", dark: "#79737F", stone: "#ABA6A2", glass: "#7E98A0", frame: "#CBCBCB", stair: "accent", gable: "wall", crown: "tank", ink: "#4C4752", stripe: "accent" },
+  서초자이: { set: "new", wall: "#DCD5C8", accent: "#9A8B7A", para: "#CDC5B6", dark: "#6E6256", stone: "#A09586", glass: "#86A0A6", frame: "#CFCAC1", stair: "accent", gable: "wall", crown: "cap", ink: "#5E4F40", stripe: "accent", ...xi, ink: "#5E4F40" },
+  서초롯데캐슬프레지던트: { set: "new", wall: "#E1D6C4", accent: "#8C6A52", para: "#CFC2AE", dark: "#5D473A", stone: "#9A8672", glass: "#7F9CAC", frame: "#B9B0A3", stair: "accent", gable: "wall", crown: "cap", ink: "#5A3F2E", stripe: "accent", pier: "accent", logo: "LOTTE CASTLE", night: { hat: "gold", foot: "warm" } },
+  서초푸르지오써밋: { set: "lux", wall: "#E3E2DE", accent: "#B39A66", para: "#A9A9A7", dark: "#45484B", stone: "#74716C", glass: "#7C96A5", frame: "#404548", stair: "accent", gable: "dark", crown: "frame", ink: "#F0E6CF", pier: "wall", stripe: "accent", logo: "SUMMIT", night: { hat: "gold", edge: "white", foot: "warm" } },
+  서초센트럴아이파크: { set: "lux", wall: "#DDDDD9", accent: "#8C9094", para: "#B5B8B9", dark: "#565D63", stone: "#817E79", glass: "#7598B4", frame: "#5B6469", stair: "accent", gable: "wall", crown: "frame", ink: "#3F474D", stripe: "dark", logo: "I'PARK", night: { hat: "white", foot: "warm" } },
+  양재리본타워: { set: "new", wall: "#E3DFD5", accent: "#A59C8C", para: "#D8D3C8", dark: "#70685C", stone: "#A29A8E", glass: "#86A0A8", frame: "#D3D0C8", stair: "accent", gable: "wall", crown: "cap", ink: "#544C40", stripe: "accent" },
+  서초호반써밋: { set: "new", wall: "#E0DFDA", accent: "#7F8890", para: "#CFCFCB", dark: "#50585F", stone: "#8F8C86", glass: "#809BA9", frame: "#B9BCBC", stair: "accent", gable: "wall", crown: "frame", ink: "#3D464D", stripe: "dark", logo: "SUMMIT" },
+  호반써밋서초파크: { like: "서초호반써밋" },
+  호반써밋서초파크뷰: { like: "서초호반써밋" },
+  "임광@1988": { like: "임광@1985" },
+  황실자이: { set: "new", wall: "#CFC9BF", accent: "#8F8479", para: "#C0B9AE", dark: "#655C54", stone: "#938A80", glass: "#839CA6", frame: "#C3BFB8", stair: "accent", gable: "wall", crown: "cap", ink: "#4F463E", stripe: "accent", ...xi, ink: "#4F463E" },
+  방배브라운스톤: { set: "new", wall: "#E0DDD6", accent: "#7E6250", para: "#D2CEC6", dark: "#58453A", stone: "#998F85", glass: "#839DA6", frame: "#C9C6C0", stair: "accent", gable: "accent", crown: "box", ink: "#F0EAE0", stripe: "wall" },
+  "삼익@1981": { set: "old", wall: "#E0DED7", accent: "#A99F8E", para: "#E9E7E1", dark: "#7D7466", stone: "#AFA89B", glass: "#7E9999", frame: "#CCCBC6", stair: "accent", gable: "accent", crown: "tank", ink: "#4F473B" },
+  방배3차e편한세상: { set: "new", wall: "#DFD3BF", accent: "#A88D70", para: "#D0C2AC", dark: "#75614D", stone: "#A29179", glass: "#7FA098", frame: "#D6D0C4", stair: "accent", gable: "wall", crown: "cap", ink: "#5D4A38", stripe: "accent" },
+  방배동부센트레빌: { set: "mid", wall: "#DADAD6", accent: "#7C8288", para: "#CCCDCA", dark: "#555C63", stone: "#97948F", glass: "#839DA9", frame: "#CBCCCB", stair: "accent", gable: "wall", crown: "cap", ink: "#434A51", stripe: "accent", logo: "CENTREVILLE" },
+  유원서초: { set: "old", wall: "#DEDDD6", accent: "#A7ABA0", para: "#E6E5DF", dark: "#767C70", stone: "#ACA79C", glass: "#7B9A8F", frame: "#CBCCC7", stair: "accent", gable: "wall", crown: "box", ink: "#4B5046", stripe: "accent" },
+  우면한라: { set: "mid", wall: "#E3E0D9", accent: "#C08A66", para: "#D8D4CB", dark: "#8A614A", stone: "#A89C8E", glass: "#859E9F", frame: "#D3D1CB", stair: "accent", gable: "accent", crown: "box", ink: "#5F4231" },
+  "대림@1995": { set: "mid", wall: "#DAD5CB", accent: "#A3917E", para: "#CEC8BC", dark: "#746656", stone: "#A0968A", glass: "#849C9F", frame: "#CECCC5", stair: "accent", gable: "accent", crown: "box", ink: "#52473B", stripe: "wall" },
+  우면대림: { like: "대림@1995" },
+  삼성서초트라팰리스: { set: "new", wall: "#B9A998", accent: "#7B6656", para: "#A99A8A", dark: "#574840", stone: "#82756A", glass: "#7A939F", frame: "#A59D94", stair: "accent", gable: "wall", crown: "cap", ink: "#3F332C", stripe: "accent", pier: "accent" },
+  서초삼성래미안: { set: "mid", wall: "#E1E0DB", accent: "#9AA3A6", para: "#D5D5D1", dark: "#6B7579", stone: "#A29D95", glass: "#87A0A9", frame: "#D3D4D2", stair: "accent", gable: "wall", crown: "box", ink: "#48545A", stripe: "accent", ...raemian },
   서초그랑자이: { set: "lux", wall: "#D9DCDC", accent: "#7F8C94", dark: "#454C52", stone: "#6F6D6A", glass: "#6F92A4", frame: "#3B4247", para: "#8C979C", stair: "dark", gable: "dark", stripe: "wall", pier: "wall", front: "curtain", crown: "frame", ...xi, night: { hat: "pure", edge: "pure", crown: "pure", foot: "warm" } },
   래미안리더스원: { set: "lux", wall: "#E6E6E3", accent: "#8D979D", dark: "#50585E", stone: "#75726E", glass: "#7597A6", frame: "#434A4E", para: "#BFC3C3", stair: "accent", gable: "wall", stripe: "dark", pier: "wall", crown: "frame", ...raemian, night: { hat: "white", crown: "white", edge: "white", foot: "warm" } },
   래미안서초에스티지S: { set: "lux", wall: "#DDD8CF", accent: "#8B7D70", dark: "#544C46", stone: "#6B6059", glass: "#8199A4", frame: "#45423F", para: "#A69C91", stair: "accent", gable: "wall", stripe: "accent", pier: "accent", crown: "cap", ...raemian, night: { hat: "pure", side: "pure", foot: "warm" } },
@@ -97,7 +135,7 @@ export const CARDS = {
   "서울숲트리마제": { set: "lux", wall: "#D3D8DB", accent: "#7D93A5", dark: "#3F5468", stone: "#8C8780", glass: "#6489A8", frame: "#42474B", para: "#7E97AA", stair: "accent", gable: "wall", stripe: "dark", pier: "wall", front: "curtain", crown: "fin", logo: "TRIMAGE", ink: "#F0F2F4", lit: 1.8, night: { hat: "cyan", edge: "white", foot: "warm" } },
   "목동신시가지": { set: "old", wall: "#E1DCCF", accent: "#A9B79F", para: "#EBE7DC", dark: "#6F9A82", stone: "#B4AB9B", glass: "#7E9A99", frame: "#CACAC2", stair: "accent", gable: "wall", crown: "tank", ink: "#4E5552", deck: "#7FA08A" },
   "상계주공": { set: "old", wall: "#E2E0D8", accent: "#B3BEB0", para: "#EBE7DC", dark: "#7F9084", stone: "#B4AB9B", glass: "#7E9A99", frame: "#CACAC2", stair: "accent", gable: "wall", crown: "tank", ink: "#4E5552" },
-  "시범": { set: "old", wall: "#DCD5C5", accent: "#B3A68F", para: "#EBE7DC", dark: "#8A806C", stone: "#B4AB9B", glass: "#7E9A99", frame: "#CACAC2", stair: "accent", gable: "wall", crown: "tank", ink: "#4E5552" },
+  "시범@1971": { set: "old", wall: "#DCD5C5", accent: "#B3A68F", para: "#EBE7DC", dark: "#8A806C", stone: "#B4AB9B", glass: "#7E9A99", frame: "#CACAC2", stair: "accent", gable: "wall", crown: "tank", ink: "#4E5552" },
 };
 
 // 이름난 곳이 아니면 이름에 든 상표와 지은 해로 고른다
@@ -158,7 +196,7 @@ const hash = (text) => { let h = 7; for (const c of text) h = (h * 31 + c.charCo
 
 // 단지의 이름, 지은 해, 층수로 카드를 고른다
 export function cardOf(name, year, floors, spot = 0) {
-  const plain = bare(name), own = index.get(plain) || index.get(plain.replace(/제?\d+(차|단지)|\(.*\)/g, "")); // 몇 차, 몇 단지는 같은 옷을 입는다
+  const plain = bare(name), own = index.get(`${plain}@${year}`) || index.get(plain) || index.get(plain.replace(/제?\d+(차|단지)|\(.*\)/g, "")); // 몇 차, 몇 단지는 같은 옷을 입는다
   if (own && !(own.set === "old" && year > 2004)) return own; // 헌 단지의 이름으로 새로 지은 집은 제 해의 옷을 입는다
   const era = !year ? (floors > 25 ? "lux" : floors > 16 ? "new" : "mid") : year < 1994 ? "old" : year < 2005 ? "mid" : year < 2015 ? "new" : "lux", key = `${name || spot}|${era}${floors > 6 ? "" : "|low"}`;
   if (made.has(key)) return made.get(key);
