@@ -5,7 +5,7 @@ import { GRANITE, put } from "./tour-site-hanok.js?v=20261226songpa";
 import { STONE } from "./tour-site-stone.js?v=20261226songpa";
 import { MADE, paint } from "./tour-world.js?v=20261226cards3";
 
-const GOLD = paint("#A98B55", 0.3), BRONZE = paint("#4C5247", 0.16), PIPE = paint("#D5DADB", MADE.metal);
+const GOLD = "kingGold", BRONZE = "navyBronze", PIPE = paint("#D5DADB", MADE.metal);
 const ball = (m, a, b, h, r, skin, tall = r, n = 14) => m.lathe(a, b, Array.from({ length: 7 }, (_, i) => { const t = -Math.PI / 2 + (Math.PI * i) / 6; return [Math.max(i % 6 ? 0.01 : 0, Math.cos(t) * r), h + Math.sin(t) * tall]; }), skin, { n: m.lod ? 6 : n, smooth: true });
 // 두 고리 사이의 비스듬한 면
 const skirt = (m, r0, h0, r1, h1, skin, more = {}) => r0.forEach((p, i) => { const k = (i + 1) % r0.length; m.plate([[...p, h0], [...r0[k], h0], [...r1[k], h1], [...r1[i], h1]], skin, more); });

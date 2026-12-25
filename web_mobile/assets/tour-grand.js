@@ -343,6 +343,8 @@ const RECIPES = {
   ntCage: { wall: "#8A9194", made: METAL, cell: [1.2, 3.4], hole: [0.12, 1.08, 0.2, 3.2], deep: 0.3, inner: HALL, panes: [1, 1], rim: 0.04, frame: "#6E777B", shine: 0.25, lit: 0.6, gloss: 0.25, wear: 0.3 },
   ntUnder: { wall: "#C6C8C5", made: METAL, joint: [1.6, 1.2, 0.04, 0], gloss: 0.2, wear: 0.3, groove: 0.6, flood: 0.6 },
   ntGlass: { wall: "#8D979B", made: METAL, cell: [1.45, 4.2], hole: [0.05, 1.4, 0.3, 4], deep: 0.12, inner: HALL, panes: [1, 1], rim: 0.03, frame: "#A8B1B4", shine: 0.4, tint: "#5E7F96", lit: 0.75, gloss: 0.35, wear: 0.15 },
+  kingGold: { wall: "#917C56", made: CAST, gloss: 0.35, wear: 0.35, flood: -0.42 },
+  navyBronze: { wall: "#4C5247", made: CAST, gloss: 0.3, wear: 0.4, flood: -1.5 },
   sejongStone: { wall: "#C9C5BB", made: STONE, joint: [1.3, 0.75, 0.016, 0], gloss: 0.06, wear: 0.45, groove: 0.75, flood: -0.4 },
   sejongWall: { wall: "#C4BFB4", made: STONE, cell: [4.2, 3.9], hole: [1.5, 2.6, 1.2, 2.8], deep: 0.4, inner: WORK, panes: [1, 1], rim: 0.05, frame: "#4C4A46", shine: 0.2, lit: 0.3, joint: [1.4, 0.78, 0.016, 0], gloss: 0.06, wear: 0.45, groove: 0.75 },
   sejongBeam: { wall: "#9A968C", made: CAST, joint: [1.2, 40, 0.03, 0], wear: 0.55, groove: 0.7, flood: 0.03 },
