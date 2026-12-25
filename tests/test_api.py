@@ -332,12 +332,12 @@ def test_frontend_routes_and_static_assets(client: TestClient):
     assert desktop.status_code == 200
 
     for page in (home, desktop):
-        for shown in ("<title>임장온라인</title>", 'app-title" content="임장온라인"', 'og:title" content="임장온라인"'):
+        for shown in ("<title>GTA임장</title>", 'app-title" content="GTA임장"', 'og:title" content="GTA임장"'):
             assert shown in page.text
     for href in re.findall(r'"(?:https://[^/"]+)?(/(?:mobile/)?assets/[^"]+)"', home.text):
         assert client.get(href).status_code == 200, href
     manifest = client.get("/assets/manifest.json").json()
-    assert manifest["name"] == "임장온라인"
+    assert manifest["name"] == "GTA임장"
     assert all(client.get(icon["src"]).headers["content-type"] == icon["type"] for icon in manifest["icons"])
 
     map_img = client.get("/mobile/assets/seoul_map.webp")

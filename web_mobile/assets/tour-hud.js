@@ -38,7 +38,7 @@ const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 const REACH = 54, NEAR = 84; // 스틱을 끝까지 민 거리, 드론에서 스틱을 잡은 것으로 치는 거리(px)
 
 export class Pad {
-  // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다
+  // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다. onTap(x, y, touch)의 touch는 마우스가 아니라 손가락인지
   constructor(view, base, button, { onTap, onKey }) {
     this.view = view;
     this.base = base;
@@ -182,7 +182,7 @@ export class Pad {
     this.mute = false;
     if (!f) return;
     if (f === this.held) this.rest();
-    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && (this.zone === "ring" || this.fingers.size))) this.onTap(f.x, f.y);
+    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && (this.zone === "ring" || this.fingers.size))) this.onTap(f.x, f.y, e.pointerType !== "mouse");
   }
 
   // 스틱과 자판을 합친 나아갈 방향

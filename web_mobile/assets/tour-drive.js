@@ -4,7 +4,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
 import { AIR, air } from "./tour-air.js?v=20261225yard";
 import { flatShadow } from "./tour-body.js?v=20261225yard";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225wedge2";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225wedge3";
 import { bend, weave } from "./tour-lane.js?v=20261225yard";
 import { dice, Herd } from "./tour-mold.js?v=20261225yard";
 import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225yard";
