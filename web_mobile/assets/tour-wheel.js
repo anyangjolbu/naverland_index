@@ -3,7 +3,7 @@
 import { Cabin } from "./tour-cabin.js?v=20261225crew";
 import { DOORS } from "./tour-car.js?v=20261225crew";
 import { Gearbox } from "./tour-motor.js?v=20261225crew";
-import { SHAPE } from "./tour-drive.js?v=20261225crew";
+import { SHAPE } from "./tour-drive.js?v=20261225glance";
 import { DRIVERS } from "./tour-look.js?v=20261225crew";
 import { brush, BODY, reach } from "./tour-walk.js?v=20261225crew";
 

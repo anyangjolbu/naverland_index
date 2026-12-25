@@ -7,7 +7,7 @@
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
 import { paintBeds } from "./tour-bed.js?v=20261225crew";
 import { STYLES } from "./tour-core.js?v=20261225crew";
-import { tread } from "./tour-folk.js?v=20261225crew";
+import { tread } from "./tour-folk.js?v=20261225glance";
 import { Glow } from "./tour-glow.js?v=20261225crew";
 import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261225crew";
 import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225crew";

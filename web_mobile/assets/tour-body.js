@@ -5,7 +5,7 @@ import {
   MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225crew";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225crew";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225glance";
 import { CLOTH } from "./tour-look.js?v=20261225crew";
 import { ease, Herd, mix } from "./tour-mold.js?v=20261225crew";
 import { soon } from "./tour-tier.js?v=20261225crew";
@@ -127,12 +127,12 @@ const DROP = { 3: [-0.35, 0, 0.55], 4: [-0.75, 0, 0], 5: [-0.5, 0, -0.55], 6: [-
 
 // 걸음 위에 뜬 몸(air)과 퀵보드에 선 몸(ride, bank는 기운 각)을 얹는다
 function gait(p) {
-  const { air = 0, ride = 0, bank = 0, lean, sink = 0, drop = 0, look = 0 } = p, own = p.luck[3] > 0.5, made = carriage(p.step, p.speed * (1 - ride), p.still, own), { angles: a, lift } = made, on = 1 - ride;
+  const { air = 0, ride = 0, bank = 0, lean, sink = 0, drop = 0, glance = 0 } = p, own = p.luck[3] > 0.5, made = carriage(p.step, p.speed * (1 - ride), p.still, own), { angles: a, lift } = made, on = 1 - ride;
   if (own) {
     const [ahead, side] = lean ? lean.map((v) => v * on) : [0, 0];
     a[0][0] += ahead * 0.75 - sink * 0.5 * on; a[0][2] += side * 0.8;
     a[1][0] += ahead * 0.4 - sink * 1.3 * on; a[1][2] += side * 0.2;
-    a[2][0] += -ahead * 0.8 + sink * 1.1 * on; a[2][2] -= side * 0.65; a[2][1] += look * 0.62; a[1][1] += look * 0.3 * on;
+    a[2][0] += -ahead * 0.8 + sink * 1.1 * on; a[2][2] -= side * 0.65; a[2][1] += glance * 0.62; a[1][1] += glance * 0.3 * on;
     a[3][2] -= sink * 1.2 * on; a[5][2] += sink * 1.2 * on;
     lift[0] -= Math.sin(side) * 0.72; lift[2] += Math.sin(ahead) * 0.6; lift[1] += (sink + drop) * on - (1 - Math.cos(side)) * 0.9;
   }

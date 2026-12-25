@@ -509,6 +509,14 @@ def test_every_vehicle_has_an_engine_of_its_own():
     assert len(set(re.findall(r"tour-motor\.js\?v=(\w+)", "".join(CODE.values())))) == 1
 
 
+def test_the_hero_and_the_citizens_do_not_share_the_word_look():
+    """A citizen's look is an outfit. The hero's head once wrote a number there, and posed() threw on every frame."""
+    given = re.search(r"Object\.assign\(me, \{ lean: .*?\}\)", CODE["tour-gait.js"])[0]
+    assert "glance: " in given and " look: " not in given
+    assert "p.glance" in CODE["tour-hero.js"] and "p.look" not in CODE["tour-hero.js"]
+    assert not re.search(r"\bme\.look\b", "".join(CODE.values()))
+
+
 def test_both_pedals_are_on_the_screen():
     assert set(re.findall(r'data-pedal="(\w+)"', CODE["tour-hud.js"])) == set(re.search(r"this\.pedals = \{ (\w+): 0, (\w+): 0 \}", CODE["tour-hud.js"]).groups())
 

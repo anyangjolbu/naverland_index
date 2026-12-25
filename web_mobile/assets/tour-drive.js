@@ -3,7 +3,7 @@
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
 import { AIR, air } from "./tour-air.js?v=20261225crew";
-import { flatShadow } from "./tour-body.js?v=20261225crew";
+import { flatShadow } from "./tour-body.js?v=20261225glance";
 import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225crew";
 import { bend, weave } from "./tour-lane.js?v=20261225crew";
 import { dice, Herd } from "./tour-mold.js?v=20261225crew";
