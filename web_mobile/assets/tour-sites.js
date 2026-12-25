@@ -81,6 +81,10 @@ export const SITES = [
   { name: "덕수궁", gu: "중구", book: "deoksu", at: [-1692, 6604, 44], stand: [-1702, 6552], drops: [[-1690, 6600, 95], [-1590, 6600, 66], [-1542.8, 6516.4, 12], [-1621, 6675, 13], [-1759.9, 6526.7, 5]], calm: [[-1806, 6512, -1526, 6682]], parts: [["junghwajeon", -1692, 6604, true], ["seogeodang", -1680, 6650], ["hamnyeongjeon", -1610, 6612], ["jeonggwanheon", -1620, 6675], ["daehanmun", -1543, 6516], ["eastWall", -1540, 6640], ["southWall", -1700, 6500], ["northWall", -1700, 6705]] },
   { name: "석조전", gu: "중구", book: "deoksu", at: [-1748, 6668, 44], stand: [-1744, 6622], drops: [[-1767.9, 6642.8, 6], [-1803, 6679, 8]], parts: [["seokjojeon", -1748, 6668, true], ["seogwan", -1790, 6611, true]] },
   { name: "돈덕전", gu: "중구", book: "deoksu", at: [-1797, 6752, 44], stand: [-1796, 6718], drops: [[-1798, 6754, 11]], parts: [["dondeokjeon", -1797, 6752]] },
+  { name: "서울시청", gu: "중구", book: "cityhall", at: [-1382, 6696, 62], stand: [-1408, 6588], drops: [[-1377.4, 6700.4, 4], [-1375.3, 6704.2, 4], [-1332.3, 6698, 5], [-1328.3, 6720.9, 6]], parts: [["cityhall", -1377, 6700, true]] },
+  { name: "서울도서관", gu: "중구", book: "cityhall", at: [-1422, 6660, 44], stand: [-1424, 6604], drops: [[-1421.9, 6689.7, 5], [-1441, 6674, 14]], parts: [["library", -1422, 6655, true]] },
+  { name: "성공회 서울주교좌성당", short: "성공회성당", gu: "중구", book: "cityhall", at: [-1591, 6740, 40], stand: [-1549, 6712], drops: [[-1589, 6738, 22]], parts: [["anglican", -1591, 6740, true]] },
+  { name: "환구단", gu: "중구", book: "cityhall", at: [-1267, 6514, 32], stand: [-1274, 6492], drops: [[-1264, 6517, 8]], parts: [["hwangudan", -1267, 6514]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -99,6 +103,7 @@ const BOOKS = {
   magic: () => import("./tour-site-magic.js?v=20261226songpa"),
   palace: () => import("./tour-site-palace.js?v=20261226songpa"),
   gates: () => import("./tour-site-gates.js?v=20261226songpa"),
+  cityhall: () => import("./tour-site-cityhall.js?v=20261226songpa"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
