@@ -2,25 +2,26 @@
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
 import { Cabin } from "./tour-cabin.js?v=20261225ramps";
 import { DOORS } from "./tour-car.js?v=20261225ramps";
+import { Gearbox } from "./tour-motor.js?v=20261225motor";
 import { SHAPE } from "./tour-drive.js?v=20261225ramps";
 import { brush, BODY, reach } from "./tour-walk.js?v=20261225ramps";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),
-// far와 high 카메라 거리·높이(m), eye 1인칭 자리 [왼쪽, 높이, 앞], hum 배기 기본음(Hz), gears 변속 단수, voice 배기 음색, pop 팝콘 백파이어 세기(0~1)
+// far와 high 카메라 거리·높이(m), eye 1인칭 자리 [왼쪽, 높이, 앞], gears 변속 단수, voice 엔진 종류(tour-motor.js의 MOTORS), pop 배기관에서 터지는 세기(0~1)
 export const RIDES = [
-  { name: "승용차", top: 140, back: 24, pull: 7.0, stop: 11.8, lock: 0.6, grip: 8.6, mass: 1.7, far: 6.4, high: 1.5, eye: [0.36, 1.2, 0.05], hum: 44, gears: 5, voice: "city", pop: 0 },
-  { name: "SUV", top: 130, back: 22, pull: 6.4, stop: 11.2, lock: 0.58, grip: 8.0, mass: 1.9, far: 6.8, high: 1.7, eye: [0.37, 1.42, 0.1], hum: 40, gears: 5, voice: "city", pop: 0 },
-  { name: "승합차", top: 115, back: 20, pull: 5.2, stop: 10.2, lock: 0.56, grip: 7.2, mass: 2.2, far: 7.2, high: 1.8, eye: [0.4, 1.46, 0.45], hum: 38, gears: 5, voice: "city", pop: 0 },
-  { name: "경차", top: 105, back: 20, pull: 5.4, stop: 10.5, lock: 0.64, grip: 7.6, mass: 1.1, far: 5.9, high: 1.6, eye: [0.32, 1.38, 0.3], hum: 54, gears: 4, voice: "city", pop: 0 },
-  { name: "택시", top: 150, back: 24, pull: 7.6, stop: 12.2, lock: 0.6, grip: 9.0, mass: 1.6, far: 6.4, high: 1.5, eye: [0.36, 1.18, 0.05], hum: 45, gears: 5, voice: "city", pop: 0 },
-  { name: "트럭", top: 80, back: 16, pull: 4.2, stop: 9.0, lock: 0.6, grip: 5.8, mass: 3, far: 8.2, high: 2.3, eye: [0.38, 1.7, 1.55], hum: 34, gears: 5, voice: "diesel", pop: 0 },
-  { name: "버스", top: 65, back: 14, pull: 3.0, stop: 8.0, lock: 0.7, grip: 5.2, mass: 11, far: 12.5, high: 3.2, eye: [0.72, 2.25, 4.75], hum: 27, gears: 5, voice: "diesel", pop: 0 },
-  { name: "오토바이", top: 155, back: 8, pull: 10.5, stop: 12.5, lock: 0.62, grip: 10.2, mass: 0.3, far: 4.4, high: 1.6, eye: [0, 1.6, -0.24], hum: 64, gears: 6, voice: "bike", pop: 0.35 },
-  { name: "스포츠카", top: 185, back: 26, pull: 11.2, stop: 15.5, lock: 0.56, grip: 11.8, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], hum: 58, gears: 6, voice: "v8", pop: 0.7 },
-  { name: "아벤타도르", top: 230, back: 28, pull: 14.5, stop: 19.0, lock: 0.56, grip: 14.2, mass: 1.6, far: 6.3, high: 1.2, eye: [0.36, 0.94, -0.02], hum: 72, gears: 7, voice: "v12", pop: 1.0 },
-  { name: "포르쉐 911", top: 205, back: 28, pull: 12.8, stop: 17.5, lock: 0.58, grip: 13.4, mass: 1.5, far: 6.1, high: 1.3, eye: [0.34, 1.06, -0.05], hum: 66, gears: 7, voice: "flat6", pop: 0.85 },
-  { name: "GT 쿠페", top: 195, back: 26, pull: 11.9, stop: 16.4, lock: 0.57, grip: 12.4, mass: 1.6, far: 6.2, high: 1.25, eye: [0.36, 1.02, -0.14], hum: 62, gears: 7, voice: "v8", pop: 0.75 },
+  { name: "승용차", top: 140, back: 24, pull: 7.0, stop: 11.8, lock: 0.6, grip: 8.6, mass: 1.7, far: 6.4, high: 1.5, eye: [0.36, 1.2, 0.05], gears: 5, voice: "city", pop: 0 },
+  { name: "SUV", top: 130, back: 22, pull: 6.4, stop: 11.2, lock: 0.58, grip: 8.0, mass: 1.9, far: 6.8, high: 1.7, eye: [0.37, 1.42, 0.1], gears: 5, voice: "city", pop: 0 },
+  { name: "승합차", top: 115, back: 20, pull: 5.2, stop: 10.2, lock: 0.56, grip: 7.2, mass: 2.2, far: 7.2, high: 1.8, eye: [0.4, 1.46, 0.45], gears: 5, voice: "city", pop: 0 },
+  { name: "경차", top: 105, back: 20, pull: 5.4, stop: 10.5, lock: 0.64, grip: 7.6, mass: 1.1, far: 5.9, high: 1.6, eye: [0.32, 1.38, 0.3], gears: 4, voice: "city", pop: 0 },
+  { name: "택시", top: 150, back: 24, pull: 7.6, stop: 12.2, lock: 0.6, grip: 9.0, mass: 1.6, far: 6.4, high: 1.5, eye: [0.36, 1.18, 0.05], gears: 5, voice: "city", pop: 0 },
+  { name: "트럭", top: 80, back: 16, pull: 4.2, stop: 9.0, lock: 0.6, grip: 5.8, mass: 3, far: 8.2, high: 2.3, eye: [0.38, 1.7, 1.55], gears: 5, voice: "diesel", pop: 0 },
+  { name: "버스", top: 65, back: 14, pull: 3.0, stop: 8.0, lock: 0.7, grip: 5.2, mass: 11, far: 12.5, high: 3.2, eye: [0.72, 2.25, 4.75], gears: 5, voice: "bus", pop: 0 },
+  { name: "오토바이", top: 155, back: 8, pull: 10.5, stop: 12.5, lock: 0.62, grip: 10.2, mass: 0.3, far: 4.4, high: 1.6, eye: [0, 1.6, -0.24], gears: 6, voice: "bike", pop: 0.35 },
+  { name: "스포츠카", top: 185, back: 26, pull: 11.2, stop: 15.5, lock: 0.56, grip: 11.8, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], gears: 6, voice: "v8", pop: 0.7 },
+  { name: "아벤타도르", top: 230, back: 28, pull: 14.5, stop: 19.0, lock: 0.56, grip: 14.2, mass: 1.6, far: 6.3, high: 1.2, eye: [0.36, 0.94, -0.02], gears: 7, voice: "v12", pop: 1.0 },
+  { name: "포르쉐 911", top: 205, back: 28, pull: 12.8, stop: 17.5, lock: 0.58, grip: 13.4, mass: 1.5, far: 6.1, high: 1.3, eye: [0.34, 1.06, -0.05], gears: 7, voice: "flat6", pop: 0.85 },
+  { name: "GT 쿠페", top: 195, back: 26, pull: 11.9, stop: 16.4, lock: 0.57, grip: 12.4, mass: 1.6, far: 6.2, high: 1.25, eye: [0.36, 1.02, -0.14], gears: 7, voice: "flat8", pop: 0.75 },
 ];
 const BIKE = 7, BUS = 6;
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
@@ -259,14 +260,13 @@ export class Wheel {
   start() { // 시동을 건다
     const { car, tour } = this, { hud, pad, fight, me, view } = tour, { sound } = fight, r = RIDES[car.kind];
     Object.assign(car, { empty: false, left: 0, held: false });
-    Object.assign(this, { rev: r.pop >= 0.7 ? 0.92 : 0.6, gear: 0, prevGas: 0, popLeft: 0, popWait: 0, stuck: 0, jammed: false });
+    Object.assign(this, { box: new Gearbox(r), lit: 0, prevGas: 0, popLeft: 0, popWait: 0, stuck: 0, jammed: false });
     me.speed = 0;
     this.to("drive");
     this.phase = "drive";
     pad.letGo();
     hud.drive(true);
     if (car.kind !== BIKE) sound.play("shut", null, 0.8);
-    sound.play(r.pop >= 0.7 ? "roar" : "start", null, r.pop >= 0.7 ? 1.0 : 0.8);
     this.say("drive", tour.gaze.desk ? "W 가속, S 브레이크와 후진, A D 핸들, Q 경적, E 내리기" : "왼쪽을 밀어 핸들을 돌리고, 오른쪽 가속을 눌러 달려요", 4200);
     if (view.pitch > 0) view.pitch = -0.05;
   }
@@ -335,40 +335,17 @@ export class Wheel {
     tour.walked += me.speed * dt;
     if (kind === BIKE) { this.saddle(1); tour.hero.move(me, dt); } else if (tour.first) { this.hold(); tour.hero.move(me, dt); }
     this.mow();
-    // 배기·엔진 소리: 차종별 다단 변속 + 슈퍼카/스포츠카 고회전 변속·가속 오프 팝콘(백파이어)과 머플러 불꽃
-    const norm = hold(Math.abs(car.go) / (r.top / 3.6), 0, 1), scaled = Math.pow(norm, 0.78) * r.gears, gear = Math.min(r.gears - 1, Math.floor(scaled)), inGear = Math.min(1, scaled - gear);
-    const dead = car.harm >= 1, wasGear = this.gear ?? gear, freeRev = norm < 0.08 && act.gas > 0.2 && r.pop >= 0.7 ? act.gas * 0.48 : 0;
-    let rev = dead ? 0 : Math.min(1, (r.pop >= 0.7 ? 0.14 : 0.12) + (gear ? 0.24 : 0.04) + 0.62 * inGear + act.gas * (r.pop >= 0.7 ? 0.14 : 0.08) + freeRev);
-    if (!dead && r.pop > 0) {
-      const lifted = (this.prevGas || 0) > 0.35 && act.gas < 0.15;
-      if (gear > wasGear && act.gas > 0.45 && me.speed > 7) { // 고회전 업시프트: 강렬한 단발/연발 팝콘 + 머플러 화염
-        this.backfire(r.pop * (0.9 + 0.25 * norm));
-        if (r.pop >= 0.85 && Math.random() < 0.72) { this.popLeft = Math.max(this.popLeft || 0, 0.22); this.popWait = 0.065; }
-      } else if (gear < wasGear && me.speed > 8 && act.gas < 0.2) { // 다운시프트 레브매칭 블립 + 팝콘
-        rev = Math.min(1, rev + 0.28);
-        this.backfire(r.pop * 0.8);
-        this.popLeft = Math.max(this.popLeft || 0, 0.65 * r.pop);
-        this.popWait = 0.075;
-      } else if (lifted && (this.rev > 0.32 || me.speed > 5)) { // 가속 페달을 뗄 때(오버런·공회전 레빙) 팝콘 연발!
-        this.popLeft = (0.72 + Math.random() * 0.75) * r.pop * (0.65 + 0.45 * Math.max(norm, this.rev));
-        this.popWait = 0.03 + Math.random() * 0.05;
-      }
-      if ((this.popLeft || 0) > 0) {
-        if (act.gas > 0.45) this.popLeft = 0;
-        else {
-          this.popLeft -= dt;
-          this.popWait -= dt;
-          if (this.popWait <= 0) {
-            this.backfire(r.pop * (0.55 + Math.random() * 0.58));
-            this.popWait = (r.pop >= 0.9 ? 0.05 : 0.08) + Math.random() * (r.pop >= 0.9 ? 0.1 : 0.14);
-          }
-        }
-      }
+    // 엔진 소리: 변속기가 속도와 페달에서 회전수를 얻는다. 힘 있는 차는 높은 회전수에서 페달을 떼거나 단을 올릴 때 배기관에서 몇 번 터진다
+    const dead = car.harm >= 1, box = this.box.step(dt, me.speed, act.gas), high = box.rpm / box.m.red;
+    this.lit += dt;
+    if (!dead && r.pop && this.lit > 1.2) {
+      if (box.shifted > 0 && act.gas > 0.6 && high > 0.55) this.backfire(r.pop * 0.6);
+      if (this.prevGas > 0.35 && act.gas < 0.15 && high > 0.5) Object.assign(this, { popLeft: (0.35 + Math.random() * 0.6) * r.pop, popWait: 0.09 });
+      this.popLeft = act.gas > 0.3 ? 0 : this.popLeft - dt;
+      if (this.popLeft > 0 && (this.popWait -= dt) <= 0) { this.backfire(r.pop * (0.35 + Math.random() * 0.55)); this.popWait = 0.08 + Math.random() * 0.17; }
     }
-    this.gear = gear;
     this.prevGas = act.gas;
-    this.rev = drift(this.rev, rev, rev > this.rev ? 11 : 6.5, dt);
-    fight.sound.engine(dead ? null : { hum: r.hum, rev: this.rev, load: act.gas, speed: me.speed, voice: r.voice });
+    fight.sound.engine(dead ? null : { voice: r.voice, rpm: box.rpm, load: box.load, speed: me.speed, inside: tour.first, fresh: this.lit < 0.5 });
     if (dead) this.say(`dead${car.id}`, "차가 부서져 더는 달리지 못해요. 내려서 다른 차를 타 보세요.", 4200);
     // 밟아도 나아가지 못하면 빼내는 단추를 보여 준다
     const tries = (act.gas > 0.3 || act.brake > 0.3) && !act.park && !dead && Math.abs(car.go) < 0.7;
@@ -376,10 +353,10 @@ export class Wheel {
     this.jammed = this.stuck > (this.jammed ? 0.2 : 2);
   }
 
-  // 팝콘(백파이어) 소리와 머플러 불꽃을 터뜨린다
+  // 배기관에서 터지는 소리와 머플러 불꽃
   backfire(power = 1) {
     const { car, tour } = this, { fight } = tour, body = SHAPE[car.kind], { burst, sound } = fight;
-    sound.play("pop", null, hold(power, 0.35, 1.25));
+    sound.pop(hold(power, 0.25, 1));
     const [tx, ty] = this.at(0, -body.long / 2 - 0.12), out = [-car.ux * 3.5, -car.uy * 3.5, 0.25], h = car.h + 0.36;
     burst.sparks([tx, ty, h], out, Math.round(4 + power * 7), { speed: 4.5 + power * 3.5, life: 0.16 });
     burst.chips([tx, ty, h], out, Math.round(2 + power * 4), { size: 0.065, tint: [1.35, 0.62, 0.18], speed: 3.2, life: 0.11 });

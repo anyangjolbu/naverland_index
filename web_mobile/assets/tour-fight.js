@@ -8,7 +8,7 @@ import { Burst } from "./tour-burst.js?v=20261225ramps";
 import { HERO } from "./tour-hero.js?v=20261225ramps";
 import { season } from "./tour-tree.js?v=20261225ramps";
 import { ease, mix } from "./tour-mold.js?v=20261225ramps";
-import { Sound } from "./tour-sound.js?v=20261225ramps";
+import { Sound } from "./tour-sound.js?v=20261225motor";
 import { inside } from "./tour-world.js?v=20261225ramps";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
