@@ -555,41 +555,44 @@ export function creditsHtml() {
 
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-const LOAD_VER = "20261225load";
+const LOAD_VER = "20261225art";
 const SLIDES = [
-  { bg: "load-1-bg.webp", fg: "load-1-fg.webp", cls: "car", tag: "AVENTADOR SVJ · 반포 선셋" },
-  { bg: "load-2-bg.webp", fg: "load-2-fg.webp", cls: "car rev", tag: "PORSCHE 911 · 서초 나이트" },
-  { bg: "load-3-bg.webp", fg: "load-3-fg.webp", cls: "hero", tag: "HAN RIVER · 한강 임장" },
+  { img: "load-1-m.webp", wide: "load-1-w.webp", cls: "poster", tag: "GRAND TREND APARTMENT" },
+  { img: "load-2.webp", cls: "splash", tag: "AVENTADOR SVJ · 반포 선셋" },
+  { img: "load-3.webp", cls: "splash", tag: "PORSCHE 911 · 서초 나이트" },
 ];
 const TIPS = [
   "길 위의 람보르기니·포르쉐 911에 다가가면 문을 열고 빼앗아 탈 수 있어요",
-  "왼쪽 아래 스틱으로 달리고, 화면을 문질러 360° 둘러봐요",
+  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
   "드론을 띄우면 한강 조망·겨울 햇빛·실거래를 하늘에서 한눈에 봐요",
-  "동 현관의 빛기둥에서 엘리베이터를 타면 층별 창밖 조망이 열려요",
+  "동 현관 빛기둥에서 엘리베이터를 타면 층별 창밖 한강 뷰가 열려요",
   "멀리 갈 땐 퀵보드를 타고, 차 안에서 1인칭으로 핸들을 잡아 보세요",
   "오른쪽 아래에서 주먹을 쓰거나 총을 꺼내 쏠 수 있어요",
 ];
 const DESK = [
   "차나 슈퍼카 옆에서 E를 누르면 운전자를 끌어내리고 빼앗아 타요",
+  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
   "W A S D로 달리고 마우스로 둘러봐요 · H를 누르면 모든 키가 나와요",
   "드론으로 전환하면 한강 조망·일조량·실거래를 하늘에서 봐요",
   "동 현관 빛기둥에서 E를 눌러 원하는 층의 창밖 한강 뷰를 확인해요",
-  "R 키로 퀵보드를 타고, 차 안에서는 W A S D·스페이스로 운전해요",
-  "왼쪽 클릭으로 때리거나 쏘고, G를 누르면 총을 꺼내요",
+  "R 키로 퀵보드를 타고, G를 누르면 총을 꺼내요",
 ];
 
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {
   const tips = desk ? DESK : TIPS, src = (f) => new URL(`./tour/${f}?v=${LOAD_VER}`, import.meta.url).href;
+  const art = (s) => (s.wide
+    ? `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(s.wide)}"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async"></picture>`
+    : `<img class="tour-load-blur" src="${src(s.img)}" alt="" aria-hidden="true" decoding="async"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async">`);
   const stage = last
     ? `<div class="tour-load-map"></div>`
-    : `<div class="tour-load-stage" aria-hidden="true">${SLIDES.map((s, i) => `<figure class="tour-load-slide${i ? "" : " on"}"><img class="tour-load-bg" src="${src(s.bg)}" alt="" decoding="async"><img class="tour-load-fg ${s.cls}" src="${src(s.fg)}" alt="" decoding="async"></figure>`).join("")}</div>`;
+    : `<div class="tour-load-stage" aria-hidden="true">${SLIDES.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${art(s)}</figure>`).join("")}</div>`;
   const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${SLIDES.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
-  root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}">
+  root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}" data-slide="0">
     ${stage}
     <div class="tour-load-scrim" aria-hidden="true"></div>
     <header class="tour-load-top">
-      <div class="tour-load-brand"><img src="/assets/icon.svg?v=20261225gta" alt="" width="34" height="34"><div><strong>GRAND TREND APARTMENT</strong><span><i></i>3D SEOUL OPEN WORLD</span></div></div>
+      <div class="tour-load-brand"><img src="/assets/icon.svg?v=20261225gta" alt="" width="30" height="30"><div><strong>GRAND TREND APARTMENT</strong><span><i></i>3D SEOUL OPEN WORLD</span></div></div>
       <button data-do="close" aria-label="닫기">${ICON.close}</button>
     </header>
     <div class="tour-load-panel">
@@ -614,6 +617,7 @@ export function curtain(root, { name, place, desk, last }) {
   const pick = (i) => {
     if (!slides.length) return;
     at = ((i % slides.length) + slides.length) % slides.length;
+    box.dataset.slide = String(at);
     slides.forEach((el, k) => el.classList.toggle("on", k === at));
     dotBtns.forEach((el, k) => el.classList.toggle("on", k === at));
     if (sceneEl) sceneEl.textContent = SLIDES[at].tag;
@@ -621,13 +625,13 @@ export function curtain(root, { name, place, desk, last }) {
   const stop = () => { clearInterval(slideTimer); clearInterval(tipTimer); slideTimer = tipTimer = 0; };
   const start = () => {
     if (last || slideTimer) return;
-    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(at + 1); }, 3800);
+    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(at + 1); }, 4200);
     tipTimer = setInterval(() => {
       if (!box.isConnected || !tipEl) { stop(); return; }
       tipAt = (tipAt + 1) % tips.length;
       tipEl.classList.add("fade");
       setTimeout(() => { if (tipEl.isConnected) { tipEl.textContent = tips[tipAt]; tipEl.classList.remove("fade"); } }, 220);
-    }, 3400);
+    }, 3600);
   };
   if (!last) {
     box.addEventListener("click", (e) => {

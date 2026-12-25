@@ -1830,12 +1830,11 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
   const wait = document.createElement("div"); // 코드를 받는 동안에도 눌린 줄 알게 첫 슬라이드와 같은 모습으로 곧바로 화면을 덮는다
   wait.className = "visit-wait";
   wait.setAttribute("role", "status");
-  wait.innerHTML = `<img class="vw-bg" src="/mobile/assets/tour/load-1-bg.webp?v=20261225load" alt=""><img class="vw-fg" src="/mobile/assets/tour/load-1-fg.webp?v=20261225load" alt=""><div class="vw-scrim"></div>
-    <div class="vw-brand"><img src="/assets/icon.svg?v=20261225gta" alt="" width="34" height="34"><div><strong>GRAND TREND APARTMENT</strong><span><i></i>3D SEOUL OPEN WORLD</span></div></div>
+  wait.innerHTML = `<picture class="vw-pic"><source media="(min-aspect-ratio: 11/10)" srcset="/mobile/assets/tour/load-1-w.webp?v=20261225art"><img class="vw-art" src="/mobile/assets/tour/load-1-m.webp?v=20261225art" alt=""></picture><div class="vw-scrim"></div>
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225stream");
+    const { openTour } = await import("./tour.js?v=20261225art");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {

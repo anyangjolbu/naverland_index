@@ -616,12 +616,12 @@ def test_cars_follow_hill_slope_and_gravity():
 
 
 def test_loading_screen_has_gta_slides_and_seamless_entry():
-    """The 3D loading curtain uses 2-layer GTA parallax slides, live percentage, and seamless visit-wait parity."""
+    """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    for i in (1, 2, 3):
-        assert f"load-{i}-bg.webp" in hud and f"load-{i}-fg.webp" in hud
+    for name in ("load-1-m.webp", "load-1-w.webp", "load-2.webp", "load-3.webp"):
+        assert name in hud, name
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
-    assert "load-1-bg.webp" in app and "load-1-fg.webp" in app
+    assert "load-1-m.webp" in app and "load-1-w.webp" in app
 
 
 def test_seamless_streaming_integrates_exotics_and_crossing():
@@ -638,7 +638,7 @@ def test_seamless_streaming_integrates_exotics_and_crossing():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    slides = tuple(f"tour/load-{i}-{layer}.webp" for i in (1, 2, 3) for layer in ("bg", "fg"))
+    slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
