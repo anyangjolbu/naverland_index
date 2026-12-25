@@ -35,7 +35,7 @@ async function navigate() {
   const visit = (current = { controller: new AbortController(), cleanup: null });
   const { signal } = visit.controller;
 
-  document.title = `${route.title} · 임장온라인`;
+  document.title = `${route.title} · GTA임장`;
   for (const a of document.querySelectorAll("[data-nav] a")) a.toggleAttribute("aria-current", a.hash === `#${route.nav}`);
   const page = h("div", { class: "page" });
   $("main").replaceChildren(page);

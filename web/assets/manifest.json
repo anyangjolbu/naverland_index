@@ -1,6 +1,6 @@
 {
-  "name": "임장온라인",
-  "short_name": "임장온라인",
+  "name": "GTA임장",
+  "short_name": "GTA임장",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -8,5 +8,5 @@
   "lang": "ko",
   "theme_color": "#FFFFFF",
   "background_color": "#FFFFFF",
-  "icons": [{ "src": "/assets/icon.png?v=20261225", "sizes": "256x256", "type": "image/png" }]
+  "icons": [{ "src": "/assets/icon.png?v=20261225gta", "sizes": "256x256", "type": "image/png" }]
 }
