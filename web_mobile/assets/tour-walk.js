@@ -214,7 +214,7 @@ export class Footing {
       const ex = w.bx - w.ax, ey = w.by - w.ay, cross = dx * ey - dy * ex;
       if (Math.abs(cross) < 1e-9) continue;
       const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / cross, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / cross, h = h0 + (h1 - h0) * t;
-      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < w.high) best = t;
+      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < Math.max(w.high, w.top)) best = t; // 뛰어넘을 수 있는 담도 눈은 막는다
     }
     if (!all) for (const m of this.movers) { // 지나가는 버스가 눈을 가리면 그 앞으로 다가선다
       const ox = x0 - m.x, oy = y0 - m.y, from = [ox * m.ux + oy * m.uy, oy * m.ux - ox * m.uy, h0 - m.h], to = [dx * m.ux + dy * m.uy, dy * m.ux - dx * m.uy, h1 - h0], low = [-m.long, -m.wide, 0], high = [m.long, m.wide, m.tall];

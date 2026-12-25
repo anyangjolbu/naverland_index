@@ -102,8 +102,9 @@ function drawn(list, weigh, r) {
   for (const row of list) if ((left -= weigh(row)) <= 0) return row;
   return list[0];
 }
+export const ageOf = (x, y) => Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
 function lowly(list, { ring, height }, [ox, oy], r) {
-  const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
+  const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = ageOf(x, y);
   const i = Math.floor(x / 34), j = Math.floor(y / 34), k = height < 7.6 ? 2 : height < 11.4 ? 3 : 4;
   if (chance(i, j, 5) < 0.3) r = chance(i, j, 6 + k); // 나란히 지은 집
   return drawn(list, (row) => list === HOUSES ? row[k] * (row[5] * age + row[6] * (1 - age)) : row[2] * (row[3] * age + row[4] * (1 - age)), r);

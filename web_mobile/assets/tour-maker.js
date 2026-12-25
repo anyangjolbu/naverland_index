@@ -26,7 +26,7 @@ import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226life1";
 import { buildSpans, Spans } from "./tour-span.js?v=20261226life1";
 import { bare, steps } from "./tour-tiles.js?v=20261226life1";
 import { forget, tier, use } from "./tour-tier.js?v=20261226life1";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261226life1";
+import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226life1";
 import { rowsOf } from "./tour-shrub.js?v=20261226life1";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226life1";
 import { Trees } from "./tour-tree.js?v=20261226life1";
@@ -237,7 +237,7 @@ async function near(name, model, ox, oy) {
   const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy]);
   out.add("wire", wires.geometry());
   const doors = hangWalls(shape, ground, town.plans, stuff, props.lamps);
-  const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plans: town.plans, poles: wires.poles, plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy], calm });
+  const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plans: town.plans, poles: wires.poles, stuff, age: (x, y) => ageOf(x + px, y + py), plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy], calm });
   if (lot.sheet) out.add("mark", lot.sheet);
   for (const { walls, posts, decks = [] } of yard ? [props, grand, yard] : [props, grand]) {
     for (const w of walls) footing.wall(...w);
@@ -279,7 +279,7 @@ async function near(name, model, ox, oy) {
     land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
     words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
-    parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
+    fence: lot.fence, parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
     flyovers: shape.street.flyovers.map((f) => ({ ...f, line: out.ring(f.line) })),
     seats: own ? props.seats.map(([x, y, n]) => [x + n[0] * 0.5 + ox, y + n[1] * 0.5 + oy, 1.2]) : [], mall: mall && (({ plan, group }) => { const { data: wear, width } = group.children[0].userData.textures[0].image; return { floor: [plan.base, plan.first, plan.story, plan.top - plan.base], wear: out.give(wear.slice()), size: width }; })(mall),

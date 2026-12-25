@@ -144,7 +144,7 @@ vec3 glossy(vec3 c, float gloss, out float edge) {
 
 // 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기(1.5보다 크면 늘 켜져 있다). 넷째 값이 0보다 작으면 재질이다.
 // aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
-export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5 };
+export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5, tile: -6 };
 
 export function stuffMaterial() {
   return dress(new MeshLambertMaterial(), "stuff", {
@@ -161,6 +161,9 @@ export function stuffMaterial() {
         vec2 w = fwidth(vWall.xy / vec2(.24, .08)) + 1e-4; float near = smoothstep(.7, .2, max(w.x, w.y));
         diffuseColor.rgb *= mix(1., .82 + .36 * hash(floor(q)), near) * mix(.8, 1.15, texture2D(uNoise, vWall.xy * .07).g);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .28, .25), .7 * near * (1. - band(q.x, .03, .97, w.x) * band(q.y, .07, .93, w.y)));
+      } else if (made == 6) { // 기와: 둥근 골이 지붕을 따라 내려오고, 한 켜씩 겹친 자리마다 그늘이 진다
+        vec2 q = vWall.xy / vec2(.26, .24), w = fwidth(q) + 1e-4; float near = smoothstep(.8, .25, max(w.x, w.y)), wave = .5 + .5 * cos(q.x * 6.2832);
+        diffuseColor.rgb *= mix(.86, mix(.55, 1.15, wave) * mix(1., .66, smoothstep(.72, 1., fract(q.y))) * (.9 + .2 * hash(floor(q + vec2(.5, 0.)))), near);
       }`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
       if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }
