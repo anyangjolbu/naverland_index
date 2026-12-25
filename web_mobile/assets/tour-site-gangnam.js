@@ -63,7 +63,7 @@ export function gt(m) {
   const at = (h) => foot.map(([a, b], i) => { const [p, q, o] = sway[i], t = (h / H) * Math.PI * 2.1, k = 2.6 * Math.sin(t + o), l = 3.4 * Math.sin(t * 0.93 + o * 1.3 + 0.8); return [a + p * k, b + q * l]; });
   for (let i = 0; i < steps; i++) {
     const h = 9 + ((H - 9) * i) / steps, k = 9 + ((H - 9) * (i + 1)) / steps, p = at(h), q = at(k);
-    for (let j = 0; j < 4; j++) { const e = (j + 1) % 4; m.bend([p[j], mix(p[j], p[e], 0.5), p[e]], h, k, "gtGlass", { tops: [q[j], mix(q[j], q[e], 0.5), q[e]], n: Math.round(long(foot[j], foot[e]) / 1.5), m: 99, v: -(h - 9), u: 0 }); }
+    for (let j = 0; j < 4; j++) { const e = (j + 1) % 4; m.bend([p[j], mix(p[j], p[e], 0.5), p[e]], h, k, "gtGlass", { tops: [q[j], mix(q[j], q[e], 0.5), q[e]], n: 99, m: 99, v: -(h - 9), u: 0 }); }
   }
   m.cap(at(H), H - 0.4, "roof");
   m.cap(at(9), 9, SHADE, { down: true });

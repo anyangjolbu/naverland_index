@@ -13,7 +13,7 @@ export const SITES = [
   { name: "한가람미술관", gu: "서초구", book: "arts", at: [1773, -2898, 72], drops: [[1785, -2894, 8], [1650, -2935, 10]], parts: [["hangaram", 1773, -2898], ["design", 1650, -2935], ["vitamin", 1705, -2905]] },
   { name: "서예박물관", gu: "서초구", book: "arts", at: [1580, -3104, 88], drops: [[1580, -3108, 10], [1653, -3165, 14]], parts: [["calligraphy", 1580, -3104], ["studios", 1653, -3165]] },
   { name: "국립국악원", gu: "서초구", book: "arts", at: [1290, -3175, 96], drops: [[1295, -3172, 14], [1368, -3115, 6], [1371, -3211, 6]], parts: [["gugak", 1295, -3172]] },
-  { name: "삼성전자 서초사옥", short: "삼성타운", gu: "서초구", book: "gangnam", at: [2905, -1075, 200], stand: [2985, -958], drops: [[2904.7, -1075.1, 8]], parts: [["samsungC", 2905, -1075, true]] },
+  { name: "삼성전자 서초사옥", short: "삼성타운", gu: "서초구", book: "gangnam", at: [2905, -1075, 200], stand: [2884, -984], drops: [[2904.7, -1075.1, 8]], parts: [["samsungC", 2905, -1075, true]] },
   { name: "삼성생명 서초타워", gu: "서초구", book: "gangnam", at: [2799, -1063, 151], drops: [[2798.9, -1062.7, 6]], parts: [["samsungA", 2799, -1063, true]] },
   { name: "삼성화재 서초사옥", gu: "서초구", book: "gangnam", at: [2840, -1153, 151], drops: [[2839.8, -1152.5, 6]], parts: [["samsungB", 2840, -1153, true]] },
   { name: "GT타워", gu: "서초구", book: "gangnam", at: [2830, -922, 132], stand: [2795, -1000], drops: [[2830, -922.5, 6], [2822.1, -937.2, 3]], parts: [["gt", 2830, -922, true]] },
@@ -26,14 +26,17 @@ export const SITES = [
   { name: "서울고등검찰청", gu: "서초구", book: "seocho", at: [1149, -1224, 99], drops: [[1148.8, -1224, 6]], parts: [["hpo", 1149, -1224, true]] },
   { name: "서울성모병원", gu: "서초구", book: "seocho", at: [954, -509, 108], stand: [846, -462], drops: [[953.9, -509.2, 8]], parts: [["stmary", 954, -509, true]] },
   { name: "가톨릭대학교 성의교정", gu: "서초구", book: "seocho", at: [1003, -783, 46], drops: [[1003.2, -783.1, 8], [1107.4, -635.3, 8]], parts: [["annex", 1003, -783], ["lab", 1107, -635, true]] },
-  { name: "국립중앙도서관", gu: "서초구", book: "seocho", at: [787, -964, 64], stand: [893, -1000], drops: [[787.2, -964.2, 6], [856.3, -926.6, 6], [849.4, -887.4, 5], [894, -957.5, 4]], parts: [["library", 787, -964, true], ["digital", 856, -927]] },
+  { name: "국립중앙도서관", gu: "서초구", book: "seocho", at: [787, -964, 64], stand: [903, -996], drops: [[787.2, -964.2, 6], [856.3, -926.6, 6], [849.4, -887.4, 5], [894, -957.5, 4]], parts: [["library", 787, -964, true], ["digital", 856, -927]] },
   { name: "사랑의교회", gu: "서초구", book: "seocho", at: [1205, -1733, 66], stand: [1262, -1790], drops: [[1205.1, -1733.1, 6], [1230.0, -1771.4, 22], [1220.3, -1748.4, 20], [1186.9, -1695.2, 5], [1188.9, -1663.9, 18], [1208.1, -1693.9, 14]], parts: [["sarang", 1205, -1733, true]] },
-  { name: "국제전자센터", gu: "서초구", book: "yangjae", at: [2096, -2388, 148], stand: [2052, -2318], drops: [[2101.8, -2395.5, 6]], parts: [["ietc", 2102, -2395, true]] },
-  { name: "한전아트센터", gu: "서초구", book: "yangjae", at: [2990, -2278, 88], stand: [3046, -2196], drops: [[2979.6, -2296, 6]], parts: [["kepco", 2980, -2296, true]] },
-  { name: "현대자동차그룹 본사", short: "현대차 본사", gu: "서초구", book: "yangjae", at: [4301, -4653, 112], stand: [4406, -4556], drops: [[4271.4, -4681.2, 6], [4330.1, -4625.9, 6]], parts: [["hyundai", 4301, -4653, true]] },
-  { name: "LG전자 서초R&D캠퍼스", gu: "서초구", book: "yangjae", at: [3619, -5046, 130], stand: [3664, -4944], drops: [[3569.7, -5016.5, 8]], parts: [["lg", 3590, -5030, true]] },
+  { name: "국제전자센터", gu: "서초구", book: "yangjae", at: [2096, -2388, 148], stand: [2056, -2331], drops: [[2101.8, -2395.5, 6]], parts: [["ietc", 2102, -2395, true]] },
+  { name: "한전아트센터", gu: "서초구", book: "yangjae", at: [2990, -2278, 88], stand: [3038, -2202], drops: [[2979.6, -2296, 6]], parts: [["kepco", 2980, -2296, true]] },
+  { name: "현대자동차그룹 본사", short: "현대차 본사", gu: "서초구", book: "yangjae", at: [4301, -4653, 112], stand: [4401, -4551], drops: [[4271.4, -4681.2, 6], [4330.1, -4625.9, 6]], parts: [["hyundai", 4301, -4653, true]] },
+  { name: "LG전자 서초R&D캠퍼스", gu: "서초구", book: "yangjae", at: [3619, -5046, 130], stand: [3645, -4991], drops: [[3569.7, -5016.5, 8]], parts: [["lg", 3590, -5030, true]] },
   { name: "aT센터", gu: "서초구", book: "yangjae", at: [4022, -4245, 66], stand: [4076, -4186], drops: [[3984, -4224.6, 8]], parts: [["at", 4000, -4225, true]] },
 ];
+
+// 지도에는 땅 위의 건물처럼 적혀 있지만 실제로는 땅속에 있는 것: 강남역지하쇼핑센터, 고려대 중앙광장
+const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
 
 // 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
@@ -55,7 +58,7 @@ export function middleOf(ring) { // 고리의 무게중심
 
 // [x, y] 둘레 half(m) 네모와 관계있는 것: 빼야 할 집인지 묻는 함수, 그 안에 세울 것들
 export function sitesIn(x, y, half) {
-  const close = (p, more) => Math.abs(p[0] - x) <= half + more && Math.abs(p[1] - y) <= half + more, drops = SITES.flatMap((s) => s.drops.filter((d) => close(d, 60)));
+  const close = (p, more) => Math.abs(p[0] - x) <= half + more && Math.abs(p[1] - y) <= half + more, drops = [...BURIED, ...SITES.flatMap((s) => s.drops)].filter((d) => close(d, 60));
   const parts = SITES.flatMap(({ book, parts: list }) => list.filter(([, a, b]) => a >= x - half && a < x + half && b >= y - half && b < y + half).map(([shape, a, b, far]) => ({ book, shape, at: [a, b], far: !!far })));
   // ring은 [ox, oy]에서 잰 자리
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;

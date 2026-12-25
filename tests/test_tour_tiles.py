@@ -1,6 +1,7 @@
 """The tiles of the 3D walk that scripts/build_region.py makes: every one can be opened, stood in and left for the next."""
 
 import base64
+import functools
 import json
 import math
 import os
@@ -190,6 +191,42 @@ def centroid(ring) -> tuple[float, float]:
     return (ox + x / (3 * s), oy + y / (3 * s)) if abs(s) > 1e-6 else (ox, oy)
 
 
+@functools.cache
+def near_rings(i: int, j: int) -> list[list[tuple[float, float]]]:
+    """The outlines of the plain buildings of one 400 m piece, in metres from tile 0_0."""
+    path = TILES / "n" / f"{i}_{j}.json.br"
+    out = []
+    for flat, *_ in json.loads(brotli.decompress(path.read_bytes()))["around"] if path.exists() else []:
+        px = py = 0
+        ring = []
+        for dx, dy in zip(flat[::2], flat[1::2]):
+            px, py = px + dx, py + dy
+            ring.append((i * 400 - 200 + px / 10, j * 400 - 200 + py / 10))
+        out.append(ring)
+    return out
+
+
+def rings_near(x: float, y: float, r: float):
+    for i, j in {(math.floor((x + a) / 400) + 1, math.floor((y + b) / 400) + 1) for a in (-r, r) for b in (-r, r)}:
+        yield from near_rings(i, j)
+
+
+def within(x: float, y: float, ring) -> bool:
+    odd = False
+    for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
+        if (b > y) != (d > y) and x < (c - a) * (y - b) / (d - b) + a:
+            odd = not odd
+    return odd
+
+
+def test_the_move_menu_sets_you_down_outside_every_building():
+    """Inside a plain box the walls vanish and only the ledges of each floor hang in the air."""
+    for site in sites():
+        if site["stand"]:
+            x, y = site["stand"]
+            assert not any(within(x, y, ring) for ring in rings_near(x, y, 60)), site["name"]
+
+
 def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_map():
     """A shape without a file leaves a hole in the city, and a wrong place leaves the plain box standing inside the new building."""
     listed = sites()
@@ -197,27 +234,13 @@ def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_
     recipes = set(re.findall(r"^  (\w+): \{ wall:", (APP.parent / "tour-grand.js").read_text(encoding="utf-8"), re.M))
     towns = json.loads((TILES / "tiles.json").read_text(encoding="utf-8"))["tiles"]
     gus = {row["dong"].split(" ")[0] for row in towns.values()}
-    near = {}
     for site in listed:
         assert site["gu"] in gus, site["name"]
         code = (APP.parent / f"tour-site-{site['book']}.js").read_text(encoding="utf-8")
         for shape, *_ in site["parts"]:
             assert f"export function {shape}(m)" in code, shape
         for x, y, r in site["drops"]:
-            hit = 0
-            for piece in {f"{math.floor((x + a) / 400) + 1}_{math.floor((y + b) / 400) + 1}" for a in (-r, r) for b in (-r, r)}:
-                if piece not in near:
-                    path = TILES / "n" / f"{piece}.json.br"
-                    near[piece] = json.loads(brotli.decompress(path.read_bytes()))["around"] if path.exists() else []
-                ox, oy = [int(v) * 400 - 200 for v in piece.split("_")]
-                for flat, *_ in near[piece]:
-                    px = py = 0
-                    ring = []
-                    for dx, dy in zip(flat[::2], flat[1::2]):
-                        px, py = px + dx, py + dy
-                        ring.append((ox + px / 10, oy + py / 10))
-                    mx, my = centroid(ring)
-                    hit += math.hypot(mx - x, my - y) < r
+            hit = sum(math.hypot(mx - x, my - y) < r for mx, my in map(centroid, rings_near(x, y, r)))
             assert hit, f"{site['name']}: nothing stands at {x}, {y}"
     # a skin that is not in the table would be drawn as the first one
     words = {w for book in {s["book"] for s in listed} for w in re.findall(r'"([a-z]+[A-Z][A-Za-z0-9]*)"', (APP.parent / f"tour-site-{book}.js").read_text(encoding="utf-8"))}
