@@ -5,24 +5,24 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { tread } from "./tour-folk.js?v=20261225stream";
-import { Glow } from "./tour-glow.js?v=20261225stream";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225stream";
-import { weave } from "./tour-lane.js?v=20261225stream";
-import { drawLight } from "./tour-life.js?v=20261225stream";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225stream";
-import { furnish, Kits } from "./tour-props.js?v=20261225stream";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225stream";
-import { boardsOf } from "./tour-sight.js?v=20261225stream";
-import { hangSigns } from "./tour-signs.js?v=20261225stream";
-import { buildSpans, Spans } from "./tour-span.js?v=20261225stream";
-import { bare, steps } from "./tour-tiles.js?v=20261225stream";
-import { forget, tier, use } from "./tour-tier.js?v=20261225stream";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261225stream";
-import { Trees } from "./tour-tree.js?v=20261225stream";
-import { Footing } from "./tour-walk.js?v=20261225stream";
-import { Words } from "./tour-word.js?v=20261225stream";
-import { buildRails, Pile } from "./tour-world.js?v=20261225stream";
+import { tread } from "./tour-folk.js?v=20261225y";
+import { Glow } from "./tour-glow.js?v=20261225y";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225y";
+import { weave } from "./tour-lane.js?v=20261225y";
+import { drawLight } from "./tour-life.js?v=20261225y";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225y";
+import { furnish, Kits } from "./tour-props.js?v=20261225y";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225y";
+import { boardsOf } from "./tour-sight.js?v=20261225y";
+import { hangSigns } from "./tour-signs.js?v=20261225y";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225y";
+import { bare, steps } from "./tour-tiles.js?v=20261225y";
+import { forget, tier, use } from "./tour-tier.js?v=20261225y";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261225y";
+import { Trees } from "./tour-tree.js?v=20261225y";
+import { Footing } from "./tour-walk.js?v=20261225y";
+import { Words } from "./tour-word.js?v=20261225y";
+import { buildRails, Pile } from "./tour-world.js?v=20261225y";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
