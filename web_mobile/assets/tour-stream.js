@@ -39,8 +39,6 @@ const gap = (x, y, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), 
 // 꼴을 감싸는 공. 꼴은 올리자마자 버리므로 일꾼이 잰 것을 그대로 쓴다
 const around = ([x, h, z, r]) => { const o = new BufferGeometry(); o.setAttribute("position", new BufferAttribute(new Float32Array([x - r - 1, h, z, x + r + 1, h, z]), 3)); o.computeBoundingSphere(); return o.boundingSphere; };
 
-// 이 브라우저가 화면 뒤에서 그림을 그릴 수 있는지. 아니면 구역마다 로딩 화면을 두는 예전 방식으로 걷는다
-export const able = () => typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap !== "undefined";
 
 // ── 발판 ────────────────────────────────────────────────────
 

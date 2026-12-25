@@ -12,6 +12,9 @@ const SOON = 170; // 경계까지 이만큼 남으면 옆 구역을 미리 받�
 const V = new URL(import.meta.url).search;
 const within = ([x0, y0, x1, y1], x, y, pad) => x > x0 - pad && x < x1 + pad && y > y0 - pad && y < y1 + pad;
 
+// 이 브라우저가 화면 뒤에서 그림을 그릴 수 있는지. 아니면 구역마다 로딩 화면을 두는 예전 방식으로 걷고, 조각만 있는 구역(light)은 빼 둔다
+export const able = () => typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap !== "undefined";
+
 export class Tiles {
   constructor() { this.kept = new Map(); this.step = 800; this.list = {}; }
 
@@ -21,6 +24,7 @@ export class Tiles {
       const r = await fetch(new URL(`./tour/t/tiles.json${V}`, import.meta.url));
       if (r.ok) Object.assign(this, await r.json(), { list: null });
       this.list = this.tiles || {};
+      if (!able()) this.list = Object.fromEntries(Object.entries(this.list).filter(([, row]) => !row.light));
     } catch { this.list = {}; }
   }
 

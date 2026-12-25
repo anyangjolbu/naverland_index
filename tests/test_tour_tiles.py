@@ -3,6 +3,7 @@
 import base64
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -15,8 +16,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from tour_fold import fold, unfold  # noqa: E402
 
-TILES = ROOT / "web_mobile" / "assets" / "tour" / "t"
+APP = ROOT / "web_mobile" / "assets" / "tour"
+TILES = Path(os.environ.get("TOUR_TILES") or APP / "t")  # a build folder has every tile whole, the app only some
 LIST = json.loads((TILES / "tiles.json").read_text(encoding="utf-8"))
+WHOLE = [name for name in LIST["tiles"] if (TILES / f"{name}.json.br").exists()]
 KINDS = set(range(8))
 
 
@@ -48,7 +51,8 @@ def height(model, k, x, y) -> float:
 
 def test_the_list_names_the_files():
     assert LIST["step"] == 800 and LIST["home"] == "107613" and "0_0" not in LIST["tiles"]
-    assert {p.name.removesuffix(".json.br") for p in TILES.glob("*.br")} - {"pieces"} == set(LIST["tiles"])
+    assert {p.name.removesuffix(".json.br") for p in TILES.glob("*.br")} - {"pieces"} == set(WHOLE)
+    assert {name for name, row in LIST["tiles"].items() if row.get("light")} == (set(LIST["tiles"]) - set(WHOLE) if TILES == APP / "t" else set())
     for name, row in LIST["tiles"].items():
         assert name == "{}_{}".format(*row["at"]) and row["dong"].split()[0].endswith("구") and row["name"]
     if LIST.get("pieces"):
@@ -59,7 +63,7 @@ def test_the_list_names_the_files():
         assert set(pieces["starts"]) == set(LIST["tiles"])
 
 
-@pytest.mark.parametrize("name", LIST["tiles"])
+@pytest.mark.parametrize("name", WHOLE)
 def test_a_tile_can_be_walked(name):
     assert (TILES / f"{name}.json.br").stat().st_size < 700_000
     folded = read(name)
@@ -78,12 +82,12 @@ def test_a_tile_can_be_walked(name):
     assert reach > 540 + 60
 
 
-@pytest.mark.parametrize("name", LIST["tiles"])
+@pytest.mark.parametrize("name", WHOLE)
 def test_the_ground_goes_on_in_the_next_tile(name):
     i, j = LIST["tiles"][name]["at"]
     here = None
     for di, dj in ((1, 0), (0, 1)):
-        if f"{i + di}_{j + dj}" not in LIST["tiles"]:
+        if f"{i + di}_{j + dj}" not in WHOLE:
             continue
         here = here or unfold(read(name))
         there = unfold(read(f"{i + di}_{j + dj}"))
@@ -92,7 +96,7 @@ def test_the_ground_goes_on_in_the_next_tile(name):
 
 
 def test_folding_keeps_what_is_near():
-    model = json.loads((TILES.parent / "107613.json").read_text(encoding="utf-8"))
+    model = json.loads((APP / "107613.json").read_text(encoding="utf-8"))
     back = unfold(json.loads(json.dumps(fold(model))))
     near = len(fold(model)["around"])
     assert back["around"][:near] == model["around"][:near]
@@ -110,7 +114,7 @@ def test_folding_keeps_what_is_near():
 def test_bridges_are_no_steps():
     """Every deck climbs evenly, and none lies in the ground."""
     seen = 0
-    for name in LIST["tiles"]:
+    for name in WHOLE:
         model = read(name)
         for kind, half, line, high in model.get("decks", ()):
             at = np.cumsum(np.array(line).reshape(-1, 2), axis=0) / 10
