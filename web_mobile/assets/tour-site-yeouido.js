@@ -18,8 +18,8 @@ function parc(m, H, words) {
   if (words) { m.sign(words, A + 0.1, 0, H - 21, 0, 6, { ink: "#FFFFFF", glow: 2.6 }); m.sign(words, -A - 0.1, 0, H - 21, 180, 6, { ink: "#FFFFFF", glow: 2.6 }); }
   if (m.lod < 2) { m.wall([p, B + 0.06], [-p, B + 0.06], 0, 9, "parcHall"); m.wall([7, B + 0.1], [-7, B + 0.1], 0, 3.4, "door", { v: 0 }); m.box(0, B + 3, 18, 6, 6, 6.5, STEEL, { under: WHITE }); } if (!m.lod) { for (const s of [1, -1]) for (const t of [1, -1]) m.line([s * (A + 0.75), t * (q + 1.3), 4], [s * (A + 0.75), t * (q + 1.3), H - 10], "warm", { width: 0.5, power: 0.5 }); for (const a of [-14, 0, 14]) m.pool(a, B + 7, 11, 0.8); }
 }
-export const parc1 = (m) => { put(m, -5897.9, 2257.8, TURN, 56, 76); parc(m, 322, ""); };
-export const parc2 = (m) => { put(m, -5839.1, 2304.4, TURN, 60, 74); parc(m, 256, "NH"); };
+export function parc1(m) { put(m, -5897.9, 2257.8, TURN, 56, 76); parc(m, 322, ""); }
+export function parc2(m) { put(m, -5839.1, 2304.4, TURN, 60, 74); parc(m, 256, "NH"); }
 export function fairmont(m) {
   put(m, -5739.4, 2094.2, 37.8, 65, 38); const ring = [[-29.4, -13.4], [0.6, -13.4], [8, -16.5], [16.4, -14], [21.5, -6.8], [35.2, -6.8], [35.2, 5.5], [18, 5.5], [9.9, 9.2], [8.3, 18.1], [-18.3, 18.4], [-18.5, 3.7], [-29.4, 0.1]]; mass(m, ring, -3, 12, "parcHall", { roof: null }); mass(m, ring, 12, 108, "fairGlass"); m.solid(ring, 110); for (const [a, b] of [[-29.4, -13.4], [35.2, -6.8], [35.2, 5.5], [-18.3, 18.4], [8.3, 18.1], [-29.4, 0.1]]) m.box(a, b, 1.5, 1.5, -3, 110, RED); plant(m, 107, [[-4, 0, 26, 14, 5]]); if (m.lod < 2) m.sign("Fairmont", -6, -13.5, 101, 270, 4, { ink: "#FFFFFF", glow: 2.4 });
 }
@@ -61,8 +61,8 @@ export function conrad(m) {
 }
 // IFC몰로 내려가는 유리집 두 채
 const gate = (m, ring, name) => { m.ring(ring, -3, 13, "ifcGate"); m.prism(inset(ring, -0.7), 13, 14, PALE, "hyunSky", { under: WHITE }); m.solid(ring, 14); if (m.lod < 2) { const i = ring.reduce((b, p, k) => (Math.hypot(ring[(k + 1) % ring.length][0] - p[0], ring[(k + 1) % ring.length][1] - p[1]) > Math.hypot(ring[(b + 1) % ring.length][0] - ring[b][0], ring[(b + 1) % ring.length][1] - ring[b][1]) ? k : b), 0), p = ring[i], q = ring[(i + 1) % ring.length], t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI - 90; m.sign(name, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 10, t, 1.7, { ink: "#FFFFFF", glow: 2.4 }); } if (!m.lod) { const c = ring.reduce((s, p) => [s[0] + p[0] / ring.length, s[1] + p[1] / ring.length], [0, 0]); m.pool(...c, 30, 0.6); } };
-export const gateNorth = (m) => { put(m, -6045.7, 2140.9, -16.19, 40, 60); gate(m, [[5.8, -31.8], [7.9, -8.8], [9.8, 1.1], [15.7, 4.1], [20.6, 9.2], [23.1, 14.9], [22.8, 20.5], [19, 25.5], [13.2, 27.7], [5.8, 27.1], [-1.1, 23.7], [-11.5, 26.4], [-17.2, -6.1], [-15.3, -32.2]], "IFC MALL"); };
-export const gateSouth = (m) => { put(m, -6065, 2029.1, 39.64, 42, 60); gate(m, [[-0.3, -34.2], [4.4, -20.4], [12.7, -16.5], [18.2, -9.7], [19.2, -3.7], [16.5, 1.6], [22.5, 12.6], [6.1, 25.5], [-1.1, 16.7], [-0.9, 24.4], [-16.2, 24.7], [-16.2, -5.6], [-19.7, -11.5]], "IFC MALL"); };
+export function gateNorth(m) { put(m, -6045.7, 2140.9, -16.19, 40, 60); gate(m, [[5.8, -31.8], [7.9, -8.8], [9.8, 1.1], [15.7, 4.1], [20.6, 9.2], [23.1, 14.9], [22.8, 20.5], [19, 25.5], [13.2, 27.7], [5.8, 27.1], [-1.1, 23.7], [-11.5, 26.4], [-17.2, -6.1], [-15.3, -32.2]], "IFC MALL"); }
+export function gateSouth(m) { put(m, -6065, 2029.1, 39.64, 42, 60); gate(m, [[-0.3, -34.2], [4.4, -20.4], [12.7, -16.5], [18.2, -9.7], [19.2, -3.7], [16.5, 1.6], [22.5, 12.6], [6.1, 25.5], [-1.1, 16.7], [-0.9, 24.4], [-16.2, 24.7], [-16.2, -5.6], [-19.7, -11.5]], "IFC MALL"); }
 
 // ── 63빌딩: 아래로 갈수록 벌어지는 금빛 유리 판 ──
 export function sixty(m) {
@@ -91,6 +91,6 @@ function twin(m, s) { // s 깎인 쪽(-1 서쪽, 1 동쪽)
   const step = (k) => { const d = k * 2.85, n = 6, r = [[-28.4 + d, -17.2], [25.3, -17.2], [25.3, 18.8]]; for (let i = 0; i <= n; i++) { const a = -13.7 + d - (i * 14.7) / n, b = 18.8 - (i * 15) / n; r.push([a, b]); if (i < n) r.push([a, b - 15 / n]); } return s < 0 ? r : r.map(([a, b]) => [-a, b]).reverse(); }, hs = [96, 102, 108, 114, 120, 126, 131, 135.6];
   mass(m, step(0), -3, 9, "lgBase", { roof: null }); mass(m, step(0), 9, hs[0], "lgStone", { roof: "roof" }); for (let k = 1; k < 8; k++) mass(m, step(k), hs[k - 1], hs[k], "lgStone", { roof: "roof", lip: 0.6 }); m.solid(step(0), 130); m.sign("LG", s * -25.4, 0, 126, s < 0 ? 0 : 180, 6, { ink: "#C2334D", glow: 2.6 }); if (m.lod < 2) { m.wall([-6, -17.3], [6, -17.3], 0, 4, "door", { v: 0 }); m.box(0, -20, 18, 5.6, 5.4, 6, STEEL, { under: WHITE }); }
 }
-export const lg1 = (m) => { put(m, -5770.9, 2369.5, 37.98, 54, 38); twin(m, -1); };
+export function lg1(m) { put(m, -5770.9, 2369.5, 37.98, 54, 38); twin(m, -1); }
 export function lg2(m) { put(m, -5666.7, 2424.4, 37.87, 54, 38); twin(m, 1); }
 export function lghall(m) { put(m, -5722.9, 2402.2, 38.4, 64, 30); const r = [[-31.6, -10.8], [31.9, -10.8], [31.8, -0.9], [23, -0.9], [7.8, 17.2], [-8, 17.3], [-22.9, 2.3], [-31.6, -0.7]]; m.ring(r, -3, 11, "ifcGate"); m.cap(r, 11, "hyunSky"); m.solid(r, 11); if (!m.lod) m.pool(0, 21, 14, 0.7); }
