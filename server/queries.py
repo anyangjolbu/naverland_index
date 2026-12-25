@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from statistics import median
 from typing import Any
 
 from . import alerts, config, repo, settings
@@ -227,6 +228,39 @@ def _highest(conn: sqlite3.Connection, area_band: str, since: str, until: str) -
         (since, until, area_band, *config.AREA_BANDS[area_band], SIMILAR),
     )
     return ((r["complex_no"], {k: r[k] for k in ("price", "date", "floor", "similar")}) for r in rows)
+
+
+_quarter_cache: dict[tuple[str, str], tuple[tuple[int | None, int], dict[str, dict[str, list]]]] = {}
+
+
+def _deal_quarters(conn: sqlite3.Connection, area_band: str) -> dict[str, dict[str, list]]:
+    """Per complex every quarter since 2020 until this one: the median price in 억 and the number of deals.
+
+    A quarter without deals has no price. Like the highest deals it is kept until a deal is added.
+    """
+    first, today = date.fromisoformat(DEALS_SINCE), _today()
+    count = (today.year - first.year) * 4 + (today.month - 1) // 3 + 1
+    key = (conn.execute("PRAGMA database_list").fetchone()["file"], area_band)
+    state = (conn.execute("SELECT MAX(id) FROM deals").fetchone()[0], count)
+    if key not in _quarter_cache or _quarter_cache[key][0] != state:
+        prices: dict[str, list[list[int]]] = defaultdict(lambda: [[] for _ in range(count)])
+        for complex_no, price, day in conn.execute(
+            """
+            SELECT u.complex_no, d.price, d.deal_date
+              FROM unit_types u JOIN deals d ON d.unit_type_id = u.id AND d.deal_date BETWEEN ? AND ?
+             WHERE u.area_band = ? AND d.area BETWEEN ? AND ?
+            """,
+            (DEALS_SINCE, today.isoformat(), area_band, *config.AREA_BANDS[area_band]),
+        ):
+            prices[complex_no][(int(day[:4]) - first.year) * 4 + (int(day[5:7]) - 1) // 3].append(price)
+        _quarter_cache[key] = (
+            state,
+            {
+                no: {"mid": [round(median(q) / 10_000, 2) if q else None for q in own], "count": [len(q) for q in own]}
+                for no, own in prices.items()
+            },
+        )
+    return _quarter_cache[key][1]
 
 
 def _watch(conn: sqlite3.Connection) -> set[str]:
@@ -625,6 +659,7 @@ def mobile_dashboard(
     loaded = _load(conn, cutoff_400, area_band=area_band, region=reg_filter)
     watch = _watch(conn)
     top_deals = _top_deals(conn, area_band)
+    quarters = _deal_quarters(conn, area_band)
 
     # Recent deals (last ~15 months for accurate carry-forward deal trend & recent deals list)
     deal_cutoff = (today - timedelta(days=450)).isoformat()
@@ -948,6 +983,7 @@ def mobile_dashboard(
                 "gap_pct": gap,
                 **top_deals.get(cx_no, {"top_deal": None, "covid_deal": None}),
                 "deals": cx_deals[:4],
+                "quarters": quarters.get(cx_no),
                 "book": book_levels,
                 "watched": cx_no in watch,
                 "trend": {

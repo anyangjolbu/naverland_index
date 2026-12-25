@@ -6,7 +6,7 @@ import {
 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225y";
 import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225y";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225y";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225wheel";
 import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225y";
 import { rgb } from "./tour-world.js?v=20261225y";
 

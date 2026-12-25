@@ -475,13 +475,6 @@ a {
 /* Sections */
 .section-pad { padding: 12px 12px 0; }
 .section-block { margin-top: 16px; }
-.section-head {
-  padding: 0 16px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .section-title-group { display: flex; align-items: center; gap: 6px; }
 .section-title { margin: 0; font-size: 14px; font-weight: 800; color: #0F172A; letter-spacing: -0.02em; }
 .section-pill {
@@ -518,6 +511,8 @@ a {
   .map-card.expanded { height: max(560px, calc(100svh - var(--header-h) - var(--nav-h) - 66px)); }
 }
 .map-card.expanded > * { flex-shrink: 0; }
+/* 작은 지도는 위아래로 미는 손가락을 화면에 넘긴다 (방향은 app.js 가 가린다) */
+.map-card:not(.expanded) .map-viewport, .map-card:not(.expanded) .map-viewport .leaflet-host { touch-action: pan-y; overscroll-behavior: auto; }
 .map-card.expanded > .map-viewport { flex: 1; height: auto; min-height: 0; }
 .leaflet-host {
   position: absolute;
@@ -838,51 +833,32 @@ a {
 .dist-pill .cnt { color: #2563EB; font-weight: 800; }
 .dist-pill.active .cnt { color: #93C5FD; }
 
-/* TOP 10 Horizontal Carousel */
-.top10-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* 오늘의 급매 TOP 10. 꿀매물 표의 줄 모양을 함께 쓴다 */
+.top10:empty { height: 549px; } /* 표가 그려지기 전부터 자리를 잡아 둔다 */
+.top10-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 0 4px 8px; }
+.top10-head h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; color: #0F172A; }
+.top10-head p { margin: 0; font-size: 12px; letter-spacing: -0.02em; color: #64748B; }
+.top10-table th { position: static; }
+.top10-table td { height: 47px; }
+.top10-table .top10-rank { width: 36px; }
+.top10-table td.top10-rank { padding: 8px 0 0 3px; text-align: center; font-size: 14px; font-weight: 800; line-height: 19px; color: #64748B; }
+.top10-table tr:nth-child(-n + 3) td.top10-rank { color: #2563EB; }
+.top10-table .honey-c-name { text-align: left; }
+.top10-table .honey-c-price { width: 60px; }
+.top10-table .honey-c-gap { width: 80px; }
+.top10-table .top10-c-trend { width: 98px; }
+.top10-table td.top10-c-trend { vertical-align: middle; }
+.top10-hide { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+.top10-wait i { display: block; height: 14px; margin: 9px 0; border-radius: 6px; background: #F1F5F9; }
+.top10-table tbody tr.top10-wait { cursor: default; }
+.trend-spark { display: block; width: 76px; height: 32px; margin-left: auto; }
+@media (max-width: 419px) {
+  .top10-table .top10-rank { width: 30px; }
+  .top10-table .honey-c-price { width: 52px; }
+  .top10-table .honey-c-gap { width: 72px; }
+  .top10-table .top10-c-trend { width: 74px; }
+  .trend-spark { width: 60px; }
 }
-.top10-counter {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #2563EB;
-}
-.top10-bar {
-  width: 48px;
-  height: 5px;
-  border-radius: 999px;
-  background: #E2E8F0;
-  overflow: hidden;
-}
-.top10-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: #2563EB;
-  transition: width 0.16s ease;
-}
-.top3-carousel {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-left: 12px;
-  padding: 0 12px 4px;
-}
-.top3-card {
-  scroll-snap-align: start;
-  flex-shrink: 0;
-  width: 292px;
-  padding: 14px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  transition: border-color 0.16s;
-}
-.top3-card:hover { border-color: #93C5FD; }
 
 /* Feed Controls */
 .feed-toolbar {
@@ -944,6 +920,9 @@ a {
   border-color: #93C5FD;
   font-weight: 700;
 }
+
+.feed-range { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; font-size: 12px; font-weight: 600; color: #64748B; }
+.feed-range .seg-group { background: #E6EBF3; }
 
 /* Listing Cards */
 .feed-list {
@@ -1029,6 +1008,13 @@ a {
 .lg-orange { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #EA580C; }
 .lg-line-blue { width: 10px; height: 2px; background: #2563EB; border-radius: 2px; display: inline-block; }
 .lg-line-orange { width: 10px; border-top: 2px dashed #F97316; display: inline-block; }
+.lg-line-orange.solid { border-top-style: solid; }
+.trend-move { font-weight: 700; white-space: nowrap; }
+.trend-long { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+.trend-count { display: inline-flex; align-items: center; gap: 5px; color: #475569; white-space: nowrap; }
+.trend-count strong { color: #0F172A; }
+.trend-count small { font-size: inherit; color: #64748B; }
+.trend-count.deals { font-weight: 700; color: #EA580C; }
 .trend-substrip {
   margin-top: 4px;
   padding-top: 6px;
@@ -1362,6 +1348,8 @@ a {
 .chart-tag { font-size: 11.5px; font-weight: 800; letter-spacing: -0.02em; fill: #FFFFFF; }
 .chart-zone { font-size: 11px; font-weight: 800; }
 .mk-chart { margin-top: 10px; }
+.mk-span { display: flex; width: fit-content; margin: 10px 0 0 auto; }
+.mk-span + .mk-chart { margin-top: 6px; }
 .mk-chart .scrub-bar { flex-wrap: nowrap; min-height: 32px; padding: 5px 10px; white-space: nowrap; }
 .mk-chart .scrub-bar .mk-zone { margin-right: 3px; }
 .mk-lead { margin-top: 5px !important; font-size: 13px; line-height: 1.5; color: #475569; }
@@ -1719,7 +1707,7 @@ a {
   color: #334155;
 }
 .scrub-bar b { font-weight: 800; color: #0F172A; }
-.history-svg { display: block; width: 100%; height: 212px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.history-svg { display: block; width: 100%; height: 212px; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .history-label { paint-order: stroke; stroke: rgba(248, 250, 252, 0.9); stroke-width: 3px; stroke-linejoin: round; }
 .history-wait { display: grid; place-items: center; height: 274px; }
 .history-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 8px; border-top: 1px solid #F1F5F9; font-size: 12px; font-weight: 600; color: #475569; }

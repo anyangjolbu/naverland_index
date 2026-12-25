@@ -2,20 +2,20 @@
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225y";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225ride";
-import { LOOSE, People } from "./tour-body.js?v=20261225y";
-import { Feet } from "./tour-gait.js?v=20261225y";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225wheel";
+import { LOOSE, People } from "./tour-body.js?v=20261225wheel";
+import { Feet } from "./tour-gait.js?v=20261225wheel";
 import { Glow } from "./tour-glow.js?v=20261225y";
-import { fetchHero, Hero } from "./tour-hero.js?v=20261225y";
-import { Fight } from "./tour-fight.js?v=20261225y";
-import { Folk } from "./tour-folk.js?v=20261225ride";
+import { fetchHero, Hero } from "./tour-hero.js?v=20261225wheel";
+import { Fight } from "./tour-fight.js?v=20261225wheel";
+import { Folk } from "./tour-folk.js?v=20261225wheel";
 import { Gaze } from "./tour-gaze.js?v=20261225y";
 import { groundOf, layLand } from "./tour-land.js?v=20261225y";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225ride";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225wheel";
 import { Lamps, pourLight } from "./tour-life.js?v=20261225y";
 import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261225y";
 import { furnish, Kits } from "./tour-props.js?v=20261225y";
-import { Board } from "./tour-ride.js?v=20261225y";
+import { Board } from "./tour-ride.js?v=20261225wheel";
 import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225y";
 import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261225y";
 import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261225y";
@@ -26,8 +26,8 @@ import { HOME, Tiles, unfold } from "./tour-tiles.js?v=20261225y";
 import { buildTown } from "./tour-town.js?v=20261225y";
 import { Trace } from "./tour-trace.js?v=20261225y";
 import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225y";
-import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261225y";
-import { Wheel } from "./tour-wheel.js?v=20261225y";
+import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261225wheel";
+import { Wheel } from "./tour-wheel.js?v=20261225wheel";
 import { Words } from "./tour-word.js?v=20261225y";
 import { layYard } from "./tour-yard.js?v=20261225y";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225y";
@@ -179,7 +179,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261225ride", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261225wheel", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }

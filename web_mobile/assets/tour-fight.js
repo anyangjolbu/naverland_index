@@ -2,13 +2,13 @@
 // 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
 import { air } from "./tour-air.js?v=20261225y";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225y";
-import { spot } from "./tour-body.js?v=20261225y";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225wheel";
+import { spot } from "./tour-body.js?v=20261225wheel";
 import { Burst } from "./tour-burst.js?v=20261225y";
-import { HERO } from "./tour-hero.js?v=20261225y";
+import { HERO } from "./tour-hero.js?v=20261225wheel";
 import { season } from "./tour-tree.js?v=20261225y";
 import { ease, mix } from "./tour-mold.js?v=20261225y";
-import { Sound } from "./tour-sound.js?v=20261225y";
+import { Sound } from "./tour-sound.js?v=20261225wheel";
 import { inside } from "./tour-world.js?v=20261225y";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
