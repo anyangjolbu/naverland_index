@@ -1,9 +1,9 @@
 // 3D 임장의 서울 자동차 11종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX), 자체 스포츠카, 람보르기니 아벤타도르 SVJ, 포르쉐 911 카레라 4S.
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, SRGBColorSpace } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225stream";
-import { soon } from "./tour-tier.js?v=20261225stream";
-import { trim } from "./tour-trim.js?v=20261225yard";
+import { dress } from "./tour-air.js?v=20261225seoul";
+import { soon } from "./tour-tier.js?v=20261225seoul";
+import { trim } from "./tour-trim.js?v=20261225seoul";
 
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -1606,7 +1606,7 @@ function buildWedge(buf, level) {
 
 let exoticCache = null;
 export const fetchExotics = () => (exoticCache ||= Promise.all([
-  fetch(new URL("./tour/exotics.bin?v=20261225exo", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  fetch(new URL("./tour/exotics.bin?v=20261225exo2", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
   new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("aventador.webp")); picture.src = new URL("./tour/aventador.webp?v=20261225exo", import.meta.url).href; }),
 ]).then(([raw, picture]) => ({ ...unpackExotics(raw), picture })).catch((e) => { exoticCache = null; throw e; }));
 
@@ -3004,7 +3004,6 @@ export function carMaterial(kind, bodies, exotics = null) {
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });
-  if (kind === 10) mat.side = 2; // 포르쉐 911 원본 모델의 양면 얇은 트림·거울 보존
   if (tex) mat.userData.textures = [tex];
   return mat;
 }

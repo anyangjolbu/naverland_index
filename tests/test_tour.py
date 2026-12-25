@@ -470,13 +470,24 @@ def test_every_car_has_all_its_numbers():
 
 
 def test_every_vehicle_can_be_driven_at_the_speed_of_a_city():
-    """The town is loaded as one goes, so no vehicle may outrun it."""
+    """Each vehicle class has distinct speed/acceleration limits within safe streaming speed and matching door geometry."""
     kinds = CODE["tour-car.js"].count("often:")
     rides = re.findall(r"^  \{ (name: .+) \},$", re.search(r"export const RIDES = \[\n(.*?)\n\];", CODE["tour-wheel.js"], re.S)[1], re.M)
     assert len(rides) == kinds and len({tuple(re.findall(r"(\w+): ", ride)) for ride in rides}) == 1
-    assert all(30 <= int(re.search(r"top: (\d+)", ride)[1]) <= 80 for ride in rides)
+    tops = {re.search(r'name: "([^"]+)"', r)[1]: int(re.search(r"top: (\d+)", r)[1]) for r in rides}
+    assert all(50 <= v <= 240 for v in tops.values())
+    assert tops["버스"] < tops["트럭"] < tops["경차"] < tops["승용차"] < tops["스포츠카"] < tops["포르쉐 911"] < tops["아벤타도르"]
     doors = re.search(r"export const DOORS = \[\n(.*?)\n\];", CODE["tour-car.js"], re.S)[1]
     assert len(re.findall(r"^  (?:\{|null)", doors, re.M)) == kinds
+
+
+def test_supercars_have_roaring_exhaust_and_popcorn_backfire():
+    """Aventador SVJ / Porsche 911 / sports cars use distinct exhaust voices, ignition roar, and popcorn backfire + flames."""
+    sound, wheel = CODE["tour-sound.js"], CODE["tour-wheel.js"]
+    for voice in ("v12:", "flat6:", "v8:", "bike:", "diesel:", "city:"):
+        assert voice in sound, voice
+    assert "roar(s, t, out)" in sound and "pop(s, t, out)" in sound
+    assert "backfire(" in wheel and 'voice: "v12"' in wheel and 'voice: "flat6"' in wheel
 
 
 def test_both_pedals_are_on_the_screen():
@@ -602,6 +613,16 @@ def test_exotic_car_credits_are_shown():
     hud = CODE["tour-hud.js"]
     assert "Ignition Labs" in hud and "CC BY 4.0" in hud
     assert "Karol Miklas" in hud and "CC BY-SA 4.0" in hud
+
+
+def test_real_cars_stay_light_and_the_driver_sees_out():
+    """The two real cars fit a phone, and the back of their glass is not drawn, so it does not block the view from inside."""
+    raw = (ASSETS / "tour" / "exotics.bin").read_bytes()
+    head = json.loads(raw[4 : 4 + int.from_bytes(raw[:4], "little")])
+    assert len(raw) < 1_400_000
+    for name, most in {"aventador": (11_000, 2_600, 700), "porsche": (31_000, 6_000, 1_500)}.items():
+        assert all(lod["idx"][1] // 3 <= top for lod, top in zip(head[name], most, strict=True)), name
+    assert "mat.side" not in CODE["tour-car.js"]
 
 
 def test_cars_follow_hill_slope_and_gravity():

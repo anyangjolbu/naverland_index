@@ -4,30 +4,30 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225stream";
-import { glowMaterial } from "./tour-glow.js?v=20261225stream";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225stream";
-import { Lane } from "./tour-lane.js?v=20261225yard";
-import { Lamps } from "./tour-life.js?v=20261225stream";
-import { matter } from "./tour-matter.js?v=20261225stream";
-import { unpack } from "./tour-paint.js?v=20261225stream";
-import { isletGlass } from "./tour-river.js?v=20261225stream";
-import { paintMaterial } from "./tour-road.js?v=20261225stream";
-import { buildFar } from "./tour-sight.js?v=20261225stream";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225stream";
-import { Spans } from "./tour-span.js?v=20261225stream";
-import { storesMaterial } from "./tour-stores.js?v=20261225stream";
-import { tier } from "./tour-tier.js?v=20261225stream";
-import { townMaterial } from "./tour-town.js?v=20261225stream";
-import { season } from "./tour-tree.js?v=20261225stream";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225stream";
-import { wordMaterial } from "./tour-word.js?v=20261225stream";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225stream";
+import { air } from "./tour-air.js?v=20261225seoul";
+import { glowMaterial } from "./tour-glow.js?v=20261225seoul";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225seoul";
+import { Lane } from "./tour-lane.js?v=20261225seoul";
+import { Lamps } from "./tour-life.js?v=20261225seoul";
+import { matter } from "./tour-matter.js?v=20261225seoul";
+import { unpack } from "./tour-paint.js?v=20261225seoul";
+import { isletGlass } from "./tour-river.js?v=20261225seoul";
+import { paintMaterial } from "./tour-road.js?v=20261225seoul";
+import { buildFar } from "./tour-sight.js?v=20261225seoul";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225seoul";
+import { Spans } from "./tour-span.js?v=20261225seoul";
+import { storesMaterial } from "./tour-stores.js?v=20261225seoul";
+import { tier } from "./tour-tier.js?v=20261225seoul";
+import { townMaterial } from "./tour-town.js?v=20261225seoul";
+import { season } from "./tour-tree.js?v=20261225seoul";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225seoul";
+import { wordMaterial } from "./tour-word.js?v=20261225seoul";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225seoul";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
-const AHEAD = [220, 250, 320, 400], TIME = 14, SLACK = [70, 75, 90, 100]; // near를 짓는 거리(m, 기기의 단계마다)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
+const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
 const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
-const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms)
+const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
 const CAST = new Set(["town", "stuff", "boards", "islet"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
 const ORDER = { mark: 1, prints: 8, pane: 20, glow: 58 };
@@ -151,7 +151,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261225stream", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261225seoul", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -211,41 +211,60 @@ export class Stream {
 
   // ── 무엇을 지을지 ─────────────────────────────────────────
 
-  // 자리 [x, y]에서 필요한 조각을 급한 차례로. ahead: 곧 가 있을 자리
-  wants([x, y], speed, ahead = [x, y]) {
-    const { origin } = this, reach = Math.max(AHEAD[tier.level], speed * TIME), out = [], gx = x + origin[0], gy = y + origin[1], hx = ahead[0] + origin[0], hy = ahead[1] + origin[1];
-    const look = (kind, size, first, far, has, rank) => {
-      const [i0, i1, j0, j1] = [Math.min(gx, hx) - far, Math.max(gx, hx) + far, Math.min(gy, hy) - far, Math.max(gy, hy) + far].map((v) => Math.floor((v - first) / size));
+  // 고속 주행 시 앞쪽 진행 방향으로만 뻗는 선행 점들(옆·뒤로 메모리가 부풀지 않게)
+  probes([x, y], vx = 0, vy = 0) {
+    const speed = Math.hypot(vx, vy);
+    if (speed < 12) return [[x, y, AHEAD[tier.level]]];
+    const ux = vx / speed, uy = vy / speed, lead = Math.min(480, speed * 7.5), mid = Math.min(240, lead * 0.5), narrow = Math.min(180, AHEAD[tier.level] * 0.72);
+    return [[x, y, AHEAD[tier.level] * (1 - 0.4 * Math.min(1, speed / 45))], [x + ux * mid, y + uy * mid, narrow + 20], [x + ux * lead, y + uy * lead, narrow]];
+  }
+
+  // 자리 [x, y]에서 필요한 조각을 급한 차례로. probes: 현재 자리와 앞쪽 선행 점들
+  wants([x, y], speed, probes = [[x, y, AHEAD[tier.level]]]) {
+    const { origin } = this, out = [], gx = x + origin[0], gy = y + origin[1];
+    const pts = probes.map(([px, py, r]) => [px + origin[0], py + origin[1], r]);
+    const look = (kind, size, first, far, has, rank, list) => {
+      const xs = list.flatMap(([px, , r]) => [px - r, px + r]), ys = list.flatMap(([, py, r]) => [py - r, py + r]);
+      const [i0, i1, j0, j1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map((v) => Math.floor((v - first) / size));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
         const name = `${i}_${j}`;
         if (!this.lists[kind].has(name) || has.has(key(i, j))) continue;
-        const box = [first + i * size, first + j * size, first + (i + 1) * size, first + (j + 1) * size], d = Math.min(gap(gx, gy, box), gap(hx, hy, box) + 20);
-        if (d <= far) out.push({ kind, name, i, j, d, rank: rank(d) });
+        const box = [first + i * size, first + j * size, first + (i + 1) * size, first + (j + 1) * size];
+        let best = 1e9;
+        for (let k = 0; k < list.length; k++) {
+          const d = gap(list[k][0], list[k][1], box);
+          if (d <= list[k][2]) best = Math.min(best, d + k * 25);
+        }
+        if (best < 1e9) out.push({ kind, name, i, j, d: best, rank: rank(best) });
       }
     };
-    look("near", SIDE, -SIDE, reach, this.near, (d) => d);
-    look("mid", TILE, -TILE / 2, MID, this.mids, (d) => 120 + d * 0.25);
-    look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => 260 + d * 0.05);
+    look("near", SIDE, -SIDE, AHEAD[tier.level], this.near, (d) => d, pts);
+    const farLead = pts[pts.length - 1];
+    look("mid", TILE, -TILE / 2, MID, this.mids, (d) => 120 + d * 0.25, [[gx, gy, MID], [farLead[0], farLead[1], MID]]);
+    look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => 260 + d * 0.05, [[gx, gy, FAR[tier.level]]]);
     return out.sort((a, b) => a.rank - b.rank);
   }
 
   // 0.25초마다: 멀어진 것을 치우고 다음 일을 시킨다
   mind({ x, y, vx = 0, vy = 0 }) {
     if (this.broke) return;
-    if (this.goal) [x, y] = this.goal;
-    const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD[tier.level], speed * TIME) + SLACK[tier.level], gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
+    if (this.goal) { [x, y] = this.goal; vx = vy = 0; }
+    const speed = Math.hypot(vx, vy), slack = SLACK[tier.level] * (speed > 22 ? 0.4 : 1), probes = this.probes([x, y], vx, vy), gx = x + this.origin[0], gy = y + this.origin[1];
+    const pts = probes.map(([px, py, r]) => [px + this.origin[0], py + this.origin[1], r]);
     this.eye = [x, y];
-    const far = (p, half) => Math.min(...[[gx, gy], [hx, hy]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
-    for (const p of [...this.near.values()]) if (far(p, SIDE / 2) > reach) this.drop(p);
+    this.fast = speed > 22; // 시속 80km 넘으면 업로드 예산을 조금 늘려 고속 주행 중에도 앞 조각이 밀리지 않게 한다
+    const keepNear = (p) => { const box = [p.gx - SIDE / 2, p.gy - SIDE / 2, p.gx + SIDE / 2, p.gy + SIDE / 2]; return pts.some(([ax, ay, r]) => gap(ax, ay, box) <= r + slack); };
+    const far = (p, half) => Math.min(...[[gx, gy], [pts[pts.length - 1][0], pts[pts.length - 1][1]]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
+    for (const p of [...this.near.values()]) if (!keepNear(p)) this.drop(p);
     for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 320) this.lose(p);
     for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
     if (this.making || this.tray.length) return;
-    const now = performance.now(), list = this.wants([x, y], speed, ahead).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), [next, ...after] = list;
+    const now = performance.now(), list = this.wants([x, y], speed, probes).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), [next, ...after] = list;
     // 급한 조각이 없으면 땅 그림과 길을 고친다
     const chore = this.chore(x, y, next);
     if (chore) { this.making = chore.catch((e) => console.error(e)).finally(() => { this.making = null; }); return; }
     if (!next) return;
-    for (const { kind, name } of after.slice(0, 2)) if (!this.sent?.has(kind + name)) { (this.sent ||= new Set()).add(kind + name); this.worker.postMessage({ job: "ahead", kind: kind[0], name }); }
+    for (const { kind, name } of after.slice(0, 3)) if (!this.sent?.has(kind + name)) { (this.sent ||= new Set()).add(kind + name); this.worker.postMessage({ job: "ahead", kind: kind[0], name }); }
     this.sent?.delete(next.kind + next.name);
     this.making = this.call(next.kind, { name: next.name }).then((out) => this.receive(next, out), (error) => { // 받지 못했으면 잠시 뒤에 다시 해 본다
       console.error(error);
@@ -264,7 +283,7 @@ export class Stream {
 
   // 화면마다: 받아 둔 것을 조금씩 올린다
   tick() {
-    const until = performance.now() + BUDGET;
+    const until = performance.now() + (this.fast ? 5.5 : BUDGET);
     while (this.tray.length && performance.now() < until) this.tray.shift()();
     if (this.goal && this.under(...this.goal) && !this.tray.length) { const { done } = this; this.goal = this.done = null; done?.(); }
   }
