@@ -69,6 +69,7 @@ export const SITES = [
   { name: "잠실체육관", gu: "송파구", book: "sports", at: [7236, 1097, 40], drops: [[7235.8, 1097.3, 6]], parts: [["arena", 7236, 1097, true]] },
   { name: "잠실학생체육관", gu: "송파구", book: "sports", at: [7180, 652, 40], stand: [7110, 640], drops: [[7180.3, 651.9, 6]], parts: [["students", 7180, 652, true]] },
   { name: "잠실실내수영장", gu: "송파구", book: "sports", at: [7248, 903, 36], drops: [[7248.5, 903.2, 6], [7275.2, 818.4, 5], [7291, 793.1, 4]], parts: [["pool", 7248, 903, true]] },
+  { name: "래미안첼리투스 구름다리", gu: "용산구", book: "ichon", at: [-1237, 1186, 68], drops: [], parts: [["chelitus", -1238, 1184, true]] },
 ];
 
 // 지도에는 땅 위의 건물처럼 적혀 있지만 실제로는 땅속에 있는 것: 강남역지하쇼핑센터, 고려대 중앙광장
@@ -78,16 +79,17 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226cards7"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226cards7"),
-  coex: () => import("./tour-site-coex.js?v=20261226cards7"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226cards7"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226cards7"),
-  magic: () => import("./tour-site-magic.js?v=20261226cards7"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226cards7"),
-  sports: () => import("./tour-site-sports.js?v=20261226cards7"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226cards7"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226cards7"),
+  arts: () => import("./tour-site-arts.js?v=20261226cards8"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226cards8"),
+  coex: () => import("./tour-site-coex.js?v=20261226cards8"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226cards8"),
+  ichon: () => import("./tour-site-ichon.js?v=20261226cards8"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226cards8"),
+  magic: () => import("./tour-site-magic.js?v=20261226cards8"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226cards8"),
+  sports: () => import("./tour-site-sports.js?v=20261226cards8"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226cards8"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226cards8"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
