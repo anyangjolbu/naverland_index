@@ -1,8 +1,8 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261225yard";
-import { DOORS } from "./tour-car.js?v=20261225yard";
-import { SHAPE } from "./tour-drive.js?v=20261225yard";
+import { Cabin } from "./tour-cabin.js?v=20261225wedge";
+import { DOORS } from "./tour-car.js?v=20261225wedge";
+import { SHAPE } from "./tour-drive.js?v=20261225wedge";
 import { brush, BODY, EDGE, reach } from "./tour-walk.js?v=20261225yard";
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
