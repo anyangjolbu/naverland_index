@@ -1,11 +1,11 @@
 // 3D 임장의 세워 둔 차와 골목 바닥: 주차장과 건물 앞, 골목 가장자리의 주차 자리와 거기 선 차, 가장자리 선, 과속방지턱, 맨홀.
 // 자료에는 차가 어디 서 있는지가 없다. 차 한 대가 들어갈 만한 빈 자리를 찾아 세운다. 달리는 차의 길(drives)과 사람이 다니는 길(strolls, paths), 문 앞은 비워 둔다.
 // 차의 몸은 달리는 차의 것(tour-drive.js의 Garage)을 나눠 쓰므로, 여기서는 자리만 셈해 화면 쪽으로 넘긴다.
-import { apart, Grid } from "./tour-alley.js?v=20261226wall1";
-import { dice } from "./tour-mold.js?v=20261226wall1";
-import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226wall1";
-import { strew } from "./tour-strew.js?v=20261226wall1";
-import { inside } from "./tour-world.js?v=20261226wall1";
+import { apart, Grid } from "./tour-alley.js?v=20261226life1";
+import { dice } from "./tour-mold.js?v=20261226life1";
+import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226life1";
+import { strew } from "./tour-strew.js?v=20261226life1";
+import { inside } from "./tour-world.js?v=20261226life1";
 
 export const SAID = ["30", "천천히", "주차금지"]; // 골목 바닥에 쓰는 글자
 const HALF = 200, MOST = 110; // 조각의 반쪽(m), 조각 하나에 세우는 차의 수
@@ -19,7 +19,7 @@ const cast = (grid, pts, pad, it) => pts.slice(1).forEach((b, i) => { const a = 
 
 // beside: 옆 조각의 건물, plans: 건물마다의 외벽, poles: 전봇대(살림살이를 놓을 때 쓴다), paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
 // 돌려주는 것: rows는 한 대에 여섯 수(x, y, 앞쪽 x, 앞쪽 y, 차종, 주사위), bits는 골목 살림살이(tour-strew.js), sheet는 바닥에 칠한 것
-export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, plots = [], words, spot }) {
+export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, plots = [], words, spot, calm = () => false }) {
   const luck = dice(Math.abs(Math.round(spot[0] * 3 + spot[1] * 7)) + 5), homes = new Grid(), busy = new Grid(), taken = new Grid(), rows = [], paint = new Paint(ground, HALF * 4), { street } = shape;
   for (const { ring, style } of [...shape.around, ...beside]) if (style !== 7) {
     const box = span(ring);
@@ -38,7 +38,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
   for (let i = 0; i < shape.trees.length; i += 3) dot(shape.trees[i], shape.trees[i + 1], 0.55);
 
   const own = (x, y) => plots.some((ring) => inside(x, y, ring)), high = (x, y) => ground.at(x, y) - ground.sink(x, y);
-  const built = (x, y) => homes.at(x, y).some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
+  const built = (x, y) => calm(x, y) || homes.at(x, y).some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
   const blocked = (x, y) => busy.at(x, y).some(({ a, b, gap }) => apart(a, b, x, y)[0] < gap);
   const covered = (x, y, pad = 0) => taken.at(x, y).some((t) => { const dx = x - t.x, dy = y - t.y; return Math.abs(dx * t.u[0] + dy * t.u[1]) < t.long / 2 + pad && Math.abs(dy * t.u[0] - dx * t.u[1]) < t.wide / 2 + pad; });
   // 가운데 (x, y), 앞쪽 u, 길이와 폭의 네모가 비었는지. on(종류)은 설 수 있는 바닥인지

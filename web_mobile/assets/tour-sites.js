@@ -3,6 +3,7 @@
 // drops에 든 것(가운데가 [x, y]에서 r m 안)만 빼고 그 자리에 세우므로 자료를 다시 만들지 않아도 된다.
 //   name  이동 메뉴와 드론에서 붙는 이름, short 좁은 단추에 넣을 이름, gu 구, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 이동 메뉴로 찾아가면 서는 자리(at을 보고 선다. 없으면 메뉴에 넣지 않는다)
 //   clear 지도에는 공사장으로 적힌 땅 [x, y, r]. 그 안에는 짓다 만 아파트를 세우지 않는다
+//   calm 가로등과 세워 둔 차를 놓지 않을 뜰 [[서, 남, 동, 북], ...]
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지]. (x, y)가 든 조각이 짓는다
 export const SITES = [
   { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
@@ -69,25 +70,73 @@ export const SITES = [
   { name: "잠실체육관", gu: "송파구", book: "sports", at: [7236, 1097, 40], drops: [[7235.8, 1097.3, 6]], parts: [["arena", 7236, 1097, true]] },
   { name: "잠실학생체육관", gu: "송파구", book: "sports", at: [7180, 652, 40], stand: [7110, 640], drops: [[7180.3, 651.9, 6]], parts: [["students", 7180, 652, true]] },
   { name: "잠실실내수영장", gu: "송파구", book: "sports", at: [7248, 903, 36], drops: [[7248.5, 903.2, 6], [7275.2, 818.4, 5], [7291, 793.1, 4]], parts: [["pool", 7248, 903, true]] },
+  { name: "래미안첼리투스 구름다리", gu: "용산구", book: "ichon", at: [-1237, 1186, 68], drops: [], parts: [["chelitus", -1238, 1184, true]] },
+  { name: "광화문", gu: "종로구", book: "palace", at: [-1517, 7726, 42], stand: [-1514, 7652], drops: [[-1505, 7765, 76]], parts: [["gwanghwamun", -1517, 7726, true], ["dongsip", -1290, 7746]] },
+  { name: "경복궁 근정전", short: "경복궁", gu: "종로구", book: "palace", at: [-1504, 8018, 52], stand: [-1509, 7955], drops: [[-1480, 7985, 185]], calm: [[-1692, 7664, -1345, 8210], [-1545, 8210, -1375, 8600]], parts: [["heungnyemun", -1513, 7900], ["geunjeongjeon", -1504, 8018, true], ["inner", -1500, 8110], ["east", -1400, 8110], ["eastWall", -1288, 7990]] },
+  { name: "경회루", gu: "종로구", book: "palace", at: [-1590, 8151, 46], stand: [-1640, 8088], drops: [[-1592.5, 8151.1, 8], [-1762.7, 8041.1, 6], [-1616, 8016.9, 5], [-1667, 8017.2, 5], [-1732, 7959.4, 6], [-1721.8, 7994, 5], [-1640, 7984.3, 5], [-1657, 7985, 8], [-1673.8, 7985, 5]], parts: [["gyeonghoeru", -1592, 8151, true], ["yeongchumun", -1763, 8041]] },
+  { name: "향원정", gu: "종로구", book: "palace", at: [-1497, 8440, 46], stand: [-1500, 8384], drops: [[-1470, 8190, 130], [-1515, 8350, 45], [-1493, 8535, 75], [-1500.2, 8441.1, 6]], parts: [["north", -1500, 8270], ["hyangwonjeong", -1497, 8440]] },
+  { name: "국립민속박물관", gu: "종로구", book: "palace", at: [-1338, 8340, 70], stand: [-1346, 8262], drops: [[-1330, 8360.4, 8], [-1365.8, 8339.2, 6], [-1290.1, 8340.7, 8], [-1360, 8432, 16]], parts: [["folk", -1330, 8360, true]] },
+  { name: "숭례문", gu: "중구", book: "gates", at: [-1648, 5957, 38], stand: [-1678, 5921], drops: [[-1648, 5956.5, 22]], clear: [-1652, 5945, 34], calm: [[-1684, 5896, -1614, 5984]], parts: [["sungnyemun", -1648, 5957, true]] },
+  { name: "흥인지문", gu: "종로구", book: "gates", at: [1376, 7194, 38], stand: [1341, 7180], drops: [[1383.2, 7193, 14], [1373.5, 7194.3, 10]], clear: [1388, 7193, 30], calm: [[1356, 7160, 1416, 7222]], parts: [["heunginjimun", 1376, 7194, true]] },
+  { name: "보신각", gu: "종로구", book: "gates", at: [-913, 7044, 32], stand: [-914, 7016], drops: [[-913, 7044, 6]], clear: [-913, 7036, 20], parts: [["bosingak", -913, 7044]] },
+  { name: "덕수궁", gu: "중구", book: "deoksu", at: [-1692, 6604, 44], stand: [-1702, 6552], drops: [[-1690, 6600, 95], [-1590, 6600, 66], [-1542.8, 6516.4, 12], [-1621, 6675, 13], [-1759.9, 6526.7, 5]], calm: [[-1806, 6512, -1526, 6682]], parts: [["junghwajeon", -1692, 6604, true], ["seogeodang", -1680, 6650], ["hamnyeongjeon", -1610, 6612], ["jeonggwanheon", -1620, 6675], ["daehanmun", -1543, 6516], ["eastWall", -1540, 6640], ["southWall", -1700, 6500], ["northWall", -1700, 6705]] },
+  { name: "석조전", gu: "중구", book: "deoksu", at: [-1748, 6668, 44], stand: [-1744, 6622], drops: [[-1767.9, 6642.8, 6], [-1803, 6679, 8]], parts: [["seokjojeon", -1748, 6668, true], ["seogwan", -1790, 6611, true]] },
+  { name: "돈덕전", gu: "중구", book: "deoksu", at: [-1797, 6752, 44], stand: [-1796, 6718], drops: [[-1798, 6754, 11]], parts: [["dondeokjeon", -1797, 6752]] },
+  { name: "서울시청", gu: "중구", book: "cityhall", at: [-1382, 6696, 62], stand: [-1408, 6588], drops: [[-1377.4, 6700.4, 4], [-1375.3, 6704.2, 4], [-1332.3, 6698, 5], [-1328.3, 6720.9, 6]], parts: [["cityhall", -1377, 6700, true]] },
+  { name: "서울도서관", gu: "중구", book: "cityhall", at: [-1422, 6660, 44], stand: [-1424, 6604], drops: [[-1421.9, 6689.7, 5], [-1441, 6674, 14]], parts: [["library", -1422, 6655, true]] },
+  { name: "성공회 서울주교좌성당", short: "성공회성당", gu: "중구", book: "cityhall", at: [-1591, 6740, 40], stand: [-1549, 6712], drops: [[-1589, 6738, 22]], parts: [["anglican", -1591, 6740, true]] },
+  { name: "환구단", gu: "중구", book: "cityhall", at: [-1267, 6514, 32], stand: [-1274, 6492], drops: [[-1264, 6517, 8]], parts: [["hwangudan", -1267, 6514]] },
+  { name: "서울역", gu: "용산구", book: "station", at: [-2010, 5335, 56], stand: [-1960, 5372], drops: [[-2057.5, 5367.8, 6], [-1971.7, 5409.4, 6], [-1982, 5453, 6]], parts: [["station", -2050, 5360, true]] },
+  { name: "문화역서울284", gu: "중구", book: "station", at: [-1976, 5500, 48], stand: [-1936, 5490], drops: [[-1979.3, 5500.1, 4], [-1997.8, 5533.9, 4]], parts: [["culture", -1979, 5500, true]] },
+  { name: "서울스퀘어", gu: "중구", book: "station", at: [-1790, 5459, 102], stand: [-1846, 5470], drops: [[-1788.4, 5459.1, 6]], parts: [["square", -1788, 5459, true]] },
+  { name: "신세계백화점 본점", short: "신세계 본점", gu: "중구", book: "sogong", at: [-1130, 6064, 40], stand: [-1112, 6106], drops: [[-1137.2, 6061.1, 4]], parts: [["shinsegae", -1137, 6061, true]] },
+  { name: "신세계백화점 신관", short: "신세계 신관", gu: "중구", book: "sogong", at: [-1166, 5998, 106], stand: [-1108, 5996], drops: [[-1170.1, 5996.9, 4]], parts: [["annex", -1170, 5997, true]] },
+  { name: "신세계 더 헤리티지", short: "더 헤리티지", gu: "중구", book: "sogong", at: [-1192, 6076, 36], stand: [-1186, 6104], drops: [[-1192.4, 6074.3, 4]], parts: [["heritage", -1192, 6074, true]] },
+  { name: "한국은행 화폐박물관", short: "화폐박물관", gu: "중구", book: "sogong", at: [-1190, 6180, 36], stand: [-1160, 6146], drops: [[-1197.1, 6187.3, 5]], parts: [["bokmuseum", -1197, 6187, true], ["fountain", -1139, 6126]] },
+  { name: "한국은행", gu: "중구", book: "sogong", at: [-1256, 6240, 78], stand: [-1232, 6218], drops: [[-1260.9, 6237.4, 5]], parts: [["bok", -1255, 6240, true]] },
+  { name: "롯데백화점 본점", short: "롯데 본점", gu: "중구", book: "sogong", at: [-1070, 6540, 60], stand: [-1032, 6562], drops: [[-1150.1, 6551.9, 5]], parts: [["lotte", -1110, 6550, true]] },
+  { name: "롯데호텔 서울", short: "롯데호텔", gu: "중구", book: "sogong", at: [-1120, 6541, 156], stand: [-1150, 6592], drops: [], parts: [] },
+  { name: "롯데백화점 에비뉴엘", short: "에비뉴엘", gu: "중구", book: "sogong", at: [-1083, 6482, 120], stand: [-1042, 6470], drops: [[-1083.1, 6482.5, 5]], parts: [["avenuel", -1083, 6482, true]] },
+  { name: "명동성당", gu: "중구", book: "namsan", at: [-594, 6320, 58], stand: [-618, 6372], drops: [[-589.9, 6316.6, 5]], parts: [["myeongdong", -590, 6317, true]] },
+  { name: "N서울타워", gu: "용산구", book: "namsan", at: [-500, 4987, 250], stand: [-520, 5026], drops: [], parts: [["ntower", -500, 4987, true], ["octagon", -532, 5024]] },
+  { name: "동대문디자인플라자", short: "DDP", gu: "중구", book: "ddp", at: [1376, 6690, 44], stand: [1262, 6642], drops: [[1379.9, 6714.1, 6]], parts: [["ddp", 1370, 6690, true], ["mast", 1462, 6838]] },
+  { name: "광화문광장 세종대왕상", short: "세종대왕상", gu: "종로구", book: "hwamun", at: [-1512, 7377, 20], stand: [-1512, 7352], drops: [[-1512, 7388, 6]], parts: [["sejong", -1512, 7377]] },
+  { name: "이순신 장군상", gu: "종로구", book: "hwamun", at: [-1513, 7185, 26], stand: [-1513, 7164], drops: [], parts: [["yisunsin", -1513, 7185]] },
+  { name: "세종문화회관", gu: "종로구", book: "hwamun", at: [-1600, 7361, 42], stand: [-1546, 7340], drops: [[-1615.2, 7361.1, 5]], parts: [["sejongcenter", -1610, 7361, true]] },
+  { name: "교보생명", gu: "종로구", book: "hwamun", at: [-1427, 7174, 112], stand: [-1462, 7156], drops: [[-1427.1, 7174.2, 5]], parts: [["kyobo", -1427, 7174, true]] },
+  { name: "정부서울청사", gu: "종로구", book: "hwamun", at: [-1666, 7615, 94], stand: [-1620, 7600], drops: [[-1666.1, 7615.2, 5], [-1641.7, 7615.5, 4], [-1643, 7611.8, 4], [-1691.9, 7613.9, 4]], parts: [["government", -1666, 7615, true]] },
+  { name: "서울파이낸스센터", gu: "중구", book: "hwamun", at: [-1390, 6893, 140], stand: [-1456, 6886], drops: [[-1390.5, 6893.1, 5]], parts: [["sfc", -1390, 6893, true]] },
+  { name: "종로타워", gu: "종로구", book: "hwamun", at: [-918, 7152, 148], stand: [-950, 7116], drops: [[-918.5, 7152, 5]], parts: [["jongno", -918, 7152, true]] },
+  { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
 // 지도에는 땅 위의 건물처럼 적혀 있지만 실제로는 땅속에 있는 것: 강남역지하쇼핑센터, 고려대 중앙광장
-const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
+const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6], [812.4, 6820.4, 5], [1747.8, 6886.4, 5]];
 
 // 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226wall1"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226wall1"),
-  coex: () => import("./tour-site-coex.js?v=20261226wall1"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226wall1"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226wall1"),
-  magic: () => import("./tour-site-magic.js?v=20261226wall1"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226wall1"),
-  sports: () => import("./tour-site-sports.js?v=20261226wall1"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226wall1"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226wall1"),
+  arts: () => import("./tour-site-arts.js?v=20261226life1"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226life1"),
+  coex: () => import("./tour-site-coex.js?v=20261226life1"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226life1"),
+  ichon: () => import("./tour-site-ichon.js?v=20261226life1"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226life1"),
+  magic: () => import("./tour-site-magic.js?v=20261226life1"),
+  palace: () => import("./tour-site-palace.js?v=20261226life1"),
+  gates: () => import("./tour-site-gates.js?v=20261226life1"),
+  cityhall: () => import("./tour-site-cityhall.js?v=20261226life1"),
+  station: () => import("./tour-site-station.js?v=20261226life1"),
+  sogong: () => import("./tour-site-sogong.js?v=20261226life1"),
+  namsan: () => import("./tour-site-namsan.js?v=20261226life1"),
+  ddp: () => import("./tour-site-ddp.js?v=20261226life1"),
+  hwamun: () => import("./tour-site-hwamun.js?v=20261226life1"),
+  deoksu: () => import("./tour-site-deoksu.js?v=20261226life1"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226life1"),
+  sports: () => import("./tour-site-sports.js?v=20261226life1"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226life1"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226life1"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
@@ -104,7 +153,8 @@ export function sitesIn(x, y, half) {
   // ring은 [ox, oy]에서 잰 자리
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;
   const clear = (a, b) => SITES.some((s) => s.clear && Math.hypot(a - s.clear[0], b - s.clear[1]) < s.clear[2]);
-  return { parts, gone, clear, any: drops.length + parts.length > 0 };
+  const calm = (a, b) => SITES.some((s) => s.calm?.some(([x0, y0, x1, y1]) => a > x0 && a < x1 && b > y0 && b < y1));
+  return { parts, gone, clear, calm, any: drops.length + parts.length > 0 };
 }
 
 const books = new Map();
