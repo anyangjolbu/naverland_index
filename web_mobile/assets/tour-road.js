@@ -8,7 +8,7 @@ import { cutAt, cutsOf, rgb } from "./tour-world.js?v=20261226alley3";
 
 const GRID = 8; // 가장 촘촘한 땅의 칸(m). 칸의 금은 이 수의 배수 자리에 있다
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
-const PAINT = { white: 0, yellow: 1, blue: 2, red: 3, hatch: 4, word: 5, gutter: 6, line: 7, dot: 8, lid: 9, drain: 10, pit: 11, joint: 12 };
+export const PAINT = { white: 0, yellow: 1, blue: 2, red: 3, hatch: 4, word: 5, gutter: 6, line: 7, dot: 8, lid: 9, drain: 10, pit: 11, joint: 12, bump: 13, box: 14, cap: 15 };
 const COLORS = [PAINT.white, PAINT.yellow, PAINT.blue, PAINT.red, PAINT.joint]; // 자료에 적힌 색의 순서. 마지막은 고가도로의 이음매
 
 const cross = ([ax, ay], [bx, by]) => ax * by - ay * bx;
@@ -70,15 +70,16 @@ function split(poly, [nx, ny], k) {
   return [low, high].filter((r) => r.length > 2);
 }
 
-class Paint {
-  constructor(ground) {
+export class Paint {
+  constructor(ground, room = 128) {
     this.ground = ground;
+    this.room = room;
     this.tiles = new Map(); // 128m 칸마다 따로 모아 먼 곳은 그리지 않는다
   }
 
   // poly는 위에서 볼 때 시계 반대 방향. uv(x, y)는 면 위의 자리이고, low면 찻길 높이에 붙인다
   add(poly, uv, style, low) {
-    const { ground } = this, [mx, my] = poly[0], key = Math.floor(mx / 128) * 1000 + Math.floor(my / 128);
+    const { ground, room } = this, [mx, my] = room > 128 ? [0, 0] : poly[0], key = Math.floor(mx / 128) * 1000 + Math.floor(my / 128);
     const tile = this.tiles.get(key) || this.tiles.set(key, { at: [], mark: [], index: [], x: (Math.floor(mx / 128) + 0.5) * 128, y: (Math.floor(my / 128) + 0.5) * 128 }).get(key);
     let parts = [poly];
     for (const n of [[1, 0], [0, 1], [1, 1]]) {
@@ -131,14 +132,20 @@ class Paint {
     }
   }
 
+  geometry({ at, mark, index }) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+    geometry.setAttribute("aMark", new BufferAttribute(new Float32Array(mark), 3));
+    geometry.setIndex(index);
+    return geometry;
+  }
+
+  sheet() { const [tile] = this.tiles.values(); return tile ? this.geometry(tile) : null; } // 칸을 나누지 않았을 때(room이 넓을 때)의 한 장
+
   meshes(material) {
     const group = new Group();
-    for (const { at, mark, index, x, y } of this.tiles.values()) {
-      const geometry = new BufferGeometry();
-      geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
-      geometry.setAttribute("aMark", new BufferAttribute(new Float32Array(mark), 3));
-      geometry.setIndex(index);
-      const mesh = new Mesh(geometry, material);
+    for (const tile of this.tiles.values()) {
+      const { x, y } = tile, mesh = new Mesh(this.geometry(tile), material);
       mesh.receiveShadow = true;
       mesh.renderOrder = 1;
       mesh.userData.at = [x, y];
@@ -149,7 +156,7 @@ class Paint {
 }
 
 // 꺾인 줄: 길이와, 꺾이는 곳에서 오른쪽으로 벌리는 방향을 미리 셈해 둔다
-class Line {
+export class Line {
   constructor(pts) {
     this.pts = pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.05);
     this.at = [0];
@@ -173,7 +180,7 @@ class Line {
 }
 
 // 줄을 step(m)마다 짚어 ok인 구간만 이어서 돌려준다
-function runs(line, ok, step = 0.5, least = 1) {
+export function runs(line, ok, step = 0.5, least = 1) {
   const out = [];
   let from = null;
   for (let s = 0; ; s += step) {
@@ -220,7 +227,8 @@ class Words {
   spot(text, s, t) { const k = this.list.indexOf(text); return [((k % ACROSS) + s) / ACROSS, (Math.floor(k / ACROSS) + t) / this.rows]; }
 }
 
-export function layRoads(shape, ground, streets, { walks, ramps }) {
+// said: 자료에 없어도 글자판에 넣어 둘 글자(tour-park.js)
+export function layRoads(shape, ground, streets, { walks, ramps }, said = []) {
   const { street } = shape, paint = new Paint(ground), luck = dice(61), { box } = ground, seen = (x, y) => x > box[0] && y > box[1] && x < box[2] && y < box[3];
   const tar = (x, y) => seen(x, y) && ground.kindAt(x, y) === 0, main = (x, y) => streets.over(x, y).some(([o]) => o.road.kind !== "service");
   const onWalk = (x, y, pad) => walks.some(({ mid, v, t, from, to, half }) => {
@@ -249,7 +257,7 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
       if (seen(...a) && seen(...b)) paint.add([corner(a, half), corner(a, -half), corner(b, -half), corner(b, half)], (x, y) => [x, y], yellow ? PAINT.yellow : PAINT.white, true);
     }
   }
-  const words = new Words(street.marks.map((m) => m.what).filter((w) => !(w in SIGNS)));
+  const words = new Words([...street.marks.map((m) => m.what).filter((w) => !(w in SIGNS)), ...said]);
   for (const { what, x, y, u, size } of street.marks) {
     if (!seen(x, y)) continue;
     if (what in SIGNS) SIGNS[what](paint, x, y, u, size);
@@ -290,6 +298,7 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
   }
   const group = paint.meshes(paintMaterial(words.map));
   group.userData.words = words.map;
+  group.userData.book = words;
   return group;
 }
 
@@ -370,6 +379,19 @@ export function paintMaterial(words) {
         c = mix(vec3(.13, .125, .12), vec3(.008), slot) * mix(.75, 1.2, wear);
       } else if (kind == ${PAINT.joint}) { // 다리 토막 사이의 쇠 이음매
         c = vec3(.05) * mix(.7, 1.4, wear);
+      } else if (kind == ${PAINT.bump}) { // 과속방지턱: 가운데에서 꺾인 흰색과 노란색 빗금. 앞뒤 비탈의 밝기가 다르다
+        float s = (q.x + abs(q.y) * .8) / 1.04, w = fwidth(s) + 1e-4;
+        c = mix(vec3(.60, .36, .045), vec3(.62, .61, .58), band(s * .5, .0, .5, w * .5));
+        c *= mix(.78, 1.16, smoothstep(-1.7, 1.7, q.x)) * mix(.8, 1.05, wear);
+        a = mix(.94, .7, old) * mix(1., smoothstep(.2, .4, wear), .7) * smoothstep(1.8, 1.74, abs(q.x));
+      } else if (kind == ${PAINT.box}) { // 네모난 통신구 뚜껑 두 짝. 둘레는 콘크리트다
+        vec2 e = vec2(.58, .31) - abs(q); float edge = min(e.x, e.y), t = band(q.x * 11., .15, .75, fwidth(q.x) * 11.) * band(q.y * 11., .15, .75, fwidth(q.y) * 11.);
+        c = mix(vec3(.23, .225, .21), mix(vec3(.105, .10, .092), vec3(.075), t), step(.07, edge)) * mix(.75, 1.2, wear);
+        c *= 1. - .8 * max(smoothstep(.012, .004, abs(edge - .07)), smoothstep(.012, .004, abs(q.x)) * step(.07, edge));
+      } else if (kind == ${PAINT.cap}) { // 작은 밸브 뚜껑
+        float r = length(q);
+        c = mix(vec3(.13, .125, .115), vec3(.03), smoothstep(.115, .12, r) * smoothstep(.14, .135, r)) * mix(.8, 1.2, wear);
+        a = smoothstep(.17, .16, r);
       } else { // 가로수 보호판(${PAINT.pit}). 가운데는 흙이다
         float r = length(q), turn = atan(q.y, q.x) * 3.8197, slot = band(turn, .3, .75, fwidth(r) * 3. / max(r, .1)) * smoothstep(.27, .29, r) * smoothstep(.56, .54, r) * step(.02, abs(r - .42));
         c = mix(vec3(.085, .07, .058), vec3(.012), slot) * mix(.75, 1.3, wear);

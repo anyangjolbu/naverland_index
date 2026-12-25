@@ -275,7 +275,7 @@ export class Fight {
         if (far > 0 && far < best) { best = far; const at = past(from, d, far); hit = { far, n: unit([at[0] - u, at[1] - v, at[2] - w]), what: "who", who: p, part: k }; }
       }
     }
-    for (const c of cars.cars) {
+    for (const c of [...cars.cars, ...cars.still]) {
       if (!c.seen || Math.hypot(c.x - x, c.y - y) > best + 7) continue;
       const [long, wide, tall] = cars.size(c), o = [(x - c.x) * c.ux + (y - c.y) * c.uy, -(x - c.x) * c.uy + (y - c.y) * c.ux, h - c.h - 0.2], e = [dx * c.ux + dy * c.uy, -dx * c.uy + dy * c.ux, dh], low = [-long / 2, -wide / 2, 0], high = [long / 2, wide / 2, tall - 0.2];
       let near = 0, far = best, side = 0;

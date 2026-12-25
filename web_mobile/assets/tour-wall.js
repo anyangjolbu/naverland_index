@@ -33,7 +33,7 @@ function unit(pile, side, s, h, luck, wide = 0.8) { // 실외기. 둥근 날개 
   for (let k = 1; k < n - 1; k++) pile.face(ids[0], ids[k], ids[k + 1]);
 }
 
-// plans: 건물마다 층이 어디서 시작하는지(tour-town.js의 raiseTown). 현관의 등은 lamps에 보탠다
+// plans: 건물마다 층이 어디서 시작하는지(tour-town.js의 raiseTown). 현관의 등은 lamps에 보탠다. 돌려주는 것은 현관 앞의 자리들
 export function hangWalls(shape, ground, plans, stuff, lamps) {
   const lean = tier.level < 2; // 메모리가 빠듯한 단계에서는 길에서 보이는 벽만 꾸민다
   const homes = new Grid(), roads = shape.roads.filter((r) => r.level === 0 && r.width > 2.7);
@@ -46,6 +46,7 @@ export function hangWalls(shape, ground, plans, stuff, lamps) {
   for (const { pts, width } of roads) pts.slice(1).forEach((b, i) => { const a = pts[i]; streets.put(Math.min(a[0], b[0]) - 12, Math.min(a[1], b[1]) - 12, Math.max(a[0], b[0]) + 12, Math.max(a[1], b[1]) + 12, { a, b, half: width / 2 }); });
   const toRoad = (x, y) => streets.at(x, y).reduce((best, { a, b, half }) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.min(best, Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y) - half); }, 99);
 
+  const doorsteps = [];
   shape.around.forEach((b, i) => {
     const plan = plans.get(i);
     if (!plan || !LOW.has(plan.kit) || b.height > 24 || b.height < 5 || !plan.walls.length) return;
@@ -76,6 +77,7 @@ export function hangWalls(shape, ground, plans, stuff, lamps) {
     if (s === undefined) return;
     const x = front.a[0] + front.ux * s + front.nx * 0.7, y = front.a[1] + front.uy * s + front.ny * 0.7, foot = ground.at(x, y);
     if (foot < base - 1.6 || foot > base + 1.4 || top - foot < 4) return;
+    doorsteps.push([x + front.nx * 0.6, y + front.ny * 0.6]);
     const stone = STONES[Math.floor(luck() * 4)], head = Math.max(foot + 2.75, base + 3);
     crate(stuff, front, s - 1.22, s + 1.22, 0, 0.1, foot - 0.4, head, stone, { top: !lean });
     crate(stuff, front, s - 1.05, s + 1.05, 0.1, 0.55, foot - 0.4, foot + 0.13, SLAB); // 문 앞 디딤돌
@@ -88,4 +90,5 @@ export function hangWalls(shape, ground, plans, stuff, lamps) {
       lamps.push({ x, y, h: foot + 2.4, reach: 5, power: 0.5, size: 0 });
     }
   });
+  return doorsteps;
 }

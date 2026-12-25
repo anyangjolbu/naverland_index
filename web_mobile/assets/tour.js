@@ -250,7 +250,7 @@ class Tour {
       load.plan(this.plan);
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
-      this.garage = new Garage(tier.cars, this.exotics);
+      this.garage = new Garage(tier.cars, this.exotics, tier.rest);
       scene.add(...this.garage.group);
     });
     const pile = new Pile(60000), glow = new Glow(); // 다리와 난간처럼 무늬 없이 색만 있는 것들, 밤에 켜는 경관조명
@@ -364,7 +364,7 @@ class Tour {
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
       Object.assign(this.sky.sun.shadow.boxes[1], { x: stream.spot[0], z: -stream.spot[1] });
-      this.garage = new Garage(tier.cars, this.exotics);
+      this.garage = new Garage(tier.cars, this.exotics, tier.rest);
       scene.add(...this.garage.group, stream.group);
     });
     step("동네를 세우는 중", async () => {
@@ -693,6 +693,7 @@ class Tour {
       me: afoot, eye, people: afoot ? [me, ...this.folk.list] : this.folk.list, center: me ? [me.x, me.y] : this.mode === "drone" ? [this.orbit.x, this.orbit.y] : [eye.x, eye.y],
       seen: (x, y) => Math.abs(gap(eye.heading, Math.atan2(x - eye.x, y - eye.y))) < 1 && this.footing.clear(eye.x, eye.y, eye.h, x, y, this.ground.at(x, y) + 1.3) === 1,
       roll: (car, step) => { if (car !== this.wheel.car || !me) this.wheel.slide(car, step); },
+      lots: this.stream?.lots() || [],
       height: (x, y, ux, uy, lane) => this.onBridge(x, y, ux, uy, lane) ?? this.footing.floor(x, y, this.carHigh(x, y, ux, uy, lane)).h,
     });
     if (me && !this.wheel.car) this.jostle();

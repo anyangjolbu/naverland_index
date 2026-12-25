@@ -516,13 +516,13 @@ export function skirt(geometry, side, holds = () => true, deep = 2.5) {
 
 // 조각 하나의 땅(tour-maker.js). 그림은 화소로, 겉면은 꼴로 돌려준다
 // garden(그림): 땅이 무엇인지 적은 뒤, 화단을 그림에 찍는다
-export function layPiece(shape, ground, box, fine, kinds, garden = () => {}) {
+export function layPiece(shape, ground, box, fine, kinds, garden = () => {}, said = []) {
   const streets = new Streets(shape), walks = crossings(shape), { color, kind } = paintGround(shape, box, fine, kinds, walks.ramps), sheet = sinkRoads(ground, kind, box, walks.ramps);
   garden(color);
   const rows = pixelsOf(color, fine), up = new Uint8Array(rows.length), line = fine * 4;
   for (let j = 0; j < fine; j++) up.set(rows.subarray(j * line, (j + 1) * line), (fine - 1 - j) * line); // 남쪽부터
   const { side, lies } = ground, whole = landGeometry(ground);
-  return { color: up, kind: sheet.image.data, lay: layOf(shape, box, shape.turn, fine).image.data, top: skirt(whole, side), road: skirt(roadGeometry(ground, whole), side, (i, j) => lies[j * side + i]), curbs: buildCurbs(ground, shape, walks.ramps), marks: layRoads(shape, ground, streets, walks) };
+  return { color: up, kind: sheet.image.data, lay: layOf(shape, box, shape.turn, fine).image.data, top: skirt(whole, side), road: skirt(roadGeometry(ground, whole), side, (i, j) => lies[j * side + i]), curbs: buildCurbs(ground, shape, walks.ramps), marks: layRoads(shape, ground, streets, walks, said) };
 }
 
 // garden(그림, 자리): 땅이 무엇인지 적은 뒤, 색 그림을 올리기 전에 부른다. 화단을 셈해 그림에 찍는다

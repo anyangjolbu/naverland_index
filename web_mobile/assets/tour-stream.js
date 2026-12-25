@@ -545,7 +545,7 @@ export class Stream {
 
   // 가까운 조각이 바뀌었다. 한 화면에 몰아서 하지 않고 차례로 고친다
   changed() {
-    this.around = this.panels = this.web = this.yards = null;
+    this.around = this.panels = this.web = this.yards = this.parks = null;
     this.dirty.add("net").add("light");
     if (!this.lamps) return; // 여는 중에는 open이 끝에 한 번만 한다
     for (const run of ["weave", "plant", "light", "chart"]) if (!this.tray.some((t) => t.run === run)) this.tray.push(Object.assign(() => this[run](), { run }));
@@ -723,6 +723,8 @@ export class Stream {
     const list = this.pieces.landmarks.filter(([, x, y, , , look]) => look === "tower" || !this.lists.far.has(`${Math.floor(Math.round(x / TILE) / 4)}_${Math.floor(Math.round(y / TILE) / 4)}`)).map(([name]) => name);
     this.group.add(buildFar({ landmarks: this.landmarks().filter(([name]) => list.includes(name)) }, this.shape.around.length ? { ...NONE } : NONE, this.ground, []));
   }
+
+  lots() { return this.parks ||= [...this.near.values()].map((p) => p.lot ||= { rows: p.out.parked, cars: [] }); } // 세워 둔 차의 자리(tour-park.js)
 
   schools() { return this.yards ||= [...this.near.values()].flatMap((p) => p.out.model.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((q) => unpack(q[0]).map(([x, y]) => [x + p.x, y + p.y])))); }
 

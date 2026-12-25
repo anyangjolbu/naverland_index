@@ -9,7 +9,7 @@ import { inside } from "./tour-world.js?v=20261226alley3";
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const apart = ([ax, ay], [bx, by], x, y) => { const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return [Math.hypot(ax + ex * t - x, ay + ey * t - y), ax + ex * t, ay + ey * t]; };
+export const apart = ([ax, ay], [bx, by], x, y) => { const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return [Math.hypot(ax + ex * t - x, ay + ey * t - y), ax + ex * t, ay + ey * t]; };
 const luck = (x, y, k) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 // 칸마다 나눠 담아 가까운 것만 본다

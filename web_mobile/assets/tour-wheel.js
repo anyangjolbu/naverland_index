@@ -94,6 +94,7 @@ export class Wheel {
     const { tour, near: car } = this, { me, cars, hud } = tour;
     if (!car?.lane || this.car) return false;
     this.near = null;
+    cars.wake(car);
     this.car = cars.mine = car;
     const [side] = this.into(me.x, me.y);
     this.side = car.kind === BUS ? -1 : side < 0 ? -1 : 1;

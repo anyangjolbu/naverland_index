@@ -3142,7 +3142,7 @@ if (cCoat > 0.01) {
   outgoingLight += uSunColor * (sharp + broad) * cCoat * (0.18 + 0.82 * sunVis) * (1.0 - uNight);
 }
 
-outgoingLight += cEmit;
+outgoingLight += cEmit * step(0., vLuck.y); // 사람이 타지 않은 차는 등이 모두 꺼져 있다
 `;
 
 const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, ">": (a, b) => a > b };
