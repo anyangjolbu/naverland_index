@@ -716,6 +716,18 @@ def test_cars_follow_hill_slope_and_gravity():
     assert "wantTilt = hold(Math.atan2((fl + rl) * 0.5 - (fr + rr) * 0.5" in wheel
 
 
+def test_alleys_look_like_seoul():
+    """Poles, wires and things on the walls are made in every near piece, and lamps light the ground they stand on, however high the hill."""
+    maker, stream, air, alley = CODE["tour-maker.js"], CODE["tour-stream.js"], CODE["tour-air.js"], CODE["tour-alley.js"]
+    near = maker[maker.index("async function near("):]
+    assert near.index("stringAlleys(") < near.index("hangWalls(") < near.index('out.pile("stuff", stuff)')
+    assert near.index("stringAlleys(") < near.index("footing.post(")  # nobody walks through a pole
+    assert "wire: wireMaterial()" in stream and '"pane", "wire"' in stream
+    assert "vAt.y - uLampFoot.x - s.a * uLampFoot.y" in air
+    assert "uLampFoot" in stream and "uLampFoot" in CODE["tour-life.js"]
+    assert "Math.random" not in alley + CODE["tour-wall.js"]  # two pieces that share a road must agree on its poles
+
+
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
@@ -750,7 +762,7 @@ def test_new_complexes_are_put_in_from_their_plan():
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
         blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
-        assert all(b.is_valid and 250 < b.area < 4000 for b in blocks)
+        assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice

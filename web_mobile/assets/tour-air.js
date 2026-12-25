@@ -3,10 +3,10 @@
 // 세계의 축: x는 동쪽, y는 위, z는 남쪽. 단위는 m.
 import {
   CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
-  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector3, Vector4, WebGLRenderTarget,
+  RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { cover, shrink } from "./tour-matter.js?v=20261226trini";
-import { soon, tier } from "./tour-tier.js?v=20261226trini";
+import { cover, shrink } from "./tour-matter.js?v=20261226wanji";
+import { soon, tier } from "./tour-tier.js?v=20261226wanji";
 
 const RAD = Math.PI / 180;
 
@@ -40,14 +40,16 @@ const HOURS = [
 export const air = {
   uSun: { value: new Vector3(0, 1, 0) }, uSunColor: { value: new Color() }, uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() },
   uNight: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 1 / 7000 }, uNoise: { value: null },
-  uLamps: { value: null }, uLampBox: { value: new Vector3(0, 0, 1) },
+  uLamps: { value: null }, uLampBox: { value: new Vector3(0, 0, 1) }, uLampFoot: { value: new Vector2(0, 0) }, // 불빛 그림의 넷째 값은 그 자리 땅의 높이: 가장 낮은 높이와, 거기서 1까지의 높이(m)
   uFlash: { value: new Vector4() }, // 총구에서 터진 빛: 자리와 세기
   uClouds: { value: null }, uCloudLit: { value: new Color() }, uCloudDim: { value: new Color() }, uCover: { value: 1 }, uSunTurn: { value: 0 },
+  uFine: { value: 1 / 900 }, // 화소 하나가 화면 높이의 절반에서 차지하는 몫. 전깃줄처럼 화소보다 가는 것의 굵기를 정한다
 };
 
 export const AIR = /* glsl */ `
 uniform vec3 uSun, uSunColor, uZenith, uHorizon, uGlow, uLampBox, uCloudLit, uCloudDim;
 uniform vec4 uFlash;
+uniform vec2 uLampFoot;
 uniform float uNight, uLit, uTime, uHaze, uCover, uSunTurn;
 uniform sampler2D uNoise, uLamps, uClouds;
 varying vec3 vAt;
@@ -103,8 +105,12 @@ vec3 lampLight() {
   if (uNight < .01) return vec3(0.);
   vec2 q = (vec2(vAt.x, -vAt.z) - uLampBox.xy) / uLampBox.z;
   if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return vec3(0.);
-  vec3 l = textureLod(uLamps, q, 0.).rgb;
-  return (l * l * 2.6 * (1. - smoothstep(2.5, 9., vAt.y)) + l * vec3(1., .82, .62) * .11 * exp(-max(vAt.y, 0.) * .045)) * uNight; // 마당과 거리의 불빛은 벽을 타고 옅게 번져 오른다
+  vec4 s = textureLod(uLamps, q, 0.);
+  vec3 l = s.rgb;
+  float up = vAt.y - uLampFoot.x - s.a * uLampFoot.y; // 언덕 위의 동네도 제 땅에서 잰 높이로 밝힌다
+  vec3 pool = l * l * 2.6;
+  pool /= 1. + .6 * max(pool.r, max(pool.g, pool.b)); // 등과 간판이 겹친 곳도 하얗게 타지 않게
+  return (pool * (1. - smoothstep(2.5, 9., up)) + l * vec3(1., .82, .62) * .11 * exp(-max(up, 0.) * .045)) * uNight; // 마당과 거리의 불빛은 벽을 타고 옅게 번져 오른다
 }
 vec3 flashLight() {
   vec3 d = vAt - uFlash.xyz;

@@ -1,7 +1,8 @@
 // 3D 임장의 거리 시설: 가로등, 신호등, 버스 승차대, 울타리, 지하철 출입구, 공중전화, 도로명판 같은 것.
 // 함수마다 kit = { solid, glass, boards }에 모양을 보탠다. solid와 glass는 tour-world.js의 Pile이고, boards는 글자판 목록이다.
 // at = { x, y, h, u, n }: 동쪽 x, 북쪽 y, 바닥 높이 h(m), u는 길을 따라가는 방향, n은 찻길 쪽. 점은 [동, 북, 높이]로 적는다.
-import { MADE, paint } from "./tour-world.js?v=20261226trini";
+import { tier } from "./tour-tier.js?v=20261226wanji";
+import { MADE, paint } from "./tour-world.js?v=20261226wanji";
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180, UP = [0, 0, 1];
 
@@ -840,4 +841,62 @@ export function camera(kit, at) {
   slab(p, rect(plate, U, UP, 0.3, 0.4), mul(N, -0.02), paint("#E8C02F"), 3);
   for (const [z, text, tall] of [[0.04, "CCTV", 0.12], [-0.12, "녹화중", 0.1]]) board(kit, add(plate, [N[0] * -0.024, N[1] * -0.024, z]), mul(N, -1), tall, text, { paper: "#E8C02F", ink: "#2A2A28", most: 0.27 });
   return {};
+}
+
+// ── 골목의 전봇대 ───────────────────────────────────────────
+
+const CEMENT = paint("#8F8C84"), SOOT = paint("#6B6963"), ZINC = steel("#8D9296"), CLAY = paint("#D8D4C8"), RUBBER = paint("#17181A"), PIPE = paint("#5A5D5F"), CAN = paint("#B4B8B7");
+const GUARD = [[paint("#D7A21B"), paint("#1D1E20")], [paint("#7C857F"), paint("#6C756F")]]; // 밑동을 감싼 띠: 노랑과 검정의 빗금, 또는 전단지를 못 붙이게 하는 판
+
+// 한국 골목의 콘크리트 전봇대. n은 길 쪽, u는 길을 따라가는 쪽이다. big이면 맨 위에 고압선 완금을, cans면 그 아래에 변압기를 단다.
+// 한 조각에 백 개가 넘게 서므로, 메모리가 빠듯한 단계(카카오톡)에서는 모를 줄이고 손톱만 한 것은 뺀다.
+// 돌려주는 것: 전선을 거는 자리(high 고압선, low 저압선, soft 통신선. [동, 북, 높이])와 보안등의 자리 light
+export function utilityPole(kit, at, { tall = 10, big = false, cans = 0, lamp = true, box = false, band = 0 } = {}) {
+  const p = kit.solid, F = place(at), { U, N } = F, thick = big ? 0.19 : 0.165, wide = (z) => thick - z * 0.0065, on = (b, z) => F.P(0, b, z), lean = tier.level < 2, round = lean ? 6 : 8;
+  tube(p, [on(0, -0.3), on(0, 0.5), on(0, tall)], [thick, wide(0.5), wide(tall)], [SOOT, CEMENT], round, { ends: 2 });
+  const guard = GUARD[band % 2], from = 0.55, n = band % 2 || lean ? 3 : 5, step = 1.5 / n;
+  for (let i = 0; i < n; i++) tube(p, [on(0, from + i * step), on(0, from + (i + 1) * step)], wide(from) + 0.012, guard[i % 2], round, { ends: 0, tilt: band % 2 ? null : [0.09, 0.09] });
+  card(p, rect(on(wide(2.6) + 0.012, 2.62), U, UP, 0.16, 0.24), N, paint("#E6E4DA")); // 관리번호찰
+  card(p, rect(on(wide(2.6) + 0.015, 2.69), U, UP, 0.16, 0.07), N, paint("#2D6A4C"));
+  tube(p, [F.P(wide(0) + 0.03, 0, 0), F.P(wide(0) + 0.01, 0, tall * 0.52)], 0.03, PIPE, lean ? 3 : 5, { ends: lean ? 0 : 2 }); // 땅에서 올라오는 전선관
+  if (box) block(p, F, 0.02, -wide(3.4) - 0.1, 3.1, 0.34, 0.2, 0.5, paint("#A9ADA9")); // 통신 단자함
+
+  const out = { high: [], low: [], soft: [], light: null }, arm = tall - 0.45;
+  if (big) {
+    slab(p, rect(on(0.12, arm), N, U, 1.9, 0.075), [0, 0, 0.075], ZINC, 3);
+    if (!lean) for (const s of [-0.35, 0.6]) tube(p, [on(0, arm - 0.5), on(s, arm)], 0.014, ZINC, 4, { ends: 0 });
+    for (const b of [-0.72, 0.42, 0.98]) { // 애자
+      if (lean) tube(p, [on(b, arm + 0.07), on(b, arm + 0.24)], [0.056, 0.028], CLAY, 4, { ends: 0 });
+      else tube(p, [on(b, arm + 0.07), on(b, arm + 0.13), on(b, arm + 0.24)], [0.03, 0.062, 0.028], CLAY, 5, { ends: 2 });
+      out.high.push(on(b, arm + 0.25));
+    }
+  }
+  const rack = big ? tall - 2.55 : tall - 0.5; // 저압선은 세로로 나란히 건다
+  for (let i = 0; i < 3; i++) {
+    const z = rack - i * 0.24, b = wide(z) + 0.07;
+    tube(p, [on(b, z - 0.05), on(b, z + 0.05)], 0.036, CLAY, lean ? 3 : 5, { ends: lean ? 0 : 3 });
+    out.low.push(on(b + 0.035, z));
+  }
+  for (let i = 0; i < cans; i++) { // 주상변압기
+    const a = (i - (cans - 1) / 2) * 0.62, b = -0.52, z = arm - 1.75, r = 0.255;
+    tube(p, [F.P(a, b, z), F.P(a, b, z + 0.05), F.P(a, b, z + 0.78), F.P(a, b, z + 0.86)], [r * 0.9, r, r, r * 0.72], CAN, 9);
+    for (const s of [-0.09, 0.09]) tube(p, [F.P(a + s, b, z + 0.84), F.P(a + s, b, z + 1.03)], [0.04, 0.022], CLAY, 5, { ends: 2 });
+    tube(p, [F.P(a + 0.09, b, z + 1.03), F.P(a + 0.1, b * 0.4, arm - 0.25), on(i - 0.3, arm + 0.2)], 0.009, RUBBER, 3, { ends: 0 });
+  }
+  if (cans) for (const z of [arm - 1.62, arm - 1.1]) slab(p, rect(F.P(0, -0.2, z), U, N, cans > 1 ? cans * 0.62 : 0.3, 0.28), [0, 0, 0.06], ZINC, 3);
+
+  const soft = Math.min(tall * 0.62, 5.9), side = wide(soft) + 0.06; // 통신선 다발
+  for (let i = 0; i < 3; i++) out.soft.push(on(side + (i % 2) * 0.07, soft - i * 0.3));
+  const turns = lean ? 6 : 8;
+  tube(p, Array.from({ length: turns }, (_, k) => F.P(0.24 * Math.cos((k * TAU) / turns), side + 0.03, soft - 0.62 + 0.27 * Math.sin((k * TAU) / turns))), 0.032, RUBBER, lean ? 3 : 4, { closed: true }); // 둥글게 감아 둔 여분의 선
+  tube(p, [F.P(0.42, side, soft - 0.1), F.P(0.84, side, soft - 0.14)], 0.062, RUBBER, lean ? 4 : 6, { ends: lean ? 0 : 3 }); // 접속함
+
+  if (lamp) { // 보안등: 짧은 팔 끝의 납작한 LED
+    const z = Math.min(soft - 0.95, 4.9);
+    tube(p, [on(wide(z), z), on(0.5, z + 0.24), on(1.15, z + 0.34)], [0.028, 0.026, 0.024], ZINC, lean ? 3 : 5, { ends: 0 });
+    slab(p, lay(on(1.02, z + 0.31), N, U, lean ? [[0, 0.09], [0.54, 0.11], [0.54, -0.11], [0, -0.09]] : [[0, 0.075], [0.12, 0.12], [0.5, 0.12], [0.56, 0.06], [0.56, -0.06], [0.5, -0.12], [0.12, -0.12], [0, -0.075]]), [0, 0, 0.07], steel("#5B6167"), 3);
+    card(p, rect(on(1.33, z + 0.306), N, U, 0.34, 0.18), [0, 0, -1], paint("#F3F0E6", 1.45));
+    out.light = on(1.33, z + 0.28);
+  }
+  return out;
 }
