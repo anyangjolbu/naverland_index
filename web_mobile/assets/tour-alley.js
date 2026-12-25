@@ -2,14 +2,14 @@
 // 자료에는 전봇대가 없다. 작은 건물이 늘어선 좁은 길을 찾아 그 가장자리에 세운다. 단지 안이나 큰길은 전선이 땅에 묻혀 있어 세우지 않는다.
 // 조각(400m)마다 따로 짓지만, 조각의 금을 넘는 길에는 양쪽이 같은 셈으로 같은 자리에 전봇대를 두어 줄이 끊기지 않는다.
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226wanji";
-import { utilityPole } from "./tour-gear.js?v=20261226wanji";
-import { inside } from "./tour-world.js?v=20261226wanji";
+import { dress } from "./tour-air.js?v=20261226cards2";
+import { utilityPole } from "./tour-gear.js?v=20261226cards2";
+import { inside } from "./tour-world.js?v=20261226cards2";
 
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const apart = ([ax, ay], [bx, by], x, y) => { const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return [Math.hypot(ax + ex * t - x, ay + ey * t - y), ax + ex * t, ay + ey * t]; };
+export const apart = ([ax, ay], [bx, by], x, y) => { const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return [Math.hypot(ax + ex * t - x, ay + ey * t - y), ax + ex * t, ay + ey * t]; };
 const luck = (x, y, k) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 // 칸마다 나눠 담아 가까운 것만 본다

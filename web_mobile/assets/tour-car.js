@@ -1,9 +1,9 @@
 // 3D 임장의 서울 자동차 11종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX), 자체 스포츠카, 람보르기니 아벤타도르 SVJ, 포르쉐 911 카레라 4S.
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, SRGBColorSpace } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226wanji";
-import { soon } from "./tour-tier.js?v=20261226wanji";
-import { trim } from "./tour-trim.js?v=20261226wanji";
+import { dress } from "./tour-air.js?v=20261226cards2";
+import { soon } from "./tour-tier.js?v=20261226cards2";
+import { trim } from "./tour-trim.js?v=20261226cards2";
 
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -3142,7 +3142,7 @@ if (cCoat > 0.01) {
   outgoingLight += uSunColor * (sharp + broad) * cCoat * (0.18 + 0.82 * sunVis) * (1.0 - uNight);
 }
 
-outgoingLight += cEmit;
+outgoingLight += cEmit * step(0., vLuck.y); // 사람이 타지 않은 차는 등이 모두 꺼져 있다
 `;
 
 const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, ">": (a, b) => a > b };

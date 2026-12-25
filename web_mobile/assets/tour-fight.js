@@ -1,15 +1,15 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 총에 맞으면 피가 튀고 바닥에 핏자국이 남으며, 일정 수준 이상 맞은 사람은 다시 일어나지 않는다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226wanji";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261226wanji";
-import { spot } from "./tour-body.js?v=20261226wanji";
-import { Burst } from "./tour-burst.js?v=20261226wanji";
-import { HERO } from "./tour-hero.js?v=20261226wanji";
-import { season } from "./tour-tree.js?v=20261226wanji";
-import { ease, mix } from "./tour-mold.js?v=20261226wanji";
-import { Sound } from "./tour-sound.js?v=20261226wanji";
-import { inside } from "./tour-world.js?v=20261226wanji";
+import { air } from "./tour-air.js?v=20261226cards2";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261226cards2";
+import { spot } from "./tour-body.js?v=20261226cards2";
+import { Burst } from "./tour-burst.js?v=20261226cards2";
+import { HERO } from "./tour-hero.js?v=20261226cards2";
+import { season } from "./tour-tree.js?v=20261226cards2";
+import { ease, mix } from "./tour-mold.js?v=20261226cards2";
+import { Sound } from "./tour-sound.js?v=20261226cards2";
+import { inside } from "./tour-world.js?v=20261226cards2";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
@@ -275,7 +275,7 @@ export class Fight {
         if (far > 0 && far < best) { best = far; const at = past(from, d, far); hit = { far, n: unit([at[0] - u, at[1] - v, at[2] - w]), what: "who", who: p, part: k }; }
       }
     }
-    for (const c of cars.cars) {
+    for (const c of [...cars.cars, ...cars.still]) {
       if (!c.seen || Math.hypot(c.x - x, c.y - y) > best + 7) continue;
       const [long, wide, tall] = cars.size(c), o = [(x - c.x) * c.ux + (y - c.y) * c.uy, -(x - c.x) * c.uy + (y - c.y) * c.ux, h - c.h - 0.2], e = [dx * c.ux + dy * c.uy, -dx * c.uy + dy * c.ux, dh], low = [-long / 2, -wide / 2, 0], high = [long / 2, wide / 2, tall - 0.2];
       let near = 0, far = best, side = 0;

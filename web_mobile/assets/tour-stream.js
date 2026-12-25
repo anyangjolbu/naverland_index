@@ -4,31 +4,31 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226wanji";
-import { wireMaterial } from "./tour-alley.js?v=20261226wanji";
-import { glowMaterial } from "./tour-glow.js?v=20261226wanji";
-import { SITES, VISITS } from "./tour-sites.js?v=20261226wanji";
-import { grandMaterial } from "./tour-grand.js?v=20261226wanji";
-import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226wanji";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226wanji";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226wanji";
-import { Lane } from "./tour-lane.js?v=20261226wanji";
-import { Lamps } from "./tour-life.js?v=20261226wanji";
-import { matter } from "./tour-matter.js?v=20261226wanji";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226wanji";
-import { unpack } from "./tour-paint.js?v=20261226wanji";
-import { isletGlass } from "./tour-river.js?v=20261226wanji";
-import { paintMaterial } from "./tour-road.js?v=20261226wanji";
-import { buildFar } from "./tour-sight.js?v=20261226wanji";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226wanji";
-import { Spans } from "./tour-span.js?v=20261226wanji";
-import { storesMaterial } from "./tour-stores.js?v=20261226wanji";
-import { tier } from "./tour-tier.js?v=20261226wanji";
-import { townMaterial } from "./tour-town.js?v=20261226wanji";
-import { season } from "./tour-tree.js?v=20261226wanji";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226wanji";
-import { wordMaterial } from "./tour-word.js?v=20261226wanji";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226wanji";
+import { air } from "./tour-air.js?v=20261226cards2";
+import { wireMaterial } from "./tour-alley.js?v=20261226cards2";
+import { glowMaterial } from "./tour-glow.js?v=20261226cards2";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226ground";
+import { grandMaterial } from "./tour-grand.js?v=20261226ground";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226cards2";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226cards2";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226cards2";
+import { Lane } from "./tour-lane.js?v=20261226cards2";
+import { Lamps } from "./tour-life.js?v=20261226cards2";
+import { matter } from "./tour-matter.js?v=20261226cards2";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226cards2";
+import { unpack } from "./tour-paint.js?v=20261226cards2";
+import { isletGlass } from "./tour-river.js?v=20261226cards2";
+import { paintMaterial } from "./tour-road.js?v=20261226cards2";
+import { buildFar } from "./tour-sight.js?v=20261226cards2";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226cards2";
+import { Spans } from "./tour-span.js?v=20261226cards2";
+import { storesMaterial } from "./tour-stores.js?v=20261226cards2";
+import { tier } from "./tour-tier.js?v=20261226cards2";
+import { townMaterial } from "./tour-town.js?v=20261226cards2";
+import { season } from "./tour-tree.js?v=20261226cards2";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226cards2";
+import { wordMaterial } from "./tour-word.js?v=20261226cards2";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226cards2";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -170,7 +170,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261226wanji", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226ground", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -545,7 +545,7 @@ export class Stream {
 
   // 가까운 조각이 바뀌었다. 한 화면에 몰아서 하지 않고 차례로 고친다
   changed() {
-    this.around = this.panels = this.web = this.yards = null;
+    this.around = this.panels = this.web = this.yards = this.parks = null;
     this.dirty.add("net").add("light");
     if (!this.lamps) return; // 여는 중에는 open이 끝에 한 번만 한다
     for (const run of ["weave", "plant", "light", "chart"]) if (!this.tray.some((t) => t.run === run)) this.tray.push(Object.assign(() => this[run](), { run }));
@@ -723,6 +723,8 @@ export class Stream {
     const list = this.pieces.landmarks.filter(([, x, y, , , look]) => look === "tower" || !this.lists.far.has(`${Math.floor(Math.round(x / TILE) / 4)}_${Math.floor(Math.round(y / TILE) / 4)}`)).map(([name]) => name);
     this.group.add(buildFar({ landmarks: this.landmarks().filter(([name]) => list.includes(name)) }, this.shape.around.length ? { ...NONE } : NONE, this.ground, []));
   }
+
+  lots() { return this.parks ||= [...this.near.values()].map((p) => p.lot ||= { rows: p.out.parked, cars: [] }); } // 세워 둔 차의 자리(tour-park.js)
 
   schools() { return this.yards ||= [...this.near.values()].flatMap((p) => p.out.model.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((q) => unpack(q[0]).map(([x, y]) => [x + p.x, y + p.y])))); }
 

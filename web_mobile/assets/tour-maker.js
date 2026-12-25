@@ -5,35 +5,37 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { stringAlleys } from "./tour-alley.js?v=20261226wanji";
-import { paintBeds } from "./tour-bed.js?v=20261226wanji";
-import { STYLES } from "./tour-core.js?v=20261226wanji";
-import { tread } from "./tour-folk.js?v=20261226wanji";
-import { Glow } from "./tour-glow.js?v=20261226wanji";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226wanji";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226wanji";
-import { weave } from "./tour-lane.js?v=20261226wanji";
-import { drawLight } from "./tour-life.js?v=20261226wanji";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226wanji";
-import { furnish, Kits } from "./tour-props.js?v=20261226wanji";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226wanji";
-import { sheetOf } from "./tour-homes.js?v=20261226wanji";
-import { boardsOf } from "./tour-sight.js?v=20261226wanji";
-import { Mason } from "./tour-mason.js?v=20261226wanji";
-import { hangSigns } from "./tour-signs.js?v=20261226wanji";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226wanji";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226wanji";
-import { bare, steps } from "./tour-tiles.js?v=20261226wanji";
-import { forget, tier, use } from "./tour-tier.js?v=20261226wanji";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261226wanji";
-import { rowsOf } from "./tour-shrub.js?v=20261226wanji";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226wanji";
-import { Trees } from "./tour-tree.js?v=20261226wanji";
-import { Footing } from "./tour-walk.js?v=20261226wanji";
-import { hangWalls } from "./tour-wall.js?v=20261226wanji";
-import { Words } from "./tour-word.js?v=20261226wanji";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226wanji";
-import { layYard } from "./tour-yard.js?v=20261226wanji";
+import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
+import { stringAlleys } from "./tour-alley.js?v=20261226cards2";
+import { paintBeds } from "./tour-bed.js?v=20261226cards2";
+import { STYLES } from "./tour-core.js?v=20261226cards2";
+import { tread } from "./tour-folk.js?v=20261226cards2";
+import { Glow } from "./tour-glow.js?v=20261226cards2";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226cards2";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226cards2";
+import { weave } from "./tour-lane.js?v=20261226cards2";
+import { drawLight } from "./tour-life.js?v=20261226cards2";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226cards2";
+import { furnish, Kits } from "./tour-props.js?v=20261226cards2";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226cards2";
+import { sheetOf } from "./tour-homes.js?v=20261226cards2";
+import { boardsOf } from "./tour-sight.js?v=20261226cards2";
+import { Mason } from "./tour-mason.js?v=20261226ground";
+import { hangSigns } from "./tour-signs.js?v=20261226cards2";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226ground";
+import { buildSpans, Spans } from "./tour-span.js?v=20261226cards2";
+import { bare, steps } from "./tour-tiles.js?v=20261226cards2";
+import { forget, tier, use } from "./tour-tier.js?v=20261226cards2";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261226cards2";
+import { rowsOf } from "./tour-shrub.js?v=20261226cards2";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226cards2";
+import { Trees } from "./tour-tree.js?v=20261226cards2";
+import { Footing } from "./tour-walk.js?v=20261226cards2";
+import { hangWalls } from "./tour-wall.js?v=20261226cards2";
+import { parkCars, SAID } from "./tour-park.js?v=20261226cards2";
+import { Words } from "./tour-word.js?v=20261226cards2";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226cards2";
+import { layYard } from "./tour-yard.js?v=20261226cards2";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -65,11 +67,33 @@ class Crate {
     this.parts.push({ skin, ball: [...low.map((v, k) => (v + high[k]) / 2), Math.hypot(...low.map((v, k) => high[k] - v)) / 2], attributes, index: this.give(geometry.index.array), ...more });
   }
 
-  pile(skin, pile, more) { if (pile.used) this.add(skin, pile.geometry(), more); }
+  pile(skin, pile, more) { if (pile.used) for (const part of parted(pile.geometry())) this.add(skin, part, more); }
 
   ring(ring) { return ring.map(([x, y]) => [x + this.ox, y + this.oy]); }
 
   spot(o) { return { ...o, x: o.x + this.ox, y: o.y + this.oy }; }
+}
+
+// 점이 65535개를 넘는 꼴을 나눈다. 색인 하나가 4바이트에서 2바이트로 준다. 더미는 만든 차례대로 쌓여 있어서 이웃한 세모끼리는 점의 번호도 가깝다
+function parted(geometry) {
+  const { attributes, index: { array: index } } = geometry, many = attributes.position.count, out = [];
+  if (many <= 65535) return [geometry];
+  for (let from = 0; from < index.length;) {
+    let low = 1e9, high = -1, to = from;
+    for (; to < index.length; to += 3) {
+      const a = Math.min(low, index[to], index[to + 1], index[to + 2]), b = Math.max(high, index[to], index[to + 1], index[to + 2]);
+      if (b - a > 65534) break;
+      low = a; high = b;
+    }
+    if (to === from) return [geometry]; // 세모 하나가 너무 먼 점들을 잇는다
+    const part = new BufferGeometry(), small = new Uint16Array(to - from);
+    for (let i = from; i < to; i++) small[i - from] = index[i] - low;
+    for (const [name, { array, itemSize, normalized }] of Object.entries(attributes)) part.setAttribute(name, new BufferAttribute(array.slice(low * itemSize, (high + 1) * itemSize), itemSize, normalized));
+    part.setIndex(new BufferAttribute(small, 1));
+    out.push(part);
+    from = to;
+  }
+  return out;
 }
 
 // 벽을 세우는 대로 적어 두는 발판. 화면 쪽에서 다시 세운다
@@ -180,7 +204,7 @@ async function near(name, model, ox, oy) {
     });
   }
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
-  const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined);
+  const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
   out.add("top", land.top);
   out.add("road", land.road);
   for (const mesh of land.curbs.children) out.add("curb", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
@@ -211,7 +235,9 @@ async function near(name, model, ox, oy) {
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
   out.add("wire", stringAlleys(shape, beside, ground, props, kits, [ox, oy]).geometry());
-  hangWalls(shape, ground, town.plans, stuff, props.lamps);
+  const doors = hangWalls(shape, ground, town.plans, stuff, props.lamps);
+  const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy] });
+  if (lot.sheet) out.add("mark", lot.sheet);
   for (const { walls, posts, decks = [] } of yard ? [props, grand, yard] : [props, grand]) {
     for (const w of walls) footing.wall(...w);
     for (const p of posts) footing.post(...p);
@@ -252,7 +278,7 @@ async function near(name, model, ox, oy) {
     land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
     words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
-    walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
+    parked: out.give(lot.rows), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
     flyovers: shape.street.flyovers.map((f) => ({ ...f, line: out.ring(f.line) })),
     seats: own ? props.seats.map(([x, y, n]) => [x + n[0] * 0.5 + ox, y + n[1] * 0.5 + oy, 1.2]) : [], mall: mall && (({ plan, group }) => { const { data: wear, width } = group.children[0].userData.textures[0].image; return { floor: [plan.base, plan.first, plan.story, plan.top - plan.base], wear: out.give(wear.slice()), size: width }; })(mall),
