@@ -1606,7 +1606,7 @@ function buildWedge(buf, level) {
 
 let exoticCache = null;
 export const fetchExotics = () => (exoticCache ||= Promise.all([
-  fetch(new URL("./tour/exotics.bin?v=20261225exo", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  fetch(new URL("./tour/exotics.bin?v=20261225exo2", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
   new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("aventador.webp")); picture.src = new URL("./tour/aventador.webp?v=20261225exo", import.meta.url).href; }),
 ]).then(([raw, picture]) => ({ ...unpackExotics(raw), picture })).catch((e) => { exoticCache = null; throw e; }));
 
@@ -3004,7 +3004,6 @@ export function carMaterial(kind, bodies, exotics = null) {
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });
-  if (kind === 10) mat.side = 2; // 포르쉐 911 원본 모델의 양면 얇은 트림·거울 보존
   if (tex) mat.userData.textures = [tex];
   return mat;
 }

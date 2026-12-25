@@ -17,18 +17,16 @@ import io
 import json
 import math
 import struct
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-
-# scratch pylibs 지원 (fast_simplification 이 별도 경로에 있을 때)
-try:
-    import fast_simplification
-except ImportError:
-    fast_simplification = None
 
 OUT = Path(__file__).resolve().parent.parent / "web_mobile" / "assets" / "tour"
 TYPE = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -101,43 +99,20 @@ def weld(verts: np.ndarray, faces: np.ndarray, eps: float = 1e-4):
     return new_v, new_f[good]
 
 
-def decimate_part(verts: np.ndarray, faces: np.ndarray, target_tris: int, weld_eps: float = 1.5e-4, keep_border: bool = True, max_weld: float = 0.008):
-    """서브메시 단위 QEM 경량화: 경계(휠아치·유리·범퍼 테두리)를 먼저 보존하며 부드럽게 축소한다."""
-    if len(faces) == 0:
+def decimate_part(verts: np.ndarray, faces: np.ndarray, target_tris: int, weld_eps: float = 1e-4):
+    """scripts/simplify.mjs 로 모양이 덜 다치는 모서리부터 합쳐 target_tris 개까지 줄인다."""
+    if len(faces) == 0 or target_tris <= 0:
         return np.zeros((0, 3), np.float64), np.zeros((0, 3), np.int32)
     v, f = weld(verts, faces, weld_eps)
-    if len(f) <= target_tris or target_tris <= 0:
+    if len(f) <= target_tris:
         return v, f.astype(np.int32)
-    if fast_simplification is None:
-        raise RuntimeError("fast_simplification 패키지가 필요합니다.")
-    goal = max(4, int(target_tris))
-    cur_v, cur_f = v.astype(np.float64), f.astype(np.int32)
-    if keep_border:
-        # 1단계: 열린 경계(휠아치, 창틀, 범퍼 끝선)를 100% 지키면서 내부 고밀도 면부터 축소
-        nv, nf = fast_simplification.simplify(cur_v, cur_f, target_count=goal, agg=6.5, preserve_border=True)
-        if len(nf) > 0:
-            cur_v, cur_f = nv.astype(np.float64), nf.astype(np.int32)
-        if max_weld <= 0.0002:
-            # LOD 0 정밀 파츠는 경계(휠아치·범퍼)가 절대 무너지지 않도록 여기서 멈춘다
-            return cur_v, cur_f
-    # 2단계: 아직 목표보다 많이 크면 부드러운 agg로 추가 축소
-    for agg in (5.0, 6.5, 8.0):
-        if len(cur_f) <= int(goal * 1.15):
-            break
-        nv, nf = fast_simplification.simplify(cur_v, cur_f, target_count=goal, agg=agg, preserve_border=False)
-        if len(nf) == 0:
-            break
-        cur_v, cur_f = nv.astype(np.float64), nf.astype(np.int32)
-    # 3단계: LOD 1/2에서만 미세 부품 정리용 제한적 용접
-    eps = max(weld_eps * 4, 0.002)
-    while len(cur_f) > int(goal * 1.5) and eps <= max_weld:
-        cur_v, cur_f = weld(cur_v, cur_f, eps)
-        if len(cur_f) > goal:
-            nv, nf = fast_simplification.simplify(cur_v, cur_f, target_count=goal, agg=7.5)
-            if len(nf) > 0:
-                cur_v, cur_f = nv.astype(np.float64), nf.astype(np.int32)
-        eps *= 2.0
-    return cur_v, cur_f
+    with tempfile.TemporaryDirectory() as room:
+        a, b = Path(room) / "a.bin", Path(room) / "b.bin"
+        a.write_bytes(np.array([len(v), len(f), target_tris, 0], "<u4").tobytes() + v.astype("<f8").tobytes() + f.astype("<u4").tobytes())
+        subprocess.run(["node", str(Path(__file__).with_name("simplify.mjs")), str(a), str(b)], check=True)
+        raw = b.read_bytes()
+    nv, nf = np.frombuffer(raw, "<u4", 2)
+    return np.frombuffer(raw, "<f8", nv * 3, 8).reshape(-1, 3).copy(), np.frombuffer(raw, "<u4", nf * 3, 8 + int(nv) * 24).reshape(-1, 3).astype(np.int32)
 
 
 def crease_normals(verts: np.ndarray, faces: np.ndarray, uvs: np.ndarray | None = None, angle_deg: float = 42.0):
@@ -332,7 +307,7 @@ def build_aventador(glb_path: Path):
         if b_t == 0:
             v, n, f, uv = crease_normals(bv, bf, buv, angle_deg=38.0)
         else:
-            sv, sf = decimate_part(bv, bf, b_t, keep_border=True, max_weld=0.015)
+            sv, sf = decimate_part(bv, bf, b_t)
             tree = cKDTree(bv)
             _, nn = tree.query(sv)
             suv = buv[nn]
@@ -344,7 +319,7 @@ def build_aventador(glb_path: Path):
         if g_t == 0 or len(gf) <= g_t:
             v, n, f, uv = crease_normals(gv, gf, guv, angle_deg=45.0)
         else:
-            sv, sf = decimate_part(gv, gf, g_t, keep_border=True, max_weld=0.015)
+            sv, sf = decimate_part(gv, gf, g_t)
             v, n, f, uv = crease_normals(sv, sf, None, angle_deg=50.0)
         chunks.append({"v": v, "n": n, "f": f, "uv": uv, "part": 1, "shade": 0.92})
 
@@ -354,7 +329,7 @@ def build_aventador(glb_path: Path):
             if w_t == 0 or len(wf) <= w_t:
                 v, n, f, uv = crease_normals(wv, wf, wuv, angle_deg=45.0)
             else:
-                sv, sf = decimate_part(wv, wf, w_t, keep_border=False, max_weld=0.02)
+                sv, sf = decimate_part(wv, wf, w_t)
                 tree = cKDTree(wv)
                 _, nn = tree.query(sv)
                 suv = wuv[nn]
@@ -370,209 +345,220 @@ def build_aventador(glb_path: Path):
 
 # ── 포르쉐 911 카레라 4S ───────────────────────────────────
 
+def scatter(v: np.ndarray, f: np.ndarray, gap: float, seed: int = 7):
+    """면 위에 gap(m)만 한 사이로 고르게 뿌린 점: 자리, 그 점의 면, 면 안에서의 몫 셋"""
+    rng = np.random.default_rng(seed)
+    a, b, c = (v[f[:, k]] for k in range(3))
+    of = np.repeat(np.arange(len(f)), np.maximum(1, np.ceil(np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2 / gap**2)).astype(int))
+    u, w = rng.random((2, len(of)))
+    over = u + w > 1
+    u[over], w[over] = 1 - u[over], 1 - w[over]
+    share = np.stack([1 - u - w, u, w], 1)
+    return a[of] * share[:, :1] + b[of] * share[:, 1:2] + c[of] * share[:, 2:], of, share
+
+
+def seen_faces(v: np.ndarray, f: np.ndarray, views: np.ndarray, pixel: float = 0.005, slack: float = 0.004):
+    """views의 여러 눈에서 보이는 면과, 통째로 뒤집힌 판의 면, 판의 안쪽을 보는 면. 겉에 가려 안 보이는 속은 버린다."""
+    p, of, _ = scatter(v, f, pixel * 0.8)
+    p = p.astype(np.float32)
+    hits, front = np.zeros(len(f), int), np.zeros(len(f))
+    out = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    out /= np.maximum(1e-12, np.linalg.norm(out, axis=1, keepdims=True))
+    for d in views:
+        side = np.cross([0, 1, 0] if abs(d[1]) < 0.95 else [1, 0, 0], d)
+        side = side / np.linalg.norm(side)
+        x, y, z = p @ side.astype(np.float32), p @ np.cross(d, side).astype(np.float32), p @ d.astype(np.float32)
+        i, j = ((x - x.min()) / pixel).astype(int), ((y - y.min()) / pixel).astype(int)
+        cell = i * (j.max() + 1) + j
+        near = np.full(cell.max() + 1, -np.inf, np.float32)
+        np.maximum.at(near, cell, z)
+        lit = np.unique(of[z >= near[cell] - slack])
+        hits[lit] += 1
+        front[lit] += out[lit] @ d
+    # 보이는 면과 맞닿은 면까지 남긴다. 구멍이 숭숭 나면 줄지 않는다
+    _, same = np.unique(np.round(v * 2e4).astype(np.int64), axis=0, return_inverse=True)
+    lit = np.zeros(same.max() + 1, bool)
+    lit[same[f[hits >= 3]]] = True
+    # 면의 앞뒤는 이어진 판마다 하나로 본다: 판 전체가 바깥에 앞을 보이는가
+    g = same[f]
+    _, tag = connected_components(coo_matrix((np.ones(len(g) * 2), (np.r_[g[:, 0], g[:, 1]], np.r_[g[:, 1], g[:, 2]])), (same.max() + 1,) * 2), directed=False)
+    face = np.bincount(tag[g[:, 0]], front * np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1), tag.max() + 1)
+    wrong = face[tag[g[:, 0]]] < 0
+    return lit[g].any(1), wrong, np.where(wrong, -front, front) < 0
+
+
+def around_views(lowest: float, count: int = 56) -> np.ndarray:
+    """위쪽 하늘에 고르게 놓인 눈들. lowest는 가장 낮은 눈의 높이(-1~1)"""
+    k = np.arange(count) + 0.5
+    y = 1 - (1 - lowest) * k / count
+    t = k * math.pi * (3 - math.sqrt(5))
+    r = np.sqrt(np.maximum(0, 1 - y * y))
+    return np.stack([r * np.cos(t), y, r * np.sin(t)], 1)
+
+
+def lend_normals(v: np.ndarray, f: np.ndarray, source: tuple[np.ndarray, np.ndarray, np.ndarray], gap: float = 0.005):
+    """줄인 면의 꼭짓점마다 원본에서 가까운 자리들의 법선을 빌려 온다. 면이 거칠어도 비치는 빛은 원본의 곡선을 따른다."""
+    sv, sn, sf = source
+    at, of, share = scatter(sv, sf, gap)
+    lent = np.einsum("ij,ijk->ik", share, sn[sf[of]])
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    long = np.linalg.norm(fn, axis=1)
+    f, fn = f[long > 1e-12], fn[long > 1e-12] / long[long > 1e-12, None]
+    corner, face = v[f].reshape(-1, 3), np.repeat(fn, 3, 0)
+    middle = np.repeat(v[f].mean(1), 3, 0)
+    dist, near = cKDTree(at).query(corner * 0.92 + middle * 0.08, k=20)  # 꼭짓점에서 면 쪽으로 조금 들어온 자리에서 찾아야 옆 면의 것을 빌리지 않는다
+    turn = np.clip(np.einsum("ijk,ik->ij", lent[near], face), 0, 1)
+    weight = np.where(turn > 0.5, turn**6, 0) / (dist + gap)
+    n = np.einsum("ij,ijk->ik", weight, lent[near]) + face * 1e-6
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    # 한자리에 모인 꼭짓점은 법선이 비슷하면(35도 안) 하나로 합친다
+    _, at = np.unique(np.round(corner * 1e5).astype(np.int64), axis=0, return_inverse=True)
+    order = np.argsort(at, kind="stable")
+    back, pos, norm = np.empty(len(at), int), [], []
+    for group in np.split(order, np.flatnonzero(np.diff(at[order])) + 1):
+        rest = list(group)
+        while rest:
+            near = [k for k in rest if n[k] @ n[rest[0]] > 0.82]
+            back[near] = len(pos)
+            pos.append(corner[near[0]])
+            norm.append(n[near].sum(0))
+            rest = [k for k in rest if k not in near]
+    norm = np.array(norm)
+    return np.array(pos), norm / np.linalg.norm(norm, axis=1, keepdims=True), back.reshape(-1, 3).astype(np.int32)
+
+
+def shrink(v: np.ndarray, f: np.ndarray, goal: int, lv: int):
+    """goal 개까지 줄인다. 조각난 테두리 때문에 덜 줄면 가까운 점을 붙여 가며(lv가 멀수록 넓게) 다시 줄인다."""
+    v, f = decimate_part(*drop_crumbs(v, f, (0, 0.05, 0.16)[lv]), goal, weld_eps=2e-5)
+    for eps in ((), (0.003, 0.006, 0.01), (0.006, 0.012, 0.02, 0.03))[lv]:
+        if len(f) <= goal * 1.15:
+            break
+        v, f = decimate_part(*drop_crumbs(*weld(v, f, eps), 0.05 * lv), goal, weld_eps=2e-5)
+    return v, f
+
+
+def drop_crumbs(v: np.ndarray, f: np.ndarray, least: float):
+    """따로 떨어진 조각 가운데 least(m)보다 작은 것을 버린다. 멀리서 보는 차에는 보이지 않고 줄지도 않는다."""
+    w, g = weld(v, f, 2e-5)
+    if not len(g):
+        return w, g
+    _, tag = connected_components(coo_matrix((np.ones(len(g) * 2), (np.r_[g[:, 0], g[:, 1]], np.r_[g[:, 1], g[:, 2]])), (len(w), len(w))), directed=False)
+    lo, hi = np.full((tag.max() + 1, 3), 9.0), np.full((tag.max() + 1, 3), -9.0)
+    np.minimum.at(lo, tag, w)
+    np.maximum.at(hi, tag, w)
+    return w, g[(np.linalg.norm(hi - lo, axis=1) >= least)[tag[g[:, 0]]]]
+
+
+# 원본 재질마다의 부품 번호(tour-car.js 와 같다). 전조등과 안개등의 유리 덮개는 게임에서 비치지 않으므로 버려 속의 등이 보이게 한다
+PORSCHE_PART = {"paint": 0, "window": 1, "lights": 6, "silver": 5, "logo": 5, "license": 9}
+PORSCHE_SHADE = {0: 0.94, 4: 0.55, 5: 0.92, 6: 0.92, 7: 0.92, 8: 0.92, 1: 0.92, 9: 0.92, 12: 0.9}
+# 부품마다 남길 삼각형 수: 가까이, 조금 멀리, 멀리
+PORSCHE_TRIS = {0: (12500, 2300, 520), 1: (900, 260, 110), 4: (3000, 520, 90), 5: (2600, 260, 0), 6: (900, 150, 30), 7: (700, 150, 44), 8: (120, 24, 0), 9: (14, 14, 0), 12: (300, 0, 0)}
+PORSCHE_WHEEL = {("rubber", 2): (420, 110, 36), ("plastic", 2): (420, 70, 0), ("silver", 3): (900, 150, 24)}
+
+
 def build_porsche(glb_path: Path):
     j, data = load_glb(glb_path)
     wm = world_mats(j)
 
-    # 모든 메시를 world 좌표로 추출 (coat, 바닥 Plane 제외)
     items = []
     for ni, node in enumerate(j["nodes"]):
         if "mesh" not in node:
             continue
         m = j["meshes"][node["mesh"]]
-        mname = m.get("name", "")
         for p in m["primitives"]:
-            mi = p.get("material")
-            mname_mat = j["materials"][mi].get("name", "") if mi is not None else ""
-            if mname_mat in ("coat", "Material"):
+            mat = j["materials"][p["material"]]["name"]
+            if mat in ("coat", "Material", "glass") or m["name"].startswith("Cube.002"):  # 겉칠 막, 바닥 판, 등의 유리 덮개, 차와 상관없는 상자
                 continue
-            V = read_acc(j, data, p["attributes"]["POSITION"])
-            V = (V @ wm[ni][:3, :3].T) + wm[ni][:3, 3]
-            F = read_acc(j, data, p["indices"]).reshape(-1, 3).astype(np.int32)
-            # 행렬식이 음수이면 삼각형 뒤집기
-            if np.linalg.det(wm[ni][:3, :3]) < 0:
-                F = F[:, [0, 2, 1]]
-            items.append({"mesh": mname, "mat": mname_mat, "v": V, "f": F})
+            turn = wm[ni][:3, :3]
+            v = read_acc(j, data, p["attributes"]["POSITION"]) @ turn.T + wm[ni][:3, 3]
+            n = read_acc(j, data, p["attributes"]["NORMAL"]) @ np.linalg.inv(turn)
+            f = read_acc(j, data, p["indices"]).reshape(-1, 3).astype(np.int32)
+            if np.linalg.det(turn) < 0:
+                f = f[:, [0, 2, 1]]
+            items.append([m["name"], mat, v, n / np.maximum(1e-9, np.linalg.norm(n, axis=1, keepdims=True)), f])
 
-    all_v = np.vstack([it["v"] for it in items])
-    # 실차 길이 4.50m (원본 ~4.379m)
-    scale = 4.50 / (all_v[:, 2].max() - all_v[:, 2].min())
-    cx = float((all_v[:, 0].min() + all_v[:, 0].max()) * 0.5)
-    cz = float((all_v[:, 2].min() + all_v[:, 2].max()) * 0.5)
-    ymin = float(all_v[:, 1].min())
-
+    every = np.vstack([it[2] for it in items])
+    lo, hi = every.min(0), every.max(0)
+    scale = 4.50 / (hi[2] - lo[2])  # 실차 길이 4.50m
     for it in items:
-        v = it["v"].copy()
-        v[:, 0] = (v[:, 0] - cx) * scale
-        v[:, 1] = (v[:, 1] - ymin) * scale
-        v[:, 2] = (v[:, 2] - cz) * scale
-        it["v"] = v
+        it[2] = (it[2] - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) * scale
+    print(f"Porsche scaled: size={np.round((hi - lo) * scale, 3)}")
 
-    all_tx = np.vstack([it["v"] for it in items])
-    print(f"Porsche scaled: size={np.round(all_tx.max(0)-all_tx.min(0), 3)}")
-
-    # 바퀴(Cylinder.000 = 직진 뒤바퀴, Cylinder.001 = 원본에서 약간 꺾인 앞바퀴)와 일반 파츠 분리
-    # 앞바퀴는 회전 시 흔들림이 없도록 직진 상태의 뒤바퀴 메시를 앞축 중심(wz=+1.230)으로 옮겨 대칭 배치한다.
-    rear_wheels: dict[tuple[int, int], list[tuple[np.ndarray, np.ndarray]]] = {}
-    body_groups: dict[int, list[tuple[np.ndarray, np.ndarray]]] = {}
-    rear_boxes: dict[int, list[np.ndarray]] = {}
-    front_z_pts: list[np.ndarray] = []
-
-    for it in items:
-        mn, mat, v, f = it["mesh"], it["mat"], it["v"], it["f"]
-        if mn.startswith("Cylinder.000") or mn.startswith("Cylinder.001"):
-            is_front = mn.startswith("Cylinder.001")
-            tri_cx = v[f].mean(axis=1)[:, 0]
-            if is_front:
+    # 앞바퀴는 원본에서 꺾여 있다. 곧은 뒷바퀴를 앞 축으로 옮겨 쓴다
+    body, wheel, front, w_info = {}, {}, [], {}
+    for name, mat, v, n, f in items:
+        if name.startswith("Cylinder.00"):
+            if mat == "Material.001":
+                body.setdefault(12, []).append((v, n, f))
+            elif name.startswith("Cylinder.001"):
                 if mat == "rubber":
-                    front_z_pts.append(v[f.ravel()])
-                elif mat == "Material.001":
-                    # 앞 브레이크 캘리퍼는 정적 part 12로 유지 (조향 각도 살짝 펴서 앞바퀴 안쪽에 정렬)
-                    body_groups.setdefault(12, []).append((v, f))
-                continue
-            for sgn in (1, -1):
-                mask = tri_cx >= 0 if sgn > 0 else tri_cx < 0
-                if not np.any(mask):
-                    continue
-                sub_f = f[mask]
-                if mat in ("rubber", "plastic"):
-                    if mat == "rubber":
-                        rear_boxes.setdefault(sgn, []).append(v[sub_f.ravel()])
-                    rear_wheels.setdefault((sgn, 2), []).append((v, sub_f))
-                elif mat == "silver":
-                    rear_wheels.setdefault((sgn, 3), []).append((v, sub_f))
-                elif mat == "Material.001":
-                    body_groups.setdefault(12, []).append((v, sub_f))
+                    front.append(v)
+            else:
+                left = v[f].mean(1)[:, 0] > 0
+                wheel[(mat, 2 if mat != "silver" else 3)] = (v, n, f[left])
             continue
-
-        # 차체 파츠 분류
-        if mat == "paint":
-            part = 0
-        elif mat == "window":
-            part = 1
-        elif mat == "glass":
-            part = 1
-        elif mat == "lights":
-            part = 6
-        elif mat == "tex_shiny":
-            part = 7 if v[:, 2].mean() < 0 else 8
-        elif mat == "silver" or mat == "logo":
-            part = 5
-        elif mat == "license":
-            part = 9
-        else:
-            part = 4
-        body_groups.setdefault(part, []).append((v, f))
-
-    # 뒤바퀴 정보로 앞·뒤 4바퀴 모두 직진 정렬 구성
-    fz_all = np.vstack(front_z_pts)
-    front_wz = float((fz_all[:, 2].min() + fz_all[:, 2].max()) * 0.5)
-    wheel_groups: dict[tuple[str, int, int], list[tuple[np.ndarray, np.ndarray]]] = {}
-    w_info: dict[tuple[str, int], tuple[float, float, float]] = {}
+        part = PORSCHE_PART.get(mat, 4) if mat != "tex_shiny" else 7 if v[:, 2].mean() < 0 else 8
+        body.setdefault(part, []).append((v, n, f))
+    tyre = wheel[("rubber", 2)]
+    box = tyre[0][tyre[2].ravel()]
+    wx, wz, wr = (box[:, 0].min() + box[:, 0].max()) / 2, (box[:, 2].min() + box[:, 2].max()) / 2, (box[:, 1].max() - box[:, 1].min()) / 2
+    fz = np.vstack(front)[:, 2]
+    fz = (fz.min() + fz.max()) / 2
     for sgn in (1, -1):
-        pts = np.vstack(rear_boxes[sgn])
-        rwx = float((pts[:, 0].min() + pts[:, 0].max()) * 0.5)
-        rwz = float((pts[:, 2].min() + pts[:, 2].max()) * 0.5)
-        wr = float((pts[:, 1].max() - pts[:, 1].min()) * 0.5)
-        fwx = sgn * (abs(rwx) - 0.008)
-        w_info[("R", sgn)] = (rwx, rwz, wr)
-        w_info[("F", sgn)] = (fwx, front_wz, wr)
-        print(f"  Porsche wheel ('R', {sgn:+d}): wx={rwx:+.3f}, wz={rwz:+.3f}, wr={wr:.3f}")
-        print(f"  Porsche wheel ('F', {sgn:+d}): wx={fwx:+.3f}, wz={front_wz:+.3f}, wr={wr:.3f}")
-        for part in (2, 3):
-            pairs = rear_wheels[(sgn, part)]
-            wheel_groups[("R", sgn, part)] = pairs
-            # 앞바퀴는 뒤바퀴를 앞축으로 이동 (폭만 0.90배로 살짝 좁힘)
-            shifted = []
-            for v, f in pairs:
-                fv = v.copy()
-                fv[:, 0] = (fv[:, 0] - rwx) * 0.90 + fwx
-                fv[:, 2] = (fv[:, 2] - rwz) + front_wz
-                shifted.append((fv, f))
-            wheel_groups[("F", sgn, part)] = shifted
+        w_info[("R", sgn)], w_info[("F", sgn)] = (sgn * wx, wz, wr), (sgn * (wx - 0.008), fz, wr)
+    print("  Porsche wheels:", {k: tuple(round(float(x), 3) for x in w) for k, w in w_info.items()})
 
-    def merge_vf(pairs):
-        vs, fs = [], []
-        off = 0
-        for v, f in pairs:
-            vs.append(v)
-            fs.append(f + off)
-            off += len(v)
-        return np.vstack(vs), np.vstack(fs)
+    def gather(pairs):
+        at = np.cumsum([0] + [len(v) for v, _, _ in pairs])
+        return np.vstack([v for v, _, _ in pairs]), np.vstack([n for _, n, _ in pairs]), np.vstack([f + a for a, (_, _, f) in zip(at, pairs)])
 
-    # LOD별 목표 삼각형 수 (파츠별) — 서브메시별로 경계 보존(preserve_border)하며 비례 축소해 앞유리·뒷유리·휠아치·범퍼가 절대 무너지지 않게 한다
-    budgets = [
-        # LOD 0 (~17,500 tris, 원본 65만 tris 대비 37배 경량화 + 911 곡선·원형 휠 완벽 보존)
-        {0: 9200, 1: 1600, 4: 1800, 5: 700, 6: 420, 7: 550, 8: 90, 9: 20, 12: 240, "w2": 420, "w3": 480},
-        # LOD 1 (~4,800 tris)
-        {0: 2400, 1: 420, 4: 500, 5: 180, 6: 120, 7: 160, 8: 24, 9: 16, 12: 0, "w2": 130, "w3": 130},
-        # LOD 2 (~1,150 tris)
-        {0: 540, 1: 140, 4: 120, 5: 0, 6: 40, 7: 48, 8: 0, 9: 0, 12: 0, "w2": 48, "w3": 36},
-    ]
+    # 겉에서 끝내 보이지 않는 속(칠한 판의 안쪽, 트렁크 속)을 버린다
+    whole = {k: gather(p) for k, p in body.items()}
+    keys = list(whole)
+    at = np.cumsum([0] + [len(whole[k][0]) for k in keys])
+    sight, wrong, inner = seen_faces(np.vstack([whole[k][0] for k in keys]), np.vstack([whole[k][2] + a for k, a in zip(keys, at)]), around_views(-0.12))
+    cut = np.cumsum([0] + [len(whole[k][2]) for k in keys])
+    for i, k in enumerate(keys):
+        v, n, f = whole[k]
+        keep, back = sight[cut[i]:cut[i + 1]] | (k in (9, 12)), wrong[cut[i]:cut[i + 1]]
+        if k == 1:
+            keep &= ~inner[cut[i]:cut[i + 1]]  # 유리는 바깥 면만 남긴다. 차 안에서는 뒷면이 그려지지 않아 유리 너머가 보인다
+        print(f"  part {k}: {len(f)} -> {keep.sum()} seen, {(keep & back).sum()} turned")
+        whole[k] = (np.vstack([v, v]), np.vstack([n, -n]), np.vstack([f[keep & ~back], f[keep & back][:, [0, 2, 1]] + len(v)]))
+    joint = gather([wheel[k] for k in wheel])
+    sight, _, _ = seen_faces(joint[0], joint[2], np.array([d for d in around_views(-1.0, 90) if d[0] > -0.35]), 0.0025, 0.003)
+    cut = np.cumsum([0] + [len(wheel[k][2]) for k in wheel])
+    for i, k in enumerate(wheel):
+        v, n, f = wheel[k]
+        wheel[k] = (v, n, f[sight[cut[i]:cut[i + 1]]])
+        print(f"  wheel {k}: {len(f)} -> {len(wheel[k][2])} seen")
 
     lods = []
-    for lv, bud in enumerate(budgets):
+    for lv in range(3):
         chunks = []
-        mw = (0.0001, 0.006, 0.03)[lv]  # LOD 0에서는 절대 파괴적 용접을 하지 않는다
-        for part, pairs in body_groups.items():
-            target = bud.get(part, 0)
-            if target <= 0:
+        for part, (v0, n0, f0) in whole.items():
+            v, f = shrink(v0, f0, PORSCHE_TRIS[part][lv], lv)
+            if len(f):
+                v, n, f = lend_normals(v, f, (v0, n0, f0))
+                chunks.append({"v": v, "n": n, "f": f, "part": part, "shade": PORSCHE_SHADE[part]})
+                if part in (0, 4) and lv < 2:  # 바퀴집의 안쪽은 바퀴 쪽에서도 보이므로 뒷면을 덧댄다
+                    c = v[f].mean(1)
+                    well = (np.abs(c[:, 0]) > 0.5) & np.any([np.hypot(c[:, 2] - w[1], c[:, 1] - w[2]) < 0.5 for w in w_info.values()], axis=0) & (c[:, 1] < 0.74)
+                    if well.any():
+                        used, back = np.unique(f[well][:, [0, 2, 1]], return_inverse=True)
+                        chunks.append({"v": v[used], "n": -n[used], "f": back.reshape(-1, 3).astype(np.int32), "part": 4, "shade": 0.4})
+        for (mat, part), (v0, n0, f0) in wheel.items():
+            v, f = shrink(v0, f0, PORSCHE_WHEEL[(mat, part)][lv], lv)
+            if not len(f):
                 continue
-            # 각 서브메시의 원본 삼각형 비율대로 예산을 나누고(최소 하한 보장) 개별 축소
-            weights = [max(1, len(f)) ** 0.75 for _, f in pairs]
-            wsum = sum(weights)
-            ang = 68.0 if part in (0, 1) else 42.0
-            sh = 0.94 if part == 0 else 0.92 if part in (1, 5, 6, 7, 8, 9) else 0.55 if part == 4 else 0.9
-            sub_vs, sub_fs = [], []
-            off = 0
-            for (sv0, sf0), wgt in zip(pairs, weights):
-                sub_goal = max(min(len(sf0), 60 if lv == 0 else 20), int(round(target * (wgt / wsum))))
-                sv, sf = decimate_part(
-                    sv0, sf0, sub_goal,
-                    weld_eps=1.5e-4 if part != 9 else 1e-5,
-                    keep_border=(lv < 2),
-                    max_weld=mw,
-                )
-                if len(sf) == 0:
-                    continue
-                sub_vs.append(sv)
-                sub_fs.append(sf + off)
-                off += len(sv)
-            if not sub_fs:
-                continue
-            v_merged = np.vstack(sub_vs)
-            f_merged = np.vstack(sub_fs)
-            v, n, f, _ = crease_normals(v_merged, f_merged, None, angle_deg=ang)
-            chunks.append({"v": v, "n": n, "f": f, "part": part, "shade": sh})
-
-        for (axle, sgn, part), pairs in wheel_groups.items():
-            target = bud[f"w{part}"]
-            if target <= 0:
-                continue
-            # 타이어(rubber)와 안쪽 배럴(plastic)을 각기 경계 보존 축소해 휠 살 사이가 메워지지 않게 한다
-            sub_vs, sub_fs = [], []
-            off = 0
-            for sv0, sf0 in pairs:
-                sv, sf = decimate_part(
-                    sv0, sf0, max(120 if lv == 0 else 24, target // max(1, len(pairs))),
-                    weld_eps=2e-4,
-                    keep_border=(lv == 0),
-                    max_weld=(0.0005, 0.005, 0.025)[lv],
-                )
-                if len(sf) == 0:
-                    continue
-                sub_vs.append(sv)
-                sub_fs.append(sf + off)
-                off += len(sv)
-            if not sub_fs:
-                continue
-            v, n, f, _ = crease_normals(np.vstack(sub_vs), np.vstack(sub_fs), None, angle_deg=55.0)
-            chunks.append({"v": v, "n": n, "f": f, "part": part, "shade": 0.88 if part == 3 else 0.52, "wheel": w_info[(axle, sgn)]})
-
+            v, n, f = lend_normals(v, f, (v0, n0, f0), 0.003)
+            for (axle, sgn), at_w in w_info.items():
+                w, m = (v - [wx, 0, wz]) * [sgn * (0.9 if axle == "F" else 1), 1, 1] + [at_w[0], 0, at_w[1]], n * [sgn, 1, 1]
+                chunks.append({"v": w, "n": m, "f": f if sgn > 0 else f[:, [0, 2, 1]], "part": part, "shade": 0.88 if part == 3 else 0.52, "wheel": at_w})
         packed = pack_lod(chunks, want_uv=False)
-        print(f"  Porsche LOD {lv}: verts={len(packed['pos'])}, tris={len(packed['idx']) // 3}")
+        print(f"  Porsche LOD {lv}: verts={len(packed['pos'])}, tris={len(packed['idx']) // 3}", {k: sum(len(c["f"]) for c in chunks if c["part"] == k) for k in sorted({c["part"] for c in chunks})})
         lods.append(packed)
-
     return lods, w_info
 
 
