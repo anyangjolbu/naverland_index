@@ -15,12 +15,14 @@ export class Stores {
   }
 
   mesh() {
-    const mesh = new Mesh(this.pile.geometry(), dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT }));
+    const mesh = new Mesh(this.pile.geometry(), storesMaterial());
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
   }
 }
+
+export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
 
 const list = (type, rows) => `${type}[](${rows.map((r) => `${type}(${r.map((v) => v.toFixed(3)).join(", ")})`).join(", ")})`;
 // 업종 차례: 부동산, 병원, 약국, 학원, 식당, 카페, 미용, 옷, 세탁, 식품, 편의점, 운동, 기타, 주점

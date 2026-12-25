@@ -619,6 +619,11 @@ function buildYevit(base, shell, ring, k) {
   shell.wall(bL, bR, scLow, scHigh, [k / 4 + 0.5, scH, scW, 3]);
 }
 
+export const isletGlass = () => dress(new MeshLambertMaterial({ side: DoubleSide }), "islets-glass", {
+  vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS,
+  color: ISLET_GLASS, light: ISLET_LIGHT,
+});
+
 export function buildIslets(shape) {
   const base = new Pile(16000), shell = new Pile(12000), panes = new Pile(4000);
   const entries = entryPoints(shape);
@@ -636,10 +641,7 @@ export function buildIslets(shape) {
   const body = new Mesh(base.geometry(), stuffMaterial());
   body.castShadow = body.receiveShadow = true;
 
-  const glassMesh = new Mesh(shell.geometry(), dress(new MeshLambertMaterial({ side: DoubleSide }), "islets-glass", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS,
-    color: ISLET_GLASS, light: ISLET_LIGHT,
-  }));
+  const glassMesh = new Mesh(shell.geometry(), isletGlass());
   glassMesh.castShadow = glassMesh.receiveShadow = true;
 
   const railMesh = new Mesh(panes.geometry(), paneMaterial());

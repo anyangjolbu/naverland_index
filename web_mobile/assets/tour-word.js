@@ -3,7 +3,7 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat,
 } from "./vendor/three.js?v=188c";
-import { soon } from "./tour-tier.js?v=20261225z";
+import { easel, soon } from "./tour-tier.js?v=20261225z";
 import { dress } from "./tour-air.js?v=20261225z";
 
 const LINE = 88, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
@@ -18,7 +18,7 @@ export class Words {
   // space는 글자 사이를 벌리는 몫(글자 크기의 배수), turn이 있으면 (x, y, h)를 가운데로 오른쪽으로 눕혀 세로로 읽힌다
   constructor(boards) {
     this.cells = new Map();
-    const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const canvas = easel(), ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.font = FONT;
     let x = 0, row = 0;
     const put = (key, wide, look = {}) => {
@@ -93,7 +93,7 @@ export class Words {
   }
 }
 
-function wordMaterial(map, high) {
+export function wordMaterial(map, high) {
   return dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "words", {
     uniforms: { uWords: { value: map } },
     vertexHead: "attribute vec3 aInk, aSpot; attribute vec4 aPaper; varying vec2 vCell; varying vec3 vSpot; flat varying vec3 vInk; flat varying vec4 vPaper;",

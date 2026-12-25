@@ -1,6 +1,8 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
+import { easel } from "./tour-tier.js?v=20261225z";
+
 // 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
 export function unpack(flat, unit = 10) {
   const out = [];
@@ -21,7 +23,7 @@ function streetOf(s) {
     tar: s.tar.map((p) => p.map(fine)),
     pave: s.pave.map((p) => p.map((ring) => unpack(ring))),
     walks: s.walks.map(([ax, ay, bx, by, half, light, yellow]) => ({ a: [ax, ay], b: [bx, by], half, light, yellow })),
-    lines: s.lines.map(([color, wide, on, off, pts]) => ({ color, wide: wide / 100, on: on / 10, off: off / 10, pts: fine(pts) })),
+    lines: s.lines.map(([color, wide, on, off, pts, gone = 0]) => ({ color, wide: wide / 100, on: on / 10, off: off / 10, pts: fine(pts), gone: gone / 10 })),
     bands: s.bands.map(([one, two]) => [fine(one), fine(two)]),
     marks: s.marks.map(([what, x, y, turn, size]) => ({ what, x, y, u: toward(turn), size })),
     guides: s.guides.map(fine), fences: s.fences.map(fine),
@@ -31,7 +33,7 @@ function streetOf(s) {
     posts: stand(s.posts, "n").map(({ more: [light, group], ...at }) => ({ ...at, light, group })),
     lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
     stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
-    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = []]) => ({ bus, speed, share, deck, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10, more: part[0] ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
+    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = [], edge = 0]) => ({ bus, speed, share, deck, edge, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10, more: part[0] ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
     flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), rise: f.rise.map((h) => h / 100) })),
     strolls: s.strolls.map((line) => unpack(line)),
     boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
@@ -97,7 +99,7 @@ export function shapes(data) {
 // box: [서쪽 끝, 남쪽 끝, 한 변의 길이]. 색 그림과, 물(빨강)·포장(초록)·풀(파랑)·찻길(검정)을 가르는 그림을 돌려준다.
 // 흐린 빨강은 흙마당이나 자전거길처럼 턱이 없는 바닥이다. ramps는 찻길로 내려가느라 보도를 도려낼 자리다
 export function paintGround(shape, box, size, kindSize, ramps) {
-  const color = document.createElement("canvas"), kind = document.createElement("canvas");
+  const color = easel(), kind = easel();
   color.width = color.height = size;
   kind.width = kind.height = kindSize;
   const c = color.getContext("2d", { alpha: false }), k = kind.getContext("2d", { alpha: false });
@@ -122,7 +124,7 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const near = shape.around.filter(({ ring }) => seen(ring, 0)).map(({ ring }) => ring);
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
   const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30)), { tar, pave } = shape.street;
-  const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service"), beyond = (r) => r.pts.some(([x, y]) => Math.hypot(x, y) > 950); // 가까운 길은 윤곽이 따로 있다
+  const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service"), beyond = (r) => shape.rough || r.pts.some(([x, y]) => Math.hypot(x, y) > 950); // 가까운 길은 윤곽이 따로 있다
   both((ctx, look) => { ctx.fillStyle = look; for (const p of shape.pools) { trace(ctx, p); ctx.fill("evenodd"); } }, "#3E5A62", "rgb(255,0,0)"); // 다리가 그 위로 지나가게 길보다 먼저 칠한다
   if (px > 1) for (const p of shape.pools) for (const ring of p) if (seen(ring, 0)) line(c, ring, 1.4, "#8E8C80");
   if (fine) for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => { // 현관 앞마당
@@ -170,7 +172,7 @@ export function paintGround(shape, box, size, kindSize, ramps) {
 
 // 길 찾기 지도: 어두운 바탕에 길과 물, 우리 단지만 또렷하게. 왼쪽 위 레이더와 이동 화면이 같이 쓴다
 export function paintPlan(shape, [x0, y0, span], size) {
-  const canvas = document.createElement("canvas"), px = size / span, c = canvas.getContext("2d", { alpha: false });
+  const canvas = easel(), px = size / span, c = canvas.getContext("2d", { alpha: false });
   canvas.width = canvas.height = size;
   c.setTransform(px, 0, 0, -px, -x0 * px, size + y0 * px);
   c.lineJoin = c.lineCap = "round";

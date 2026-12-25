@@ -4,7 +4,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { soon, tier, upload } from "./tour-tier.js?v=20261225z";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225z";
 import { dress } from "./tour-air.js?v=20261225z";
 import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225z";
 import { CURB, paintGround } from "./tour-paint.js?v=20261225z";
@@ -14,7 +14,8 @@ import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225z";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
-export function groundOf({ ground }) {
+// firm: 조각의 땅. 끝을 조금 넘어선 자리는 끝의 높이로 본다
+export function groundOf({ ground }, firm = false) {
   const { side, sizes } = ground, wide = side + 1;
   const grids = ground.heights.map((h, k) => Float32Array.from(new Int16Array(bytes(h).buffer), (v) => v / (ground.units?.[k] ?? 2)));
   // 화면의 삼각형과 같은 대각선으로 나눠야 발이 땅에 묻히지 않는다
@@ -22,6 +23,10 @@ export function groundOf({ ground }) {
     const half = (side * s) / 2, u = (x + half) / s, v = (y + half) / s, i = Math.min(side - 1, Math.floor(u)), j = Math.min(side - 1, Math.floor(v)), a = u - i, b = v - j, o = j * wide + i;
     return a + b <= 1 ? g[o] + (g[o + 1] - g[o]) * a + (g[o + wide] - g[o]) * b : g[o + wide + 1] + (g[o + wide] - g[o + wide + 1]) * (1 - a) + (g[o + 1] - g[o + wide + 1]) * (1 - b);
   };
+  if (firm) { // 조각에는 눈금이 하나뿐이다
+    const half = (side * sizes[0]) / 2, keep = (v) => Math.min(half, Math.max(-half, v)), clamped = (g, s, x, y) => read(g, s, keep(x), keep(y));
+    return { at: (x, y) => clamped(grids[0], sizes[0], x, y), grids, side, sizes, read: clamped, firm };
+  }
   const at = (x, y) => {
     for (let k = 0; k < sizes.length; k++) if (Math.abs(x) < (side * sizes[k]) / 2 && Math.abs(y) < (side * sizes[k]) / 2) return read(grids[k], sizes[k], x, y);
     return 0;
@@ -29,7 +34,7 @@ export function groundOf({ ground }) {
   return { at, grids, side, sizes, read };
 }
 
-function landGeometry({ grids, side, sizes }) {
+export function landGeometry({ grids, side, sizes }) {
   const wide = side + 1, count = wide * wide;
   const at = new Float32Array(sizes.length * count * 3), normal = new Float32Array(at.length), index = [];
   sizes.forEach((s, k) => {
@@ -230,7 +235,7 @@ if (water > .003) {
 // 땅이 무엇인지 cell(m) 칸으로 적어 둔다: 0 찻길, 1 포장, 2 풀, 3 물, 4 흙마당과 놀이터, 자전거길
 const sortOf = (r, g, b) => (r > 127 ? 3 : b > 127 ? 2 : g > 127 ? 1 : r > 60 ? 4 : 0);
 function pixelsOf(canvas, n) {
-  const copy = document.createElement("canvas");
+  const copy = easel();
   copy.width = copy.height = n;
   const ctx = copy.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(canvas, 0, 0, n, n);
@@ -267,7 +272,7 @@ function even(d, n) {
 // 촘촘한 종류 그림을 읽어 땅에 적는다: 무엇인지(kindAt), 찻길이 얼마나 낮은지(low, sink), 발이 얼마나 내려가는지(drop).
 // 돌려주는 것은 셰이더가 쓸, 남쪽부터 적은 그림이다
 function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
-  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint16Array(n * n), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), lawn = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, box = ground.box = [x0 + 12, y0 + 12, x0 + span - 12, y0 + span - 12];
+  const n = canvas.width, cell = span / n, d = even(pixelsOf(canvas, n), n), sheet = new Uint16Array(n * n), kinds = new Uint8Array(n * n), tar = new Uint8Array(n * n), lawn = new Uint8Array(n * n), { side, sizes: [size] } = ground, wide = side + 1, inset = ground.firm ? (span - side * size) / 2 - 0.3 : 12, box = ground.box = [x0 + inset, y0 + inset, x0 + span - inset, y0 + span - inset];
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { // 그림은 북쪽부터, 적는 것은 남쪽부터다
     const at = ((n - 1 - j) * n + i) * 4, r = d[at], g = d[at + 1], b = d[at + 2];
     const dark = tar[o] = 255 - Math.min(255, r * 2.83 + g + b), most = Math.max(dark, g, b, r * 2.83);
@@ -275,14 +280,28 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
     lawn[o] = b;
     sheet[o] = (((r * 31 + 127) / 255) << 11) | (((g * 31 + 127) / 255) << 6) | (((b * 31 + 127) / 255) << 1); // 화소마다 두 바이트. 32단계면 가장자리의 자리가 3cm 안에서 맞는다
   }
-  ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
   const low = ground.low = new Float32Array(wide * wide), lies = ground.lies = new Uint8Array(side * side);
   for (let o = 0; o < low.length; o++) {
     const x = ((o % wide) - side / 2) * size, y = (Math.floor(o / wide) - side / 2) * size, t = Math.min(1, Math.max(0, Math.min(x - box[0], y - box[1], box[2] - x, box[3] - y) / 14));
-    low[o] = CURB * t * t * (3 - 2 * t);
+    low[o] = ground.firm ? CURB : CURB * t * t * (3 - 2 * t); // 조각은 옆 조각과 이어지므로 끝까지 낮다
   }
   const part = (v, from, d) => Math.min(side - 1, Math.max(0, Math.floor((from + (v + 0.5) * cell + d) / size + side / 2)));
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) if (tar[o] > 40) for (const dy of [-0.7, 0.7]) for (const dx of [-0.7, 0.7]) lies[part(j, y0, dy) * side + part(i, x0, dx)] = 1; // 경계석 밑까지 깐다
+  feel(ground, { n, x0, y0, span, kinds, tar, ramps });
+  ground.curbs = outline(tar, n, x0, y0, cell, box);
+  ground.lawns = outline(lawn, n, x0, y0, cell, box); // 관목을 두를 풀밭의 가장자리
+  const texture = new DataTexture(sheet, n, n, RGBAFormat, UnsignedShort5551Type);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = texture.needsUpdate = true;
+  return texture;
+}
+
+// 땅을 발로 느끼는 셈: 무엇인지(kindAt), 찻길이 얼마나 낮은지(sink), 발이 얼마나 내려가는지(drop). ground에 low와 box가 있어야 한다
+export function feel(ground, { n, x0, y0, span, kinds, tar, ramps }) {
+  const cell = span / n, { low, box, sizes: [size] } = ground;
+  Object.assign(ground, { felt: { n, x0, y0, span, kinds, tar, ramps } });
+  ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
   const within = (x, y) => x > box[0] && y > box[1] && x < box[2] && y < box[3];
   ground.sink = (x, y) => (within(x, y) ? ground.read(low, size, x, y) : 0);
   const slopes = new Map();
@@ -300,13 +319,6 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
     return ground.read(low, size, x, y) * part;
   };
   ground.foot = (x, y) => ground.at(x, y) - ground.drop(x, y);
-  ground.curbs = outline(tar, n, x0, y0, cell, box);
-  ground.lawns = outline(lawn, n, x0, y0, cell, box); // 관목을 두를 풀밭의 가장자리
-  const texture = new DataTexture(sheet, n, n, RGBAFormat, UnsignedShort5551Type);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = texture.needsUpdate = true;
-  return texture;
 }
 
 // ── 경계석 ──────────────────────────────────────────────────
@@ -354,6 +366,24 @@ function thin(pts, most) {
 }
 
 const STONE = 0.17; // 경계석의 폭(m)
+
+export function curbMaterial() {
+  return dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), "curb", {
+    uniforms: matter, vertexHead: "attribute vec3 aStone; varying vec3 vStone, vFace;", vertex: "vStone = aStone; vFace = normal;", head: `${MATTER_GLSL}\nvarying vec3 vStone, vFace;`,
+    color: /* glsl */ `
+      vec2 q = vStone.xy, dx = dFdx(q), dy = dFdy(q); float far = distance(cameraPosition, vAt), near = exp(-far / 26.);
+      bool slope = vStone.z > .5;
+      Skin a = skinOf(slope ? ${MATTER.parquet} : ${MATTER.concrete}, q, dx, dy);
+      vec3 c = (slope ? ${rgb("#98928A")} : ${rgb("#A8A59E")}) * patternOf(slope ? ${MATTER.parquet} : ${MATTER.concrete}, a.color) * mix(.84, 1.08, texture2D(uNoise, vAt.xz * .21).g);
+      if (!slope) { // 1m짜리 화강석. 모서리는 닳아 둥글고, 찻길 쪽은 때가 탔다
+        c *= mix(1., .72 + .56 * texture2D(uNoise, vec2(q.x, q.y + vAt.y) * 2.3).a, near) * (1. + (hash(vec2(floor(q.x), 4.)) - .5) * .16);
+        c *= 1. - (1. - band(q.x, .008, .992, fwidth(q.x) + 1e-4)) * .6;
+        c *= mix(.62, 1., smoothstep(-.13, -.01, q.y));
+        bent = normalize(vFace + vec3(0., step(q.y, 0.), 0.) * exp(q.y * 70.) + vec3(0., 0., 0.));
+      }
+      diffuseColor.rgb = c;`,
+  });
+}
 
 function buildCurbs(ground, shape, ramps) {
   const { sizes: [size], side } = ground, HALF = (side * size) / 2, tiles = new Map();
@@ -416,21 +446,7 @@ function buildCurbs(ground, shape, ramps) {
     const flip = t[0] * n[1] - t[1] * n[0] < 0;
     for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const o = first + j * 5 + i; flip ? to.index.push(o, o + 5, o + 1, o + 1, o + 5, o + 6) : to.index.push(o, o + 1, o + 5, o + 1, o + 6, o + 5); }
   }
-  const material = dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2 }), "curb", {
-    uniforms: matter, vertexHead: "attribute vec3 aStone; varying vec3 vStone, vFace;", vertex: "vStone = aStone; vFace = normal;", head: `${MATTER_GLSL}\nvarying vec3 vStone, vFace;`,
-    color: /* glsl */ `
-      vec2 q = vStone.xy, dx = dFdx(q), dy = dFdy(q); float far = distance(cameraPosition, vAt), near = exp(-far / 26.);
-      bool slope = vStone.z > .5;
-      Skin a = skinOf(slope ? ${MATTER.parquet} : ${MATTER.concrete}, q, dx, dy);
-      vec3 c = (slope ? ${rgb("#98928A")} : ${rgb("#A8A59E")}) * patternOf(slope ? ${MATTER.parquet} : ${MATTER.concrete}, a.color) * mix(.84, 1.08, texture2D(uNoise, vAt.xz * .21).g);
-      if (!slope) { // 1m짜리 화강석. 모서리는 닳아 둥글고, 찻길 쪽은 때가 탔다
-        c *= mix(1., .72 + .56 * texture2D(uNoise, vec2(q.x, q.y + vAt.y) * 2.3).a, near) * (1. + (hash(vec2(floor(q.x), 4.)) - .5) * .16);
-        c *= 1. - (1. - band(q.x, .008, .992, fwidth(q.x) + 1e-4)) * .6;
-        c *= mix(.62, 1., smoothstep(-.13, -.01, q.y));
-        bent = normalize(vFace + vec3(0., step(q.y, 0.), 0.) * exp(q.y * 70.) + vec3(0., 0., 0.));
-      }
-      diffuseColor.rgb = c;`,
-  });
+  const material = curbMaterial();
   const group = new Group();
   for (const { at, normal, stone, index, x, y } of tiles.values()) {
     const geometry = new BufferGeometry();
@@ -447,8 +463,8 @@ function buildCurbs(ground, shape, ramps) {
 }
 
 // 보도블록을 놓은 쪽(반 바퀴를 0~255로)과 종류(0 거리, 85 단지의 석재, 170 공원)를 적은 그림. 블록은 가까운 길이 뻗은 쪽을 따라 놓는다
-function layOf(shape, [x0, y0, span], base) {
-  const n = LAY, cell = span / n, out = new Uint8Array(n * n * 2), best = new Float32Array(n * n).fill(1e9), code = (ux, uy) => Math.round(((Math.atan2(uy, ux) / Math.PI + 2) % 1) * 255);
+function layOf(shape, [x0, y0, span], base, n = LAY) {
+  const cell = span / n, out = new Uint8Array(n * n * 2), best = new Float32Array(n * n).fill(1e9), code = (ux, uy) => Math.round(((Math.atan2(uy, ux) / Math.PI + 2) % 1) * 255);
   const sites = shape.areas.filter(([kind]) => kind === "site" || kind === "home").flatMap(([, polygons]) => polygons.map(([ring]) => ring)), parks = shape.areas.filter(([kind]) => ["park", "wood", "garden"].includes(kind)).flatMap(([, polygons]) => polygons.map(([ring]) => ring));
   for (let o = 0; o < n * n; o++) out[o * 2] = code(...base);
   for (const [rings, look] of [[parks, 170], [sites, 85]]) for (const ring of rings) { // 고리 안을 줄마다 채운다
@@ -475,6 +491,30 @@ function layOf(shape, [x0, y0, span], base) {
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+export const landMaterial = (uniforms, low) => dress(new MeshLambertMaterial(), "land", {
+  uniforms: { ...uniforms, uLow: { value: low } }, vertexHead: "varying vec3 vUp;", vertex: "vUp = normal;", head: `#define CUTS ${uniforms.uCutA.value.length}\nuniform float uTurn;\n${LAND}`, color: LAND_COLOR, light: LAND_LIGHT,
+});
+export const NO_CUTS = () => ({ uCutA: { value: [new Vector4(9e4, 9e4, 9e4 + 1, 9e4)] }, uCutB: { value: [new Vector4()] } }); // 지하보도가 없는 동네. 셰이더의 배열은 비어 있을 수 없다
+
+// 땅의 둘레에 치마를 두른다. 옆의 성긴 땅과 높이가 조금 달라도 틈이 보이지 않는다. holds(i, j)는 그 칸에 땅이 있는지
+export function skirt(geometry, side, holds = () => true, deep = 2.5) {
+  const wide = side + 1, at = [...geometry.getAttribute("position").array], normal = [...geometry.getAttribute("normal").array], index = [...geometry.index.array], drop = (o) => { const n = at.length / 3; at.push(at[o * 3], at[o * 3 + 1] - deep, at[o * 3 + 2]); normal.push(...normal.slice(o * 3, o * 3 + 3)); return n; };
+  for (let k = 0; k < side; k++) for (const [i, j, a, b] of [[k, 0, k, k + 1], [k, side - 1, side * wide + k + 1, side * wide + k], [0, k, (k + 1) * wide, k * wide], [side - 1, k, k * wide + side, (k + 1) * wide + side]]) if (holds(i, j)) { const c = drop(a), d = drop(b); index.push(a, c, b, b, c, d); }
+  const out = new BufferGeometry();
+  out.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+  out.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+  out.setIndex(new BufferAttribute(at.length / 3 > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1));
+  return out;
+}
+
+// 조각 하나의 땅(tour-maker.js). 그림은 화소로, 겉면은 꼴로 돌려준다
+export function layPiece(shape, ground, box, fine, kinds) {
+  const streets = new Streets(shape), walks = crossings(shape), { color, kind } = paintGround(shape, box, fine, kinds, walks.ramps), sheet = sinkRoads(ground, kind, box, walks.ramps), rows = pixelsOf(color, fine), up = new Uint8Array(rows.length), line = fine * 4;
+  for (let j = 0; j < fine; j++) up.set(rows.subarray(j * line, (j + 1) * line), (fine - 1 - j) * line); // 남쪽부터
+  const { side, lies } = ground, whole = landGeometry(ground);
+  return { color: up, kind: sheet.image.data, lay: layOf(shape, box, shape.turn, fine).image.data, top: skirt(whole, side), road: skirt(roadGeometry(ground, whole), side, (i, j) => lies[j * side + i]), curbs: buildCurbs(ground, shape, walks.ramps), marks: layRoads(shape, ground, streets, walks) };
 }
 
 // garden(그림, 자리): 땅이 무엇인지 적은 뒤, 색 그림을 올리기 전에 부른다. 화단을 셈해 그림에 찍는다
@@ -505,9 +545,7 @@ export function layLand(shape, ground, renderer, garden = () => {}) {
   uniforms.uCutA = { value: cuts.map((c) => c[0]) };
   uniforms.uCutB = { value: cuts.map((c) => c[1]) };
   const layer = (geometry, low) => {
-    const mesh = new Mesh(geometry, dress(new MeshLambertMaterial(), "land", {
-      uniforms: { ...uniforms, uLow: { value: low } }, vertexHead: "varying vec3 vUp;", vertex: "vUp = normal;", head: `#define CUTS ${cuts.length}\nuniform float uTurn;\n${LAND}`, color: LAND_COLOR, light: LAND_LIGHT,
-    }));
+    const mesh = new Mesh(geometry, landMaterial(uniforms, low));
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
