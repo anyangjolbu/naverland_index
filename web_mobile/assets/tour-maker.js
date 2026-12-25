@@ -210,7 +210,7 @@ async function near(name, model, ox, oy) {
   for (const mesh of land.curbs.children) out.add("curb", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
   for (const mesh of land.marks.children) out.add("mark", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
 
-  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost);
+  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, PLOT([ox, oy]));
   out.pile("town", town.pile);
   if (town.homes) out.pile("homes", town.homes.shell);
   const [mall] = town.malls;
@@ -363,7 +363,7 @@ async function mid(name, model, ox, oy) {
   for (const [q, decks] of quarters(decksOf(model.decks)).entries()) { // 칸의 차례는 groups와 같다: 서남, 서북, 동남, 동북
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
-    out.pile("town", raiseFar(groups[q], base.looks), spot);
+    out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
     if (parts.length) out.pile("grand", (await monuments(parts, ox, oy, 1, ground, { stuff: pile })).grand, spot);
@@ -371,7 +371,7 @@ async function mid(name, model, ox, oy) {
     const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
     woods.push(Trees.prototype.plant.call(null, { trees: flat, roads, areas }, ground).map((t) => out.spot(t)));
   }
-  const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
+  const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks, [px, py]), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));
   return [{ name, at: [ox, oy], parts: out.parts, woods, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
 }
@@ -381,7 +381,7 @@ async function far(name, block, i0, j0) {
   for (const [tile, model] of Object.entries(block)) {
     const [i, j] = tile.split("_").map(Number), ox = i * TILE - origin[0], oy = j * TILE - origin[1], out = new Crate(ox, oy), pile = new Pile(400), side = TILE / 80, grid = Float32Array.from(model.ground), ground = firmGround(grid, side, 80), decks = decksOf(model.decks), [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, TILE / 2), houses = housesOf(model.houses, model.homes).filter(({ ring }) => !sites.gone(ring, px, py)), spot = { tile }, tall = sites.parts.filter((p) => p.far);
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
-    out.pile("town", raiseFar(houses, base.looks), spot);
+    out.pile("town", raiseFar(houses, base.looks, [px, py]), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
     out.pile("stuff", pile, spot);

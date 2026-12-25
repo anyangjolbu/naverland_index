@@ -8,7 +8,7 @@ import { inside, MADE, paint } from "./tour-world.js?v=20261226park1";
 
 const LOW = new Set(["villa", "market", "arcade", "office"]); // 이런 묶음의 낮은 건물에만 붙인다
 const BODY = ["#D3D2CC", "#C6C2B4", "#B9B7AE"].map((c) => paint(c)), GRILL = paint("#5A5D5E"), SPOUT = ["#A9A69D", "#8B8880", "#C4BFB2"].map((c) => paint(c)), GAS = paint("#C9A02C"), METER = paint("#C9C6BC");
-const STONES = ["#7E776C", "#8E867A", "#6A6660", "#93604A"].map((c) => paint(c, MADE.stone)), FRAME = paint("#3C3F42", MADE.metal), DOOR = paint("#2F2E2A", 0.6), SLAB = paint("#8B877E"), PLATE = paint("#234A80"), LAMP = paint("#FFE9C4", 1.4);
+const STONES = ["#7E776C", "#8E867A", "#6A6660", "#74564A"].map((c) => paint(c, MADE.stone)), FRAME = paint("#3C3F42", MADE.metal), DOOR = paint("#2F2E2A", 0.6), SLAB = paint("#8B877E"), PLATE = paint("#234A80"), LAMP = paint("#FFE9C4", 1.4);
 
 // 벽 side에 붙은 네모 상자: 벽을 따라 s0~s1, 벽에서 o0~o1(m), 높이 low~high. 벽에 닿는 뒷면은 만들지 않는다
 function crate(pile, side, s0, s1, o0, o1, low, high, look, { top = true, bottom = false, ends = true } = {}) {
