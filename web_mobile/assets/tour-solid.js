@@ -1,6 +1,6 @@
 // 3D 임장의 덩어리 만들기: 벡터 셈과, 면·판·네모기둥·둥근 관을 Pile에 쌓는 도구. 조경(tour-garden.js)과 문주(tour-mark.js)가 함께 쓴다.
 // 자리 F = place(at)는 at = { x, y, h, u, n }에서 만든다. F.P(a, b, z)는 u로 a, n으로 b, 위로 z만큼 간 점이다.
-import { MADE, near, paint } from "./tour-world.js?v=20261226ground";
+import { MADE, near, paint } from "./tour-world.js?v=20261226cards3";
 
 export const TAU = Math.PI * 2, RAD = Math.PI / 180, UP = [0, 0, 1];
 

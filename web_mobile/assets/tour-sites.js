@@ -78,16 +78,16 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226ground"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226ground"),
-  coex: () => import("./tour-site-coex.js?v=20261226ground"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226ground"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226ground"),
-  magic: () => import("./tour-site-magic.js?v=20261226ground"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226ground"),
-  sports: () => import("./tour-site-sports.js?v=20261226ground"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226ground"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226ground"),
+  arts: () => import("./tour-site-arts.js?v=20261226songpa"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226songpa"),
+  coex: () => import("./tour-site-coex.js?v=20261226songpa"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226songpa"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226songpa"),
+  magic: () => import("./tour-site-magic.js?v=20261226songpa"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
+  sports: () => import("./tour-site-sports.js?v=20261226songpa"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226songpa"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226songpa"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
