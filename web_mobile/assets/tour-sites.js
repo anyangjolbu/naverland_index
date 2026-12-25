@@ -78,6 +78,9 @@ export const SITES = [
   { name: "숭례문", gu: "중구", book: "gates", at: [-1648, 5957, 38], stand: [-1678, 5921], drops: [[-1648, 5956.5, 22]], clear: [-1652, 5945, 34], calm: [[-1684, 5896, -1614, 5984]], parts: [["sungnyemun", -1648, 5957, true]] },
   { name: "흥인지문", gu: "종로구", book: "gates", at: [1376, 7194, 38], stand: [1341, 7180], drops: [[1383.2, 7193, 14], [1373.5, 7194.3, 10]], clear: [1388, 7193, 30], calm: [[1356, 7160, 1416, 7222]], parts: [["heunginjimun", 1376, 7194, true]] },
   { name: "보신각", gu: "종로구", book: "gates", at: [-913, 7044, 32], stand: [-916, 7012], drops: [[-913, 7044, 6]], clear: [-913, 7036, 20], parts: [["bosingak", -913, 7044]] },
+  { name: "덕수궁", gu: "중구", book: "deoksu", at: [-1692, 6604, 44], stand: [-1702, 6552], drops: [[-1690, 6600, 95], [-1590, 6600, 66], [-1542.8, 6516.4, 12], [-1621, 6675, 13], [-1759.9, 6526.7, 5]], calm: [[-1806, 6512, -1526, 6682]], parts: [["junghwajeon", -1692, 6604, true], ["seogeodang", -1680, 6650], ["hamnyeongjeon", -1610, 6612], ["jeonggwanheon", -1620, 6675], ["daehanmun", -1543, 6516], ["eastWall", -1540, 6640], ["southWall", -1700, 6500], ["northWall", -1700, 6705]] },
+  { name: "석조전", gu: "중구", book: "deoksu", at: [-1748, 6668, 44], stand: [-1744, 6622], drops: [[-1767.9, 6642.8, 6], [-1803, 6679, 8]], parts: [["seokjojeon", -1748, 6668, true], ["seogwan", -1790, 6611, true]] },
+  { name: "돈덕전", gu: "중구", book: "deoksu", at: [-1797, 6752, 44], stand: [-1796, 6718], drops: [[-1798, 6754, 11]], parts: [["dondeokjeon", -1797, 6752]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -96,6 +99,7 @@ const BOOKS = {
   magic: () => import("./tour-site-magic.js?v=20261226songpa"),
   palace: () => import("./tour-site-palace.js?v=20261226songpa"),
   gates: () => import("./tour-site-gates.js?v=20261226songpa"),
+  deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
   teheran: () => import("./tour-site-teheran.js?v=20261226songpa"),

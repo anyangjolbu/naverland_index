@@ -29,15 +29,15 @@ export function ridge(m, pts, wide, tall, skin, top = skin) {
 }
 
 // 몸채: 기둥과 문짝, 그 위의 창방
-function body(m, w, d, nx, ny, low, high, { door = "danDoor", open = false, beam = 0.75, r = 0.26, column = RED, faces = {} }) {
+function body(m, w, d, nx, ny, low, high, { door = "danDoor", open = false, beam = 0.75, r = 0.26, plain = false, column = plain ? WOOD : RED, faces = {} }) {
   const ring = rect(-w / 2, -d / 2, w / 2, d / 2), count = [nx, ny, nx, ny];
   if (m.lod > 1) { m.ring(ring, low, high, door === "danDoor" ? "danDoor" : door); return; }
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % 4], n = count[i], skin = i in faces ? faces[i] : open ? null : door, l = long(a, b);
     if (skin) for (let k = 0; k < (m.lod ? 1 : n); k++) { const p = mix(a, b, m.lod ? 0 : k / n), q = mix(a, b, m.lod ? 1 : (k + 1) / n); m.wall(p, q, low, high - beam, skin, { blank: true }); }
-    for (let k = 0; k < (m.lod ? 1 : n); k++) m.wall(shift(mix(a, b, m.lod ? 0 : k / n), out(a, b, 0.12)), shift(mix(a, b, m.lod ? 1 : (k + 1) / n), out(a, b, 0.12)), high - beam, high, "danBeam", { blank: true });
+    for (let k = 0; k < (m.lod ? 1 : n); k++) m.wall(shift(mix(a, b, m.lod ? 0 : k / n), out(a, b, 0.12)), shift(mix(a, b, m.lod ? 1 : (k + 1) / n), out(a, b, 0.12)), high - beam, high, plain ? "hanokWood" : "danBeam", { blank: true });
     if (!m.lod) for (let k = 0; k < n; k++) { const p = mix(a, b, k / n); m.lathe(p[0], p[1], [[r, low], [r * 0.94, high - 0.1]], column, { n: 8, smooth: true }); }
-    if (open && !m.lod && l) m.wall(b, a, high - beam, high, "danBeam", { blank: true, dim: 0.3 });
+    if (open && !m.lod && l) m.wall(b, a, high - beam, high, plain ? "hanokWood" : "danBeam", { blank: true, dim: 0.3 });
   });
 }
 
@@ -55,12 +55,12 @@ function clusters(m, w, d, high, tall, step, P = 1.5) {
 }
 
 // 처마 밑: 공포와 서까래, 막새. 처마 끝의 [폭, 깊이, 높이]를 돌려준다
-function eaves(m, w, d, high, { bracket, eave, lift, bow, n }) {
+function eaves(m, w, d, high, { bracket, eave, lift, bow, n, plain = false }) {
   const step = eave * 0.3, top = high + bracket, W = w + eave * 2, D = d + eave * 2, edge = top - eave * 0.7 * 0.16, thick = m.lod ? 0.45 : 0.34;
   if (m.lod < 2) {
     if (bracket > 0.05) around(m, [[w + 0.2, d + 0.2, high], [w + step * 2, d + step * 2, top + 0.1]], "gongpo", { n: 2, whole: true });
     if (!m.lod && bracket >= 0.9) clusters(m, w, d, high, bracket, step);
-    around(m, [[w + step * 2 - 0.1, d + step * 2 - 0.1, top], [W - 0.12, D - 0.12, edge, lift, bow]], "rafter", { n, dim: 0.12 });
+    around(m, [[w + step * 2 - 0.1, d + step * 2 - 0.1, top], [W - 0.12, D - 0.12, edge, lift, bow]], plain ? "rafterWood" : "rafter", { n, dim: 0.12 });
   }
   around(m, [[W - 0.12, D - 0.12, edge, lift, bow], [W, D, edge + thick, lift, bow]], "makse", { n });
   return [W, D, edge + thick];
@@ -120,14 +120,14 @@ export function hall(m, o) {
   }
   body(m, w, d, nx, ny, foot, foot + tall, o);
   if (!open) m.solid(rect(-w / 2, -d / 2, w / 2, d / 2), foot + tall + 3);
-  let edge = eaves(m, w, d, foot + tall, { bracket, eave, lift, bow, n }), W = w, D = d, high = foot + tall;
+  let edge = eaves(m, w, d, foot + tall, { bracket, eave, lift, bow, n, plain: o.plain }), W = w, D = d, high = foot + tall;
   if (upper) {
     const { w: uw = w * 0.8, d: ud = d * 0.72, tall: ut = 2.2, door = "danSash", eave: ue = eave, bracket: ub = bracket } = upper, up = edge[2] + ((D0 - ud) / 2) * 0.42;
     const ts = m.lod ? [0, 1] : [0, 0.33, 0.66, 1], rings = ts.map((t) => [W0 + (uw + 0.5 - W0) * t, D0 + (ud + 0.5 - D0) * t, edge[2] + (up - edge[2]) * (t * (0.8 + 0.2 * t)), lift * (1 - t) ** 1.5, bow * (1 - t) ** 1.5]);
     around(m, rings, tile, { n });
     if (m.lod < 2) { const line = white ? LIME : "ridgeTile"; for (const sa of [1, -1]) for (const sb of [1, -1]) { const path = hip(rings, sa, sb).reverse(); ridge(m, path, white ? 0.44 : 0.3, white ? 0.44 : 0.3, line); if (!m.lod && beasts) figures(m, path, beasts); } around(m, [[uw + 1, ud + 1, up - 0.25], [uw + 0.7, ud + 0.7, up + 0.3], [uw + 0.1, ud + 0.1, up + 0.34]], line, { n: 2 }); }
     body(m, uw, ud, upper.nx || nx, upper.ny || ny, up, up + ut, { ...o, door, open: false, beam: 0.6, r: 0.22, faces: {} });
-    edge = eaves(m, uw, ud, up + ut, { bracket: ub, eave: ue, lift, bow, n }); [W, D, high] = [uw, ud, up + ut];
+    edge = eaves(m, uw, ud, up + ut, { bracket: ub, eave: ue, lift, bow, n, plain: o.plain }); [W, D, high] = [uw, ud, up + ut];
   }
   const rise = o.rise ?? edge[1] * 0.33, G = o.G ?? (roof === "ujin" ? edge[0] / 2 - edge[1] * 0.3 : edge[0] / 2 - edge[1] * 0.24), f = roof === "ujin" ? 1 : o.f ?? 0.42;
   top(m, edge, { roof, rise, G, f, lift, bow, n, white, plainRidge, beasts, big: o.big ?? (white ? 1.15 : 0.7), tile });
@@ -212,7 +212,7 @@ export function flight(m, from, to, b0, b1, h, { skin = "gateStone", rail = 0.9,
   const n = m.lod ? 1 : Math.max(2, Math.round(h / 0.36));
   if (n === 1) m.plate([[p, b0, hp], [q, b0, hq], [q, b1, hq], [p, b1, hp]], "gidan");
   else for (let k = 0; k < n; k++) { const x0 = from + ((to - from) * k) / n, x1 = from + ((to - from) * (k + 1)) / n, k0 = h * (1 - k / n), top = k0 - h / n; m.cap(rect(Math.min(x0, x1), b0, Math.max(x0, x1), b1), top, "gidan"); s > 0 ? m.wall([x0, b0], [x0, b1], top, k0, "gidan") : m.wall([x0, b1], [x0, b0], top, k0, "gidan"); }
-  if (rail && m.lod < 2) for (const [b, d] of [[b0, 0.5], [b1, -0.5]]) { m.plate([[p, b, hp + rail], [q, b, hq + rail], [q, b + d, hq + rail], [p, b + d, hp + rail]].sort((x, y) => 0), GRANITE, { both: true }); m.plate([[q, b + d, hq - 0.3], [p, b + d, hp - 0.3], [p, b + d, hp + rail], [q, b + d, hq + rail]], skin, { both: true }); }
+  if (rail && m.lod < 2) for (const [b, d] of [[b0, 0.5], [b1, -0.5]]) { m.plate([[p, b, hp + rail], [q, b, hq + rail], [q, b + d, hq + rail], [p, b + d, hp + rail]], GRANITE, { both: true }); m.plate([[q, b + d, hq - 0.3], [p, b + d, hp - 0.3], [p, b + d, hp + rail], [q, b + d, hq + rail]], skin, { both: true }); }
   m.solid(rect(p, b0, q, b1), h * 0.7);
 }
 
