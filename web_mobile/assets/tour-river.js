@@ -1174,6 +1174,9 @@ export function buildQuay(pile, shape, ground) {
   let seed = 41;
   const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+  // 조각(half)의 강은 네모로 잘려 있다. 잘린 금은 물가가 아니고, 조각 밖의 물가는 옆 조각이 쌓는다
+  const { half = Infinity, rim = Infinity } = shape, cut = (p, q) => [0, 1].some((k) => Math.abs(p[k]) > rim - 0.3 && Math.abs(p[k] - q[k]) < 0.3);
+
   for (const poly of shape.water) {
     for (const ring of poly) {
       const n = ring.length;
@@ -1199,7 +1202,7 @@ export function buildQuay(pile, shape, ground) {
         const a = ring[i], b = ring[j];
         const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
         const dist = Math.hypot(mx, my);
-        if (Math.min(Math.hypot(...a), Math.hypot(...b), dist) > 900) continue;
+        if (Math.min(Math.hypot(...a), Math.hypot(...b), dist) > 900 || cut(a, b)) continue;
 
         const dx = b[0] - a[0], dy = b[1] - a[1], totalLen = Math.hypot(dx, dy);
         if (totalLen < 0.5) continue;
@@ -1230,7 +1233,7 @@ export function buildQuay(pile, shape, ground) {
         for (let k = 0; k < subs; k++) {
           const p0 = nodes[k], p1 = nodes[k + 1];
           const smx = (p0.x + p1.x) * 0.5, smy = (p0.y + p1.y) * 0.5;
-          if (Math.hypot(smx, smy) > 905) continue;
+          if (Math.hypot(smx, smy) > 905 || Math.abs(smx) > half || Math.abs(smy) > half) continue;
           const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
 
           const offPt = (nd, o, h) => [nd.x + nd.lx * o, nd.y + nd.ly * o, h];

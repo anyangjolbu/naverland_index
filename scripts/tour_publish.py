@@ -15,6 +15,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import brotli
+
 APP = Path(__file__).resolve().parents[1] / "web_mobile/assets/tour/t"
 
 
@@ -33,8 +35,8 @@ def main() -> None:
             shutil.copyfile(file, goal)
             fresh += 1
     whole = json.loads((work / "tiles.json").read_text(encoding="utf-8"))
-    if not whole.get("pieces"):
-        raise SystemExit("cut the tiles first: scripts/tour_pieces.py")
+    cut = json.loads(brotli.decompress((work / "pieces.json.br").read_bytes()))["starts"]
+    whole = {"pieces": 1, **whole, "tiles": {name: row for name, row in whole["tiles"].items() if name in cut}}  # one that was built since waits for its pieces
     for name, row in whole["tiles"].items():
         row.pop("light", None)
         if not (APP / f"{name}.json.br").exists():

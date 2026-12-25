@@ -78,7 +78,7 @@ class Ledger extends Footing {
 
 function near(name, model, ox, oy) {
   const out = new Crate(ox, oy), data = { ...NONE, ...base, ...model, street: { ...BARE, ...model.street }, yard: null };
-  const shape = shapes(data), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
+  const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds);
   out.add("top", land.top);

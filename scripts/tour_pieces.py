@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 from shapely import make_valid
 from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
 
 from tour_fold import bare, curve, steps, unfold
 
@@ -331,7 +332,22 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
         size += save(folder / "m" / f"{a}_{b}.json.br", parts_["mid"])
         far[f"{a}_{b}"] = parts_["far"]
     landmarks = {row[0]: [row[0], round(row[1] + i * step, 1), round(row[2] + j * step, 1), *row[3:]] for row in model["landmarks"]}
-    return far, {key: model[key] for key in BASE}, size, model["start"], landmarks
+    return far, {key: model[key] for key in BASE}, size, landing(model), landmarks
+
+
+def landing(model: dict) -> list[int]:
+    """Where a visit to the tile begins: on the way closest to the middle that is neither in the water nor on or under a bridge."""
+    points = np.frombuffer(base64.b64decode(model["paths"][0]), dtype="<i2").reshape(-1, 2) / 10
+    pairs = np.frombuffer(base64.b64decode(model["paths"][1]), dtype="<u2").reshape(-1, 2)
+    wet = [Polygon(out_of(p[0], 10), [h for r in p[1:] if len(h := out_of(r, 10)) > 2]).buffer(3) for p in (*model["water"], *model.get("pools", ())) if len(p[0]) > 5]
+    over = [LineString(line).buffer(half / 10 + 3) for _, half, flat, _ in model.get("decks", ()) if len(line := out_of(flat, 10)) > 1]
+    bad = unary_union(wet + over)
+    order = np.argsort(np.hypot(*points[pairs[:, 0]].T) + np.hypot(*points[pairs[:, 1]].T)) if len(pairs) else []
+    for a, b in pairs[order]:
+        (x, y), (u, v) = points[a], points[b]
+        if not bad.intersects(LineString([(x, y), (u, v)])) and math.dist((x, y), (u, v)) > 0.5:
+            return [round(x), round(y), round(math.degrees(math.atan2(u - x, v - y)))]
+    return model["start"]
 
 
 def main() -> None:
