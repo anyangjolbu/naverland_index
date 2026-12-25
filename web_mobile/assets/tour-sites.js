@@ -85,6 +85,9 @@ export const SITES = [
   { name: "서울도서관", gu: "중구", book: "cityhall", at: [-1422, 6660, 44], stand: [-1424, 6604], drops: [[-1421.9, 6689.7, 5], [-1441, 6674, 14]], parts: [["library", -1422, 6655, true]] },
   { name: "성공회 서울주교좌성당", short: "성공회성당", gu: "중구", book: "cityhall", at: [-1591, 6740, 40], stand: [-1549, 6712], drops: [[-1589, 6738, 22]], parts: [["anglican", -1591, 6740, true]] },
   { name: "환구단", gu: "중구", book: "cityhall", at: [-1267, 6514, 32], stand: [-1274, 6492], drops: [[-1264, 6517, 8]], parts: [["hwangudan", -1267, 6514]] },
+  { name: "서울역", gu: "용산구", book: "station", at: [-2010, 5335, 56], stand: [-1960, 5372], drops: [[-2057.5, 5367.8, 6], [-1971.7, 5409.4, 6], [-1982, 5453, 6]], parts: [["station", -2050, 5360, true]] },
+  { name: "문화역서울284", gu: "중구", book: "station", at: [-1976, 5500, 48], stand: [-1936, 5490], drops: [[-1979.3, 5500.1, 4], [-1997.8, 5533.9, 4]], parts: [["culture", -1979, 5500, true]] },
+  { name: "서울스퀘어", gu: "중구", book: "station", at: [-1790, 5459, 102], stand: [-1846, 5470], drops: [[-1788.4, 5459.1, 6]], parts: [["square", -1788, 5459, true]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -104,6 +107,7 @@ const BOOKS = {
   palace: () => import("./tour-site-palace.js?v=20261226songpa"),
   gates: () => import("./tour-site-gates.js?v=20261226songpa"),
   cityhall: () => import("./tour-site-cityhall.js?v=20261226songpa"),
+  station: () => import("./tour-site-station.js?v=20261226songpa"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
