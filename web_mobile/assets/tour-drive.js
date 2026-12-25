@@ -2,12 +2,12 @@
 // 차는 단단하다: 옆구리에 닿으면 미끄러지고, 보닛과 지붕에 올라설 수 있고, 천천히 오는 차에는 밀린다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225yard";
-import { flatShadow } from "./tour-body.js?v=20261225yard";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225yard";
+import { AIR, air } from "./tour-air.js?v=20261225stream";
+import { flatShadow } from "./tour-body.js?v=20261225stream";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225stream";
 import { bend, weave } from "./tour-lane.js?v=20261225yard";
 import { dice, Herd } from "./tour-mold.js?v=20261225yard";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225yard";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225stream";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -52,6 +52,9 @@ const TOPS = [
   [[2.6, 1.28], [2.31, 1.92], [1.6, 1.96], [1.4, 2.47], [0.7, 2.6], [-2.6, 2.6]],
   [[5.48, 2.8], [4.9, 3.09], [2.9, 3.3], [-3.3, 3.3], [-3.9, 3.09], [-5.48, 3.09]],
   [[0.97, 0.76], [0.6, 1.0], [0.3, 1.1], [0.17, 1.57], [-0.1, 1.6], [-0.4, 1.2], [-0.97, 1.2]],
+  [[2.39, 0.5], [1.95, 0.65], [1.38, 0.76], [0.8, 0.82], [0, 1.12], [-0.5, 1.15], [-1.45, 1.0], [-2.39, 0.96]],
+  [[2.45, 0.48], [1.95, 0.66], [1.32, 0.76], [0.76, 0.84], [0, 1.14], [-0.62, 1.15], [-1.62, 1.02], [-2.45, 0.94]],
+  [[2.25, 0.56], [1.82, 0.74], [1.22, 0.85], [0.72, 0.92], [0.05, 1.26], [-0.62, 1.24], [-1.42, 1.02], [-2.25, 0.86]],
 ];
 export const SHAPE = CARS.map(({ size: [long, wide, tall], wheels }, kind) => {
   const front = Math.max(...wheels.map((w) => w[1])), rear = Math.min(...wheels.map((w) => w[1]));
@@ -66,8 +69,19 @@ export function topAt(kind, along) { // 차 몸의 along(m) 자리의 높이
 }
 
 // 차종마다 가장 깊이 우그러지는 길이(m), 엔진이 있어 연기가 나는 자리 [앞뒤, 높이]
-const SOFT = [0.62, 0.6, 0.6, 0.48, 0.62, 0.42, 0.4, 0.14], ENGINE = [[1.75, 0.95], [1.7, 1.08], [1.95, 1.1], [1.35, 1.0], [1.7, 0.9], [2.3, 1.2], [-5.3, 1.3], [-0.3, 0.5]];
+const SOFT = [0.62, 0.6, 0.6, 0.48, 0.62, 0.42, 0.4, 0.14, 0.5, 0.46, 0.48], ENGINE = [[1.75, 0.95], [1.7, 1.08], [1.95, 1.1], [1.35, 1.0], [1.7, 0.9], [2.3, 1.2], [-5.3, 1.3], [-0.3, 0.5], [-1.1, 1.0], [-1.15, 0.96], [-1.55, 0.95]];
 const CRUSH = 9; // 우그러져 들어가는 빠르기(m/s)
+
+// 마지막에 놓은 항목을 앞으로 dive, 왼쪽을 들어 roll(라디안)만큼 기울인다
+function tipHerd(herd, dive, roll) {
+  const m = herd.mesh.instanceMatrix.array, o = (herd.mesh.count - 1) * 16, turn = (a, b, by) => {
+    if (!by) return;
+    const c = Math.cos(by), s = Math.sin(by);
+    for (let k = 0; k < 3; k++) { const p = m[o + a + k], q = m[o + b + k]; m[o + a + k] = p * c + q * s; m[o + b + k] = q * c - p * s; }
+  };
+  turn(4, 8, dive);
+  turn(0, 4, roll);
+}
 
 // 차 떼. 자리와 함께 우그러진 곳 셋(tour-car.js의 aDentA~C: 왼쪽, 앞, 높이, 깊이)을 넘긴다
 class Fleet extends Herd {
@@ -89,17 +103,17 @@ class Fleet extends Herd {
   }
 
   // 마지막에 놓은 차를 앞으로 dive, 왼쪽을 들어 roll(라디안)만큼 기울인다
-  tip(dive, roll) {
-    const m = this.mesh.instanceMatrix.array, o = (this.mesh.count - 1) * 16, turn = (a, b, by) => { const c = Math.cos(by), s = Math.sin(by); for (let k = 0; k < 3; k++) { const p = m[o + a + k], q = m[o + b + k]; m[o + a + k] = p * c + q * s; m[o + b + k] = q * c - p * s; } };
-    turn(4, 8, dive);
-    turn(0, 4, roll);
-  }
+  tip(dive, roll) { tipHerd(this, dive, roll); }
 
   // 차 떼 cars에 방금 놓은 차의 문짝을 경첩 [왼쪽, 앞]에서 by(라디안)만큼 돌려 단다
-  hang(cars, [side, along], by) {
+  // up이면 앞쪽을 축으로 위로 들어 올린다
+  hang(cars, [side, along], by, up = false) {
     const i = this.mesh.count, from = (cars.mesh.count - 1) * 16, car = cars.mesh.instanceMatrix.array, m = this.mesh.instanceMatrix.array, o = i * 16, cos = Math.cos(by), sin = Math.sin(by);
     if (i >= this.most) return;
-    for (let k = 0; k < 3; k++) {
+    if (up) for (let k = 0; k < 3; k++) {
+      const y = car[from + 4 + k], z = car[from + 8 + k], c = Math.cos(by), s = Math.abs(sin), ay = y * c + z * s, az = z * c - y * s, high = 0.62;
+      m[o + k] = car[from + k]; m[o + 4 + k] = ay; m[o + 8 + k] = az; m[o + 12 + k] = car[from + 12 + k] + car[from + k] * side * 0.09 + (y - ay) * high + (z - az) * along;
+    } else for (let k = 0; k < 3; k++) {
       const x = car[from + k], z = car[from + 8 + k], ax = x * cos - z * sin, az = x * sin + z * cos;
       m[o + k] = ax; m[o + 4 + k] = car[from + 4 + k]; m[o + 8 + k] = az; m[o + 12 + k] = car[from + 12 + k] + (x - ax) * side + (z - az) * along;
     }
@@ -128,15 +142,17 @@ const follow = (go, want, gap, v, keep = KEEP) => GAIN * (1 - Math.min(4, (go / 
 
 // 차의 그림. 셰이더가 커서 굳히는 데 오래 걸리므로 달리는 차(Cars)보다 훨씬 먼저 만들어 둔다
 export class Garage {
-  constructor(count) {
-    const flat = flatShadow("car-shadow");
+  constructor(count, exotics = null) {
+    const flat = flatShadow("car-shadow", {}, "", "", true);
     this.count = count;
+    this.textures = [];
     this.herds = CARS.map((_, kind) => {
-      const bodies = [0, 1, 2].map((level) => carGeometry(kind, level)), paint = carMaterial(kind, bodies);
+      const bodies = [0, 1, 2].map((level) => carGeometry(kind, level, exotics)), paint = carMaterial(kind, bodies, exotics);
+      if (paint.userData.textures) this.textures.push(...paint.userData.textures);
       (this.doors ||= [])[kind] = DOORS[kind]?.leaf ? [1, -1].map((side) => new Fleet(doorGeometry(kind, bodies[0], side), paint, 3)) : []; // 뺏어 탈 때 열리는 앞문의 문짝: 왼쪽, 오른쪽
       return [9, 34, count].map((most, level) => new Fleet(bodies[level], paint, most));
     });
-    this.shades = CARS.map((_, kind) => { const herd = new Herd(carGeometry(kind, 2), flat, 40); herd.mesh.renderOrder = 8; return herd; });
+    this.shades = CARS.map((_, kind) => { const herd = new Herd(carGeometry(kind, 2, exotics), flat, 40); herd.mesh.renderOrder = 8; return herd; });
     this.under = new Herd(plate(0.03), gloom(), count);
     this.under.mesh.renderOrder = 7;
     this.beams = new Herd(plate(0.05), beam(), 90);
@@ -154,7 +170,7 @@ export class Cars {
     Object.assign(this, { lanes, links, signals, garage, paved, count, near: [], time: 0, mine: null }); // mine: 내가 모는 차
     this.yard = { loose: true, cars: [], gates: [], zebras: [], rests: [], exits: [], link: null, deck: 0, part: null, speed: 0 }; // 차로를 벗어난 차(내가 모는 차와 버려 둔 차)가 속한 빈 길. tour-wheel.js의 Wheel이 움직인다
     this.lay();
-    this.cars = Array.from({ length: count }, (_, id) => ({ id, luck: luck(), pace: 0.84 + luck() * 0.26, kind: 0, lane: null, s: 0, go: 0, x: 0, y: 1e5, h: 0, ux: 0, uy: 1, seen: false, waited: 0, scare: 0, held: false, rolled: luck() * 9, steer: 0, idle: 0, brake: 0, patience: 0, pinned: 0, fixed: 0, dents: [], harm: 0, sink: 0, shove: null, rock: null, aside: 0, veer: 0, snag: 0, open: [0, 0], nose: 0, lean: 0 }));
+    this.cars = Array.from({ length: count }, (_, id) => ({ id, luck: luck(), pace: 0.84 + luck() * 0.26, kind: 0, lane: null, s: 0, go: 0, x: 0, y: 1e5, h: 0, ux: 0, uy: 1, seen: false, waited: 0, scare: 0, held: false, rolled: luck() * 9, steer: 0, idle: 0, brake: 0, patience: 0, pinned: 0, fixed: 0, dents: [], harm: 0, sink: 0, shove: null, rock: null, aside: 0, veer: 0, snag: 0, open: [0, 0], nose: 0, lean: 0, tilt: 0, sway: 0, axle: null }));
   }
 
   lay() { this.cells = this.lanes.flatMap((lane) => Array.from({ length: Math.floor(lane.long / 20) }, (_, i) => { const s = i * 20 + 10, [x, y] = lane.on(s); return { lane, s, x, y, want: 20 / SPACE(lane) }; })); } // 차를 놓을 자리
@@ -220,6 +236,8 @@ export class Cars {
   kindFor(lane) {
     if (lane.bus) return 6;
     for (;;) {
+      let s = this.luck();
+      for (const exotic of [9, 10, 8]) if ((s -= CARS[exotic].often) < 0) return exotic; // 슈퍼카(아벤타도르, 포르쉐 911, 자체 스포츠카)는 드물게
       let r = this.luck() * 0.95, kind = 0;
       while (kind < 7 && (r -= kind === 6 ? 0 : CARS[kind].often) > 0) kind++;
       if (kind === 7 && lane.speed > 18) continue; // 이륜차는 올림픽대로에 들어가지 못한다
@@ -230,7 +248,7 @@ export class Cars {
   put(car, lane, s) {
     this.leave(car);
     const kind = this.kindFor(lane), body = SHAPE[kind], [x, y, ux, uy] = lane.on(s);
-    Object.assign(car, { lane, s, kind, ux, uy, fx: x, fy: y, rx: x - ux * body.base, ry: y - uy * body.base, go: Math.min(lane.limit(s), lane.speed * car.pace) * 0.9, rest: -1, dwell: 0, idle: 0, waited: 0, scare: 0, held: false, seen: false, fixed: 0, patience: 0, pinned: 0, block: null, dents: [], harm: 0, sink: 0, shove: null, rock: null, aside: 0, veer: 0, snag: 0, open: [0, 0], nose: 0, lean: 0, empty: false, bare: false });
+    Object.assign(car, { lane, s, kind, ux, uy, fx: x, fy: y, rx: x - ux * body.base, ry: y - uy * body.base, go: Math.min(lane.limit(s), lane.speed * car.pace) * 0.9, rest: -1, dwell: 0, idle: 0, waited: 0, scare: 0, held: false, seen: false, fixed: 0, patience: 0, pinned: 0, block: null, dents: [], harm: 0, sink: 0, shove: null, rock: null, aside: 0, veer: 0, snag: 0, open: [0, 0], nose: 0, lean: 0, tilt: 0, sway: 0, axle: null, empty: false, bare: false });
     lane.cars.push(car);
     this.choose(car);
     this.settle(car);
@@ -243,7 +261,7 @@ export class Cars {
     if (car.lane?.loose) return;
     car.lane?.cars.splice(car.lane.cars.indexOf(car), 1);
     this.yard.cars.push(car);
-    Object.assign(car, { lane: this.yard, exit: null, block: null, held: false, waited: 0, shove: null, sink: 0, slip: 0, spin: 0, fall: 0, pinned: 0, dwell: 0, aside: 0, veer: 0, brake: 1 });
+    Object.assign(car, { lane: this.yard, exit: null, block: null, held: false, waited: 0, shove: null, sink: 0, slip: 0, spin: 0, fall: 0, pinned: 0, dwell: 0, aside: 0, veer: 0, brake: 1, axle: null });
   }
 
   // 쉬고 있거나 가장 먼 차를 가져와 그 자리에 세운다. 구역을 넘어온 차를 다시 놓을 때 쓴다
@@ -251,7 +269,7 @@ export class Cars {
     const car = this.cars.reduce((a, b) => ((b.lane ? Math.hypot(b.x - x, b.y - y) : 1e6) > (a.lane ? Math.hypot(a.x - x, a.y - y) : 1e6) ? b : a));
     this.leave(car);
     this.loosen(car);
-    return Object.assign(car, { kind, x, y, h, ux: Math.sin(face), uy: Math.cos(face), go: 0, steer: 0, idle: 0, scare: 0, dents: [], harm: 0, rock: null, open: [0, 0], nose: 0, lean: 0, empty: false, bare: false, fixed: 0, seen: true, close: true, far: 0 });
+    return Object.assign(car, { kind, x, y, h, ux: Math.sin(face), uy: Math.cos(face), go: 0, steer: 0, idle: 0, scare: 0, dents: [], harm: 0, rock: null, open: [0, 0], nose: 0, lean: 0, tilt: 0, sway: 0, axle: null, empty: false, bare: false, fixed: 0, seen: true, close: true, far: 0 });
   }
 
   // (x, y)에서 가장 가까운, 비어 있는 찻길의 자리 [x, y, 앞쪽 x, 앞쪽 y, 그 길]
@@ -377,7 +395,35 @@ export class Cars {
       car.far = far;
       car.seen = far < 1100;
       if (car.lane.loose) continue;
-      if (far < 420 || !car.fixed || this.time - car.fixed > 1) { car.h += (height(car.x, car.y, car.ux, car.uy, car.lane) - car.h) * (car.fixed ? Math.min(1, dt * 12) : 1); car.fixed = this.time; }
+      if (far < 420 || !car.fixed || this.time - car.fixed > 1) {
+        const body = SHAPE[car.kind], hc = height(car.x, car.y, car.ux, car.uy, car.lane);
+        let wantH = hc, wantNose = 0, wantTilt = 0;
+        if (far < 380 || !car.fixed) { // 앞·뒤·좌우 바퀴 자리의 높이를 읽어 언덕과 고가 경사에 차체를 밀착시킨다
+          const hf0 = height(car.x + car.ux * body.front, car.y + car.uy * body.front, car.ux, car.uy, car.lane);
+          const hr0 = height(car.x + car.ux * body.rear, car.y + car.uy * body.rear, car.ux, car.uy, car.lane);
+          const maxStep = Math.max(1.2, body.base * 0.55);
+          const hf = Math.abs(hf0 - hc) < maxStep ? hf0 : hc, hr = Math.abs(hr0 - hc) < maxStep ? hr0 : hc;
+          wantNose = hold(Math.atan2(hf - hr, body.base), -0.58, 0.58);
+          wantH = hr + ((hf - hr) * -body.rear) / body.base;
+          if (hc > wantH && hc - wantH < 0.45) wantH = Math.max(wantH, hc - 0.02); // 볼록한 언덕 마루에서 차 바닥이 파고들지 않게
+          if (far < 150 && body.wide >= 1) {
+            const side = body.wide * 0.42;
+            const hl0 = height(car.x - car.uy * side, car.y + car.ux * side, car.ux, car.uy, car.lane);
+            const hrr0 = height(car.x + car.uy * side, car.y - car.ux * side, car.ux, car.uy, car.lane);
+            if (Math.abs(hl0 - hc) < 0.45 && Math.abs(hrr0 - hc) < 0.45) wantTilt = hold(Math.atan2(hl0 - hrr0, side * 2), -0.35, 0.35);
+          }
+        }
+        if (!car.fixed) { car.h = wantH; car.nose = wantNose; car.tilt = wantTilt; car.lean = wantTilt; }
+        else {
+          const kh = Math.min(1, dt * 18), ka = Math.min(1, dt * 14);
+          car.h += (wantH - car.h) * kh;
+          if (wantH > car.h) car.h = Math.max(car.h, wantH - 0.03);
+          car.nose += (wantNose - car.nose) * ka;
+          car.tilt = (car.tilt || 0) + (wantTilt - (car.tilt || 0)) * ka;
+          car.lean = car.tilt;
+        }
+        car.fixed = this.time;
+      }
     }
     this.paint(eye, dt);
   }
@@ -484,7 +530,7 @@ export class Cars {
     const { long, wide, tall } = SHAPE[c.kind], side = (y - c.y) * c.ux - (x - c.x) * c.uy, bitten = [0, 0];
     for (const d of c.dents) if (!d.high && Math.abs(d.along) > long / 2 - 0.3) { const i = d.along > 0 ? 0 : 1; bitten[i] = Math.max(bitten[i], d.deep * Math.max(0.42, Math.exp(-Math.max(0, Math.abs(side - d.side) - 0.2) / (0.2 + d.deep * 0.8)))); } // 우그러져 들어간 앞이나 뒤에는 그만큼 다가설 수 있다
     const [front, back] = bitten, off = (back - front) / 2;
-    return { car: c, x: c.x + c.ux * off, y: c.y + c.uy * off, h: c.h, ux: c.ux, uy: c.uy, long: (long - front - back) / 2, wide: wide / 2, tall, top: (along) => topAt(c.kind, along + off) };
+    return { car: c, x: c.x + c.ux * off, y: c.y + c.uy * off, h: c.h, ux: c.ux, uy: c.uy, long: (long - front - back) / 2, wide: wide / 2, tall, top: (along) => topAt(c.kind, along + off) + Math.sin(c.nose || 0) * along };
   }
 
   engine({ kind }) { return ENGINE[kind]; }
@@ -623,11 +669,20 @@ export class Cars {
         car.rock.t += dt;
         if (t > 1.4) car.rock = null;
       }
-      if (doors && kind < 6) this.garage.doors[kind].forEach((leaf, i) => { if (car.open[i] > 0.02) { leaf.hang(herd, [(i ? -1 : 1) * body.wide * 0.49, DOORS[kind].z[1]], (i ? 1 : -1) * 1.12 * car.open[i]); if (car.dents.length) leaf.mar(car.dents); } });
+      if (doors) this.garage.doors[kind].forEach((leaf, i) => { if (car.open[i] > 0.02) { leaf.hang(herd, [(i ? -1 : 1) * body.wide * 0.49, DOORS[kind].z[1]], (i ? 1 : -1) * 1.12 * car.open[i], DOORS[kind].up); if (car.dents.length) leaf.mar(car.dents); } });
       if (far > 260 || eye.h > 120) continue;
+      const roadTilt = kind === 7 ? 0 : car.tilt || 0;
       under.add(x, h, y, 1, turn, body.wide / 2, body.long / 2, 0, 0);
-      if (far < 110 && night < 0.6 && !(kind === 7 && car.empty)) shades[kind].add(x, h, y, 1, turn, car.luck, kind, 0, 0);
-      if (night > 0.05 && far < 200 && !car.empty) beams.add(x + car.ux * (body.long / 2 - 0.2), h, y + car.uy * (body.long / 2 - 0.2), 1, turn, body.wide / 2, kind === 7 || car.dents.some((d) => d.goal > 0.25 && d.along > body.long / 2 - 0.4) ? 0.5 : 1, 0, 0);
+      if (car.nose || roadTilt) tipHerd(under, -car.nose, roadTilt);
+      if (far < 110 && night < 0.6 && !(kind === 7 && car.empty)) {
+        shades[kind].add(x, h, y, 1, turn, car.luck, kind, 0, 0);
+        if (car.nose || roadTilt) tipHerd(shades[kind], -car.nose, roadTilt);
+      }
+      if (night > 0.05 && far < 200 && !car.empty) {
+        const fwd = body.long / 2 - 0.2;
+        beams.add(x + car.ux * fwd, h + Math.sin(car.nose || 0) * fwd, y + car.uy * fwd, 1, turn, body.wide / 2, kind === 7 || car.dents.some((d) => d.goal > 0.25 && d.along > body.long / 2 - 0.4) ? 0.5 : 1, 0, 0);
+        if (car.nose || roadTilt) tipHerd(beams, -car.nose, roadTilt);
+      }
     }
     for (const h of all) h.done();
   }

@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261225yard";
-import { dress } from "./tour-air.js?v=20261225yard";
-import { fit, paintColor } from "./tour-facade.js?v=20261225yard";
-import { cover, hex } from "./tour-matter.js?v=20261225yard";
-import { Stores } from "./tour-stores.js?v=20261225yard";
-import { dice } from "./tour-town.js?v=20261225yard";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225yard";
+import { easel, tier } from "./tour-tier.js?v=20261225stream";
+import { dress } from "./tour-air.js?v=20261225stream";
+import { fit, paintColor } from "./tour-facade.js?v=20261225stream";
+import { cover, hex } from "./tour-matter.js?v=20261225stream";
+import { Stores } from "./tour-stores.js?v=20261225stream";
+import { dice } from "./tour-town.js?v=20261225stream";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225stream";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ const ICON_OF = {
 };
 
 // 글자 그림을 몇 배로 담을지. 상가가 많은 동네에서는 줄이 수백 개라, 그래픽 카드가 받는 가장 긴 그림(16384)과 폰의 메모리를 넘지 않게 줄인다
-const fits = (rows) => [1, 0.75, 0.625, 0.5, 0.375, 0.25].find((s) => s <= tier.letter && rows * CELL * s <= 16384 && (tier.level > 2 || rows * CELL * WIDE * s * s < 27e6)) || 0.25;
+const fits = (rows, cap = 27e6) => [1, 0.75, 0.625, 0.5, 0.375, 0.25].find((s) => s <= tier.letter && rows * CELL * s <= 16384 && (tier.level > 2 || rows * CELL * WIDE * s * s < cap)) || 0.25;
 
 // 둘레 SPREAD 화소 안에서 글자의 가장자리까지 얼마나 먼지 그래픽 칩으로 잰다: 먼저 위아래로, 다음에 좌우로
 const NEAREST = (body) => /* glsl */ `
@@ -102,7 +102,7 @@ class Letters {
 }
 
 // 글자를 그려 가장자리까지의 거리를 적은 그림으로 굽는다
-export function bakeLetters({ rows, cells }, renderer) {
+export function bakeLetters({ rows, cells }, renderer, cap = 27e6) {
     const STRIP = 8, canvas = easel(), ctx = canvas.getContext("2d", { alpha: false }), lines = Array.from({ length: rows }, () => []);
     for (const cell of cells) lines[cell.row].push(cell);
     canvas.width = WIDE;
@@ -110,7 +110,7 @@ export function bakeLetters({ rows, cells }, renderer) {
     const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false };
     const from = new CanvasTexture(canvas), half = new WebGLRenderTarget(WIDE, STRIP * CELL, { ...plain, format: RGFormat });
     Object.assign(from, { flipY: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-    const scale = fits(rows), cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+    const scale = fits(rows, cap), cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
     const eye = new OrthographicCamera(), geometry = cover(), pass = (fragmentShader, map) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: map }, uBelow: { value: 0 }, uScale: { value: scale } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
     const down = pass(DOWN, from), across = pass(ACROSS, half.texture);
     out.scissorTest = true;

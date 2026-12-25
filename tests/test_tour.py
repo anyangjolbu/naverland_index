@@ -483,6 +483,13 @@ def test_both_pedals_are_on_the_screen():
     assert set(re.findall(r'data-pedal="(\w+)"', CODE["tour-hud.js"])) == set(re.search(r"this\.pedals = \{ (\w+): 0, (\w+): 0 \}", CODE["tour-hud.js"]).groups())
 
 
+def test_a_finger_on_the_screen_shoots_where_the_crosshair_points():
+    """Only a mouse shoots at the spot that was pressed."""
+    assert 'this.onTap(f.x, f.y, e.pointerType !== "mouse")' in CODE["tour-hud.js"]
+    assert "if (touch) this.fight.shoot(); else this.fight.shootAt(px, py);" in CODE["tour.js"]
+    assert "this.look = null;" in re.search(r"\n  shoot\(\) \{(.*?)\n  \}", CODE["tour-fight.js"], re.S)[1]
+
+
 def test_nothing_knocks_the_hero_over():
     """People in the street fall and get up; the one who is played stays on their feet, and cars break instead."""
     assert re.search(r"\bp\.fall\b", CODE["tour-folk.js"])
@@ -565,7 +572,7 @@ def test_every_picture_goes_to_the_graphics_card_at_once():
     small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
-        handed = len(re.findall(r"\b(?:soon|still|finish)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
+        handed = len(re.findall(r"\b(?:soon|still|finish|initTexture)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
         assert made <= handed + small.get(name, 0), name
 
 
@@ -576,10 +583,72 @@ def test_a_lost_picture_is_noticed_from_the_first_moment():
     assert build.count("Promise.race(") == 2 and "compileAsync" not in text
 
 
+def test_gunshots_draw_blood_and_disable_rising():
+    """Gunshots spray blood and leave puddles; heavily wounded pedestrians stay down instead of getting back up."""
+    assert "blood(at, dir" in CODE["tour-burst.js"] and "pool(x, y, h)" in CODE["tour-burst.js"]
+    assert "burst.blood(" in CODE["tour-fight.js"] and "burst.pool(" in CODE["tour-fight.js"]
+    assert "if (!p.dead && p.clock > p.rest)" in CODE["tour-folk.js"]
+
+
+def test_open_doors_reveal_three_d_cabin():
+    """Opening a car door cuts out the door opening and shows the 3D cabin with the opened side's inner panel hidden."""
+    assert "if (gate > .5) discard;" in CODE["tour-car.js"]
+    assert "c.doorL.visible = !(car.open[0] > 0.02);" in CODE["tour-cabin.js"]
+    assert "car.open[0] > 0.02 || car.open[1] > 0.02" in CODE["tour-wheel.js"]
+
+
+def test_exotic_car_credits_are_shown():
+    """Attribution for CC BY Aventador and CC BY-SA 4.0 Porsche 911 is accessible inside the 3D tour."""
+    hud = CODE["tour-hud.js"]
+    assert "Ignition Labs" in hud and "CC BY 4.0" in hud
+    assert "Karol Miklas" in hud and "CC BY-SA 4.0" in hud
+
+
+def test_cars_follow_hill_slope_and_gravity():
+    """Traffic and driven cars tilt in pitch & roll to hug hills, cast sloped shadows, and feel gravity on slopes."""
+    drive, wheel, body = CODE["tour-drive.js"], CODE["tour-wheel.js"], CODE["tour-body.js"]
+    assert "wantNose = hold(Math.atan2(hf - hr, body.base)" in drive
+    assert "tipHerd(under, -car.nose, roadTilt)" in drive
+    assert "flatShadow(\"car-shadow\", {}, \"\", \"\", true)" in drive
+    assert "dot(stood - put[3].xyz, sn)" in body
+    assert "-9.8 * Math.sin(car.nose)" in wheel
+    assert "wantTilt = hold(Math.atan2((fl + rl) * 0.5 - (fr + rr) * 0.5" in wheel
+
+
+def test_loading_screen_has_gta_slides_and_seamless_entry():
+    """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
+    hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
+    for name in ("load-1-m.webp", "load-1-w.webp", "load-2.webp", "load-3.webp"):
+        assert name in hud, name
+    assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
+    assert "load-1-m.webp" in app and "load-1-w.webp" in app
+
+
+def test_seamless_streaming_integrates_exotics_and_crossing():
+    """Streaming mode loads exotic cars, prefetches flow tiles, handles 0_0 crossing, drone rush, empty footpath tiles, and wheel bounds."""
+    tour, stream, wheel, folk = CODE["tour.js"], CODE["tour-stream.js"], CODE["tour-wheel.js"], CODE["tour-folk.js"]
+    assert "new Garage(tier.cars, this.exotics)" in tour[tour.index("  flow("):]
+    assert "tiles.flow(soon)" in tour
+    assert "this.verge()" in tour and "this.stream.rush(" in tour
+    assert "this.stream?.dispose();" in tour
+    assert "footing.beyond(x, y)" in wheel and "EDGE" not in wheel
+    assert "cancelRush()" in stream and "this.mind({ x, y })" in stream
+    assert "if (!this.list.length || !this.spots.length) return;" in folk
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "vendor/three.js"):
+    slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
+    tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
+    assert tiles_meta.status_code == 200 and tiles_meta.json().get("pieces") == 1
+    pieces_res = client.get("/mobile/assets/tour/t/pieces.json.br")
+    assert pieces_res.status_code == 200 and pieces_res.headers.get("content-encoding") == "br"
+    for kind in ("n", "m", "f"):
+        sample = next((ASSETS / "tour" / "t" / kind).glob("*.br"))
+        res = client.get(f"/mobile/assets/tour/t/{kind}/{sample.name}")
+        assert res.status_code == 200 and res.headers.get("content-encoding") == "br", (kind, sample.name)
     for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
         assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name
     app = client.get("/mobile/assets/app.js").text

@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, DataTexture, EqualStencilFunc, FloatType, IncrementStencilOp, InstancedMesh, KeepStencilOp, MeshLambertMaterial,
   NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225yard";
-import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225yard";
+import { air, dress } from "./tour-air.js?v=20261225stream";
+import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225stream";
 import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225yard";
 import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225yard";
-import { rgb } from "./tour-world.js?v=20261225yard";
+import { rgb } from "./tour-world.js?v=20261225stream";
 
 const BONES = 15, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. 끝의 한 칸에는 숨길 곳을 적는다
 const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // LEAN: 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다
@@ -318,9 +318,14 @@ else {
 }
 diffuseColor.rgb = c;`;
 
-// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다
-export function flatShadow(name, uniforms = {}, head = "", move = "") {
+// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다. sloped이면 차처럼 기울어진 바닥 면에 눕힌다
+export function flatShadow(name, uniforms = {}, head = "", move = "", sloped = false) {
   const flat = new ShadowMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: EqualStencilFunc, stencilRef: 0, stencilZPass: IncrementStencilOp, stencilFail: KeepStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const project = sloped
+    ? `vec3 stood = (put * vec4(transformed, 1.)).xyz, sn = normalize(put[1].xyz);
+        stood -= uSun * (dot(stood - put[3].xyz, sn) - .02) / max(dot(uSun, sn), .09);`
+    : `vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
+        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`;
   flat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air, uniforms);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun;\n${head}`)
@@ -329,8 +334,7 @@ export function flatShadow(name, uniforms = {}, head = "", move = "") {
         #ifdef USE_INSTANCING
           put = put * instanceMatrix;
         #endif
-        vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
-        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`)
+        ${project}`)
       .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
       .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")

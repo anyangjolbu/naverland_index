@@ -38,7 +38,7 @@ const safe = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 const REACH = 54, NEAR = 84; // 스틱을 끝까지 민 거리, 드론에서 스틱을 잡은 것으로 치는 거리(px)
 
 export class Pad {
-  // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다
+  // button: 때리기(쏘기) 단추. 누른 채 밀면 시선도 같이 돈다. onTap(x, y, touch)의 touch는 마우스가 아니라 손가락인지
   constructor(view, base, button, { onTap, onKey }) {
     this.view = view;
     this.base = base;
@@ -182,7 +182,7 @@ export class Pad {
     this.mute = false;
     if (!f) return;
     if (f === this.held) this.rest();
-    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && (this.zone === "ring" || this.fingers.size))) this.onTap(f.x, f.y);
+    if (real && !mute && f.far < 9 && performance.now() - f.at < 320 && !(f.stick && (this.zone === "ring" || this.fingers.size))) this.onTap(f.x, f.y, e.pointerType !== "mouse");
   }
 
   // 스틱과 자판을 합친 나아갈 방향
@@ -252,7 +252,7 @@ const PAGE = `
   <div class="tour-legend" hidden></div>
   <div class="tour-card" hidden></div>
   <p class="tour-say" role="status"></p>
-  <a class="tour-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><a class="tour-credit more" href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">건물 국토교통부</a>
+  <div class="tour-credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><a class="more" href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">건물 국토교통부</a><button data-do="credits">3D 출처</button></div>
 </div>
 <div class="tour-sheet" hidden><div class="tour-sheet-back" data-do="shut"></div><section role="dialog" aria-modal="true"></section></div>
 <div class="tour-fade"></div>`;
@@ -495,7 +495,8 @@ export class Hud {
 
 // ── 창의 내용 ───────────────────────────────────────────────
 
-const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${long === undefined ? "" : `${metres(long)} · ${minutes(long)}분`}</span></button>`;
+const spanText = (long) => (long === undefined || !Number.isFinite(long) ? "" : `${metres(long)} · ${minutes(long)}분`);
+const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${spanText(long)}</span></button>`;
 
 export function placesHtml(groups, picked, more) { // more: 다른 동네도 있는지
   const all = groups.flatMap((g) => g.list), now = all.find((p) => p.id === picked);
@@ -504,7 +505,7 @@ export function placesHtml(groups, picked, more) { // more: 다른 동네도 있
   <div class="tour-scroll">${more ? `<button class="tour-place" data-do="towns"><b>다른 동네로</b><small>서울의 다른 역이나 동을 골라 걸어요</small></button>` : ""}${groups.map(({ title, hint, list, chips }) => `<h3>${safe(title)}${hint ? `<small>${safe(hint)}</small>` : ""}</h3>${chips
     ? `<div class="tour-chips num">${list.map((p) => `<button data-place="${p.id}" class="${p.id === picked ? "on" : ""}">${safe(p.short || p.name)}</button>`).join("")}</div>`
     : list.map((p) => row(p, picked)).join("")}`).join("")}</div>
-  <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${metres(now.long)} · 걸어서 ${minutes(now.long)}분</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
+  <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${Number.isFinite(now.long) ? `${metres(now.long)} · 걸어서 ${minutes(now.long)}분` : "걸어서 이동 가능"}</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
 }
 
 // 다른 동네로: 구를 고르면 그 안의 역과 동이 나온다
@@ -541,25 +542,140 @@ export function homeHtml({ title, floor, most, spots, spot, river, view, sun, ru
   ${open ? '<footer><button data-do="lookout" data-key="E" class="pri">여기서 내다보기</button></footer>' : ""}`;
 }
 
+export function creditsHtml() {
+  return `<header><h2>3D 모델·지도 출처</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
+  <div class="tour-scroll"><dl class="tour-credits-list">
+    <div><dt>Lamborghini Aventador</dt><dd>제작: <a href="https://poly.pizza/m/5zUWP5UsLg-" target="_blank" rel="noopener noreferrer">Ignition Labs (Poly Pizza)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 모바일 경량화·도장·문짝 수정</dd></div>
+    <div><dt>(FREE) Porsche 911 Carrera 4S</dt><dd>제작: <a href="https://sketchfab.com/karolmiklas" target="_blank" rel="noopener noreferrer">Karol Miklas (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 모바일 경량화·바퀴·문짝 수정 (동일 조건 공유)</dd></div>
+    <div><dt>주인공 캐릭터 · 동작</dt><dd>제작: <a href="https://quaternius.com/" target="_blank" rel="noopener noreferrer">Quaternius</a> (Universal Base Characters &amp; Animation Library)<br>라이선스: CC0 1.0 Public Domain</dd></div>
+    <div><dt>지도 · 건물 · 상가</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a><br><a href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">국토교통부 V-World GIS건물통합정보</a> · 소상공인시장진흥공단</dd></div>
+    <div><dt>3D 엔진</dt><dd>Three.js (MIT License)</dd></div>
+  </dl></div>`;
+}
+
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "차나 버스, 오토바이에 다가가면 빼앗아 탈 수 있어요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
-const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "차나 버스, 오토바이 옆에서 E를 누르면 빼앗아 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
+const LOAD_VER = "20261225art";
+const SLIDES = [
+  { img: "load-1-m.webp", wide: "load-1-w.webp", cls: "poster", tag: "GRAND TREND APARTMENT" },
+  { img: "load-2.webp", cls: "splash", tag: "AVENTADOR SVJ · 반포 선셋" },
+  { img: "load-3.webp", cls: "splash", tag: "PORSCHE 911 · 서초 나이트" },
+];
+const TIPS = [
+  "길 위의 람보르기니·포르쉐 911에 다가가면 문을 열고 빼앗아 탈 수 있어요",
+  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
+  "드론을 띄우면 한강 조망·겨울 햇빛·실거래를 하늘에서 한눈에 봐요",
+  "동 현관 빛기둥에서 엘리베이터를 타면 층별 창밖 한강 뷰가 열려요",
+  "멀리 갈 땐 퀵보드를 타고, 차 안에서 1인칭으로 핸들을 잡아 보세요",
+  "오른쪽 아래에서 주먹을 쓰거나 총을 꺼내 쏠 수 있어요",
+];
+const DESK = [
+  "차나 슈퍼카 옆에서 E를 누르면 운전자를 끌어내리고 빼앗아 타요",
+  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
+  "W A S D로 달리고 마우스로 둘러봐요 · H를 누르면 모든 키가 나와요",
+  "드론으로 전환하면 한강 조망·일조량·실거래를 하늘에서 봐요",
+  "동 현관 빛기둥에서 E를 눌러 원하는 층의 창밖 한강 뷰를 확인해요",
+  "R 키로 퀵보드를 타고, G를 누르면 총을 꺼내요",
+];
 
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {
-  root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
-    <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
-    <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
-    <ul>${(desk ? DESK : TIPS).map((t) => `<li>${t}</li>`).join("")}</ul></div>
-    <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
-  if (last) { root.lastElementChild.classList.add("next"); root.lastElementChild.querySelector(".tour-load-map").append(last); }
-  const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
+  const tips = desk ? DESK : TIPS, src = (f) => new URL(`./tour/${f}?v=${LOAD_VER}`, import.meta.url).href;
+  const art = (s) => (s.wide
+    ? `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(s.wide)}"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async"></picture>`
+    : `<img class="tour-load-blur" src="${src(s.img)}" alt="" aria-hidden="true" decoding="async"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async">`);
+  const stage = last
+    ? `<div class="tour-load-map"></div>`
+    : `<div class="tour-load-stage" aria-hidden="true">${SLIDES.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${art(s)}</figure>`).join("")}</div>`;
+  const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${SLIDES.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
+  root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}" data-slide="0">
+    ${stage}
+    <div class="tour-load-scrim" aria-hidden="true"></div>
+    <header class="tour-load-top">
+      <div class="tour-load-brand"><img src="/assets/icon.svg?v=20261225gta" alt="" width="30" height="30"><div><strong>GRAND TREND APARTMENT</strong><span><i></i>3D SEOUL OPEN WORLD</span></div></div>
+      <button data-do="close" aria-label="닫기">${ICON.close}</button>
+    </header>
+    <div class="tour-load-panel">
+      <div class="tour-load-head">
+        <div class="tour-load-radar" aria-hidden="true"><div class="tour-load-radar-map"></div><i class="sweep"></i><i class="pin"></i></div>
+        <div class="tour-load-title">
+          <div class="tour-load-kicker"><span class="pill">3D 임장</span><span>${safe(place)}</span></div>
+          <h1>${safe(name)}</h1>
+        </div>
+        <b class="tour-load-pct num">3%</b>
+      </div>
+      <div class="tour-bar"><i></i></div>
+      <div class="tour-load-meta"><span role="status">준비하는 중</span>${last ? "" : `<span class="tour-load-scene">${safe(SLIDES[0].tag)}</span>`}</div>
+      ${last ? "" : `<div class="tour-load-foot"><div class="tour-load-tip"><b>TIP</b><span class="tour-load-tip-text">${safe(tips[0])}</span></div>${dots}</div>`}
+    </div>
+  </div>`);
+  const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]"), pct = box.querySelector(".tour-load-pct");
+  if (last) box.querySelector(".tour-load-map").append(last);
+
+  let at = 0, tipAt = 0, slideTimer = 0, tipTimer = 0, shown = 0.03;
+  const slides = [...box.querySelectorAll(".tour-load-slide")], dotBtns = [...box.querySelectorAll("[data-slide]")], sceneEl = box.querySelector(".tour-load-scene"), tipEl = box.querySelector(".tour-load-tip-text");
+  const pick = (i) => {
+    if (!slides.length) return;
+    at = ((i % slides.length) + slides.length) % slides.length;
+    box.dataset.slide = String(at);
+    slides.forEach((el, k) => el.classList.toggle("on", k === at));
+    dotBtns.forEach((el, k) => el.classList.toggle("on", k === at));
+    if (sceneEl) sceneEl.textContent = SLIDES[at].tag;
+  };
+  const stop = () => { clearInterval(slideTimer); clearInterval(tipTimer); slideTimer = tipTimer = 0; };
+  const start = () => {
+    if (last || slideTimer) return;
+    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(at + 1); }, 4200);
+    tipTimer = setInterval(() => {
+      if (!box.isConnected || !tipEl) { stop(); return; }
+      tipAt = (tipAt + 1) % tips.length;
+      tipEl.classList.add("fade");
+      setTimeout(() => { if (tipEl.isConnected) { tipEl.textContent = tips[tipAt]; tipEl.classList.remove("fade"); } }, 220);
+    }, 3600);
+  };
+  if (!last) {
+    box.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-slide]");
+      if (btn) { pick(+btn.dataset.slide); stop(); start(); return; }
+      if (e.target.closest(".tour-load-stage, .tour-load-scrim")) { pick(at + 1); stop(); start(); }
+    });
+    start();
+  }
+
   return {
-    step(part, say) { bar.style.transform = `scaleX(${part})`; if (say) text.textContent = say; },
-    plan(canvas) { if (!last) box.querySelector(".tour-load-map").replaceChildren(canvas); },
-    fail(say, code) { box.classList.add("bad"); text.textContent = say; text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`); },
-    again() { box.classList.remove("bad"); box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove()); bar.style.transform = "scaleX(0.03)"; text.textContent = "다시 여는 중"; },
-    lift() { box.classList.add("off"); setTimeout(() => box.remove(), 700); },
+    step(part, say) {
+      shown = Math.max(0.02, Math.min(1, part));
+      bar.style.transform = `scaleX(${shown})`;
+      if (pct) pct.textContent = `${Math.round(shown * 100)}%`;
+      if (say) text.textContent = say;
+    },
+    plan(canvas) {
+      if (last) return;
+      const slot = box.querySelector(".tour-load-radar-map");
+      if (slot) { slot.replaceChildren(canvas); box.querySelector(".tour-load-radar")?.classList.add("ready"); }
+    },
+    fail(say, code) {
+      stop();
+      box.classList.add("bad");
+      text.textContent = say;
+      text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`);
+    },
+    again() {
+      box.classList.remove("bad");
+      box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove());
+      shown = 0.03;
+      bar.style.transform = "scaleX(0.03)";
+      if (pct) pct.textContent = "3%";
+      text.textContent = "다시 여는 중";
+      start();
+    },
+    lift() {
+      stop();
+      bar.style.transform = "scaleX(1)";
+      if (pct) pct.textContent = "100%";
+      text.textContent = "출발!";
+      box.classList.add("off");
+      setTimeout(() => box.remove(), 680);
+    },
   };
 }

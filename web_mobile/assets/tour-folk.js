@@ -1,8 +1,8 @@
-// 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러졌다가 일어나 달아난다.
-// 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
+// 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러진다.
+// 일정 수준 이상 총이나 큰 충격을 맞은 사람은 다시 일어나지 않는다. 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
 import { dice, ease, mix } from "./tour-mold.js?v=20261225yard";
 import { stride } from "./tour-gait.js?v=20261225yard";
-import { inside } from "./tour-world.js?v=20261225yard";
+import { inside } from "./tour-world.js?v=20261225stream";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
@@ -69,7 +69,7 @@ export class Folk {
     Object.assign(this, net);
     this.footing = footing;
     this.turn = 0; // 다음에 옮길 사람
-    this.list = Array.from({ length: this.ways.length ? count : 0 }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
+    this.list = Array.from({ length: count }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
     this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
   }
 
@@ -86,12 +86,13 @@ export class Folk {
 
   place(p, way, s) { // 그 길 위에 새로 세운다
     const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
-    Object.assign(p, { way, s, back, lane, wait: 0, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
+    Object.assign(p, { way, s, back, lane, wait: 0, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, wound: 0, dead: false, bled: false, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
     p.h = this.footing.ground.at(p.x, p.y);
   }
 
   // 멀어진 사람을 at 둘레의 길로 옮긴다. seen(x, y)이면 눈앞이라 세우지 않는다. all이면 한꺼번에 모두
   gather([x, y], seen, all = false) {
+    if (!this.list.length || !this.spots.length) return;
     for (let k = all ? this.list.length : 2; k > 0; k--) {
       const p = this.list[this.turn = (this.turn + 1) % this.list.length];
       if (Math.hypot(p.x - x, p.y - y) < FAR + 25) continue;
@@ -136,24 +137,31 @@ export class Folk {
     p.aimed = p.clock;
   }
 
-  // (dx, dy) 쪽으로 밀리며 맞는다. power 1 이상이면 쓰러지고, 여러 번 맞아도 쓰러진다
-  hit(p, dx, dy, power, from) {
+  // (dx, dy) 쪽으로 밀리며 맞는다. gun이면 총격(머리 1발, 몸통 2발, 다리 3발 수준이면 영구 쓰러짐), 아니면 주먹·차 충돌
+  hit(p, dx, dy, power, from, gun = false) {
     const l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, front = Math.sin(p.turn) * ux - Math.cos(p.turn) * uy > 0.15;
-    if (p.mood === "down" || (p.mood === "rise" && p.rise < 0.5)) return false;
+    if (p.dead) return gun;
+    if (!gun && (p.mood === "down" || (p.mood === "rise" && p.rise < 0.5))) return false;
     p.sore = (p.sore || 0) + 1;
+    p.wound = (p.wound || 0) + (gun ? power : power * 0.35);
     p.cower = p.fear = 0;
     this.fright = from;
     p.to = Math.atan2(front ? ux : -ux, front ? -uy : uy); // 밀린 쪽으로 엎어지거나, 마주 보고 뒤로 넘어간다
-    if (power >= 1 || p.sore > 2) {
-      Object.assign(p, { front, fall: 0.02, rise: 0, hurt: 0, sore: 0, push: [ux * (2.2 + power * 1.5), uy * (2.2 + power * 1.5)] });
-      this.mood(p, "down", 2.4 + power * 0.9 + this.luck() * 1.6);
-    } else { p.push = [ux * 2.4 * power, uy * 2.4 * power]; this.mood(p, "hurt", 0.85); }
-    if (p.mood === "down" || this.luck() < 0.7) this.say(p, "hurt");
+    const fatal = gun ? p.wound >= 1.7 : p.wound >= 2.2;
+    if (fatal || (!gun && (power >= 1 || p.sore > 2))) {
+      const lying = p.mood === "down";
+      Object.assign(p, { front: lying ? p.front : front, fall: lying ? Math.max(p.fall || 0, 0.9) : 0.02, rise: 0, hurt: 0, sore: 0, dead: fatal, push: [ux * (2.2 + power * 1.5), uy * (2.2 + power * 1.5)] });
+      this.mood(p, "down", fatal ? 1e9 : 2.4 + power * 0.9 + this.luck() * 1.6);
+    } else {
+      if (p.mood !== "down") { p.push = [ux * (gun ? 2.9 : 2.4) * power, uy * (gun ? 2.9 : 2.4) * power]; this.mood(p, "hurt", gun ? 0.65 : 0.85); }
+    }
+    if (p.mood === "down" || gun || this.luck() < 0.7) this.say(p, "hurt");
     return true;
   }
 
   // 달려오는 차를 피해 (dx, dy) 쪽으로 몸을 던지고 달아난다
   dodge(p, dx, dy, from) {
+    if (p.dead) return;
     this.fright = from;
     p.cower = p.fear = 0;
     p.to = Math.atan2(dx, -dy);
@@ -212,7 +220,7 @@ export class Folk {
         const was = p.fall;
         p.fall = Math.min(1, p.fall + dt / 0.5);
         if (was < 0.9 && p.fall >= 0.9) this.event("fall", p);
-        if (p.clock > p.rest) { this.mood(p, "rise"); this.say(p, "rise"); }
+        if (!p.dead && p.clock > p.rest) { this.mood(p, "rise"); this.say(p, "rise"); }
       } else if (p.mood === "rise") { p.rise = Math.min(1, p.clock / 1.7); if (p.rise === 1) { p.fall = p.rise = 0; this.flee(p); } }
       p.hurt = p.mood === "hurt" ? ease(0, 0.09, p.clock) * (1 - ease(0.3, 0.85, p.clock)) : 0;
       p.cower = mix(p.cower || 0, p.mood === "cower" ? 1 : 0, Math.min(1, dt * 7));

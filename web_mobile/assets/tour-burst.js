@@ -1,6 +1,6 @@
 // 3D 임장에서 튀고 번지는 것: 총구의 불, 날아간 빛줄기, 불꽃, 먼지, 유리와 잎 조각, 탄피, 벽에 남은 자국.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261225yard";
+import { AIR, air, dress } from "./tour-air.js?v=20261225stream";
 
 const SMOKE = 0, STREAK = 1, FLASH = 2, FLAKE = 3, STAR = 4; // 뿌연 것, 빛줄기, 총구의 불, 조각, 맞은 자리의 번쩍임
 const some = (a, b) => a + Math.random() * (b - a);
@@ -15,7 +15,7 @@ function quad() {
 }
 
 export class Burst {
-  constructor(ground, most = 260, marks = 80) {
+  constructor(ground, most = 320, marks = 140) {
     this.ground = ground; // (x, y, h) 아래의 바닥 높이
     this.most = most;
     this.list = [];
@@ -61,7 +61,8 @@ export class Burst {
         float hole = smoothstep(.2, .13, d + (jag - .5) * .09), chip = smoothstep(.06, -.04, d - .3 - jag * .42);
         if (vKind.x < .5) { diffuseColor.rgb = mix(vec3(.52, .50, .46) * (.72 + .5 * grain), vec3(.018), hole); diffuseColor.a = max(hole, chip * .92); } // 콘크리트와 돌
         else if (vKind.x < 1.5) { float ray = pow(abs(cos(a * 4.5 + vKind.y * 31. + jag * 2.)), 90.), ring = smoothstep(.02, .0, abs(d - .34 - jag * .1)) * step(.45, fract(a * 1.3 + vKind.y)) + smoothstep(.02, .0, abs(d - .62 - jag * .14)) * step(.6, fract(a * .9 + vKind.y * 2.)); diffuseColor.rgb = mix(vec3(.86, .9, .92), vec3(.02), hole); diffuseColor.a = max(hole, max(ray * smoothstep(1., .3, d), ring * .8) * .85); } // 유리
-        else { diffuseColor.rgb = mix(vec3(.10, .08, .06), vec3(.02), hole); diffuseColor.a = max(hole, smoothstep(.75, .1, d + (jag - .5) * .5) * .5); } // 흙, 나무, 쇠`,
+        else if (vKind.x < 2.5) { diffuseColor.rgb = mix(vec3(.10, .08, .06), vec3(.02), hole); diffuseColor.a = max(hole, smoothstep(.75, .1, d + (jag - .5) * .5) * .5); } // 흙, 나무, 쇠
+        else { float blob = smoothstep(.78, .22, d + (jag - .5) * .42 + (grain - .5) * .18), core = smoothstep(.52, .12, d + (jag - .5) * .25), drops = smoothstep(.18, .08, abs(d - .74 - (jag - .5) * .28)) * step(.66, grain) * smoothstep(1., .62, d); diffuseColor.rgb = mix(vec3(.26, .010, .012), vec3(.075, .003, .005), core * .78 + (1. - grain) * .18); diffuseColor.a = clamp(max(blob * .92, drops * .86), 0., .94); } // 피 자국과 웅덩이`,
     }), marks);
     this.scarKind = new InstancedBufferAttribute(new Float32Array(marks * 2), 2);
     h.setAttribute("aKind", this.scarKind);
@@ -111,10 +112,41 @@ export class Burst {
     this.add(STREAK, mid, [0, 0, 0], { size: 0.012 + l * 0.00012, life: 0.07, tint: [1.5, 1.15, 0.6], cover: 0.8, axis: d.map((v) => (v * (1 - from)) / 2) });
   }
 
-  // 주먹이나 총알이 사람에 맞은 자리의 번쩍임. 피는 그리지 않는다
+  // 주먹이나 발이 사람에 맞은 자리의 번쩍임
   pow(at, n, power = 1) {
     this.add(STAR, at, [0, 0, 0], { size: 0.16 * power, grow: 1.5 * power, life: 0.1, tint: [1, 0.96, 0.82], cover: 0.95 });
     this.smoke(at, n, 5, { size: 0.07 * power, tint: [0.78, 0.74, 0.68], speed: 1.8 * power, life: 0.45, cover: 0.4 });
+  }
+
+  // 총에 맞은 자리에서 튀는 피: 붉은 안개, 방울, 바닥에 떨어지는 핏자국
+  blood(at, dir, power = 1) {
+    const back = dir.map((v) => -v);
+    this.smoke(at, back, 4, { size: 0.065 * power, tint: [0.36, 0.012, 0.016], speed: 1.4 * power, life: 0.42, cover: 0.68 });
+    this.smoke(at, dir, 3, { size: 0.08 * power, tint: [0.3, 0.01, 0.014], speed: 2.2 * power, life: 0.48, cover: 0.62 });
+    const spray = (n, many, speed) => {
+      for (let i = 0; i < many; i++) {
+        const v = around(n, 0.72).map((x) => x * some(0.35, 1.15) * speed * power);
+        v[2] += some(0.2, 1.3);
+        const dark = some(0.55, 1.15);
+        this.add(FLAKE, at, v, { size: some(0.012, 0.028) * Math.min(1.3, power), life: some(0.45, 0.9), tint: [0.38 * dark, 0.013 * dark, 0.016 * dark], fall: 9.8, drag: 0.65, spin: some(-10, 10), bounce: 0 });
+      }
+    };
+    spray(dir, Math.round(12 * power), 4.2);
+    spray(back, Math.round(8 * power), 2.4);
+    for (let i = 0; i < (power > 1.2 ? 3 : 2); i++) {
+      const far = some(0.15, 0.95) * power, side = some(-0.35, 0.35), x = at[0] + dir[0] * far - dir[1] * side, y = at[1] + dir[1] * far + dir[0] * side;
+      this.mark([x, y, this.ground(x, y, at[2] + 0.2)], [0, 0, 1], 3, some(0.14, 0.26) * Math.min(1.25, power));
+    }
+  }
+
+  // 치명상을 입고 쓰러진 사람 아래 고이는 핏자국 웅덩이
+  pool(x, y, h) {
+    const base = this.ground(x, y, h + 0.35);
+    this.mark([x, y, base], [0, 0, 1], 3, some(0.46, 0.58));
+    for (let i = 0; i < 2; i++) {
+      const a = some(0, 6.28), r = some(0.16, 0.34), ox = x + Math.cos(a) * r, oy = y + Math.sin(a) * r;
+      this.mark([ox, oy, this.ground(ox, oy, h + 0.35)], [0, 0, 1], 3, some(0.28, 0.42));
+    }
   }
 
   shell(at, v) { this.add(FLAKE, at, v, { size: 0.0085, life: 3.4, tint: [1.15, 0.78, 0.3], fall: 9.8, bounce: 0.42, drag: 0.1, spin: some(-26, 26) }); }

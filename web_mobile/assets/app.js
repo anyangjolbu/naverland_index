@@ -1815,7 +1815,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261225yard").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261225stream").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1827,13 +1827,14 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     const r = await fetch(`/api/complexes/${no}?area=${band}`);
     return r.ok ? (await r.json()).deals.map((d) => ({ ...d, band })) : [];
   }))).flat();
-  const wait = document.createElement("div"); // 코드를 받는 동안에도 눌린 줄 알게 곧바로 화면을 덮는다
+  const wait = document.createElement("div"); // 코드를 받는 동안에도 눌린 줄 알게 첫 슬라이드와 같은 모습으로 곧바로 화면을 덮는다
   wait.className = "visit-wait";
   wait.setAttribute("role", "status");
-  wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
+  wait.innerHTML = `<picture class="vw-pic"><source media="(min-aspect-ratio: 11/10)" srcset="/mobile/assets/tour/load-1-w.webp?v=20261225art"><img class="vw-art" src="/mobile/assets/tour/load-1-m.webp?v=20261225art" alt=""></picture><div class="vw-scrim"></div>
+    <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225yard");
+    const { openTour } = await import("./tour.js?v=20261225art");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {

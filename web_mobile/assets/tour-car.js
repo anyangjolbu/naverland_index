@@ -1,7 +1,8 @@
-// 3D 임장의 서울 자동차 8종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX).
+// 3D 임장의 서울 자동차 11종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX), 자체 스포츠카, 람보르기니 아벤타도르 SVJ, 포르쉐 911 카레라 4S.
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
-import { BufferAttribute, BufferGeometry, Color, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225yard";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, SRGBColorSpace } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225stream";
+import { soon } from "./tour-tier.js?v=20261225stream";
 import { trim } from "./tour-trim.js?v=20261225yard";
 
 const PI = Math.PI, TAU = PI * 2;
@@ -73,10 +74,26 @@ export const CARS = [
     wheels: [[0, 0.66, 0.25], [0, -0.65, 0.25]],
     often: 0.05, paints: ["#1F2329", "#ECEEE9", "#8E2626", "#233A61", "#9FA5AC"],
   },
+  { // 어느 회사의 차도 아닌, 쐐기 모양으로 지어낸 스포츠카
+    name: "스포츠카", size: [4.78, 2.03, 1.16],
+    wheels: [[-0.845, 1.38, 0.345], [0.845, 1.38, 0.345], [-0.835, -1.32, 0.36], [0.835, -1.32, 0.36]],
+    often: 0.025, paints: ["#F2A900", "#F2A900", "#E4570F", "#63B31C", "#F1F2EE", "#17191D", "#C3151B"],
+  },
+  { // 실제 람보르기니 아벤타도르 SVJ (CC BY, Ignition Labs / poly.pizza)
+    name: "아벤타도르", size: [4.90, 2.09, 1.177],
+    wheels: [[-0.855, 1.266, 0.346], [0.855, 1.266, 0.346], [-0.855, -1.486, 0.364], [0.855, -1.486, 0.364]],
+    often: 0.045, paints: ["#F5A600", "#F5A600", "#E84C08", "#48A812", "#ECEFE9", "#15171B", "#BD1016", "#1668C4"],
+  },
+  { // 실제 포르쉐 911 카레라 4S (CC BY-SA 4.0, Karol Miklas / sketchfab)
+    name: "포르쉐 911", size: [4.50, 1.88, 1.29],
+    wheels: [[-0.764, 1.229, 0.337], [0.764, 1.229, 0.337], [-0.772, -1.279, 0.337], [0.772, -1.279, 0.337]],
+    often: 0.055, paints: ["#C0C5CC", "#C91B1E", "#EFC015", "#1B8FB5", "#F1F2EE", "#16181D", "#D2CFC7", "#1B2D52"],
+  },
 ];
 
 // 앞문이 난 자리(앞바퀴 쪽이 경첩): z는 [뒤 끝, 앞 끝], y는 [아래, 위], pillar는 앞유리 기둥이 문을 비스듬히 자르는 선의 두 점 [z, y].
-// 버스는 보도 쪽 앞문이고 접혀 들어가므로 문짝(leaf)이 없다. 이륜차에는 문이 없다
+// 버스는 보도 쪽 앞문이고 접혀 들어가므로 문짝(leaf)이 없다. 이륜차에는 문이 없다.
+// up이면 문이 앞쪽을 축으로 위로 들린다
 export const DOORS = [
   { z: [-0.1, 0.8], y: [0.25, 1.37], pillar: [[0.94, 0.95], [0.2, 1.37]], leaf: true },
   { z: [-0.1, 0.8], y: [0.29, 1.56], pillar: [[0.95, 1.1], [0.32, 1.57]], leaf: true },
@@ -86,6 +103,9 @@ export const DOORS = [
   { z: [1.32, 2.18], y: [0.36, 1.87], pillar: [[2.3, 1.18], [2.08, 1.87]], leaf: true },
   { z: [3.94, 4.9], y: [0.36, 2.6], pillar: [[9, 0], [9, 3]], leaf: false },
   null,
+  { z: [-0.36, 0.7], y: [0.2, 1.075], pillar: [[0.7, 0.8], [-0.06, 1.09]], leaf: true, up: true },
+  { z: [-0.40, 0.64], y: [0.28, 1.03], pillar: [[0.66, 0.78], [-0.06, 1.05]], leaf: true, up: true },
+  { z: [-0.46, 0.64], y: [0.24, 1.18], pillar: [[0.72, 0.86], [0.08, 1.20]], leaf: true },
 ];
 
 // ── 단조 3차 보간 (Fritsch-Carlson PCHIP) ───────────────────
@@ -1461,20 +1481,186 @@ function buildMoto(buf, level) {
 
 // ── 기하 내보내기 ───────────────────────────────────────────
 
-export function carGeometry(kind, level = 0) {
+// ── 8: 쐐기 모양 스포츠카 (4.78 x 2.03 x 1.16) ─────────────
+
+// 앞에서 뒤로 이어지는 모서리 선 다섯. 점은 [왼쪽, 높이, 앞]이고 오른쪽은 거울이다
+const EDGES = {
+  spine: [[0, 0.50, 2.39], [0, 0.625, 1.95], [0, 0.72, 1.38], [0, 0.80, 0.80]], // 보닛 가운데
+  hood: [[0.42, 0.50, 2.33], [0.47, 0.655, 1.93], [0.53, 0.757, 1.38], [0.62, 0.82, 0.72]], // 보닛의 꺾인 선
+  shoulder: [[0.84, 0.50, 2.10], [0.91, 0.695, 1.86], [0.95, 0.81, 1.38], [0.925, 0.775, 0.72], [0.89, 0.80, 0], [0.925, 0.865, -0.62], [0.975, 0.915, -1.32], [0.90, 0.905, -2.25]],
+  waist: [[0.88, 0.40, 2.08], [0.975, 0.52, 1.80], [1.0, 0.585, 1.38], [0.955, 0.50, 0.72], [0.935, 0.47, 0], [0.98, 0.55, -0.62], [1.015, 0.67, -1.32], [0.93, 0.66, -2.26]],
+  sill: [[0.80, 0.17, 2.12], [0.95, 0.15, 1.80], [0.97, 0.15, 1.38], [0.94, 0.13, 0.72], [0.945, 0.13, 0], [0.975, 0.13, -0.62], [0.985, 0.16, -1.32], [0.86, 0.24, -2.16]],
+};
+
+function buildWedge(buf, level) {
+  const { spine, hood, shoulder, waist, sill } = EDGES, front = [1.38, 0.345, 0.345], rear = [-1.32, 0.36, 0.36], fine = level === 0 ? 3 : 1;
+  const between = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), on = ([a, b, c, d], s, t) => between(between(a, b, s), between(d, c, s), t);
+  const outward = ([a, b, c, d]) => {
+    const mid = a.map((v, i) => (v + b[i] + c[i] + d[i]) / 4), p = c.map((v, i) => v - a[i]), q = d.map((v, i) => v - b[i]);
+    return (p[1] * q[2] - p[2] * q[1]) * mid[0] + (p[2] * q[0] - p[0] * q[2]) * (mid[1] - 0.42) + (p[0] * q[1] - p[1] * q[0]) * mid[2] * 0.35 > 0;
+  };
+  // over면 차 안쪽을 보게 감는다(낮은 자리의 윗면).
+  // 두 모서리 선 사이를 좌우에 붙인다. 앞뒤로는 매끈하고, 선에서만 꺾인다. 가까이에서는 우그러질 수 있게 잘게 나눈다
+  const strip = (a, b, part = 0, shade = 0.92, wheel = null, cells = fine, over = false) => {
+    const at = (line, i) => { const k = Math.min(line.length - 2, Math.floor(i / cells)); return between(line[k], line[k + 1], i / cells - k); };
+    const rings = Array.from({ length: cells + 1 }, (_, j) => Array.from({ length: (a.length - 1) * cells + 1 }, (_, i) => between(at(a, i), at(b, i), j / cells)));
+    buf.loftSym(rings, part, { shade, wheel, flip: outward([a[0], a[1], b[1], b[0]]) === over });
+  };
+  const face = ([a, b, c, d], part, shade, wheel, cells, over) => strip([a, b], [d, c], part, shade, wheel, cells, over);
+  const wedge = (a, b, c, part, shade, wheel) => face([a, b, c, between(c, a, 0.5)], part, shade, wheel);
+  const rod = (points, r, part, shade) => { for (const s of [1, -1]) buf.tube(points.map(([x, y, z]) => [x * s, y, z]), points.map(() => r), 4, part, { shade }); };
+  const glassLow = [hood[3], [0.745, 0.845, 0], [0.80, 0.885, -0.62]], brow = [0, 1.125, -0.03], crown = [0, 1.155, -0.50], roofA = [0.50, 1.085, -0.08], roofB = [0.50, 1.10, -0.50], spur = [0.60, 0.985, -1.45], ridge = [0, 0.995, -1.45], kickA = [0, 0.95, -2.16], kickB = [0.615, 0.935, -2.13], kickC = between(shoulder[6], shoulder[7], 0.84), lipA = [0, 0.985, -2.42], lipB = [0.62, 0.965, -2.36]; // kick에서 lip까지는 살짝 들린 꼬리
+
+  strip(spine, hood, 0, 0.95);
+  strip(hood, shoulder.slice(0, 4), 0, 0.93, front);
+  for (const [from, to, wheel] of [[0, 3, front], [3, 4, null], [4, 7, rear]]) {
+    strip(shoulder.slice(from, to + 1), waist.slice(from, to + 1), 0, 0.92, wheel);
+    strip(waist.slice(from, to + 1), sill.slice(from, to + 1), 0, 0.82, wheel);
+  }
+  // 유리와 지붕, 엔진 덮개 양옆의 날개
+  face([spine[3], hood[3], roofA, brow], 1, 0.9);
+  wedge(glassLow[0], glassLow[1], roofA, 1, 0.9);
+  face([glassLow[1], glassLow[2], roofB, roofA], 1, 0.9);
+  strip(glassLow, shoulder.slice(3, 6), 0, 0.94);
+  face([brow, roofA, roofB, crown], 0, 0.96);
+  face([roofB, glassLow[2], shoulder[6], spur], 0, 0.94, rear);
+  wedge(glassLow[2], shoulder[5], shoulder[6], 0, 0.93, rear);
+  strip([spur, kickB, lipB], [shoulder[6], kickC, shoulder[7]], 0, 0.93, rear);
+  face([crown, roofB, spur, ridge], 4, 0.3);
+  face([ridge, spur, kickB, kickA], 0, 0.94);
+  face([kickA, kickB, lipB, lipA], 0, 0.95);
+  rod([hood[3], roofA, roofB], 0.017, 0, 0.9);
+  // 앞: 코, 삼각형 흡기구, 아래 날
+  const chinA = [0, 0.33, 2.37], chinB = [0.36, 0.34, 2.32], cheekA = [0.46, 0.42, 2.31], cheekB = [0.85, 0.41, 2.095];
+  face([spine[0], hood[0], chinB, chinA], 0, 0.9);
+  face([hood[0], shoulder[0], cheekB, cheekA], 0, 0.9);
+  wedge(hood[0], cheekA, chinB, 0, 0.88);
+  face([chinB, cheekA, [0.40, 0.21, 2.25], [0.40, 0.21, 2.29]], 0, 0.84);
+  wedge(shoulder[0], waist[0], cheekB, 0, 0.88);
+  face([cheekB, waist[0], sill[0], [0.83, 0.21, 2.07]], 0, 0.84);
+  face([[0, 0.21, 2.34], [0.40, 0.21, 2.29], [0.44, 0.21, 2.33], [0, 0.21, 2.39]], 4, 0.7, null, 1, true);
+  face([[0.40, 0.21, 2.25], [0.83, 0.21, 2.07], [0.87, 0.21, 2.11], [0.44, 0.21, 2.33]], 4, 0.7, null, 1, true);
+  face([[0, 0.15, 2.38], [0.5, 0.15, 2.28], [0.5, 0.15, -2.05], [0, 0.15, -2.05]], 4, 0.2, null, 1); // 바닥
+  face([cheekA, cheekB, [0.83, 0.21, 2.07], [0.40, 0.21, 2.25]], 4, 0.22);
+  face([chinA, chinB, [0.40, 0.21, 2.29], [0, 0.21, 2.34]], 4, 0.3);
+  face([[0, 0.21, 2.39], [0.44, 0.21, 2.33], [0.42, 0.15, 2.32], [0, 0.15, 2.38]], 4, 0.6);
+  face([[0.44, 0.21, 2.33], [0.87, 0.21, 2.11], [0.82, 0.15, 2.12], [0.42, 0.15, 2.32]], 4, 0.6);
+  // 뒤: 어두운 띠에 등, 범퍼, 아래로 말려 올라간 바닥
+  const midA = [0, 0.67, -2.39], midB = [0.62, 0.67, -2.36], lowA = [0, 0.36, -2.36], lowB = [0.60, 0.36, -2.33], lowC = between(waist[7], sill[7], 0.57);
+  const inner = [lipA, lipB, midB, midA], outer = [lipB, shoulder[7], waist[7], midB], lamp = (s, t) => { const [x, y, z] = s < 1 ? on(inner, s, t) : on(outer, s - 1, t); return [x, y, z - 0.008]; };
+  face(inner, 4, 0.3);
+  face(outer, 4, 0.3);
+  face([midA, midB, lowB, lowA], 0, 0.86);
+  face([midB, waist[7], lowC, lowB], 0, 0.86);
+  face([lowA, lowB, [0.56, 0.2, -2.05], [0, 0.2, -2.05]], 4, 0.4);
+  face([lowB, lowC, sill[7], [0.56, 0.2, -2.05]], 4, 0.4);
+  // 등
+  const lens = [hood[0], shoulder[0], shoulder[1], hood[1]], raise = ([x, y, z]) => [x + 0.002, y + 0.007, z + 0.003], eye = (s, t) => { const [x, y, z] = raise(on(lens, s, t)); return [x, y + 0.004, z]; };
+  face([[0.3, 0.1], [0.95, 0.1], [0.98, 0.62], [0.52, 0.4]].map(([s, t]) => raise(on(lens, s, t))), 1, 0.3, null, 1);
+  const beam = level === 2 ? 0.02 : 0.0095;
+  rod([eye(0.36, 0.17), eye(0.66, 0.25), eye(0.93, 0.5)], beam, 6, 0.9);
+  rod([lamp(0.6, 0.5), lamp(1.05, 0.5), lamp(1.92, 0.18)], beam * 1.2, 7, 0.9);
+  if (level < 2) {
+    rod([eye(0.66, 0.25), eye(0.9, 0.17)], beam, 6, 0.9);
+    rod([lamp(1.05, 0.5), lamp(1.92, 0.74)], beam * 1.2, 7, 0.9);
+    rod([lamp(1.2, 0.9), lamp(1.9, 0.92)], 0.009, 8, 0.8);
+    rod([[0.875, 0.45, 2.085], [0.955, 0.50, 1.87]], 0.008, 8, 0.8);
+  }
+  buf.panel([0.24, 0.39, -2.385], [-0.24, 0.39, -2.385], [-0.24, 0.51, -2.392], [0.24, 0.51, -2.392], 9, 0.95);
+  // 옆: 문 뒤의 흡기구와 아래 날
+  const skin = (i, t) => { const k = Math.floor(i), pick = (line) => between(line[k], line[k + 1], i - k), [x, y, z] = t > 0 ? between(pick(waist), pick(shoulder), t) : between(pick(waist), pick(sill), -t); return [x + 0.009, y, z]; }; // 옆구리의 자리
+  strip([skin(4.7, 0.62), skin(5, 0.74), skin(5.3, 0.84)], [skin(4.74, 0), skin(5, 0), skin(5.36, 0)], 4, 0.16, null, 1);
+  strip([skin(4.74, 0), skin(5, 0), skin(5.36, 0)], [skin(4.9, -0.42), skin(5, -0.5), skin(5.26, -0.56)], 4, 0.16, null, 1);
+  const blade = [[0.968, 0.205, 0.94], [0.992, 0.215, -0.87], [0.998, 0.12, -0.87], [0.975, 0.12, 0.94]], root = blade.map(([, y, z]) => [0.93, y + 0.012, z]);
+  face(blade, 4, 0.6, null, 1);
+  face([blade[0], blade[1], root[1], root[0]], 4, 0.7, null, 1, true);
+  for (const [a, b] of [[0, 3], [1, 2]]) face([blade[a], blade[b], root[b], root[a]], 4, 0.5, null, 1);
+  if (level < 2) for (const s of [1, -1]) { // 거울
+    buf.tube([[s * 0.86, 0.79, 0.73], [s * 1.0, 0.9, 0.58]], [0.014, 0.011], 5, 4, { shade: 0.5 });
+    if (level === 0) buf.roundBox(s * 1.045, 0.925, 0.565, 0.18, 0.085, 0.09, 0.028, 2, 0, 0.94); else buf.box(s * 1.045, 0.925, 0.565, 0.17, 0.08, 0.08, 0, 0.94);
+    buf.panel([s * 1.045 + 0.074, 0.893, 0.518], [s * 1.045 - 0.074, 0.893, 0.518], [s * 1.045 - 0.074, 0.957, 0.518], [s * 1.045 + 0.074, 0.957, 0.518], 1, 0.85);
+  }
+  for (let i = 0; i < (level === 0 ? 6 : level === 1 ? 3 : 0); i++) { // 엔진 덮개의 살
+    const t = (i + 0.6) / (level === 0 ? 6 : 3), y = mix(1.135, 1.0, t) + 0.012, z = mix(-0.56, -1.4, t), x = mix(0.44, 0.54, t);
+    for (const s of [1, -1]) buf.panel([s * x, y - 0.03, z + 0.045], [0, y, z + 0.045], [0, y - 0.012, z - 0.06], [s * x, y - 0.042, z - 0.06], 4, 0.85, null, s < 0);
+  }
+  if (level === 0) {
+    for (const s of [1, -1]) { buf.tube([[s * 0.1, 0.31, -2.1], [s * 0.1, 0.31, -2.4]], [0.058, 0.062], 12, 5, { shade: 0.6, capB: false }); buf.tube([[s * 0.1, 0.31, -2.36], [s * 0.1, 0.31, -2.394]], [0.055, 0.055], 12, 4, { shade: 0.05 }); }
+    for (const x of [-0.5, -0.27, 0.27, 0.5]) buf.box(x, 0.25, -2.24, 0.014, 0.13, 0.26, 4, 0.5);
+    buf.tube([[0.02, 0.832, 0.80], [0.52, 0.87, 0.67]], [0.008, 0.006], 5, 4, { shade: 0.2 });
+  }
+  // 바퀴집: 셰이더가 둥글게 오려 낸 구멍의 테두리에서 안쪽으로 이어진다
+  const side = (z, y) => { const cut = (line) => { let k = 0; while (k < line.length - 2 && line[k + 1][2] > z) k++; return between(line[k], line[k + 1], (z - line[k][2]) / (line[k + 1][2] - line[k][2])); }, [a, b, c] = [shoulder, waist, sill].map(cut); return y > b[1] ? mix(b[0], a[0], (y - b[1]) / (a[1] - b[1])) : mix(b[0], c[0], (y - b[1]) / (c[1] - b[1])); };
+  for (const [z, , r] of level === 2 ? [] : [front, rear]) {
+    const n = level === 0 ? 22 : 9, ring = Array.from({ length: n + 1 }, (_, i) => { const a = mix(-0.5, PI + 0.5, i / n); return [z + Math.cos(a) * (r + 0.045), Math.max(0.13, r + Math.sin(a) * (r + 0.045))]; });
+    buf.loftSym([ring.map(([at, y]) => [0.5, y, at, 0.03]), ring.map(([at, y]) => [side(at, y) - 0.001, y, at, 0.08])], 4);
+    for (const s of [1, -1]) {
+      const mid = buf.v(s * 0.5, r, z, s, 0, 0, 4, 0.04), rim = ring.map(([at, y]) => buf.v(s * 0.5, y, at, s, 0, 0, 4, 0.04));
+      for (let i = 0; i < n; i++) s > 0 ? buf.tri(mid, rim[i + 1], rim[i]) : buf.tri(mid, rim[i], rim[i + 1]);
+    }
+  }
+  for (const s of [1, -1]) { addWheel(buf, s * 0.845, 1.38, 0.345, 0.26, level, { rimRatio: 0.74, dish: 0.05 }); addWheel(buf, s * 0.835, -1.32, 0.36, 0.31, level, { rimRatio: 0.74, dish: 0.07 }); }
+}
+
+// ── 실제 슈퍼카(아벤타도르, 포르쉐 911) 자료 읽기 ───────────
+
+let exoticCache = null;
+export const fetchExotics = () => (exoticCache ||= Promise.all([
+  fetch(new URL("./tour/exotics.bin?v=20261225exo", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("aventador.webp")); picture.src = new URL("./tour/aventador.webp?v=20261225exo", import.meta.url).href; }),
+]).then(([raw, picture]) => ({ ...unpackExotics(raw), picture })).catch((e) => { exoticCache = null; throw e; }));
+
+function unpackExotics(raw) {
+  const long = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))), base = 4 + long;
+  const KIND = { i2: Int16Array, i1: Int8Array, u1: Uint8Array, u2: Uint16Array };
+  const out = {};
+  for (const [name, lods] of Object.entries(head)) {
+    out[name] = lods.map((lod) => Object.fromEntries(Object.entries(lod).map(([k, [at, n, kind]]) => [k, new KIND[kind](raw, base + at, n)])));
+  }
+  return out;
+}
+
+function exoticGeometry(lod) {
+  const g = new BufferGeometry();
+  const pos = new Float32Array(lod.pos.length);
+  for (let i = 0; i < pos.length; i++) pos[i] = lod.pos[i] / 4000;
+  const norm = new Float32Array(lod.norm.length);
+  for (let i = 0; i < norm.length; i++) norm[i] = lod.norm[i] / 127;
+  const part = new Float32Array(lod.part.length);
+  for (let i = 0; i < part.length; i += 2) { part[i] = lod.part[i]; part[i + 1] = lod.part[i + 1] / 255; }
+  const wheel = new Float32Array(lod.wheel.length);
+  for (let i = 0; i < wheel.length; i++) wheel[i] = lod.wheel[i] / 4000;
+  g.setAttribute("position", new BufferAttribute(pos, 3));
+  g.setAttribute("normal", new BufferAttribute(norm, 3));
+  g.setAttribute("aPart", new BufferAttribute(part, 2));
+  g.setAttribute("aWheel", new BufferAttribute(wheel, 3));
+  if (lod.uv) {
+    const uv = new Float32Array(lod.uv.length);
+    for (let i = 0; i < uv.length; i++) uv[i] = lod.uv[i] / 65535;
+    g.setAttribute("aUv", new BufferAttribute(uv, 2));
+  }
+  g.setIndex(new BufferAttribute(lod.idx.slice(), 1));
+  return g;
+}
+
+export function carGeometry(kind, level = 0, exotics = null) {
   const k = clamp(Math.round(kind), 0, CARS.length - 1);
   const lv = clamp(Math.round(level), 0, 2);
+  if (k === 9 && exotics?.aventador?.[lv]) return exoticGeometry(exotics.aventador[lv]);
+  if (k === 10 && exotics?.porsche?.[lv]) return exoticGeometry(exotics.porsche[lv]);
   const buf = new Buf(lv === 0 ? 4096 : lv === 1 ? 1024 : 256);
   if (k <= 4) buildSmoothCar(buf, PASSENGER_SPECS[k], lv);
   else if (k === 5) buildTruck(buf, lv);
   else if (k === 6) buildBus(buf, lv);
-  else buildMoto(buf, lv);
+  else if (k === 7) buildMoto(buf, lv);
+  else buildWedge(buf, lv);
   return buf.geometry();
 }
 
 // side(왼쪽 1, 오른쪽 -1) 앞문의 문짝: 차의 몸에서 문이 난 자리만 오려 내고, 안쪽 면을 덧댄다. 자리는 차의 몸과 같은 자리에 둔다
 export function doorGeometry(kind, body, side) {
-  const { z: [z0, z1], y: [y0, y1], pillar: [[pz, py], [qz, qy]] } = DOORS[kind], names = ["position", "normal", "aPart", "aWheel"], lists = names.map((n) => body.attributes[n]), sizes = lists.map((a) => a.itemSize), index = body.index.array;
+  const { z: [z0, z1], y: [y0, y1], pillar: [[pz, py], [qz, qy]] } = DOORS[kind], hasUv = !!body.attributes.aUv;
+  const names = hasUv ? ["position", "normal", "aPart", "aWheel", "aUv"] : ["position", "normal", "aPart", "aWheel"], lists = names.map((n) => body.attributes[n]), sizes = lists.map((a) => a.itemSize), index = body.index.array;
   const planes = [([, , z]) => z - z0, ([, , z]) => z1 - z, ([, y]) => y - y0, ([, y]) => y1 - y, ([x]) => x * side - 0.45, ([, y, z]) => pz + ((qz - pz) * (y - py)) / (qy - py) - z];
   const read = (i) => lists.flatMap((a, k) => Array.from({ length: sizes[k] }, (_, j) => a.array[i * sizes[k] + j])), out = lists.map(() => []), faces = [];
   const put = (v) => { let o = 0; lists.forEach((_, k) => { out[k].push(...v.slice(o, o + sizes[k])); o += sizes[k]; }); return out[0].length / 3 - 1; };
@@ -1482,6 +1668,8 @@ export function doorGeometry(kind, body, side) {
     let poly = [read(index[t]), read(index[t + 1]), read(index[t + 2])];
     const part = Math.round(poly[0][6]);
     if (part === 2 || part === 3) continue; // 바퀴는 두고 간다
+    const nx = (poly[0][3] + poly[1][3] + poly[2][3]) / 3;
+    if (nx * side < 0.25) continue; // 지붕·보닛처럼 위를 보는 면은 문짝에서 떼지 않는다
     for (const inside of planes) {
       const next = [];
       poly.forEach((a, i) => {
@@ -1493,7 +1681,7 @@ export function doorGeometry(kind, body, side) {
       if (poly.length < 3) break;
     }
     if (poly.length < 3) continue;
-    const front = poly.map(put), back = part ? null : poly.map((v) => put([v[0] - side * 0.045, v[1], v[2], -v[3], -v[4], -v[5], 10, 0.5, 0, 0, 0]));
+    const front = poly.map(put), back = part ? null : poly.map((v) => put(hasUv ? [v[0] - side * 0.045, v[1], v[2], -v[3], -v[4], -v[5], 10, 0.5, 0, 0, 0, 0, 0] : [v[0] - side * 0.045, v[1], v[2], -v[3], -v[4], -v[5], 10, 0.5, 0, 0, 0]));
     for (let i = 2; i < front.length; i++) { faces.push(front[0], front[i - 1], front[i]); if (back) faces.push(back[0], back[i], back[i - 1]); }
   }
   const g = new BufferGeometry();
@@ -1825,6 +2013,33 @@ if (part == 0 || part == 11) {
       cCoat = mix(cCoat, 0.16, skirtM);
       cRough = mix(cRough, 0.52, skirtM);
     }
+  }
+
+  if (part == 0 && kind == 9) {
+    // 람보르기니 아벤타도르 SVJ: 원본 텍스처의 카본·엠블럼·그릴·후미등은 살리고 노란 도장만 다채로운 람보르기니 색으로 칠한다
+    vec3 tx = texture2D(uExotic, vCarUv).rgb;
+    float isYellow = smoothstep(0.06, 0.20, tx.r - tx.b) * smoothstep(0.14, 0.32, tx.r) * smoothstep(0.07, 0.18, tx.g);
+    float isTail = step(pt.z, -2.05) * smoothstep(0.08, 0.22, tx.r - tx.g * 2.2) * step(tx.b, 0.08);
+    float shadeTx = clamp(dot(tx, vec3(0.45, 0.45, 0.10)) / 0.58, 0.28, 1.12);
+    vec3 painted = base * (0.28 + 0.72 * shadeTx);
+    col = mix(tx, painted, isYellow);
+    cCoat = mix(0.26, 0.96, isYellow);
+    cRough = mix(0.40, 0.09, isYellow);
+    cTint = mix(vec3(1.0), base, isYellow);
+    if (isTail > 0.05) {
+      cCoat = 0.95; cRough = 0.05;
+      cEmit += vec3(1.75, 0.012, 0.010) * isTail * (0.28 + uNight * 1.15 + brakeOn * 1.35);
+    }
+    if (abs(pt.x) > 0.62 && pt.z < -2.25 && pt.y > 0.62 && pt.y < 0.78) {
+      float tOn = ((pt.x > 0.0 && leftOn > 0.5) || (pt.x < 0.0 && rightOn > 0.5)) ? blink : 0.0;
+      cEmit += vec3(2.8, 1.15, 0.04) * tOn * 0.6;
+    }
+  }
+
+  if (part == 0 && kind == 8 && abs(rn.x) > .5) { // 스포츠카의 문틈
+    highp vec2 q = pt.zy;
+    float seam = min(min(sdSeg2(q, vec2(.66, .2), vec2(.7, .78)), sdSeg2(q, vec2(-.36, .2), vec2(-.42, .87))), sdSeg2(q, vec2(.66, .2), vec2(-.36, .2)));
+    col *= 1. - .8 * aaFill(seam - .004);
   }
 
   // ── C & D. 승용차 5종: 유리창, 필러, 문틈, 등, 그릴, 번호판 (SDF) ─
@@ -2514,16 +2729,36 @@ if (part == 0 || part == 11) {
   vec3 cab = cabinHint(pt, vViewLoc, rn, kind);
   col = mix(vec3(0.010, 0.015, 0.020), cab, 0.68);
   cGlass = 1.0; cCoat = 1.0; cRough = 0.04;
-} else if (part == 2) {
-  // 타이어: 얇은 옆벽 음영 + 고무 질감
-  col = vec3(0.022, 0.023, 0.026) * (0.76 + 0.34 * sh);
-  if (vWheelInfo.z > 0.01) {
-    highp float rad = length(vec2(pt.y - vWheelInfo.z, pt.z - vWheelInfo.y)) / vWheelInfo.z;
-    float sideRing = aaStroke(rad - 0.84, 0.032, 1.0 / vWheelInfo.z);
-    col *= (1.0 - sideRing * 0.24);
+  if (kind == 9 && pt.z > 1.38 && pt.y < 0.76) { // 아벤타도르 전조등 하우징과 주간등
+    float drl = smoothstep(0.04, 0.14, abs(pt.x) - 0.52) * smoothstep(0.68, 0.44, pt.y);
+    col = mix(vec3(0.018, 0.022, 0.028), vec3(0.92, 0.96, 1.0), drl * 0.78);
+    cEmit += vec3(1.45, 1.50, 1.62) * (0.25 + 0.75 * drl) * (0.62 + uNight * 2.15);
   }
-  cRough = 0.86;
+} else if (part == 2) {
+  if (kind == 9) { // 아벤타도르 원본 휠·타이어 (바깥쪽 타이어는 매트 고무, 안쪽 휠은 단조 알로이)
+    vec3 wtx = texture2D(uExotic, vCarUv).rgb;
+    float nr = vWheelInfo.z > 0.01 ? length(vec2(pt.y - vWheelInfo.z, pt.z - vWheelInfo.y)) / vWheelInfo.z : 1.0;
+    float rim = 1.0 - smoothstep(0.66, 0.74, nr);
+    float dark = dot(wtx, vec3(0.3, 0.55, 0.15));
+    vec3 tireCol = vec3(0.022, 0.023, 0.026) * (0.76 + 0.32 * sh);
+    vec3 rimCol = mix(vec3(0.032, 0.035, 0.040), vec3(0.22, 0.24, 0.28), smoothstep(0.04, 0.26, dark)) * (0.65 + 0.45 * sh);
+    col = mix(tireCol, rimCol, rim);
+    cMetal = rim * 0.78; cCoat = rim * 0.68; cRough = mix(0.86, 0.22, rim);
+  } else {
+    // 타이어: 얇은 옆벽 음영 + 고무 질감
+    col = vec3(0.022, 0.023, 0.026) * (0.76 + 0.34 * sh);
+    if (vWheelInfo.z > 0.01) {
+      highp float rad = length(vec2(pt.y - vWheelInfo.z, pt.z - vWheelInfo.y)) / vWheelInfo.z;
+      float sideRing = aaStroke(rad - 0.84, 0.032, 1.0 / vWheelInfo.z);
+      col *= (1.0 - sideRing * 0.24);
+    }
+    cRough = 0.86;
+  }
 } else if (part == 3) {
+  if (kind == 10) { // 포르쉐 911 실제 다중 살 알로이 휠
+    col = vec3(0.66, 0.69, 0.74) * (0.45 + 0.55 * sh);
+    cMetal = 0.92; cCoat = 0.90; cRough = 0.14;
+  } else {
   // E. 휠 셰이더: 투톤 5-twin spoke(10살) 알로이 + 어두운 빈틈 + 브레이크 디스크 (회전 연동!)
   vec3 rimCol = vec3(0.58, 0.61, 0.66) * (0.42 + 0.58 * sh);
   cMetal = 0.88; cCoat = 0.82; cRough = 0.14;
@@ -2531,7 +2766,7 @@ if (part == 0 || part == 11) {
     highp vec2 wp = vec2(pt.z - vWheelInfo.y, pt.y - vWheelInfo.z);
     highp float nr = length(wp) / vWheelInfo.z;
     highp float ang = atan(wp.y, wp.x);
-    float rimMax = kind == 6 || kind == 5 ? 0.54 : (kind == 3 ? 0.62 : (kind == 0 ? 0.70 : 0.67));
+    float rimMax = kind == 6 || kind == 5 ? 0.54 : (kind == 3 ? 0.62 : (kind == 0 ? 0.70 : (kind == 8 ? 0.74 : 0.67)));
     if (nr > rimMax + 0.015) {
       // LOD 2 타이어 바깥쪽 처리
       rimCol = vec3(0.022, 0.023, 0.026);
@@ -2598,12 +2833,17 @@ if (part == 0 || part == 11) {
     }
   }
   col = rimCol;
+  }
 } else if (part == 4) {
   col = vec3(0.024, 0.026, 0.030) * (0.55 + 0.65 * sh);
   cCoat = 0.16; cRough = 0.48;
 } else if (part == 5) {
   col = vec3(0.76, 0.79, 0.84) * (0.68 + 0.32 * sh);
   cMetal = 0.95; cCoat = 0.95; cRough = 0.08;
+} else if (part == 6 && (kind == 8 || kind == 10)) { // 스포츠카·포르쉐 LED 전조등
+  col = vec3(.96, .98, 1.);
+  cCoat = 1.; cRough = .04;
+  cEmit = vec3(1.25, 1.30, 1.40) * (.72 + uNight * 2.4);
 } else if (part == 6) {
   // 스쿠터 PCX 전조등 (어두운 스모크 유리 + 가는 V자 날개 LED 주간등 + 듀얼 프로젝터)
   highp float ax = abs(pt.x);
@@ -2627,14 +2867,29 @@ if (part == 0 || part == 11) {
 } else if (part == 9) {
   float pw = kind == 7 ? 0.184 : 0.48;
   float ph = kind == 7 ? 0.12 : 0.12;
-  float py0 = kind == 7 ? 0.44 : 0.39;
+  float py0 = kind == 7 ? 0.44 : kind == 10 ? (rn.z > 0.0 ? 0.32 : 0.41) : 0.39;
   highp vec2 puv = vec2((pt.x * (rn.z > 0.0 ? 1.0 : -1.0)) / pw + 0.5, (pt.y - py0) / ph);
   vec3 pe;
   col = drawPlate(clamp(puv, 0.0, 1.0), kind, pick, pe);
   cCoat = 0.25; cRough = 0.35; cEmit = pe;
 } else if (part == 10) {
-  col = vec3(0.055, 0.060, 0.068) * (0.65 + 0.55 * sh);
-  cRough = 0.72;
+  // 열린 앞문 안쪽 내장재: 어두운 가죽 패널, 팔걸이, 은색 문손잡이, 하단 스피커
+  float uZ = clamp((pt.z - GATE.x) / max(0.2, GATE.y - GATE.x), 0.0, 1.0);
+  float uY = clamp((pt.y - GATE.z) / max(0.2, GATE.w - GATE.z), 0.0, 1.0);
+  vec3 trimCol = mix(vec3(0.036, 0.039, 0.045), vec3(0.068, 0.072, 0.080), smoothstep(0.45, 0.82, uY));
+  float armRest = aaFill(sdRBox2(vec2(uZ - 0.46, uY - 0.40), vec2(0.32, 0.055), 0.025), 1.4);
+  float handle = aaFill(sdRBox2(vec2(uZ - 0.72, uY - 0.62), vec2(0.07, 0.028), 0.01), 1.4);
+  float spk = aaFill(length(vec2(uZ - 0.72, (uY - 0.18) * 1.25)) - 0.095, 1.4);
+  float seamM = aaStroke(uY - 0.56, 0.014, 1.4);
+  col = trimCol * (0.72 + 0.35 * sh);
+  col = mix(col, vec3(0.11, 0.115, 0.125), armRest * 0.9);
+  col = mix(col, vec3(0.022, 0.024, 0.028), max(spk * 0.85, seamM * 0.7));
+  col = mix(col, vec3(0.68, 0.72, 0.78), handle * 0.92);
+  cMetal = handle * 0.88;
+  cRough = mix(0.68, 0.16, handle);
+} else if (part == 12 && kind == 10) { // 포르쉐 911 주황/금색 브레이크 캘리퍼
+  col = vec3(0.92, 0.42, 0.025) * (0.72 + 0.35 * sh);
+  cCoat = 0.82; cRough = 0.18;
 } else if (part == 12) {
   vec3 base = pick < 0.34 ? ${rgb("#F5F2EA")} : ${rgb("#F5A23B")};
   float txt = step(abs(pt.x), 0.11) * step(abs(pt.y - 1.52), 0.028) * band(pt.x * 26.0, 0.22, 0.78, max(grain * 26.0, 0.04));
@@ -2690,12 +2945,10 @@ if (vDent.w > .02) { // 벗겨진 칠, 금 간 유리, 꺼진 등
   }
   cEmit *= 1. - smoothstep(.25, .5, vCrush);
 }
-if (kind != 7 && part != 2 && part != 3 && pt.x * sign(pt.x) > .45 && mod(floor(sig * (pt.x > 0. ? .125 : .0625)), 2.) > .5) { // 열린 문: 문짝은 따로 그리고, 그 자리에는 어두운 실내와 의자만 남긴다
+if (kind != 7 && part != 2 && part != 3 && pt.x * sign(pt.x) > .45 && rn.x * sign(pt.x) > .25 && mod(floor(sig * (pt.x > 0. ? .125 : .0625)), 2.) > .5) { // 열린 문: 옆면 문 자리만 오려 내고 지붕은 남긴 채 안쪽의 3D 실내(tour-cabin.js)를 보여 준다
   vec2 q = vec2(pt.z, pt.y);
   float gate = step(GATE.x, q.x) * step(q.x, min(GATE.y, PILLAR.x + (q.y - PILLAR.y) * PILLAR.z)) * step(GATE.z, q.y) * step(q.y, GATE.w);
-  float seat = smoothstep(.03, -.03, sdRBox2(q - vec2(GATE.x + .3, GATE.z + .34), vec2(.26, .13), .06)) + smoothstep(.03, -.03, sdRBox2(q - vec2(GATE.x + .1 - (q.y - GATE.z) * .06, GATE.z + .62), vec2(.09, .36), .06));
-  col = mix(col, mix(vec3(.010, .011, .013), vec3(.040, .038, .037), min(seat, 1.) * (kind == 6 ? 0. : 1.)), gate);
-  cCoat *= 1. - gate; cGlass *= 1. - gate; cMetal *= 1. - gate; cEmit *= 1. - gate;
+  if (gate > .5) discard;
 }
 diffuseColor.rgb = col;
 `;
@@ -2732,16 +2985,26 @@ outgoingLight += cEmit;
 const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, ">": (a, b) => a > b };
 
 // 차종마다 재질이 따로다. 셰이더 하나에 모두 담으면 굳히는 데 너무 오래 걸린다. bodies는 그 차종의 모양들
-export function carMaterial(kind, bodies) {
+export function carMaterial(kind, bodies, exotics = null) {
   const used = new Set(bodies.flatMap((g) => Array.from(g.attributes.aPart.array).filter((_, i) => i % 2 === 0).map(Math.round))), door = DOORS[kind] || { z: [9, 9], y: [9, 9], pillar: [[9, 0], [9, 1]] }, [[pz, py], [qz, qy]] = door.pillar, num = (...list) => list.map((v) => v.toFixed(4)).join(", ");
   if (door.leaf) used.add(10); // 문짝의 안쪽
-  const own = (code) => trim(code, (name, op, n) => (name === "kind" || name === "k" ? SAME[op](kind, n) : name === "part" && op === "==" && !used.has(n) ? false : null));
+  const hasUv = kind === 9 && !!exotics?.picture, sk = kind === 9 && !hasUv ? 8 : kind;
+  const own = (code) => trim(code, (name, op, n) => (name === "kind" || name === "k" ? SAME[op](sk, n) : name === "part" && op === "==" && !used.has(n) ? false : null));
   const [long, wide] = CARS[kind].size, half = `vec2(${(wide / 2).toFixed(3)}, ${(long / 2).toFixed(3)})`;
-  return dress(new MeshLambertMaterial(), `car${kind}`, {
-    vertexHead: `const vec2 HALF = ${half};\n${VERTEX_HEAD}`,
-    vertex: VERTEX_BODY,
-    head: `const int kind = ${kind};\nconst vec2 HALF = ${half};\nconst vec4 GATE = vec4(${num(...door.z, ...door.y)});\nconst vec3 PILLAR = vec3(${num(pz, py, (qz - pz) / (qy - py))});\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
+  let tex = null;
+  if (hasUv) {
+    tex = soon(new CanvasTexture(exotics.picture));
+    Object.assign(tex, { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+  }
+  const mat = dress(new MeshLambertMaterial(), `car${kind}`, {
+    uniforms: tex ? { uExotic: { value: tex } } : {},
+    vertexHead: `${hasUv ? "attribute vec2 aUv; varying vec2 vCarUv;\n" : ""}const vec2 HALF = ${half};\n${VERTEX_HEAD}`,
+    vertex: `${hasUv ? "vCarUv = aUv;\n" : ""}${VERTEX_BODY}`,
+    head: `${hasUv ? "uniform sampler2D uExotic; varying vec2 vCarUv;\n" : ""}const int kind = ${sk};\nconst vec2 HALF = ${half};\nconst vec4 GATE = vec4(${num(...door.z, ...door.y)});\nconst vec3 PILLAR = vec3(${num(pz, py, (qz - pz) / (qy - py))});\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });
+  if (kind === 10) mat.side = 2; // 포르쉐 911 원본 모델의 양면 얇은 트림·거울 보존
+  if (tex) mat.userData.textures = [tex];
+  return mat;
 }
