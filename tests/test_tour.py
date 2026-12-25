@@ -742,6 +742,22 @@ def test_cars_stand_in_the_alleys_without_blocking_them():
     assert "__dbg" not in park + maker and "console.warn('LOT'" not in maker
 
 
+def test_things_of_daily_life_stand_in_the_alleys():
+    """Pots, cones and boxes are put where no car, walker or door needs the room, cost one shape per kind, and bags come out at night only."""
+    maker, park, strew, clutter, tour = (CODE[f"tour{name}.js"] for name in ("-maker", "-park", "-strew", "-clutter", ""))
+    assert "bits: out.give(lot.bits)" in maker and "poles: wires.poles" in maker
+    assert park.index("keep(d.pts, LANE)") < park.index("rows.length > MOST") < park.index("strew(shape.around")  # after the cars, on the same free ground
+    assert "(floor ??= k) === k" in strew
+    assert "Math.random" not in strew  # a piece built again must hold the same things
+    kinds = dict(re.findall(r"(\w+): (\d+)", re.search(r"BIT = \{ (.*?) \}", strew)[1]))
+    assert sorted(map(int, kinds.values())) == list(range(len(kinds)))
+    assert len(re.findall(r"\[[\d., ]+\]", re.search(r"SIZE = \[(.*)\];", strew)[1])) == len(kinds)
+    assert len(re.findall(r"^  \(s\) => \{", clutter, re.M)) == len(kinds)
+    assert "minute >= DUSK || minute < DAWN" in clutter and "BIT.bag && !night" in clutter
+    assert not re.search(r'from "\./tour-(drive|body)\.js', strew)  # the worker builds places, not shapes
+    assert "new Clutter()" in tour and "this.clutter?.move(" in tour
+
+
 def test_low_houses_are_not_all_alike():
     """The walls of the alleys: enough kinds, every one of them known to the code, and the same from near and from afar."""
     town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]

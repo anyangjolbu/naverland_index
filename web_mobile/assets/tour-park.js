@@ -1,10 +1,11 @@
 // 3D 임장의 세워 둔 차와 골목 바닥: 주차장과 건물 앞, 골목 가장자리의 주차 자리와 거기 선 차, 가장자리 선, 과속방지턱, 맨홀.
 // 자료에는 차가 어디 서 있는지가 없다. 차 한 대가 들어갈 만한 빈 자리를 찾아 세운다. 달리는 차의 길(drives)과 사람이 다니는 길(strolls, paths), 문 앞은 비워 둔다.
 // 차의 몸은 달리는 차의 것(tour-drive.js의 Garage)을 나눠 쓰므로, 여기서는 자리만 셈해 화면 쪽으로 넘긴다.
-import { apart, Grid } from "./tour-alley.js?v=20261226cards8";
-import { dice } from "./tour-mold.js?v=20261226cards8";
-import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226cards8";
-import { inside } from "./tour-world.js?v=20261226cards8";
+import { apart, Grid } from "./tour-alley.js?v=20261226life1";
+import { dice } from "./tour-mold.js?v=20261226life1";
+import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226life1";
+import { strew } from "./tour-strew.js?v=20261226life1";
+import { inside } from "./tour-world.js?v=20261226life1";
 
 export const SAID = ["30", "천천히", "주차금지"]; // 골목 바닥에 쓰는 글자
 const HALF = 200, MOST = 110; // 조각의 반쪽(m), 조각 하나에 세우는 차의 수
@@ -16,9 +17,9 @@ const kindFor = (r) => (r < 0.3 ? 0 : r < 0.62 ? 1 : r < 0.73 ? 2 : r < 0.88 ? 3
 const span = (pts) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 const cast = (grid, pts, pad, it) => pts.slice(1).forEach((b, i) => { const a = pts[i]; grid.put(Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad, { a, b, ...it }); });
 
-// beside: 옆 조각의 건물, paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
-// 돌려주는 것: rows는 한 대에 여섯 수(x, y, 앞쪽 x, 앞쪽 y, 차종, 주사위), sheet는 바닥에 칠한 것
-export function parkCars(shape, beside, ground, props, { paths, doors, plots = [], words, spot, calm = () => false }) {
+// beside: 옆 조각의 건물, plans: 건물마다의 외벽, poles: 전봇대(살림살이를 놓을 때 쓴다), paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
+// 돌려주는 것: rows는 한 대에 여섯 수(x, y, 앞쪽 x, 앞쪽 y, 차종, 주사위), bits는 골목 살림살이(tour-strew.js), sheet는 바닥에 칠한 것
+export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, plots = [], words, spot, calm = () => false }) {
   const luck = dice(Math.abs(Math.round(spot[0] * 3 + spot[1] * 7)) + 5), homes = new Grid(), busy = new Grid(), taken = new Grid(), rows = [], paint = new Paint(ground, HALF * 4), { street } = shape;
   for (const { ring, style } of [...shape.around, ...beside]) if (style !== 7) {
     const box = span(ring);
@@ -148,9 +149,10 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plots = [
   const walked = (x, y, pad) => street.walks.some((w) => apart(w.a, w.b, x, y)[0] < w.half + pad);
   for (const { pts, width, line } of alleys) {
     const clear = (s, o) => { const { x, y } = line.spot(s, o); return mine(x, y) && ground.kindAt(x, y) === 0 && !covered(x, y, 0.2) && !own(x, y); };
+    const edge = luck() < 0.72 ? PAINT.yellow : PAINT.white; // 골목의 가장자리 선은 거의 노란색이다
     if (width >= 5.6) for (const side of [-1, 1]) { // 가장자리 선
       const o = side * (width / 2 - 0.55), good = (s) => { const { x, y } = line.spot(s, o); return clear(s, o) && clear(s, o + side * 0.2) && !marked(x, y, 0.9) && !meets(x, y, pts, 0.4) && !walked(x, y, 0.5); };
-      for (const [a, b] of runs(line, good, 1, 4)) paint.strip(line, a, b, o, 0.13, PAINT.white, true);
+      for (const [a, b] of runs(line, good, 1, 4)) paint.strip(line, a, b, o, 0.13, edge, true);
     }
     if (width <= 9.5) for (let s = 16 + luck() * 26; s < line.long - 12; s += 52 + luck() * 46) { // 과속방지턱
       const { x, y, u } = line.spot(s), half = width / 2 - 0.35, p = line.spot(s - 1.7).u, q = line.spot(s + 1.7).u;
@@ -171,5 +173,6 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plots = [
     }
   }
   while (rows.length > MOST) { const last = rows.pop(), k = Math.floor(luck() * (rows.length + 1)); if (k < rows.length) rows[k] = last; } // 너무 많으면 고르게 솎는다
-  return { rows: Float32Array.from(rows.flat()), sheet: paint.sheet() };
+  const bits = strew(shape.around, plans, poles, { fits, claim, reach, high, seed: Math.abs(Math.round(spot[0] * 5 + spot[1] * 3)) });
+  return { rows: Float32Array.from(rows.flat()), bits: Float32Array.from(bits.flatMap(([x, y, ...more]) => [x + spot[0], y + spot[1], ...more])), sheet: paint.sheet() };
 }

@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226cards8";
-import { ISLET } from "./tour-sight.js?v=20261226dosim";
-import { postsOf } from "./tour-town.js?v=20261226cards8";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226life1";
+import { ISLET } from "./tour-sight.js?v=20261226life1";
+import { postsOf } from "./tour-town.js?v=20261226life1";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 export const CELL = 8;
