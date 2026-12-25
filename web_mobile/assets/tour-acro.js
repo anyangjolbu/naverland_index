@@ -1,8 +1,8 @@
 // 3D 임장: 아크로리버파크의 생김새. 실제 사진에서 잰 칸, 색, 벽마다의 배치, 지붕의 높낮이, 옥상.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226wanji";
-import { STAIR } from "./tour-facade.js?v=20261226wanji";
-import { paint } from "./tour-world.js?v=20261226wanji";
+import { dent, GRANITE, GRAVEL, pairs, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226cards";
+import { STAIR } from "./tour-facade.js?v=20261226cards";
+import { paint } from "./tour-world.js?v=20261226cards";
 
 const T = 3.1, LOW = 0.5, HIGH = 2.5; // 한 층, 창이 놓이는 골의 아래와 위. 그 사이가 흰 띠로 남는다
 const TWO = "v50 h38", band = [[], [LOW - 0.06, HIGH + 0.06]], full = [[0], [LOW - 0.06, HIGH + 0.06]];

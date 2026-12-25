@@ -4,31 +4,31 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226wanji";
-import { wireMaterial } from "./tour-alley.js?v=20261226wanji";
-import { glowMaterial } from "./tour-glow.js?v=20261226wanji";
-import { SITES, VISITS } from "./tour-sites.js?v=20261226wanji";
-import { grandMaterial } from "./tour-grand.js?v=20261226wanji";
-import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226wanji";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226wanji";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226wanji";
-import { Lane } from "./tour-lane.js?v=20261226wanji";
-import { Lamps } from "./tour-life.js?v=20261226wanji";
-import { matter } from "./tour-matter.js?v=20261226wanji";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226wanji";
-import { unpack } from "./tour-paint.js?v=20261226wanji";
-import { isletGlass } from "./tour-river.js?v=20261226wanji";
-import { paintMaterial } from "./tour-road.js?v=20261226wanji";
-import { buildFar } from "./tour-sight.js?v=20261226wanji";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226wanji";
-import { Spans } from "./tour-span.js?v=20261226wanji";
-import { storesMaterial } from "./tour-stores.js?v=20261226wanji";
-import { tier } from "./tour-tier.js?v=20261226wanji";
-import { townMaterial } from "./tour-town.js?v=20261226wanji";
-import { season } from "./tour-tree.js?v=20261226wanji";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226wanji";
-import { wordMaterial } from "./tour-word.js?v=20261226wanji";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226wanji";
+import { air } from "./tour-air.js?v=20261226cards";
+import { wireMaterial } from "./tour-alley.js?v=20261226cards";
+import { glowMaterial } from "./tour-glow.js?v=20261226cards";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226cards";
+import { grandMaterial } from "./tour-grand.js?v=20261226cards";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226cards";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226cards";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226cards";
+import { Lane } from "./tour-lane.js?v=20261226cards";
+import { Lamps } from "./tour-life.js?v=20261226cards";
+import { matter } from "./tour-matter.js?v=20261226cards";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226cards";
+import { unpack } from "./tour-paint.js?v=20261226cards";
+import { isletGlass } from "./tour-river.js?v=20261226cards";
+import { paintMaterial } from "./tour-road.js?v=20261226cards";
+import { buildFar } from "./tour-sight.js?v=20261226cards";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226cards";
+import { Spans } from "./tour-span.js?v=20261226cards";
+import { storesMaterial } from "./tour-stores.js?v=20261226cards";
+import { tier } from "./tour-tier.js?v=20261226cards";
+import { townMaterial } from "./tour-town.js?v=20261226cards";
+import { season } from "./tour-tree.js?v=20261226cards";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226cards";
+import { wordMaterial } from "./tour-word.js?v=20261226cards";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226cards";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -170,7 +170,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261226wanji", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226cards", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
