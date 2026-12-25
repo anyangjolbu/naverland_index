@@ -615,9 +615,19 @@ def test_cars_follow_hill_slope_and_gravity():
     assert "wantTilt = hold(Math.atan2((fl + rl) * 0.5 - (fr + rr) * 0.5" in wheel
 
 
+def test_loading_screen_has_gta_slides_and_seamless_entry():
+    """The 3D loading curtain uses 2-layer GTA parallax slides, live percentage, and seamless visit-wait parity."""
+    hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
+    for i in (1, 2, 3):
+        assert f"load-{i}-bg.webp" in hud and f"load-{i}-fg.webp" in hud
+    assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
+    assert "load-1-bg.webp" in app and "load-1-fg.webp" in app
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", "vendor/three.js"):
+    slides = tuple(f"tour/load-{i}-{layer}.webp" for i in (1, 2, 3) for layer in ("bg", "fg"))
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
         assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name

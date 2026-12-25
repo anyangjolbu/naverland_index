@@ -2,7 +2,7 @@
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225yard";
-import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225exo";
+import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225load";
 import { LOOSE, People } from "./tour-body.js?v=20261225hill";
 import { Feet } from "./tour-gait.js?v=20261225yard";
 import { Glow } from "./tour-glow.js?v=20261225yard";
@@ -108,10 +108,19 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
     for (;;) {
       let lost = false;
       try {
-        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering(), fetchHero().then((v) => { body = v; }), fetchExotics().then((v) => { exotics = v; })]);
+        let got = 0;
+        const tick = (p, say) => p.then((v) => { got++; if (!gone) load.step(0.03 + (got / 6) * 0.15, say); return v; });
+        const [text] = await Promise.all([
+          tick(tiles.text(tile), "동네 지도 불러오는 중"),
+          tick(listed, "서울 구역 확인 중"),
+          tick(fetchMatter(), "재질 텍스처 불러오는 중"),
+          tick(lettering(), "간판 글꼴 준비 중"),
+          tick(fetchHero().then((v) => { body = v; }), "주인공 불러오는 중"),
+          tick(fetchExotics().then((v) => { exotics = v; }), "슈퍼카 모델 불러오는 중"),
+        ]);
         if (gone) return;
         tour = new Tour(root, unfold(JSON.parse(text)), { body, exotics, area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
-        await tour.build({ step(part, say) { load.step(part, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
+        await tour.build({ step(part, say) { load.step(0.18 + part * 0.82, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
         if (gone) { tour.dispose(); return; }
         load.lift();
         tour.start();
@@ -181,7 +190,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261225exo", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261225load", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }

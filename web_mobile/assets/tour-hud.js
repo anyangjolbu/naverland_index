@@ -554,23 +554,123 @@ export function creditsHtml() {
 
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "차나 버스, 오토바이에 다가가면 빼앗아 탈 수 있어요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
-const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "차나 버스, 오토바이 옆에서 E를 누르면 빼앗아 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
+const LOAD_VER = "20261225load";
+const SLIDES = [
+  { bg: "load-1-bg.webp", fg: "load-1-fg.webp", cls: "car", tag: "AVENTADOR SVJ · 반포 선셋" },
+  { bg: "load-2-bg.webp", fg: "load-2-fg.webp", cls: "car rev", tag: "PORSCHE 911 · 서초 나이트" },
+  { bg: "load-3-bg.webp", fg: "load-3-fg.webp", cls: "hero", tag: "HAN RIVER · 한강 임장" },
+];
+const TIPS = [
+  "길 위의 람보르기니·포르쉐 911에 다가가면 문을 열고 빼앗아 탈 수 있어요",
+  "왼쪽 아래 스틱으로 달리고, 화면을 문질러 360° 둘러봐요",
+  "드론을 띄우면 한강 조망·겨울 햇빛·실거래를 하늘에서 한눈에 봐요",
+  "동 현관의 빛기둥에서 엘리베이터를 타면 층별 창밖 조망이 열려요",
+  "멀리 갈 땐 퀵보드를 타고, 차 안에서 1인칭으로 핸들을 잡아 보세요",
+  "오른쪽 아래에서 주먹을 쓰거나 총을 꺼내 쏠 수 있어요",
+];
+const DESK = [
+  "차나 슈퍼카 옆에서 E를 누르면 운전자를 끌어내리고 빼앗아 타요",
+  "W A S D로 달리고 마우스로 둘러봐요 · H를 누르면 모든 키가 나와요",
+  "드론으로 전환하면 한강 조망·일조량·실거래를 하늘에서 봐요",
+  "동 현관 빛기둥에서 E를 눌러 원하는 층의 창밖 한강 뷰를 확인해요",
+  "R 키로 퀵보드를 타고, 차 안에서는 W A S D·스페이스로 운전해요",
+  "왼쪽 클릭으로 때리거나 쏘고, G를 누르면 총을 꺼내요",
+];
 
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {
-  root.insertAdjacentHTML("beforeend", `<div class="tour-load"><div class="tour-load-map"></div>
-    <div class="tour-load-text"><small>3D 임장</small><h1>${safe(name)}</h1><p>${safe(place)}</p>
-    <div class="tour-bar"><i></i></div><span role="status">준비하는 중</span>
-    <ul>${(desk ? DESK : TIPS).map((t) => `<li>${t}</li>`).join("")}</ul></div>
-    <button data-do="close" aria-label="닫기">${ICON.close}</button></div>`);
-  if (last) { root.lastElementChild.classList.add("next"); root.lastElementChild.querySelector(".tour-load-map").append(last); }
-  const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]");
+  const tips = desk ? DESK : TIPS, src = (f) => new URL(`./tour/${f}?v=${LOAD_VER}`, import.meta.url).href;
+  const stage = last
+    ? `<div class="tour-load-map"></div>`
+    : `<div class="tour-load-stage" aria-hidden="true">${SLIDES.map((s, i) => `<figure class="tour-load-slide${i ? "" : " on"}"><img class="tour-load-bg" src="${src(s.bg)}" alt="" decoding="async"><img class="tour-load-fg ${s.cls}" src="${src(s.fg)}" alt="" decoding="async"></figure>`).join("")}</div>`;
+  const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${SLIDES.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
+  root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}">
+    ${stage}
+    <div class="tour-load-scrim" aria-hidden="true"></div>
+    <header class="tour-load-top">
+      <div class="tour-load-brand"><img src="/assets/icon.svg?v=20261225gta" alt="" width="34" height="34"><div><strong>GRAND TREND APARTMENT</strong><span><i></i>3D SEOUL OPEN WORLD</span></div></div>
+      <button data-do="close" aria-label="닫기">${ICON.close}</button>
+    </header>
+    <div class="tour-load-panel">
+      <div class="tour-load-head">
+        <div class="tour-load-radar" aria-hidden="true"><div class="tour-load-radar-map"></div><i class="sweep"></i><i class="pin"></i></div>
+        <div class="tour-load-title">
+          <div class="tour-load-kicker"><span class="pill">3D 임장</span><span>${safe(place)}</span></div>
+          <h1>${safe(name)}</h1>
+        </div>
+        <b class="tour-load-pct num">3%</b>
+      </div>
+      <div class="tour-bar"><i></i></div>
+      <div class="tour-load-meta"><span role="status">준비하는 중</span>${last ? "" : `<span class="tour-load-scene">${safe(SLIDES[0].tag)}</span>`}</div>
+      ${last ? "" : `<div class="tour-load-foot"><div class="tour-load-tip"><b>TIP</b><span class="tour-load-tip-text">${safe(tips[0])}</span></div>${dots}</div>`}
+    </div>
+  </div>`);
+  const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]"), pct = box.querySelector(".tour-load-pct");
+  if (last) box.querySelector(".tour-load-map").append(last);
+
+  let at = 0, tipAt = 0, slideTimer = 0, tipTimer = 0, shown = 0.03;
+  const slides = [...box.querySelectorAll(".tour-load-slide")], dotBtns = [...box.querySelectorAll("[data-slide]")], sceneEl = box.querySelector(".tour-load-scene"), tipEl = box.querySelector(".tour-load-tip-text");
+  const pick = (i) => {
+    if (!slides.length) return;
+    at = ((i % slides.length) + slides.length) % slides.length;
+    slides.forEach((el, k) => el.classList.toggle("on", k === at));
+    dotBtns.forEach((el, k) => el.classList.toggle("on", k === at));
+    if (sceneEl) sceneEl.textContent = SLIDES[at].tag;
+  };
+  const stop = () => { clearInterval(slideTimer); clearInterval(tipTimer); slideTimer = tipTimer = 0; };
+  const start = () => {
+    if (last || slideTimer) return;
+    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(at + 1); }, 3800);
+    tipTimer = setInterval(() => {
+      if (!box.isConnected || !tipEl) { stop(); return; }
+      tipAt = (tipAt + 1) % tips.length;
+      tipEl.classList.add("fade");
+      setTimeout(() => { if (tipEl.isConnected) { tipEl.textContent = tips[tipAt]; tipEl.classList.remove("fade"); } }, 220);
+    }, 3400);
+  };
+  if (!last) {
+    box.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-slide]");
+      if (btn) { pick(+btn.dataset.slide); stop(); start(); return; }
+      if (e.target.closest(".tour-load-stage, .tour-load-scrim")) { pick(at + 1); stop(); start(); }
+    });
+    start();
+  }
+
   return {
-    step(part, say) { bar.style.transform = `scaleX(${part})`; if (say) text.textContent = say; },
-    plan(canvas) { if (!last) box.querySelector(".tour-load-map").replaceChildren(canvas); },
-    fail(say, code) { box.classList.add("bad"); text.textContent = say; text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`); },
-    again() { box.classList.remove("bad"); box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove()); bar.style.transform = "scaleX(0.03)"; text.textContent = "다시 여는 중"; },
-    lift() { box.classList.add("off"); setTimeout(() => box.remove(), 700); },
+    step(part, say) {
+      shown = Math.max(0.02, Math.min(1, part));
+      bar.style.transform = `scaleX(${shown})`;
+      if (pct) pct.textContent = `${Math.round(shown * 100)}%`;
+      if (say) text.textContent = say;
+    },
+    plan(canvas) {
+      if (last) return;
+      const slot = box.querySelector(".tour-load-radar-map");
+      if (slot) { slot.replaceChildren(canvas); box.querySelector(".tour-load-radar")?.classList.add("ready"); }
+    },
+    fail(say, code) {
+      stop();
+      box.classList.add("bad");
+      text.textContent = say;
+      text.insertAdjacentHTML("afterend", `<button data-do="again" class="tour-load-out">다시 열기</button><em>${safe(code)}</em>`);
+    },
+    again() {
+      box.classList.remove("bad");
+      box.querySelectorAll(".tour-load-out, em").forEach((e) => e.remove());
+      shown = 0.03;
+      bar.style.transform = "scaleX(0.03)";
+      if (pct) pct.textContent = "3%";
+      text.textContent = "다시 여는 중";
+      start();
+    },
+    lift() {
+      stop();
+      bar.style.transform = "scaleX(1)";
+      if (pct) pct.textContent = "100%";
+      text.textContent = "출발!";
+      box.classList.add("off");
+      setTimeout(() => box.remove(), 680);
+    },
   };
 }
