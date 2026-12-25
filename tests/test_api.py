@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -297,6 +298,11 @@ def test_frontend_routes_and_static_assets(client: TestClient):
     for page in (home, desktop):
         for shown in ("<title>임장온라인</title>", 'app-title" content="임장온라인"', 'og:title" content="임장온라인"'):
             assert shown in page.text
+    for href in re.findall(r'"(?:https://[^/"]+)?(/(?:mobile/)?assets/[^"]+)"', home.text):
+        assert client.get(href).status_code == 200, href
+    manifest = client.get("/assets/manifest.json").json()
+    assert manifest["name"] == "임장온라인"
+    assert all(client.get(icon["src"]).headers["content-type"] == icon["type"] for icon in manifest["icons"])
 
     map_img = client.get("/mobile/assets/seoul_map.webp")
     assert map_img.status_code == 200

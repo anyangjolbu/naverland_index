@@ -2,12 +2,12 @@
 // 차는 단단하다: 옆구리에 닿으면 미끄러지고, 보닛과 지붕에 올라설 수 있고, 천천히 오는 차에는 밀린다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225y";
-import { flatShadow } from "./tour-body.js?v=20261225y";
-import { CARS, carGeometry, carMaterial } from "./tour-car.js?v=20261225y";
-import { bend, weave } from "./tour-lane.js?v=20261225y";
-import { dice, Herd } from "./tour-mold.js?v=20261225y";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225y";
+import { AIR, air } from "./tour-air.js?v=20261225river";
+import { flatShadow } from "./tour-body.js?v=20261225river";
+import { CARS, carGeometry, carMaterial } from "./tour-car.js?v=20261225river";
+import { bend, weave } from "./tour-lane.js?v=20261225river";
+import { dice, Herd } from "./tour-mold.js?v=20261225river";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225river";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -430,7 +430,7 @@ export class Cars {
 
   // 사람이 v(m/s)로 (nx, ny)의 반대쪽으로 들이받았다: 그 자리가 우그러지고 차가 밀리며 기우뚱한다
   ram(car, x, y, nx, ny, v) {
-    const dx = x - car.x, dy = y - car.y, along = dx * car.ux + dy * car.uy, side = dy * car.ux - dx * car.uy, hard = v > 12, from = nx * -car.uy + ny * car.ux; // from: 왼쪽에서 받았으면 1, 오른쪽이면 -1
+    const dx = x - car.x, dy = y - car.y, along = dx * car.ux + dy * car.uy, side = dy * car.ux - dx * car.uy, hard = v > 10, from = nx * -car.uy + ny * car.ux; // from: 왼쪽에서 받았으면 1, 오른쪽이면 -1
     this.dent(car, along, side, hard ? hold(0.1 + v * 0.0085, 0, 0.6) : 0.02 + v * 0.007, hard ? 0 : 1, hard ? v / 60 : 0.04);
     car.rock = { t: 0, dive: -(nx * car.ux + ny * car.uy) * hold(v * 0.004, 0.02, 0.14), roll: from * hold(v * 0.005, 0.025, 0.2) };
     if (!hard) return;

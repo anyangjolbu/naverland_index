@@ -1,8 +1,8 @@
 // 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러졌다가 일어나 달아난다.
 // 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
-import { dice, ease, mix } from "./tour-mold.js?v=20261225y";
-import { stride } from "./tour-gait.js?v=20261225y";
-import { inside } from "./tour-world.js?v=20261225y";
+import { dice, ease, mix } from "./tour-mold.js?v=20261225river";
+import { stride } from "./tour-gait.js?v=20261225river";
+import { inside } from "./tour-world.js?v=20261225river";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
@@ -177,7 +177,7 @@ export class Folk {
       p.fear = mix(p.fear || 0, p.mood === "fear" ? 1 : 0, Math.min(1, dt * 8));
       p.cry = mix(p.cry || 0, p.mood === "down" && p.clock > 0.7 ? -1 : p.words || p.mood === "flee" ? 1 : 0, Math.min(1, dt * 14)); // 소리칠 때는 입을 벌리고, 쓰러져 있을 때는 눈을 감는다
       if (me && near < 1 && p.mood !== "down" && p.mood !== "rise") {
-        if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 16), [me.x, me.y])) this.event("crash", p); }
+        if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 9), [me.x, me.y])) this.event("crash", p); }
         else if (near < 0.62 && me.speed > 3 && p.mood === "walk") { p.push = [(p.x - me.x) * 4 + me.vx * 0.12, (p.y - me.y) * 4 + me.vy * 0.12]; this.mood(p, "hurt", 0.5); this.say(p, "bump"); this.event("bump", p); }
       }
 
