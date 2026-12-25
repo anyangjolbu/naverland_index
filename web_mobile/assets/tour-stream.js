@@ -4,25 +4,25 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225songpa";
-import { glowMaterial } from "./tour-glow.js?v=20261225songpa";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225songpa";
-import { Lane } from "./tour-lane.js?v=20261225songpa";
-import { Lamps } from "./tour-life.js?v=20261225songpa";
-import { matter } from "./tour-matter.js?v=20261225songpa";
-import { unpack } from "./tour-paint.js?v=20261225songpa";
-import { isletGlass } from "./tour-river.js?v=20261225songpa";
-import { paintMaterial } from "./tour-road.js?v=20261225songpa";
-import { buildFar } from "./tour-sight.js?v=20261225songpa";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225songpa";
-import { Spans } from "./tour-span.js?v=20261225songpa";
-import { storesMaterial } from "./tour-stores.js?v=20261225songpa";
-import { tier } from "./tour-tier.js?v=20261225songpa";
-import { townMaterial } from "./tour-town.js?v=20261225songpa";
-import { season } from "./tour-tree.js?v=20261225songpa";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225songpa";
-import { wordMaterial } from "./tour-word.js?v=20261225songpa";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225songpa";
+import { air } from "./tour-air.js?v=20261225leap";
+import { glowMaterial } from "./tour-glow.js?v=20261225leap";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225leap";
+import { Lane } from "./tour-lane.js?v=20261225leap";
+import { Lamps } from "./tour-life.js?v=20261225leap";
+import { matter } from "./tour-matter.js?v=20261225leap";
+import { unpack } from "./tour-paint.js?v=20261225leap";
+import { isletGlass } from "./tour-river.js?v=20261225leap";
+import { paintMaterial } from "./tour-road.js?v=20261225leap";
+import { buildFar } from "./tour-sight.js?v=20261225leap";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225leap";
+import { Spans } from "./tour-span.js?v=20261225leap";
+import { storesMaterial } from "./tour-stores.js?v=20261225leap";
+import { tier } from "./tour-tier.js?v=20261225leap";
+import { townMaterial } from "./tour-town.js?v=20261225leap";
+import { season } from "./tour-tree.js?v=20261225leap";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225leap";
+import { wordMaterial } from "./tour-word.js?v=20261225leap";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225leap";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -152,7 +152,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261225songpa", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261225leap", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -255,7 +255,7 @@ export class Stream {
     this.eye = [x, y];
     this.fast = speed > 22; // 시속 80km 넘으면 업로드 예산을 조금 늘려 고속 주행 중에도 앞 조각이 밀리지 않게 한다
     const keepNear = (p) => { const box = [p.gx - SIDE / 2, p.gy - SIDE / 2, p.gx + SIDE / 2, p.gy + SIDE / 2]; return pts.some(([ax, ay, r]) => gap(ax, ay, box) <= r + slack); };
-    const far = (p, half) => Math.min(...[[gx, gy], [pts[pts.length - 1][0], pts[pts.length - 1][1]]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
+    const far = (p, half) => Math.min(...[[gx, gy], ...(this.hold ? [this.hold] : []), [pts[pts.length - 1][0], pts[pts.length - 1][1]]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
     for (const p of [...this.near.values()]) if (!keepNear(p)) this.drop(p);
     for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 320) this.lose(p);
     for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
@@ -297,18 +297,21 @@ export class Stream {
   tick() {
     const until = performance.now() + (this.fast ? 5.5 : BUDGET);
     while (this.tray.length && performance.now() < until) this.tray.shift()();
-    if (this.goal && this.under(...this.goal) && !this.tray.length) { const { done } = this; this.goal = this.done = null; done?.(); }
+    if (this.goal && this.under(...this.goal) && !this.tray.length && !this.short()) { const { done } = this; this.goal = this.done = null; done?.(); }
   }
 
   // 그 자리를 먼저 짓는다. 다 지으면 끝난다
-  rush(x, y) {
-    this.goal = [x, y];
+  // wide: 디딜 조각 하나가 아니라 둘레까지 다 지을지, hold: 그동안 하늘에서 내려다보고 있어 치우면 안 되는 자리
+  rush(x, y, { wide = false, hold = null } = {}) {
+    Object.assign(this, { goal: [x, y], wide, hold: hold && this.home(...hold) });
     const wait = new Promise((done) => { this.done = done; });
     this.mind({ x, y });
     return wait;
   }
 
-  cancelRush() { this.goal = this.done = null; }
+  cancelRush() { this.goal = this.done = this.hold = null; }
+
+  short() { return this.wide && (this.making || this.wants(this.goal, 0).some(({ kind, d }) => d < { near: 110, mid: 500, far: 1500 }[kind])); } // 둘레가 아직 모자라는지
 
   known(x, y) { return this.lists.near.has(`${Math.floor((x + this.origin[0] + SIDE) / SIDE)}_${Math.floor((y + this.origin[1] + SIDE) / SIDE)}`); } // 지을 수 있는 곳인지
 
