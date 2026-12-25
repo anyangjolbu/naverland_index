@@ -31,7 +31,7 @@ export async function drawHistory(wrap, l, { area, eok }) {
     const deals = await loadDeals(l.complex_no, area);
     if (!wrap.isConnected) return;
     if (deals.length) render(wrap, l, deals, eok);
-    else say("2020년 이후 이 면적의 실거래가 없습니다.");
+    else say("2020년 이후 이 면적의 실거래가 없습니다.<br>13개월을 누르면 호가의 흐름이 나옵니다.");
   } catch {
     say("실거래를 불러오지 못했습니다. 잠시 후 다시 눌러 주세요.");
   }

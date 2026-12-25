@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, DataTexture, EqualStencilFunc, FloatType, IncrementStencilOp, InstancedMesh, KeepStencilOp, MeshLambertMaterial,
   NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225river";
-import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225river";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225river";
-import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225river";
-import { rgb } from "./tour-world.js?v=20261225river";
+import { air, dress } from "./tour-air.js?v=20261225stream";
+import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225stream";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225stream";
+import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225stream";
+import { rgb } from "./tour-world.js?v=20261225stream";
 
 const BONES = 15, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. 끝의 한 칸에는 숨길 곳을 적는다
 const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // LEAN: 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다

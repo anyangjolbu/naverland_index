@@ -23,7 +23,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=20261225" />
   <link rel="manifest" href="/assets/manifest.json?v=20261225" />
   <link rel="stylesheet" href="/mobile/assets/vendor/leaflet.css?v=194" />
-  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261225y2" />
+  <link rel="stylesheet" href="/mobile/assets/styles.css?v=20261225home2" />
 </head>
 <body>
   <!-- Desktop Viewport Switcher -->
@@ -122,7 +122,10 @@
     <main style="flex: 1;">
       <!-- HOME TAB -->
       <div id="view-home">
-        <!-- 2. Compact Real Interactive Seoul Map Card -->
+        <!-- 2. The TOP 10 as a table: the first thing to see. It steps aside while the map is expanded -->
+        <section id="top10" class="section-pad top10"></section>
+
+        <!-- 3. Compact Real Interactive Seoul Map Card -->
         <section class="section-pad">
           <div class="card-soft map-card">
             <div id="map-viewport" class="map-viewport">
@@ -160,21 +163,6 @@
           </div>
         </section>
 
-        <!-- 3. Horizontal Swipeable TOP 10 Spotlight Briefing -->
-        <section class="section-block">
-          <div class="section-head">
-            <div class="section-title-group">
-              <h2 class="section-title">오늘의 주목 급매 TOP 10</h2>
-              <span class="section-pill">급매 브리핑</span>
-            </div>
-            <div class="top10-indicator num">
-              <span id="top10-counter" class="top10-counter">1 / 10</span>
-              <div class="top10-bar"><div id="top10-progress-fill" class="top10-bar-fill" style="width: 10%;"></div></div>
-            </div>
-          </div>
-          <div id="top3-carousel" class="top3-carousel no-scrollbar"></div>
-        </section>
-
         <!-- 4. Vertical Lowest-Listing Stock-Trend Feed -->
         <section class="section-block">
           <div class="feed-toolbar">
@@ -193,6 +181,13 @@
               <input id="search-input" type="search" class="search-input" placeholder="단지명·동 검색 (예: 헬리오, 잠실, 반포)" />
               <button id="btn-no-lowfloor" class="filter-toggle" title="저층 최저매물을 목록에서 숨깁니다">저층 제외</button>
               <button id="btn-below-deal" class="filter-toggle" title="최근 실거래가 이하 급매만 표시">실거래↓</button>
+            </div>
+            <div class="feed-range">
+              <span>트랜드 기간</span>
+              <div class="seg-group" role="group" aria-label="트랜드 기간">
+                <button data-feed-range="2020~" class="seg-btn active" aria-pressed="true">2020~</button>
+                <button data-feed-range="6M" class="seg-btn" aria-pressed="false">6개월</button>
+              </div>
             </div>
           </div>
 
@@ -284,6 +279,6 @@
   </div>
 
   <script src="/mobile/assets/vendor/leaflet.js?v=194"></script>
-  <script type="module" src="/mobile/assets/app.js?v=20261225river"></script>
+  <script type="module" src="/mobile/assets/app.js?v=20261225stream"></script>
 </body>
 </html>

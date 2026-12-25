@@ -2,10 +2,12 @@ import { mountReportTab } from "./report.js?v=20261222a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
-import { drawHistory } from "./history.js?v=20261222c";
-import { renderMarket } from "./market.js?v=20261223d";
+import { drawHistory } from "./history.js?v=20261225home";
+import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
+import { renderTop10 } from "./top10.js?v=20261225home";
+import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
 
@@ -109,7 +111,8 @@ const state = {
   showSubway: memory.get("subway") !== "off",
   scrollByTab: {},
   sheetNo: null,
-  sheetRange: "6M",
+  sheetRange: "2020~",
+  feedRange: "2020~", // 카드의 트랜드 기간 ('2020~' | '6M')
   sheetLayers: { offer: true, deal: true, supply: true, vol: true },
   scale: 1,
   tx: 0,
@@ -291,6 +294,7 @@ const leafletMap = L.map(leafletHost, {
   inertia: true,
   inertiaDeceleration: 2400,
   inertiaMaxSpeed: 1200,
+  scrollWheelZoom: false, // 펼친 지도에서만 켠다
   maxBounds: METRO_BOUNDS,
   maxBoundsViscosity: 0.85,
   bounceAtZoomLimits: true,
@@ -332,6 +336,23 @@ leafletMap.on("click", (e) => {
   }
   if (best) handlePinSelect(best.complex_no);
 });
+
+// 표를 보고 내려오는 손가락이 작은 지도에 걸리지 않게 한다. 한 손가락을 위아래로 밀면 화면이 넘어가고,
+// 옆으로 밀거나 두 손가락을 대면 지도가 움직인다. 펼친 지도에서는 늘 지도가 움직인다.
+let swipe = null; // 방향이 정해지기 전이거나 화면을 넘기는 중인 손가락
+mapViewport.addEventListener("touchstart", (e) => {
+  const [t] = e.touches;
+  swipe = state.mapExpanded || e.touches.length > 1 ? null : { x: t.clientX, y: t.clientY, page: false };
+}, { capture: true, passive: true });
+mapViewport.addEventListener("touchmove", (e) => {
+  if (!swipe) return;
+  const dx = Math.abs(e.touches[0].clientX - swipe.x), dy = Math.abs(e.touches[0].clientY - swipe.y);
+  if (!swipe.page && Math.max(dx, dy) > 3) {
+    if (dx > dy) { swipe = null; return; }
+    swipe.page = true;
+  }
+  e.stopPropagation(); // 지도는 이 움직임을 모른다
+}, { capture: true, passive: true });
 
 let mapMoveTimer = null;
 leafletMap.on("moveend zoomend", () => {
@@ -707,158 +728,20 @@ function pickDistrict(name) {
   flyToDistrict(name);
 }
 
-function top3MiniChartSVG(l) {
-  const o = l.trend.offer.slice(-6);
-  const d = l.trend.deal.slice(-6);
-  const dates = l.trend.dates.slice(-6);
-  if (o.length < 2) return "";
-  const W = 264, H = 56, pL = 4, pR = 4, pT = 5, pB = 18;
-  const all = [...o, ...d];
-  const mn = Math.min(...all) - 0.15;
-  const mx = Math.max(...all) + 0.15;
-  const sp = Math.max(mx - mn, 0.5);
-  const xS = (i) => pL + (i / (o.length - 1)) * (W - pL - pR);
-  const yS = (v) => pT + ((mx - v) / sp) * (H - pT - pB);
-  const oPath = o.map((v, i) => `${i === 0 ? "M" : "L"}${xS(i).toFixed(1)},${yS(v).toFixed(1)}`).join(" ");
-  const dPath = d.map((v, i) => `${i === 0 ? "M" : "L"}${xS(i).toFixed(1)},${yS(v).toFixed(1)}`).join(" ");
-  const area = `${oPath} L${xS(o.length - 1).toFixed(1)},${H - pB} L${xS(0).toFixed(1)},${H - pB} Z`;
-  const gid = `t3_${esc(l.complex_no)}`;
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:56px;display:block;margin-top:6px;">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563EB" stop-opacity="0.16"/><stop offset="100%" stop-color="#2563EB" stop-opacity="0.01"/></linearGradient></defs>
-    <path d="${area}" fill="url(#${gid})" />
-    <path d="${dPath}" fill="none" stroke="#F97316" stroke-width="1.4" stroke-dasharray="3 2.5" stroke-linecap="round" />
-    <path d="${oPath}" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="${xS(o.length - 1).toFixed(1)}" cy="${yS(o[o.length - 1]).toFixed(1)}" r="3.2" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.2" />
-    <text x="${pL}" y="${H - 2}" text-anchor="start" font-size="12" fill="#94A3B8" class="num">${esc(dates[0])}</text>
-    <text x="${(W / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="12" fill="#94A3B8" class="num">${esc(dates[Math.floor(dates.length / 2)])}</text>
-    <text x="${W - pR}" y="${H - 2}" text-anchor="end" font-size="12" font-weight="600" fill="#64748B" class="num">${esc(dates[dates.length - 1])}</text>
-  </svg>`;
-}
-
-function curateTop10(listings) {
-  const out = [];
-  const used = new Set();
-  const pickOne = (arr, badge) => {
-    for (const item of arr) {
-      if (!used.has(item.complex_no)) {
-        used.add(item.complex_no);
-        out.push({ badge, item });
-        return;
-      }
-    }
-  };
-  const byDrop = [...listings]
-    .filter((x) => x.price < (x.prev_price ?? x.price))
-    .sort((a, b) => (a.price - a.prev_price) / Math.max(a.prev_price, 1) - (b.price - b.prev_price) / Math.max(b.prev_price, 1) || a.rank - b.rank);
-  pickOne(byDrop.length ? byDrop : listings, "01 · 최저가 하락 주목");
-
-  const byGap = [...listings]
-    .filter((x) => x.gap_pct != null)
-    .sort((a, b) => a.gap_pct - b.gap_pct || a.rank - b.rank);
-  pickOne(byGap.length ? byGap : listings, "02 · 실거래 최대 할인");
-
-  const byPeak = [...listings]
-    .filter((x) => x.from_peak_pct < 0)
-    .sort((a, b) => a.from_peak_pct - b.from_peak_pct || a.rank - b.rank);
-  pickOne(byPeak.length ? byPeak : listings, "03 · 고점 최대 하락");
-
-  const byComp = [...listings].sort((a, b) => {
-    const pa = a.kind === "new_low" ? 0 : a.kind === "floor_add" ? 1 : 2;
-    const pb = b.kind === "new_low" ? 0 : b.kind === "floor_add" ? 1 : 2;
-    if (pa !== pb) return pa - pb;
-    const sa = (a.gap_pct ?? 0) * 0.6 + (a.from_peak_pct ?? 0) * 0.4;
-    const sb = (b.gap_pct ?? 0) * 0.6 + (b.from_peak_pct ?? 0) * 0.4;
-    return sa - sb || a.rank - b.rank;
+function renderTop10Table() {
+  renderTop10(document.getElementById("top10"), {
+    listings: state.data ? getBudgetListings() : null,
+    shortDistrict: fmtShortDistrict,
+    eok: fmtEok,
+    esc,
+    onOpen: openSheet,
   });
-  for (const item of byComp) {
-    if (out.length >= 10) break;
-    if (used.has(item.complex_no)) continue;
-    used.add(item.complex_no);
-    const num = String(out.length + 1).padStart(2, "0");
-    let label = `${num} · 주목 급매`;
-    if (item.kind === "new_low") label = `${num} · 최저가 하락`;
-    else if (item.kind === "floor_add") label = `${num} · 바닥가 신규`;
-    else if (item.gap_pct != null && item.gap_pct <= -5) label = `${num} · 실거래↓ 급매`;
-    else if (item.from_peak_pct <= -10) label = `${num} · 고점↓ 주목`;
-    out.push({ badge: label, item });
-  }
-  return out;
-}
-
-function renderTop3() {
-  const pool = getBudgetListings();
-  const items = curateTop10(pool);
-  const wrap = document.getElementById("top3-carousel");
-  const counterEl = document.getElementById("top10-counter");
-  const barEl = document.getElementById("top10-progress-fill");
-
-  if (!items.length) {
-    if (counterEl) counterEl.textContent = "0 / 0";
-    if (barEl) barEl.style.width = "0%";
-    wrap.innerHTML = `<div class="card-soft empty-box" style="width:100%;">설정한 가격·필터 조건에 맞는 주목 급매가 없습니다.</div>`;
-    return;
-  }
-
-  const total = items.length;
-  const updateInd = (idx) => {
-    const clamped = Math.max(0, Math.min(total - 1, idx));
-    if (counterEl) counterEl.textContent = `${clamped + 1} / ${total}`;
-    if (barEl) barEl.style.width = `${(((clamped + 1) / total) * 100).toFixed(1)}%`;
-  };
-  updateInd(0);
-
-  wrap.innerHTML = items.map(({ badge, item: l }) => {
-    const diff = l.price - (l.prev_price ?? l.price);
-    const g = l.gap_pct;
-    const summaryLine = l.event_body
-      ? l.event_body
-      : g != null && g < 0
-        ? `최근 실거래(${fmtEok(l.last_deal.price)}) 대비 ${Math.abs(g).toFixed(1)}% 낮고, 최빈 매물벽(${fmtEok(l.mode_price)})보다 저렴합니다.`
-        : `현재 바닥가 ${l.floor_count}건 (전체 ${l.total_count}건) · 최빈 매물벽 ${fmtEok(l.mode_price)}`;
-    return `<article class="card-soft top3-card" data-top="${esc(l.complex_no)}">
-      <div>
-        <div class="card-meta-row">
-          <span class="badge badge-low">${esc(badge)}</span>
-          <span class="cx-sub num" style="margin:0;">${esc(fmtRelativeTime(l.event_time))}</span>
-        </div>
-        <div class="card-head-row">
-          <div style="min-width:0;">
-            <h3 class="cx-name truncate">${esc(l.name)}</h3>
-            <div class="badge-row" style="margin-top:3px;">
-              <span class="cx-sub" style="margin:0;">${esc(l.district)} ${esc(l.dong)}</span>
-              ${floorBadgeHTML(l)}
-            </div>
-            ${stationLineHTML(l)}
-          </div>
-          <div class="price-col num">
-            <div class="price-now">${esc(fmtEok(l.price))}</div>
-            <div class="price-diff">${diff < 0 ? `▼${Math.abs(diff).toLocaleString()}만` : `바닥 ${l.floor_count}건`}</div>
-          </div>
-        </div>
-        ${top3MiniChartSVG(l)}
-        <p style="margin:6px 0 0;font-size:12px;color:#334155;line-height:1.45;">${esc(summaryLine)}</p>
-      </div>
-      <div style="padding-top:8px;border-top:1px solid #F1F5F9;display:flex;justify-content:space-between;font-size:12px;" class="num">
-        <span class="gap-text ${g != null && g < 0 ? "gap-down" : "gap-flat"}">${g != null ? `실거래 대비 ${g < 0 ? "▼" : "▲"}${Math.abs(g).toFixed(1)}%` : `총 매물 ${l.total_count}건`}</span>
-        <span style="color:#475569;font-weight:600;">지도에서 보기 ›</span>
-      </div>
-    </article>`;
-  }).join("");
-
-  wrap.scrollLeft = 0;
-  wrap.querySelectorAll("[data-top]").forEach((el) => {
-    el.addEventListener("click", () => showOnMap(el.dataset.top));
-  });
-
-  wrap.onscroll = () => {
-    const cardW = wrap.firstElementChild ? wrap.firstElementChild.offsetWidth + 10 : 298;
-    const idx = Math.round(wrap.scrollLeft / Math.max(cardW, 1));
-    updateInd(idx);
-  };
 }
 
 // Stock-style Dual Trend (최저호가 vs 실거래가, last 6M slice on cards) + Volume Sub-panel + MM/DD axis + Peak/Trough
 function stockTrendCardHTML(l) {
+  // 2020년 이후 거래가 없는 단지(갓 지은 곳)는 긴 그림에 그릴 것이 없어 6개월로 보여준다
+  if (state.feedRange === "2020~" && l.quarters) return longTrendHTML(l, { eok: fmtEok, esc });
   const raw = l.trend;
   const sliceStart = Math.max(0, raw.dates.length - 12);
   const dates = raw.dates.slice(sliceStart);
@@ -1803,7 +1686,7 @@ function renderHeatTab() {
 function renderAll() {
   renderStatus();
   renderDistrictStrip();
-  renderTop3();
+  renderTop10Table();
   renderFeed();
   renderTableTab();
   renderHeatTab();
@@ -1932,7 +1815,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261225river").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261225stream").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1950,7 +1833,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225river");
+    const { openTour } = await import("./tour.js?v=20261225stream");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
@@ -1982,6 +1865,8 @@ function switchTab(name, expanded = false) {
   document.getElementById("btn-budget-toggle").classList.toggle("hidden", !usesBudget());
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   mapViewport.parentElement.classList.toggle("expanded", expanded);
+  document.getElementById("top10").classList.toggle("hidden", expanded); // 펼친 지도는 맨 위에서 화면을 채운다
+  leafletMap.scrollWheelZoom[expanded ? "enable" : "disable"](); // 작은 지도에서는 휠이 화면을 굴린다
   document.getElementById("btn-map-expand").textContent = expanded ? "⤡" : "⤢";
 
   if (report) mountReportTab(document.getElementById("view-report"), { onOpenComplex: openSheet });
@@ -2098,6 +1983,18 @@ document.querySelectorAll(".sort-pill").forEach((btn) => {
   });
 });
 
+document.querySelectorAll("[data-feed-range]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.feedRange = btn.dataset.feedRange;
+    document.querySelectorAll("[data-feed-range]").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    renderFeed();
+    renderWatchTab();
+  });
+});
+
 document.getElementById("search-input").addEventListener("input", (e) => {
   state.search = e.target.value;
   state.visibleLimit = 24;
@@ -2155,6 +2052,7 @@ const barSizes = new ResizeObserver(() => {
 Object.values(bars).forEach((el) => barSizes.observe(el));
 
 // Boot
+renderTop10Table(); // 자료가 올 때까지 빈 줄로 자리를 잡아, 아래의 지도가 밀리지 않게 한다
 resetMapView(false);
 loadDashboard(true);
 initSubway();
