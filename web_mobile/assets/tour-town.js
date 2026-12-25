@@ -276,7 +276,7 @@ export function townMaterial(renderer) {
 
 // 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
 // skip: 따로 지은 집의 번호. 그 가운데 수십 년 된 상가는 여기서 하나씩 만들어 malls로 돌려준다. lost: 그 자리에 큰 건물(tour-sites.js)이 서는 집
-export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), clear = null, at = [0, 0]) {
+export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), clear = () => false, at = [0, 0]) {
   const near = new Walls(20000), plans = new Map(), malls = [], known = new Map((data.homes?.blocks || []).map(([i, k, floors, number]) => [i, [data.homes.names[k], floors, number]])), blocks = [], spare = new Walls(400);
   shape.around.forEach((b, i) => {
     if (lost.has(i)) return;

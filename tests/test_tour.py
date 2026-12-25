@@ -742,6 +742,30 @@ def test_cars_stand_in_the_alleys_without_blocking_them():
     assert "__dbg" not in park + maker and "console.warn('LOT'" not in maker
 
 
+def test_low_houses_are_not_all_alike():
+    """The walls of the alleys: enough kinds, every one of them known to the code, and the same from near and from afar."""
+    town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]
+    kits = dict(re.findall(r"^  (\w+): \{ (front:.*) \},?$", town, re.M))
+    paints = set(re.findall(r'^  (\w+): \["#', facade, re.M))
+    rows = {name: (wide, story, cuts) for name, wide, story, cuts in re.findall(r"^  (\w+): \{ wide: ([\d.]+), story: ([\d.]+), cuts: \[([^\]]*)\]", facade, re.M)}
+    assert len(rows) <= 40  # the numbers from 40 on are the roof and the plain walls
+    picks = {}
+    for table in ("HOUSES", "STORES"):
+        body = re.search(rf"const {table} = \[\n(.*?)\n\];", town, re.S)[1]
+        picks[table] = re.findall(r'\["(\w+)", "(\w+)", ([\d., ]+)\]', body)
+        assert len(picks[table]) >= 12 and len({paint for _, paint, _ in picks[table]}) >= 10
+        for kit, paint, numbers in picks[table]:
+            assert kit in kits and paint in paints and len(numbers.split(",")) == (5 if table == "HOUSES" else 3), (kit, paint)
+    for kit in {kit for kit, _, _ in picks["HOUSES"]}:  # the outdoor units, pipes and doors on the walls count on the grid of the villa
+        front = re.search(r'front: "(\w+)"', kits[kit])[1]
+        assert rows[front] == rows["villa"] and (kit == "villa" or 'kind: "villa"' in kits[kit])
+    for table, column in (("HOUSES", 0), ("HOUSES", 1), ("HOUSES", 2), ("STORES", 0)):
+        shares = [float(numbers.split(",")[column]) for _, _, numbers in picks[table]]
+        assert max(shares) < sum(shares) * 0.25  # no wall takes over a street
+    maker = CODE["tour-maker.js"]
+    assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
+
+
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
