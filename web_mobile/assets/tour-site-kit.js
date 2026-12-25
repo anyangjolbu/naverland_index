@@ -2,6 +2,7 @@
 import { area, circle, rect } from "./tour-mason.js?v=20261226wanji";
 import { MADE, paint } from "./tour-world.js?v=20261226wanji";
 
+const vary = (p, q) => q.map((v, i) => v - p[i]), crossed = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d], even = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 export const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 export const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
 export const out = (p, q, d) => { const l = long(p, q) || 1e-6; return [((q[1] - p[1]) / l) * d, ((p[0] - q[0]) / l) * d]; }; // 벽 p-q의 바깥으로 d
@@ -104,3 +105,28 @@ export function slab(m, p, q, shape, thick, skin, edge = skin) {
 
 // 층층이 다른 겉감을 두른 벽: bands [[아래, 위, 겉감, 설정], ...]
 export const layers = (m, a, b, bands) => { for (const [low, high, skin, more] of bands) m.wall(a, b, low, high, skin, more); };
+
+// 휘어진 넓은 면(지붕, 그물 천장, 배흘림 탑). rows[i][j] = [a, b, 높이]: 바깥에서 볼 때 j는 오른쪽, i는 위쪽. 이음매는 j를 따라 되풀이된다(turn이면 i를 따라)
+//   units 자리마다 정해 둔 u(m). 위로 갈수록 좁아지는 벽에서 창의 줄이 함께 모인다. windows 겉감의 창을 넣는다. closed 첫 줄과 끝 줄이 만나는 고리
+export function sheet(m, rows, skin, { dim = 0, both = false, turn = false, units = null, windows = false, closed = false } = {}) {
+  const pile = m.pileOf(skin), look = m.lookOf(skin, dim), R = rows.length, C = rows[0].length, far = (p, q) => Math.hypot(...vary(p, q)), v = rows.map(() => new Float64Array(C));
+  const wide = units ? units[C - 1] : rows[0].reduce((s, p, j) => (j ? s + far(rows[0][j - 1], p) : 0), 0), mid = C >> 1, tall = rows.reduce((s, r, i) => (i ? s + far(rows[i - 1][mid], r[mid]) : 0), 0), [u0, v0, n, rowsIn] = windows ? m.grid(skin, wide, tall) : [0, 0, 0, 0];
+  const ids = rows.map((row, i) => { let u = 0; return row.map((p, j) => {
+    if (j) u = units ? units[j] : u + far(row[j - 1], p);
+    if (i) v[i][j] = v[i - 1][j] + far(rows[i - 1][j], p);
+    const left = j ? row[j - 1] : closed ? row[C - 2] : row[0], right = j < C - 1 ? row[j + 1] : closed ? row[1] : row[C - 1], k = even(crossed(vary(left, right), vary(rows[Math.max(0, i - 1)][j], rows[Math.min(R - 1, i + 1)][j])));
+    return m.point(pile, p, k, turn ? v[i][j] : u + u0, turn ? u : v[i][j] + v0, n, rowsIn, look);
+  }); });
+  for (let i = 0; i + 1 < R; i++) for (let j = 0; j + 1 < C; j++) pile.quad(ids[i][j], ids[i][j + 1], ids[i + 1][j + 1], ids[i + 1][j]);
+  if (both) sheet(m, rows.map((r) => [...r].reverse()), skin, { dim: dim || 0.3, turn });
+}
+
+// 가장자리에서 안으로 휘어 드는 둥근 지붕이나 벽: path [[a, b, 바깥쪽 a, 바깥쪽 b], ...]의 점마다 section [[안으로 m, 높이], ...]을 세운다
+export const roll = (path, section) => section.map(([d, h]) => path.map(([a, b, x, y]) => [a - x * d, b - y * d, typeof h === "function" ? h(a, b) : h]));
+// 모서리가 둥근 네모의 둘레와 바깥쪽 방향. open이면 a0쪽 벽을 비워 둔다
+export function rounded(a0, b0, a1, b1, r, n = 6, open = false) {
+  const turn = (a, b, from) => Array.from({ length: n + 1 }, (_, i) => { const t = ((from + (90 * i) / n) * Math.PI) / 180; return [a + Math.cos(t) * r, b + Math.sin(t) * r, Math.cos(t), Math.sin(t)]; });
+  if (open) return [[a0, b0, 0, -1], [(a0 + a1 - r) / 2, b0, 0, -1], ...turn(a1 - r, b0 + r, -90), ...turn(a1 - r, b1 - r, 0), [(a0 + a1 - r) / 2, b1, 0, 1], [a0, b1, 0, 1]];
+  const all = [...turn(a1 - r, b0 + r, -90), ...turn(a1 - r, b1 - r, 0), ...turn(a0 + r, b1 - r, 90), ...turn(a0 + r, b0 + r, 180)];
+  return [...all, all[0]];
+}

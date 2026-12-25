@@ -11,7 +11,7 @@ import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=2026122
 
 const HOME = 0, SHOP = 2, WORK = 3, HALL = 8; // 창 안쪽. HALL은 밤에 환한 로비
 const STONE = -1, METAL = -2, PAINT = -3, COPPER = -4, CAST = -5; // 그림을 쓰지 않는 벽: 화강석, 금속판, 칠, 녹슨 동판, 노출 콘크리트
-const LINE = 1, POST = 2, TILE = 3, SLAT = 4, POSTER = 5, DOTS = 6, SEAM = 7; // 덧무늬: 가로줄, 세로줄, 기와, 가로살, 걸개그림, 뚫린 구멍, 거멀접기
+const LINE = 1, POST = 2, TILE = 3, SLAT = 4, POSTER = 5, DOTS = 6, SEAM = 7, SCREEN = 8; // 덧무늬: 가로줄, 세로줄, 기와, 가로살, 걸개그림, 뚫린 구멍, 거멀접기, 움직이는 전광판
 
 // wall 벽의 색, made 재질, cell 창 한 칸 [폭, 높이], hole 창 [왼쪽, 오른쪽, 아래, 위], deep 들어간 깊이, inner 안쪽, panes 창살로 나눈 칸 [가로, 세로], bar 창살, rim 창틀의 두께,
 // frame 창틀의 색, shine 유리가 비치는 정도, tint 유리의 빛깔, lit 밤에 안이 환한 정도, joint 판 [폭, 높이, 줄눈, 엇갈림], gloss 벽의 윤, wear 때, groove 줄눈의 밝기, lean 유리마다 기운 정도,
@@ -136,6 +136,119 @@ const RECIPES = {
   gugakWall: { wall: "#B9B2A6", made: STONE, cell: [5, 4.4], hole: [1.2, 3.8, 1.1, 3.3], deep: 0.4, inner: WORK, panes: [4, 1], bar: 0.08, rim: 0.08, frame: "#4C3A2C", lit: 0.3, joint: [1.1, 0.5, 0.02, 0.5], wear: 0.5, groove: 0.7 },
   eaveWood: { wall: "#6B4A36", made: PAINT, extra: [POST, "#3D5A4C", 0, 0.3, 0.6] },
   giwa: { wall: "#54585B", made: MATTER.concrete, wear: 0.3, extra: [TILE, "#000000", 0, 0, 0.42] },
+
+  // ── 삼성동: 트레이드타워와 코엑스 둘레
+  tradeGlass: { wall: "#93A6B0", made: METAL, cell: [1.95, 2], hole: [0.05, 1.9, 0.07, 1.95], deep: 0.06, inner: WORK, rim: 0.02, frame: "#B4C2C9", shine: 0.46, tint: "#86AEC4", lit: 0.08, gloss: 0.5, wear: 0.06, lean: 0.7 },
+  tradePanel: { wall: "#CBD0D0", made: METAL, joint: [2.9, 1.25, 0.03, 0], gloss: 0.36, wear: 0.15, groove: 0.68, lean: 0.6 },
+  tradeSlot: { wall: "#33505F", made: METAL, cell: [2, 4], hole: [0.05, 1.95, 0.12, 3.92], deep: 0.05, inner: WORK, rim: 0.02, frame: "#5F8296", shine: 0.44, tint: "#3E8FD2", lit: 0.12, gloss: 0.5, lean: 0.8 },
+  tradeRamp: { wall: "#C3C9CA", made: METAL, cell: [2.3, 2.3], hole: [0.12, 2.18, 0.12, 2.18], deep: 0.05, inner: HALL, rim: 0.02, frame: "#C3C9CA", shine: 0.34, tint: "#5E7682", lit: 0.45, gloss: 0.4 },
+  tradePortal: { wall: "#A98373", made: STONE, joint: [1.4, 0.9, 0.02, 0], gloss: 0.25, wear: 0.2, groove: 0.7 },
+  parnas: { wall: "#5B7280", made: METAL, cell: [1.55, 4.3], hole: [0.03, 1.52, 0.62, 4.24], deep: 0.06, inner: WORK, rim: 0.02, frame: "#7C95A3", shine: 0.44, tint: "#6F9BB8", lit: 0.08, gloss: 0.55, wear: 0.05, lean: 0.6 },
+  parnasLow: { wall: "#8FB0AC", made: METAL, cell: [3.1, 4.4], hole: [0.05, 3.05, 0.1, 4.3], deep: 0.1, inner: HALL, panes: [2, 1], bar: 0.05, rim: 0.02, frame: "#B5CFCA", shine: 0.3, tint: "#A6DACF", lit: 0.5, gloss: 0.5, lean: 0.6 },
+  icGrid: { wall: "#8E979A", made: METAL, cell: [1.7, 3.35], hole: [0.04, 1.66, 0.85, 3.3], deep: 0.1, inner: HOME, rim: 0.03, frame: "#6E7B82", shine: 0.36, tint: "#7F9FB2", lit: 0.05, gloss: 0.35, wear: 0.15, lean: 0.6 },
+  icStone: { wall: "#43464A", made: STONE, joint: [1.5, 0.75, 0.016, 0.5], gloss: 0.25, wear: 0.15, groove: 0.7 },
+  icBase: { wall: "#96948F", made: STONE, cell: [4.2, 5], hole: [0.5, 3.7, 0.7, 3.9], deep: 0.4, inner: WORK, panes: [3, 1], rim: 0.05, frame: "#3A3E40", shine: 0.22, tint: "#7E9199", lit: 0.35, joint: [1.4, 0.7, 0.016, 0], gloss: 0.18, wear: 0.25, groove: 0.72 },
+  soffit: { wall: "#33373A", made: METAL, joint: [1.9, 1.9, 0.02, 0], gloss: 0.4, wear: 0.1, groove: 0.6, flood: 0.25 },
+  coexRoof: { wall: "#8D8F8A", made: METAL, gloss: 0.14, wear: 0.35, extra: [SEAM, "#000000", 0, 0, 2.4] },
+  coexEave: { wall: "#3D4145", made: METAL, joint: [1.6, 3.2, 0.03, 0], gloss: 0.35, wear: 0.1, groove: 0.55, flood: 0.18 },
+  coexStone: { wall: "#C6C1B5", made: STONE, joint: [2.4, 1.2, 0.02, 0], gloss: 0.1, wear: 0.4, groove: 0.75 },
+  coexHall: { wall: "#36444C", made: METAL, cell: [3, 5.2], hole: [0.06, 2.94, 0.08, 5.12], deep: 0.08, inner: HALL, panes: [2, 2], bar: 0.05, rim: 0.03, frame: "#54646C", shine: 0.32, tint: "#7295A6", lit: 0.4, gloss: 0.45, lean: 0.7 },
+  coexGlass: { wall: "#8C9CA2", made: METAL, cell: [2.5, 2.2], hole: [0.05, 2.45, 0.06, 2.14], deep: 0.05, inner: HALL, rim: 0.02, frame: "#AEBCC1", shine: 0.42, tint: "#86AABB", lit: 0.3, gloss: 0.5, lean: 0.9 },
+  coexFin: { wall: "#BCC0BE", made: METAL, cell: [2.2, 5], hole: [0.5, 1.7, 0, 5], deep: 0.4, inner: WORK, rim: 0.03, frame: "#7E898D", shine: 0.26, tint: "#7C98A4", lit: 0.12, gloss: 0.25, wear: 0.25 },
+  led: { wall: "#0C0E12", made: PAINT, wear: 0, extra: [SCREEN, "#000000", 0, 0, 1] },
+  asemBand: { wall: "#E9E8E3", made: METAL, cell: [1.6, 4.05], hole: [0, 1.6, 1.25, 3.15], deep: 0.18, inner: WORK, rim: 0.03, frame: "#8FA0A9", shine: 0.32, tint: "#6E9BB8", lit: 0.06, gloss: 0.25, wear: 0.2, lean: 0.5 },
+  asemPunch: { wall: "#E9E8E3", made: METAL, cell: [3.1, 4.05], hole: [0.6, 2.5, 1.2, 3.2], deep: 0.25, inner: WORK, panes: [2, 1], rim: 0.04, frame: "#8FA0A9", shine: 0.3, tint: "#6E9BB8", lit: 0.06, joint: [3.1, 1.35, 0.02, 0], gloss: 0.25, wear: 0.2, groove: 0.75, lean: 0.5 },
+  asemBay: { wall: "#D9DEDF", made: METAL, cell: [1.5, 4.05], hole: [0.03, 1.47, 0.85, 3.98], deep: 0.06, inner: WORK, rim: 0.02, frame: "#A9B9C1", shine: 0.42, tint: "#8CB4CC", lit: 0.08, gloss: 0.45, lean: 0.7 },
+  hdStone: { wall: "#786F66", made: STONE, joint: [1.2, 0.45, 0.018, 0.5], gloss: 0.12, wear: 0.25, groove: 0.7 },
+  hdSlit: { wall: "#2C3136", made: METAL, cell: [2, 2.6], hole: [0.03, 1.97, 0.1, 2.5], deep: 0.1, inner: WORK, rim: 0.03, frame: "#4C555B", shine: 0.3, tint: "#5E7E92", lit: 0.7, gloss: 0.4, lean: 0.7 },
+  kcat: { wall: "#C9CCCB", made: METAL, cell: [3, 4.4], hole: [0, 3, 1.4, 3.2], deep: 0.3, inner: WORK, panes: [2, 1], rim: 0.04, frame: "#68747A", shine: 0.26, tint: "#73909F", lit: 0.15, joint: [3, 1.4, 0.02, 0], gloss: 0.2, wear: 0.4, groove: 0.75 },
+  kcatTower: { wall: "#DDD2BC", made: STONE, cell: [3, 3.5], hole: [0.65, 2.35, 1, 2.6], deep: 0.35, inner: WORK, rim: 0.05, frame: "#6A6A64", shine: 0.24, tint: "#7D919B", lit: 0.06, joint: [1.5, 0.87, 0.016, 0], gloss: 0.1, wear: 0.35, groove: 0.76 },
+  oakwood: { wall: "#C9C6BF", made: STONE, cell: [3.1, 3.3], hole: [0.5, 2.6, 0.85, 2.65], deep: 0.25, inner: HOME, panes: [2, 1], rim: 0.04, frame: "#6F7A80", shine: 0.28, tint: "#6E8FA6", joint: [3.1, 1.1, 0.018, 0], gloss: 0.12, wear: 0.3, groove: 0.75 },
+  oakDark: { wall: "#5E5A55", made: STONE, cell: [3.1, 3.3], hole: [0.5, 2.6, 0.85, 2.65], deep: 0.25, inner: HOME, panes: [2, 1], rim: 0.04, frame: "#3C4144", shine: 0.28, tint: "#6E8FA6", joint: [1.55, 1.1, 0.018, 0], gloss: 0.2, wear: 0.2, groove: 0.72 },
+  westin: { wall: "#E6E5E0", made: MATTER.plaster, cell: [3.6, 3.15], hole: [0.35, 3.25, 0.9, 2.55], deep: 0.35, inner: HOME, panes: [2, 1], rim: 0.05, frame: "#77848B", shine: 0.26, tint: "#7698AF", wear: 0.35 },
+  sevenStone: { wall: "#77797A", made: STONE, joint: [1.8, 1.1, 0.02, 0.5], gloss: 0.18, wear: 0.25, groove: 0.72 },
+
+  // ── 테헤란로
+  gfc: { wall: "#3E5F86", made: METAL, cell: [1.5, 2.1], hole: [0.03, 1.47, 0.08, 2.04], deep: 0.05, inner: WORK, rim: 0.02, frame: "#5C7DA2", shine: 0.42, tint: "#2E62B4", lit: 0.07, gloss: 0.5, wear: 0.05, lean: 0.5 },
+  gfcStone: { wall: "#8D8A86", made: STONE, joint: [1.6, 0.8, 0.018, 0.5], gloss: 0.16, wear: 0.25, groove: 0.7 },
+  gfcDoor: { wall: "#33383B", made: METAL, cell: [2.2, 5.6], hole: [0.05, 2.15, 0.05, 5.5], deep: 0.1, inner: HALL, panes: [2, 1], bar: 0.06, rim: 0.04, frame: "#4C5458", shine: 0.2, tint: "#8FA9BA", lit: 0.7, gloss: 0.4 },
+  gsGlass: { wall: "#3F474D", made: METAL, cell: [1.6, 4.1], hole: [0, 1.6, 0.9, 4.05], deep: 0.08, inner: WORK, rim: 0.02, frame: "#59646B", shine: 0.42, tint: "#5A7282", lit: 0.06, gloss: 0.5, wear: 0.06, lean: 0.5 },
+  gsFin: { wall: "#D5D9D9", made: METAL, cell: [3.1, 4.1], hole: [0.5, 2.6, 0, 4.1], deep: 0.5, inner: WORK, panes: [2, 1], bar: 0.06, rim: 0.02, frame: "#49535A", shine: 0.4, tint: "#4F6776", lit: 0.06, gloss: 0.35, wear: 0.1, lean: 0.5 },
+  mobis: { wall: "#ECECE8", made: STONE, cell: [3.35, 3.85], hole: [0.75, 2.6, 0.95, 2.9], deep: 0.75, inner: WORK, rim: 0.05, frame: "#6B7C88", shine: 0.32, tint: "#5F93BC", lit: 0.06, joint: [3.35, 1.28, 0.016, 0], gloss: 0.12, wear: 0.25, groove: 0.8 },
+  mobisSolid: { wall: "#ECECE8", made: STONE, joint: [1.7, 1.28, 0.016, 0], gloss: 0.12, wear: 0.25, groove: 0.8 },
+  posco: { wall: "#7FA9A6", made: METAL, cell: [1.5, 2.05], hole: [0.03, 1.47, 0.07, 2], deep: 0.05, inner: WORK, rim: 0.02, frame: "#A5C8C4", shine: 0.42, tint: "#6DB4B2", lit: 0.09, gloss: 0.5, wear: 0.05, lean: 0.8 },
+  poscoHall: { wall: "#86A6A4", made: METAL, cell: [3, 4.6], hole: [0.05, 2.95, 0.06, 4.54], deep: 0.08, inner: HALL, panes: [2, 2], bar: 0.05, rim: 0.02, frame: "#B4CECB", shine: 0.32, tint: "#8CC4C2", lit: 0.45, gloss: 0.45, lean: 0.7 },
+  dbGlass: { wall: "#33454C", made: METAL, cell: [1.6, 4.1], hole: [0.03, 1.57, 0.5, 4.05], deep: 0.06, inner: WORK, rim: 0.02, frame: "#5E757C", shine: 0.42, tint: "#4F7F8C", lit: 0.08, gloss: 0.5, wear: 0.05, lean: 0.7 },
+  dbSlot: { wall: "#20292E", made: METAL, cell: [1.6, 4.1], hole: [0.03, 1.57, 0.3, 4.05], deep: 0.06, inner: WORK, rim: 0.02, frame: "#3B484E", shine: 0.36, tint: "#334C57", lit: 0.2, gloss: 0.5, lean: 0.7 },
+  textile: { wall: "#C5D2DA", made: METAL, cell: [3.3, 3.9], hole: [0.4, 2.9, 0.75, 3.25], deep: 0.12, inner: WORK, panes: [2, 1], rim: 0.03, frame: "#8CA3B2", shine: 0.42, tint: "#4C8EC6", lit: 0.07, gloss: 0.45, wear: 0.1, lean: 0.8 },
+  glassTower: { wall: "#D8DCDB", made: METAL, cell: [1.5, 4], hole: [0, 1.5, 1.2, 3.9], deep: 0.16, inner: WORK, rim: 0.02, frame: "#5B7078", shine: 0.38, tint: "#3F6E80", lit: 0.12, gloss: 0.35, wear: 0.15, lean: 0.5 },
+  hyatt: { wall: "#9CC0BC", made: METAL, cell: [1.9, 3.7], hole: [0.03, 1.87, 0.34, 3.68], deep: 0.05, inner: HOME, rim: 0.02, frame: "#C5DAD7", shine: 0.4, tint: "#8CC8C2", lit: 0.12, gloss: 0.5, wear: 0.05, lean: 0.9 },
+  ktng: { wall: "#CFC6B6", made: STONE, cell: [3.2, 3.9], hole: [0.8, 2.4, 0.9, 2.9], deep: 0.4, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#5D6468", shine: 0.26, tint: "#6C8798", lit: 0.06, joint: [1.6, 0.78, 0.018, 0], gloss: 0.1, wear: 0.3, groove: 0.74 },
+  ktngGlass: { wall: "#7E95A2", made: METAL, cell: [1.75, 3.9], hole: [0.04, 1.71, 0.4, 3.85], deep: 0.07, inner: WORK, rim: 0.02, frame: "#A5B6C0", shine: 0.42, tint: "#3E80C0", lit: 0.12, gloss: 0.45, lean: 0.8 },
+
+  // ── 잠실의 롯데 단지
+  lwtGlass: { wall: "#C6D0D5", made: METAL, cell: [1.5, 4.1], hole: [0.1, 1.5, 0.34, 4.08], deep: 0.12, inner: WORK, rim: 0.02, frame: "#D5DDE0", shine: 0.5, tint: "#86A9BF", lit: 0.12, gloss: 0.55, wear: 0.04, lean: 0.5 },
+  lwtBelt: { wall: "#9AA8B0", made: METAL, gloss: 0.4, extra: [POST, "#5E6C74", 0, 0.3, 1.5] },
+  lwtSeam: { wall: "#4A565E", made: METAL, cell: [1.4, 4.1], hole: [0.02, 1.38, 0.3, 4.06], deep: 0.05, inner: WORK, rim: 0.02, frame: "#5E6B73", shine: 0.4, tint: "#48606E", lit: 0.2, gloss: 0.5 },
+  mallShell: { wall: "#DADDDD", made: METAL, joint: [1.5, 0.62, 0.05, 0.5], gloss: 0.5, wear: 0.08, groove: 0.62, lean: 0.35 },
+  mallPanel: { wall: "#CFD0CD", made: METAL, joint: [5.4, 3.3, 0.06, 0.5], gloss: 0.42, wear: 0.12, groove: 0.62, lean: 1.2 },
+  mallClay: { wall: "#B08D78", made: STONE, joint: [2.6, 0.5, 0.03, 0.5], gloss: 0.1, wear: 0.22, groove: 0.72 },
+  mallBrick: { wall: "#C9B4A6", made: STONE, joint: [0.9, 0.3, 0.02, 0.5], gloss: 0.08, wear: 0.3, groove: 0.74 },
+  mallStrip: { wall: "#B9BDBB", made: METAL, cell: [1.4, 7.8], hole: [0.1, 1.3, 0.1, 7.7], deep: 0.2, inner: HALL, panes: [1, 2], bar: 0.05, rim: 0.03, frame: "#D3D6D3", shine: 0.4, tint: "#A8B4B4", lit: 0.6, gloss: 0.5, lean: 0.4 },
+  mallGlass: { wall: "#7F9196", made: METAL, cell: [2.6, 4.4], hole: [0.06, 2.54, 0.9, 4.3], deep: 0.08, inner: SHOP, rim: 0.03, frame: "#A7B6BA", shine: 0.34, tint: "#7DA3AE", lit: 0.5, gloss: 0.45, lean: 0.6 },
+  mallDark: { wall: "#33434C", made: METAL, cell: [2, 2.6], hole: [0.04, 1.96, 0.04, 2.56], deep: 0.05, inner: HALL, rim: 0.02, frame: "#566A74", shine: 0.42, tint: "#4C7488", lit: 0.35, gloss: 0.5, lean: 0.5 },
+  avePanel: { wall: "#E3E6E6", made: METAL, joint: [4.3, 2.6, 0.03, 0], gloss: 0.3, wear: 0.1, groove: 0.72 },
+  aveGlass: { wall: "#2D3437", made: METAL, cell: [3, 4.6], hole: [0.03, 2.97, 0.35, 4.55], deep: 0.1, inner: SHOP, rim: 0.03, frame: "#8D9699", shine: 0.36, tint: "#33434A", lit: 0.4, gloss: 0.5, lean: 0.5 },
+  aveShop: { wall: "#34302D", made: METAL, cell: [5, 6], hole: [0.25, 4.75, 0.1, 5], deep: 0.4, inner: SHOP, panes: [2, 1], bar: 0.05, rim: 0.05, frame: "#B79C6C", shine: 0.1, lit: 0.9, gloss: 0.4 },
+  lwWall: { wall: "#EDEBE6", made: PAINT, joint: [3.95, 3, 0.03, 0], gloss: 0.08, wear: 0.35, groove: 0.8 },
+  lwRoof: { wall: "#E3D3CC", made: MATTER.concrete, wear: 0.35 },
+  lwBlue: { wall: "#8CC3DC", made: MATTER.concrete, wear: 0.3 },
+  lwBrown: { wall: "#7E6A5C", made: METAL, joint: [1.2, 6, 0.04, 0], gloss: 0.4, wear: 0.3, groove: 0.7 },
+  lwTeal: { wall: "#5E9C94", made: METAL, cell: [2.4, 2.6], hole: [0.05, 2.35, 0.05, 2.55], deep: 0.05, inner: HALL, rim: 0.02, frame: "#C4DAD5", shine: 0.4, tint: "#6FBDB0", lit: 0.35, gloss: 0.5, lean: 0.6 },
+  lwSlit: { wall: "#2C2A2B", made: METAL, cell: [1.1, 3], hole: [0.06, 1.04, 0.05, 2.95], deep: 0.05, inner: HALL, rim: 0.02, frame: "#4A4546", shine: 0.3, tint: "#3C4850", lit: 0.6, gloss: 0.4 },
+  lwVault: { wall: "#4B5C62", made: METAL, joint: [2.4, 2.4, 0.16, 0], gloss: 0.75, wear: 0.05, groove: 1.75, lean: 0.8 },
+  lwStore: { wall: "#DEDCD6", made: METAL, joint: [3, 1.5, 0.02, 0], gloss: 0.16, wear: 0.35, groove: 0.74 },
+  lwGrid: { wall: "#D8D6CF", made: METAL, cell: [4.2, 5.2], hole: [0.7, 3.5, 1.9, 3.6], deep: 0.35, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#6A7276", shine: 0.24, tint: "#63767F", lit: 0.35, joint: [2.1, 1.3, 0.02, 0], gloss: 0.16, wear: 0.35, groove: 0.74 },
+  lwPark: { wall: "#C9C6BE", made: MATTER.concrete, cell: [8, 3], hole: [0.3, 7.7, 1.15, 2.7], deep: 1.4, inner: HALL, panes: [1, 1], rim: 0, frame: "#8A8A86", shine: 0, lit: 0.35, wear: 0.5 },
+  hotelGrid: { wall: "#E4E2DC", made: METAL, cell: [2.05, 3.15], hole: [0.42, 1.63, 0.95, 2.5], deep: 0.38, inner: HOME, rim: 0.04, frame: "#5C666B", shine: 0.26, tint: "#4E6470", lit: 0.2, joint: [2.05, 3.15, 0.02, 0], gloss: 0.16, wear: 0.3, groove: 0.74 },
+  hotelTop: { wall: "#E4E2DC", made: METAL, cell: [6.1, 8.6], hole: [0.9, 5.2, 1, 7.8], deep: 0.8, inner: HALL, panes: [2, 2], bar: 0.06, rim: 0.05, frame: "#5C666B", shine: 0.28, tint: "#4E6470", lit: 0.7, gloss: 0.16, wear: 0.3 },
+  hotelWall: { wall: "#E4E2DC", made: METAL, joint: [2.05, 2, 0.02, 0], gloss: 0.16, wear: 0.35, groove: 0.74 },
+  charStone: { wall: "#CDB892", made: STONE, joint: [1.5, 0.6, 0.022, 0.5], gloss: 0.08, wear: 0.4, groove: 0.72 },
+  charBay: { wall: "#CDB892", made: STONE, cell: [5.6, 7.6], hole: [2, 3.6, 1.8, 5.2], deep: 0.4, inner: HALL, panes: [2, 3], bar: 0.06, rim: 0.07, frame: "#5E5242", shine: 0.18, tint: "#6E7C84", lit: 0.5, joint: [1.5, 0.6, 0.022, 0.5], gloss: 0.08, wear: 0.4, groove: 0.72 },
+
+  // ── 석촌호수 매직아일랜드
+  castle: { wall: "#E6DFD4", made: STONE, joint: [1.1, 0.5, 0.03, 0.5], gloss: 0.06, wear: 0.3, groove: 0.76 },
+  rock: { wall: "#A39A8E", made: CAST, gloss: 0.03, wear: 1 },
+  timber: { wall: "#E9DFCB", made: MATTER.plaster, cell: [3, 3.4], hole: [0.95, 2.05, 1, 2.4], deep: 0.12, inner: SHOP, panes: [2, 2], bar: 0.07, rim: 0.1, frame: "#4B3527", shine: 0.12, lit: 0.8, wear: 0.4, extra: [POST, "#4A382C", 0, 0.2, 3] },
+  slateBlue: { wall: "#6FB2D2", made: MATTER.concrete, wear: 0.25, extra: [TILE, "#000000", 0, 0, 0.36] },
+  slateGreen: { wall: "#9DAE8A", made: MATTER.concrete, wear: 0.3, extra: [TILE, "#000000", 0, 0, 0.36] },
+  slateRed: { wall: "#B96A54", made: MATTER.concrete, wear: 0.3, extra: [TILE, "#000000", 0, 0, 0.36] },
+  slateLilac: { wall: "#B394BE", made: MATTER.concrete, wear: 0.25, extra: [TILE, "#000000", 0, 0, 0.36] },
+  slateDark: { wall: "#55585A", made: MATTER.concrete, wear: 0.3, extra: [TILE, "#000000", 0, 0, 0.4] },
+  domeGrey: { wall: "#7F8C86", made: METAL, joint: [1.3, 2, 0.1, 0], gloss: 0.45, wear: 0.25, groove: 1.5 },
+  gyroBlue: { wall: "#E8ECEE", made: PAINT, extra: [POST, "#4B7FC0", 0, 0.8, 1.6] },
+  tentRed: { wall: "#EDE7DD", made: PAINT, extra: [POST, "#C8463F", 0, 0.9, 1.8] },
+  tentGreen: { wall: "#EDE7DD", made: PAINT, extra: [POST, "#4F9A66", 0, 0.9, 1.8] },
+
+  // ── 잠실종합운동장
+  stadWall: { wall: "#BDB7AA", made: CAST, cell: [5.2, 7.4], hole: [0.5, 4.7, 1.2, 5.6], deep: 1.4, inner: HALL, panes: [2, 1], bar: 0.08, rim: 0.05, frame: "#6F7779", shine: 0.1, tint: "#6C7F88", lit: 0.35, wear: 0.6 },
+  stadRoof: { wall: "#6E7E80", made: METAL, joint: [5.6, 3, 0.1, 0], gloss: 0.22, wear: 0.4, groove: 0.6 },
+  stadUnder: { wall: "#8C9698", made: METAL, extra: [SLAT, "#5F6B6E", 0, 0, 2.4], wear: 0.3 },
+  seatPale: { wall: "#E4DDD4", made: PAINT, wear: 0.3, extra: [LINE, "#D28478", 0.2, 0.62, 0.85] },
+  seatRose: { wall: "#E0D4CA", made: PAINT, wear: 0.3, extra: [LINE, "#C96A60", 0.16, 0.62, 0.85] },
+  seatNavy: { wall: "#B9BFC6", made: PAINT, wear: 0.3, extra: [LINE, "#2C4B86", 0.16, 0.66, 0.85] },
+  seatBlue: { wall: "#C2C8CE", made: PAINT, wear: 0.3, extra: [LINE, "#3F7FC2", 0.16, 0.66, 0.85] },
+  seatRed: { wall: "#C9BFBA", made: PAINT, wear: 0.3, extra: [LINE, "#C2423A", 0.16, 0.66, 0.85] },
+  seatGreen: { wall: "#B9C2BB", made: PAINT, wear: 0.3, extra: [LINE, "#3E7D5A", 0.16, 0.66, 0.85] },
+  track: { wall: "#B4553F", made: MATTER.concrete, wear: 0.25 },
+  turf: { wall: "#4F8E3F", made: MATTER.plaster, wear: 0.2, extra: [POST, "#5EA04B", 0, 5.4, 10.8] },
+  dirt: { wall: "#A97B52", made: MATTER.concrete, wear: 0.4 },
+  ballWall: { wall: "#D9D8D2", made: MATTER.concrete, cell: [4.2, 5], hole: [0.3, 3.9, 1.3, 4.3], deep: 1, inner: HALL, panes: [2, 1], bar: 0.08, rim: 0.05, frame: "#5D6B7A", shine: 0.12, tint: "#6E8698", lit: 0.35, wear: 0.5 },
+  arenaGlass: { wall: "#B9BCB8", made: METAL, cell: [3.2, 4.6], hole: [0.15, 3.05, 0.5, 4.3], deep: 0.2, inner: HALL, panes: [2, 1], bar: 0.06, rim: 0.04, frame: "#7E898E", shine: 0.26, tint: "#6F93A6", lit: 0.6, gloss: 0.3 },
+  arenaWhite: { wall: "#E9EAE7", made: METAL, gloss: 0.2, wear: 0.3, extra: [SEAM, "#000000", 0, 0, 1.6] },
+  arenaBlue: { wall: "#A9C6D6", made: METAL, joint: [3, 3, 0.1, 0], gloss: 0.5, wear: 0.15, groove: 1.25 },
+  poolBlue: { wall: "#2E78C6", made: METAL, gloss: 0.26, wear: 0.3, extra: [SEAM, "#000000", 0, 0, 1.2] },
+  poolBand: { wall: "#C9CFD2", made: METAL, cell: [2.4, 4.2], hole: [0.1, 2.3, 0.5, 3.7], deep: 0.12, inner: HALL, rim: 0.03, frame: "#7E898E", shine: 0.3, tint: "#5E8296", lit: 0.5, gloss: 0.3 },
 };
 
 export const RECIPE = Object.fromEntries(Object.keys(RECIPES).map((name, i) => [name, i]));
@@ -174,6 +287,14 @@ vec3 poster(vec2 q, float s) {
   float line = step(.1, q.y) * step(q.y, .155) * step(abs(q.x - .5), .26 + .12 * c) * step(.3, fract(q.x * 17. + c)) + step(.06, q.y) * step(q.y, .075) * step(abs(q.x - .5), .14);
   k = mix(k, ink, clamp(line, 0., 1.));
   return mix(k, vec3(.9), step(min(min(q.x, 1. - q.x), min(q.y, 1. - q.y) * 1.4), .012));
+}
+// 전광판: 물결치는 빛의 띠가 천천히 흐르고, 십몇 초마다 빛깔이 바뀐다
+vec3 screen(vec2 m, float s) {
+  float t = uTime * .22 + s * 9., turn = uTime * .07 + s * 5., k = floor(turn), f = smoothstep(.9, 1., fract(turn)), a = hash(vec2(k, s)), b = hash(vec2(k + 1., s)), y = m.y / 20.;
+  float w = sin(m.x * .09 + t * 2.) * .5 + sin(m.x * .043 - t * 1.3 + s * 4.) * .7, n = texture2D(uNoise, m * vec2(.007, .02) + vec2(t * .05, -t * .03)).r;
+  vec3 hue = .5 + .5 * cos(6.283 * (mix(a, b, f) + m.x * .003 + y * .22 + vec3(0., .33, .67))), other = .5 + .5 * cos(6.283 * (mix(b, a, f) + .45 + vec3(0., .33, .67)));
+  float ribbon = exp(-pow((y - .5 - .2 * w) * 5., 2.)), thread = pow(abs(sin((y + w * .13 + n * .5) * 26.)), 18.);
+  return vec3(.012, .015, .03) + hue * (ribbon * .8 + thread * .3) + other * smoothstep(.45, .8, n) * .55;
 }`;
 
 const COLOR = /* glsl */ `
@@ -229,6 +350,7 @@ if (extra == ${LINE} || extra == ${POST}) { // 줄무늬
   skin *= mix(.72, mix(.5, 1.12, bulge) * (1. - .45 * step2) * (.88 + .24 * hash(floor(vec2(u, row)))), close);
   bent = normalize(face + along * (bulge > .5 ? x * 2.6 : -x * .9) * close);
 } else if (extra == ${POSTER}) skin = poster(m / max(vWall.zw, vec2(.1)), seed);
+else if (extra == ${SCREEN}) { skin = screen(m, seed); spill += vec3(.55 + .35 * uNight); }
 else if (extra == ${DOTS}) {
   vec2 q = m / g9.z, w = fwidth(q);
   float close = 1. - smoothstep(.2, .7, max(w.x, w.y)), big = mix(g9.x, g9.y, texture2D(uNoise, floor(q) * g9.z * .021 + seed).r), d = length(fract(q) - .5);
