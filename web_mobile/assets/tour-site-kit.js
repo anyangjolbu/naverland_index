@@ -1,6 +1,6 @@
 // 큰 건물의 모양을 적을 때 함께 쓰는 꼴: 지도 윤곽을 건물의 자리로 옮기기, 파인 곳이 있는 벽, 꼭대기, 차양, 헬기장.
-import { area, circle, rect } from "./tour-mason.js?v=20261226site";
-import { MADE, paint } from "./tour-world.js?v=20261225crew";
+import { area, circle, rect } from "./tour-mason.js?v=20261226town";
+import { MADE, paint } from "./tour-world.js?v=20261226town";
 
 export const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 export const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -94,3 +94,13 @@ export function lobby(m, p, q, tall, { skin = "hallGlass", door = 0.5, wide = 6 
 
 // 모서리를 세로로 긋는 야간의 빛
 export const edges = (m, ring, low, high, hue = "white", more = {}) => { for (const p of ring) m.line([...p, low], [...p, high], hue, more); };
+
+// 서 있는 판: 벽 p-q에 그린 모양 [[벽을 따라 m, 높이], ...](바깥에서 볼 때 시계 반대 방향)을 안쪽으로 thick만큼 두껍게
+export function slab(m, p, q, shape, thick, skin, edge = skin) {
+  const l = long(p, q), d = out(p, q, -thick), at = ([s, h], back) => [...(back ? shift(mix(p, q, s / l), d) : mix(p, q, s / l)), h];
+  m.plate(shape.map((x) => at(x, false)), skin); m.plate(shape.map((x) => at(x, true)).reverse(), skin);
+  if (m.lod < 2) shape.forEach((x, i) => { const y = shape[(i + 1) % shape.length]; m.plate([at(x, false), at(x, true), at(y, true), at(y, false)], edge); });
+}
+
+// 층층이 다른 겉감을 두른 벽: bands [[아래, 위, 겉감, 설정], ...]
+export const layers = (m, a, b, bands) => { for (const [low, high, skin, more] of bands) m.wall(a, b, low, high, skin, more); };

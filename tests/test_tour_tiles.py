@@ -208,5 +208,5 @@ def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_
                     hit += math.hypot(mx - x, my - y) < r
             assert hit, f"{site['name']}: nothing stands at {x}, {y}"
     # a skin that is not in the table would be drawn as the first one
-    words = {w for book in {s["book"] for s in listed} for w in re.findall(r'"([a-z]+[A-Z]\w*)"', (APP.parent / f"tour-site-{book}.js").read_text(encoding="utf-8"))}
+    words = {w for book in {s["book"] for s in listed} for w in re.findall(r'"([a-z]+[A-Z][A-Za-z0-9]*)"', (APP.parent / f"tour-site-{book}.js").read_text(encoding="utf-8"))}
     assert words <= recipes, words - recipes

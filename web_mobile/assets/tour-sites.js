@@ -8,7 +8,7 @@ export const SITES = [
   { name: "JW 메리어트 호텔 서울", gu: "서초구", book: "banpo", at: [947, -250, 152], drops: [], parts: [] },
   { name: "센트럴시티터미널", gu: "서초구", book: "banpo", at: [850, -300, 14], drops: [[869.5, -263, 8], [815.3, -248, 8], [915, -356, 10]], parts: [["centralGate", 845, -118], ["centralDeck", 850, -270], ["famille", 915, -356]] },
   { name: "서울고속버스터미널", short: "고속버스터미널", gu: "서초구", book: "banpo", at: [1029, -145, 58], stand: [1000, -48], drops: [[1026.6, -143.3, 8]], parts: [["express", 1029, -145, true]] },
-  { name: "예술의전당 오페라하우스", short: "예술의전당", gu: "서초구", book: "arts", at: [1744, -3003, 98], stand: [1650, -3031], drops: [[1764, -3003, 12], [1821.5, -2952.5, 6]], parts: [["opera", 1744, -3003, true], ["plaza", 1660, -3012]] },
+  { name: "예술의전당 오페라하우스", short: "예술의전당", gu: "서초구", book: "arts", at: [1744, -3003, 98], stand: [1652, -3041], drops: [[1764, -3003, 12], [1821.5, -2952.5, 6]], parts: [["opera", 1744, -3003, true], ["plaza", 1660, -3012]] },
   { name: "예술의전당 음악당", gu: "서초구", book: "arts", at: [1553, -3022, 92], drops: [[1565, -3022, 8]], parts: [["concert", 1553, -3022, true]] },
   { name: "한가람미술관", gu: "서초구", book: "arts", at: [1773, -2898, 72], drops: [[1785, -2894, 8], [1650, -2935, 10]], parts: [["hangaram", 1773, -2898], ["design", 1650, -2935], ["vitamin", 1705, -2905]] },
   { name: "서예박물관", gu: "서초구", book: "arts", at: [1580, -3104, 88], drops: [[1580, -3108, 10], [1653, -3165, 14]], parts: [["calligraphy", 1580, -3104], ["studios", 1653, -3165]] },
@@ -16,18 +16,34 @@ export const SITES = [
   { name: "삼성전자 서초사옥", short: "삼성타운", gu: "서초구", book: "gangnam", at: [2905, -1075, 200], stand: [2985, -958], drops: [[2904.7, -1075.1, 8]], parts: [["samsungC", 2905, -1075, true]] },
   { name: "삼성생명 서초타워", gu: "서초구", book: "gangnam", at: [2799, -1063, 151], drops: [[2798.9, -1062.7, 6]], parts: [["samsungA", 2799, -1063, true]] },
   { name: "삼성화재 서초사옥", gu: "서초구", book: "gangnam", at: [2840, -1153, 151], drops: [[2839.8, -1152.5, 6]], parts: [["samsungB", 2840, -1153, true]] },
-  { name: "GT타워", gu: "서초구", book: "gangnam", at: [2830, -922, 132], stand: [2795, -1000], drops: [[2830, -922.5, 6]], parts: [["gt", 2830, -922, true]] },
+  { name: "GT타워", gu: "서초구", book: "gangnam", at: [2830, -922, 132], stand: [2795, -1000], drops: [[2830, -922.5, 6], [2822.1, -937.2, 3]], parts: [["gt", 2830, -922, true]] },
   { name: "부띠크모나코", gu: "서초구", book: "gangnam", at: [2696, -986, 108], stand: [2760, -1012], drops: [[2695.6, -985.9, 6]], parts: [["monaco", 2696, -986, true]] },
   { name: "교보타워", gu: "서초구", book: "gangnam", at: [2659, -281, 120], stand: [2716, -196], drops: [[2658.8, -281.3, 6]], parts: [["kyobo", 2659, -281, true]] },
+  { name: "대법원", gu: "서초구", book: "seocho", at: [994, -1547, 108], stand: [1034, -1652], drops: [[994.3, -1546.7, 8]], parts: [["supreme", 994, -1547, true]] },
+  { name: "서울법원종합청사", short: "법원종합청사", gu: "서초구", book: "seocho", at: [1541, -1140, 122], stand: [1582, -1244], drops: [[1543.7, -1136.6, 8], [1553.8, -1172, 4]], parts: [["court", 1544, -1137, true]] },
+  { name: "대검찰청", gu: "서초구", book: "seocho", at: [990, -1373, 95], drops: [[990, -1373.1, 6]], parts: [["spo", 990, -1373, true]] },
+  { name: "서울중앙지방검찰청", gu: "서초구", book: "seocho", at: [1236, -1249, 105], drops: [[1241.6, -1245.5, 8]], parts: [["dpo", 1242, -1246, true]] },
+  { name: "서울고등검찰청", gu: "서초구", book: "seocho", at: [1149, -1224, 99], drops: [[1148.8, -1224, 6]], parts: [["hpo", 1149, -1224, true]] },
+  { name: "서울성모병원", gu: "서초구", book: "seocho", at: [954, -509, 108], stand: [846, -462], drops: [[953.9, -509.2, 8]], parts: [["stmary", 954, -509, true]] },
+  { name: "가톨릭대학교 성의교정", gu: "서초구", book: "seocho", at: [1003, -783, 46], drops: [[1003.2, -783.1, 8], [1107.4, -635.3, 8]], parts: [["annex", 1003, -783], ["lab", 1107, -635, true]] },
+  { name: "국립중앙도서관", gu: "서초구", book: "seocho", at: [787, -964, 64], stand: [893, -1000], drops: [[787.2, -964.2, 6], [856.3, -926.6, 6], [849.4, -887.4, 5], [894, -957.5, 4]], parts: [["library", 787, -964, true], ["digital", 856, -927]] },
+  { name: "사랑의교회", gu: "서초구", book: "seocho", at: [1205, -1733, 66], stand: [1262, -1790], drops: [[1205.1, -1733.1, 6], [1230.0, -1771.4, 22], [1220.3, -1748.4, 20], [1186.9, -1695.2, 5], [1188.9, -1663.9, 18], [1208.1, -1693.9, 14]], parts: [["sarang", 1205, -1733, true]] },
+  { name: "국제전자센터", gu: "서초구", book: "yangjae", at: [2096, -2388, 148], stand: [2052, -2318], drops: [[2101.8, -2395.5, 6]], parts: [["ietc", 2102, -2395, true]] },
+  { name: "한전아트센터", gu: "서초구", book: "yangjae", at: [2990, -2278, 88], stand: [3046, -2196], drops: [[2979.6, -2296, 6]], parts: [["kepco", 2980, -2296, true]] },
+  { name: "현대자동차그룹 본사", short: "현대차 본사", gu: "서초구", book: "yangjae", at: [4301, -4653, 112], stand: [4406, -4556], drops: [[4271.4, -4681.2, 6], [4330.1, -4625.9, 6]], parts: [["hyundai", 4301, -4653, true]] },
+  { name: "LG전자 서초R&D캠퍼스", gu: "서초구", book: "yangjae", at: [3619, -5046, 130], stand: [3664, -4944], drops: [[3569.7, -5016.5, 8]], parts: [["lg", 3590, -5030, true]] },
+  { name: "aT센터", gu: "서초구", book: "yangjae", at: [4022, -4245, 66], stand: [4076, -4186], drops: [[3984, -4224.6, 8]], parts: [["at", 4000, -4225, true]] },
 ];
 
 // 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226site"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226site"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226site"),
+  arts: () => import("./tour-site-arts.js?v=20261226town"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226town"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226town"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226town"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226town"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
