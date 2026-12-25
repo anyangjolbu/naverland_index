@@ -1,15 +1,15 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261226cards2";
+import { tier } from "./tour-tier.js?v=20261226wall1";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards2";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226cards2";
-import { cardOf } from "./tour-cards.js?v=20261226cards2";
-import { light, schemeOf } from "./tour-glow.js?v=20261226cards2";
-import { matter } from "./tour-matter.js?v=20261226cards2";
-import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226cards2";
-import { buildOldMall } from "./tour-old.js?v=20261226cards2";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226cards2";
+import { dress } from "./tour-air.js?v=20261226wall1";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226wall1";
+import { cardOf } from "./tour-cards.js?v=20261226wall1";
+import { light, schemeOf } from "./tour-glow.js?v=20261226wall1";
+import { matter } from "./tour-matter.js?v=20261226wall1";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226wall1";
+import { buildOldMall } from "./tour-old.js?v=20261226wall1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226wall1";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -139,8 +139,17 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       if (!blank && base > 14) pile.pane(side, low, base, look(STONE));
       continue;
     }
+    const trim = kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN;
     let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kit.front)) : kit.foot || (side.long > 4 && kit.under);
     if (foot === "hall" && row === kit.side && kit.side !== kit.front && side.long < 17) foot = null;
+    if (blank && trim === PLAIN) { // 창이 없는 좁은 벽: 아랫단과 그 위, 두 장이면 된다
+      y = foot ? base + (short ? height - 0.6 : storyOf(foot)) : whole ? base + 0.5 : base;
+      pile.pane(side, whole || base > 14 ? low : base, y, look(STONE));
+      if (top - y > 0.05) pile.pane(side, y, top, look(PLAIN));
+      if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN));
+      out.walls.push({ ...side, kind: "" });
+      continue;
+    }
     if (whole || base > 14) pile.pane(side, low, foot || !whole ? base : base + 0.5, look(STONE));
     if (foot) {
       const tall = short ? height - 0.6 : storyOf(foot);
@@ -158,7 +167,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       }
       if (foot) Object.assign(out, { first: y, story: each, n });
     }
-    if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN));
+    if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(trim));
     if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
     out.walls.push({ ...side, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }

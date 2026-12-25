@@ -1,9 +1,9 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
-import { ALL } from "./tour-cards.js?v=20261226cards2";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards2";
-import { soon, tier } from "./tour-tier.js?v=20261226cards2";
+import { ALL } from "./tour-cards.js?v=20261226wall1";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226wall1";
+import { soon, tier } from "./tour-tier.js?v=20261226wall1";
 
 const HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실
@@ -115,9 +115,9 @@ const PAINTS = {
   // 서울 골목의 낮은 집. 거리뷰에서 본 벽을 옮겼다: 짙은 적벽돌이 절반쯤이고, 화강석 판, 타일, 회벽, 두 빛깔 벽돌이 그다음이다
   rust: ["#714D43", red, "#CFC7B6", concrete, "#DEDBD2", "#7F7A72", concrete, 0.34, 0.14, "#8AA0A4"],
   umber: ["#5F463F", brown, "#BDB4A4", concrete, "#D5D2C8", "#76706A", concrete, 0.36, 0.14, "#8AA0A4"],
-  crimson: ["#865647", red, "#D9D4C7", concrete, "#E0DDD4", "#8C857B", concrete, 0.3, 0.14, "#8AA0A4"],
+  crimson: ["#865647", red, "#D9D4C7", concrete, "#E0DDD4", "#8C857B", concrete, 0.34, 0.14, "#8AA0A4"],
   cocoa: ["#58403A", brown, "#8E877C", concrete, "#5A5450", "#6B6661", concrete, 0.34, 0.14, "#8AA0A4"],
-  amber: ["#85705C", brown, "#6E4C39", red, "#3F4443", "#7A7168", concrete, 0.3, 0.14, "#8AA0A4"],
+  amber: ["#85705C", brown, "#6E4C39", red, "#3F4443", "#7A7168", concrete, 0.34, 0.14, "#8AA0A4"],
   ash: ["#BDBAB4", SLAB, "#D2CFC8", concrete, "#4A403A", "#56575A", SLAB, 0.26, 0.17, "#8AA0A6"],
   blush: ["#C4B2A4", SLAB, "#D8CEC2", concrete, "#D8D5CC", "#A08F82", SLAB, 0.36, 0.15, "#8AA0A6"],
   snow: ["#D3D0C9", SLAB, "#8E867B", concrete, "#D9D7D0", "#A7A198", SLAB, 0.34, 0.16, "#8AA0A6"],
@@ -195,13 +195,15 @@ function drawRow(row, look, tone) {
 }
 
 function facadeSheets(anisotropy) {
-  const WIDE = 1024 / tier.wall, TALL = 256 / tier.wall, names = Object.keys(ROWS), many = names.length, out = new Uint8Array(WIDE * TALL * 4 * many), bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
+  const WIDE = 1024 / tier.wall, TALL = 256 / tier.wall, names = Object.keys(ROWS), many = names.length, thin = tier.wall > 1, out = thin ? new Uint16Array(WIDE * TALL * many) : new Uint8Array(WIDE * TALL * 4 * many), // 휴대폰에서는 한 점을 네 비트씩만 담아 메모리를 반으로 줄인다. 유리와 띠의 자리라서 그걸로 넉넉하다
+    bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
   const canvases = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));
   names.forEach((name, j) => {
     const row = ROWS[name], base = j * WIDE * TALL * 4;
     drawRow(row, look, tone);
     const a = look.getImageData(0, 0, WIDE, TALL).data, b = tone.getImageData(0, 0, WIDE, TALL).data;
-    for (let i = 0; i < a.length; i += 4) { out[base + i] = a[i]; out[base + i + 1] = a[i + 1]; out[base + i + 2] = a[i + 2]; out[base + i + 3] = b[i]; }
+    if (thin) for (let i = 0, o = base / 4, to4 = (v) => (v + 8) / 17 | 0; i < a.length; i += 4) out[o++] = to4(a[i]) << 12 | to4(a[i + 1]) << 8 | to4(a[i + 2]) << 4 | to4(b[i]);
+    else for (let i = 0; i < a.length; i += 4) { out[base + i] = a[i]; out[base + i + 1] = a[i + 1]; out[base + i + 2] = a[i + 2]; out[base + i + 3] = b[i]; }
     row.holes.forEach(({ x0, x1, y0, y1, inner, deep, look: { panes = 2, door = 0 } }, k) => {
       const at = (i) => (j * (HOLES * 2 + 1) + i) * 4;
       holes.set([x0, x1, y0, y1], at(k));
@@ -213,6 +215,7 @@ function facadeSheets(anisotropy) {
   for (const c of canvases) c.width = c.height = 1;
   const sheet = new DataArrayTexture(out, WIDE, TALL, many);
   sheet.format = RGBAFormat;
+  if (thin) sheet.type = 1017; // three의 UnsignedShort4444Type. 줄인 three.js에는 이름이 없다
   sheet.wrapS = sheet.wrapT = RepeatWrapping;
   sheet.magFilter = LinearFilter;
   sheet.minFilter = LinearMipmapLinearFilter;
