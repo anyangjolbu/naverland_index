@@ -16,8 +16,8 @@ What is in the model:
     the shortest day. Other buildings are counted, trees, noise barriers and balconies are not.
   * the names of the shops in the buildings nearby and the floor each is on, for the signs. Without shops.zip there are none.
 
-Map data (c) OpenStreetMap contributors, ODbL: the screen has to say so. Hills: SRTM (NASA, USGS), from the open terrain
-tiles on AWS. Shops: 소상공인시장진흥공단 상가(상권)정보, open data without restrictions on use.
+Map data (c) OpenStreetMap contributors, ODbL: the screen has to say so. Hills: GEDTM30 (OpenGeoHub, CC BY 4.0), see
+tour_terrain.py. Shops: 소상공인시장진흥공단 상가(상권)정보, open data without restrictions on use.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ import random
 import re
 import sys
 import time
-import urllib.request
 import zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -41,12 +40,13 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from shapely import STRtree, contains_xy, prepare
+from shapely import STRtree, contains_xy, get_coordinates, point_on_surface, prepare
 from shapely.affinity import rotate
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 
+import tour_terrain
 from tour_plans import PLANS
 from tour_decks import decks as raised
 from tour_streets import FAST, WIDTH, Avenue, Flyover, SchoolZone, Streets, lanes_of, lines_of
@@ -683,34 +683,12 @@ def cells(own: list[dict], around: list[dict], river, bank, place: Place) -> dic
 
 
 def tile_heights(place: Place, folder: Path):
-    """Height above the complex of any point, from the terrain tiles of zoom 11 (60 m per pixel)."""
-    from PIL import Image
-
-    folder.mkdir(exist_ok=True)
-    n = 2**11
-    column = lambda lng: (lng + 180) / 360 * n
-    row = lambda lat: (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
-    x0, y0 = int(column(place.lng)) - 1, int(row(place.lat)) - 1
-    grid = np.zeros((768, 768))
-    for dx in range(3):
-        for dy in range(3):
-            kept = folder / f"11_{x0 + dx}_{y0 + dy}.png"
-            if not kept.exists():
-                url = f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/{x0 + dx}/{y0 + dy}.png"
-                request = urllib.request.Request(url, headers={"User-Agent": "tour-model-build/1.0"})
-                kept.write_bytes(urllib.request.urlopen(request, timeout=60).read())
-                time.sleep(0.3)
-            r, g, b = np.moveaxis(np.asarray(Image.open(kept).convert("RGB"), dtype=float), 2, 0)
-            grid[dy * 256 : dy * 256 + 256, dx * 256 : dx * 256 + 256] = r * 256 + g + b / 256 - 32768
-
-    def at(frame: Frame, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-        px = (column(frame.lng + x / frame.kx) - x0) * 256 - 0.5
-        py = (row(frame.lat + y / frame.ky) - y0) * 256 - 0.5
-        i, j = np.clip(px.astype(int), 0, 766), np.clip(py.astype(int), 0, 766)
-        u, v = np.clip(px - i, 0, 1), np.clip(py - j, 0, 1)
-        return (grid[j, i] * (1 - u) + grid[j, i + 1] * u) * (1 - v) + (grid[j + 1, i] * (1 - u) + grid[j + 1, i + 1] * u) * v
-
-    return at
+    """Height above the sea of the ground without its houses. The file is made by tour_terrain.py."""
+    if not (folder / "bare.npz").exists():
+        raise SystemExit(f"{folder / 'bare.npz'} is missing: see scripts/tour_terrain.py")
+    bare = tour_terrain.bare(folder)
+    x0, y0 = place.offset if place.tile else tour_terrain.metres(place.lng, place.lat)
+    return lambda x, y: bare(x + x0, y + y0)
 
 
 def step(x, a: float, b: float):
@@ -718,12 +696,18 @@ def step(x, a: float, b: float):
     return t * t * (3 - 2 * t)
 
 
-class Ground:
-    """Height of the ground. The hills come from the terrain tiles, the banks of the river from the map."""
+def hills(sea: np.ndarray) -> np.ndarray:
+    """Height above the quarters by the river, which lie level. What rises a metre or two there is not worth a slope."""
+    high = np.maximum(sea - tour_terrain.LEVEL, 0)
+    return high * high / (high + 6)
 
-    def __init__(self, found: dict[str, list], place: Place, frame: Frame, river, tiles, pools=()):
+
+class Ground:
+    """Height of the ground. The hills come from the terrain, the banks of the river from the map."""
+
+    def __init__(self, found: dict[str, list], place: Place, river, tiles, pools=()):
         self.pools, self.levels = list(pools), {}
-        self.frame, self.tiles = frame, tiles
+        self.tiles = tiles
         self.river = river
         self.banks, self.pits = place.banks, place.pits
         lines = [LineString(p) for t, p, _ in found["lines"] if t.get("name") == place.embankment and not t.get("tunnel")]
@@ -743,15 +727,13 @@ class Ground:
 
     def dry(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """Without the waters and the banks of the river."""
-        hills = np.maximum(self.tiles(self.frame, x, y) - 14, 0)
-        return self._shaped(x, y, hills * step(hills, 14, 46))
+        return self._shaped(x, y, hills(self.tiles(x, y)))
 
     def _still(self, pool) -> float:
         """A pond is level: as high as the lower parts of its shore."""
         if pool.wkb not in self.levels:
             edge = np.array(pool.exterior.coords)
-            hills = np.maximum(self.tiles(self.frame, edge[:, 0], edge[:, 1]) - 14, 0)
-            self.levels[pool.wkb] = float(np.percentile(hills * step(hills, 14, 46), 20))
+            self.levels[pool.wkb] = float(np.percentile(hills(self.tiles(edge[:, 0], edge[:, 1])), 20))
         return self.levels[pool.wkb]
 
     def _shaped(self, x: np.ndarray, y: np.ndarray, out: np.ndarray) -> np.ndarray:
@@ -775,9 +757,7 @@ class Ground:
         from shapely import distance, points
 
         far = np.hypot(x, y)
-        # The radar behind the tiles sees roofs as ground, so only real hills count, and none next to the complex
-        hills = np.maximum(self.tiles(self.frame, x, y) - 14, 0)
-        out = hills * step(hills, 14, 46) * (1 if self.all else step(far, 700, 1900))
+        out = hills(self.tiles(x, y)) * (1 if self.all else step(far, 700, 1900))  # none next to the complex
         spots = points(x, y)
         near = far < 2300
         if near.any():
@@ -1272,6 +1252,49 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
     }
 
 
+def rivers(found: dict[str, list], place: Place) -> tuple:
+    """The 한강 without its islands, and what floats on it."""
+    nowhere = box(-8990, -8990, -8980, -8980)  # where the river is out of sight
+    river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area, default=nowhere)
+    if place.tile:  # the map has the river in several parts
+        river = unary_union([nowhere, *(shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water")])
+    river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
+    river = nowhere if river.is_empty else river
+    return river, floats(found, river)
+
+
+def feet(ground: Ground, rings: list) -> np.ndarray:
+    """How high each building stands: the ground at a point well inside."""
+    at = get_coordinates(point_on_surface([Polygon(r) for r in rings])) if rings else np.empty((0, 2))
+    return ground.at(at[:, 0], at[:, 1])
+
+
+def spans(found: dict[str, list], net: Streets, ground: Ground, river) -> list[list]:
+    return [[kind, round(half * 10), tenths(p), [round(h * 10) for h in heights]] for kind, half, p, heights in raised(found, net, ground.dry, river, ground.at)]
+
+
+def lifted(model: dict, found: dict[str, list], place: Place, folder: Path) -> dict:
+    """A tile that is built already, on the ground as it is now. Only what has a height is worked out again, in a seventh of the time."""
+    found = moved(found, place)
+    repave(found, plans_at(place))
+    river, islands = rivers(found, place)
+    river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])
+    pools = waters(found, river)
+    ground = Ground(found, place, river, tile_heights(place, folder / "terrain"), pools)
+    net = Streets.__new__(Streets)  # the decks ask it for the width of a street, and that of a bridge does not depend on what stands beside it
+    net.place, net.dips = place, []
+    base = feet(ground, [np.cumsum(np.array(row[0]).reshape(-1, 2), axis=0) / 10 for row in model["around"]])
+    old = {t["name"]: t for t in model["tunnels"]}
+    return {
+        **model,
+        "around": [[*row[:3], round(float(h) * 10), *row[4:]] for row, h in zip(model["around"], base)],
+        "ground": {"side": SIDE, "sizes": RINGS, "units": [10] + [2] * (len(RINGS) - 1), "heights": squares(ground, 10)},
+        "decks": spans(found, net, ground, river),
+        "tunnels": [{**old[t["name"]], "floor": t["floor"]} for t in tunnels(found, place, ground)],
+        "landmarks": landmarks(Frame(place.lat, place.lng), ground),
+    }
+
+
 def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None = None, say=None) -> dict:
     start = time.time()
     found = moved(found, place)
@@ -1280,25 +1303,19 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     frame = Frame(place.lat, place.lng)
     own = [] if place.tile else blocks(found, place)
     shapes = unary_union([b["shape"] for b in own])
-    nowhere = box(-8990, -8990, -8980, -8980)  # where the river is out of sight
-    river = max((shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water"), key=lambda s: s.area, default=nowhere)
-    if place.tile:  # the map has the river in several parts
-        river = unary_union([nowhere, *(shape(p) for _, t, p in found["areas"] if t.get("name") == "한강" and t.get("natural") == "water")])
-    river = river.intersection(box(-9000, -9000, 9000, 9000)).simplify(0.4)
-    river = nowhere if river.is_empty else river
-    islands = floats(found, river)
+    river, islands = rivers(found, place)
     stores, listed = shops(trade, frame)
     around = neighbours(found, place, unary_union([shapes, *(i["shape"] for i in islands)]), stores)
     say(f"{len(own)} blocks with {sum(b['homes'] for b in own)} homes, {len(around)} buildings around")
     river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])  # the river goes on below them
     pools = waters(found, river) if place.tile else []
-    ground = Ground(found, place, frame, river, tile_heights(place, folder / "terrain"), pools)
+    ground = Ground(found, place, river, tile_heights(place, folder / "terrain"), pools)
     values = cells(own, around, river, ground.wall.intersection(box(-900, -900, 900, 900)).simplify(1), place) if own else {"river": [], "sun": [], "run": []}
     say(f"{len(values['river'])} windows")
 
     unit = 10 if place.tile else 100  # a tile may hold a mountain, and ten centimetres fold up smaller
     grids = squares(ground, unit)
-    base = ground.at(np.array([b["at"][0] for b in around]), np.array([b["at"][1] for b in around]))
+    base = feet(ground, [b["ring"] for b in around])
     say("ground")
     x0, y0, side = place.yard
     tagged = [(t, shape(p)) for _, t, p in found["areas"] if "building" not in t and min(math.hypot(*c) for c in p[0][0]) < 1500]
@@ -1350,7 +1367,7 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
         "ground": {"side": SIDE, "sizes": RINGS, "units": [unit] + [2] * (len(RINGS) - 1), "heights": grids},
         **({"pools": flat(unary_union(pools))} if pools else {}),
-        **({"decks": [[kind, round(half * 10), tenths(p), [round(h * 10) for h in heights]] for kind, half, p, heights in raised(found, net, ground.dry, river, ground.at)]} if place.tile else {}),
+        **({"decks": spans(found, net, ground, river)} if place.tile else {}),
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
         "areas": [[k, flat(s)] for k, s in areas],
         "roads": [[k, round(w * 10), tenths(p), level, int(oneway), *(int(v) for v in more)] for k, w, p, level, oneway, *more in lines],
