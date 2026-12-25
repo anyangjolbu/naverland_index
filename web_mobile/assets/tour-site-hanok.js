@@ -136,7 +136,7 @@ export function hall(m, o) {
     tablet.forEach((c, i) => m.sign(c, 0, -off - 0.15 - (0.5 * (n - 1 - i + 0.3)) / n, h + 0.28 + one * (n - 1 - i), 270, one * 0.8, { most: 1.3, ink, glow: 0.4, out: 0.1 }));
   }
   if (title) { const h = o.titleAt ?? high - 0.55, off = D / 2 + 0.7 + (bracket >= 0.9 ? eave * 0.3 : 0), wide = o.titleWide || 3.4, high2 = wide * 0.42; if (m.lod < 2) m.plate([[-wide / 2, -off, h], [wide / 2, -off, h], [wide / 2, -off - 0.35, h + high2], [-wide / 2, -off - 0.35, h + high2]], paint(o.board || "#15171A")); m.sign(title, 0, -off - 0.18, h + high2 * 0.2, 270, high2 * 0.6, { most: wide * 0.86, ink, glow: 0.4, out: 0.1 }); }
-  if (wash && !m.lod) for (let k = 0; k < 4; k++) { const half = (k % 2 ? d : w) / 2, off = (k % 2 ? w : d) / 2 + 0.4; m.wash(SIDES[k](-half, off), SIDES[k](half, off), foot, foot + tall + 1.6, "warm", { power: 0.9 }); }
+  if (wash && !m.lod) for (let k = 0; k < 4; k++) { const half = (k % 2 ? d : w) / 2, off = (k % 2 ? w : d) / 2 + 0.4; m.wash(SIDES[k](-half, off), SIDES[k](half, off), foot, foot + tall + 1.6, "warm", { power: 0.42 }); }
   return { eave: edge, high: edge[2] + rise };
 }
 
