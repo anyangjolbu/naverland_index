@@ -1,15 +1,15 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261226cards3";
+import { tier } from "./tour-tier.js?v=20261226cards7";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards3";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226cards3";
-import { cardOf } from "./tour-cards.js?v=20261226cards3";
-import { light, schemeOf } from "./tour-glow.js?v=20261226cards3";
-import { matter } from "./tour-matter.js?v=20261226cards3";
-import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226songpa";
-import { buildOldMall } from "./tour-old.js?v=20261226cards3";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226cards3";
+import { dress } from "./tour-air.js?v=20261226cards7";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226cards7";
+import { cardOf } from "./tour-cards.js?v=20261226cards7";
+import { light, schemeOf } from "./tour-glow.js?v=20261226cards7";
+import { matter } from "./tour-matter.js?v=20261226cards7";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226cards7";
+import { buildOldMall } from "./tour-old.js?v=20261226cards7";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226cards7";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -26,11 +26,18 @@ const KITS = {
   arcade: { front: "market", foot: "shop", crown: 0.9 },
   mall: { front: "mall", foot: "mall", crown: 1.2 },
   villa: { front: "villa", crown: 0.9 },
+  // 골목의 낮은 집. kind가 villa라서 지붕과 벽 장식은 villa와 같다. under: 1층을 비우고 차를 대는 필로티
+  band: { front: "villaBand", crown: 0.9, kind: "villa" },
+  bay: { front: "villaBay", crown: 0.9, kind: "villa" },
+  stoned: { front: "villa", crown: 0.9, stone: 1, kind: "villa" },
+  lofty: { front: "villaNew", under: "garage", crown: 1, kind: "villa" },
+  duo: { front: "villaNew", under: "garage", crown: 1, stone: 1, kind: "villa" },
+  block: { front: "block", foot: "shop", crown: 1, kind: "market" },
   school: { front: "school", back: "schoolBack", side: "schoolBack", crown: 0.9 },
   church: { front: "church", crown: 0.9 },
   works: { front: "frame", crown: 0 },
 };
-const NEW = ["new1", "new2", "new3", "new4"], OLD = ["old1", "old2", "old3"], VILLA = ["brick1", "brick2", "brick3", "villa1", "villa2", "tile"];
+const NEW = ["new1", "new2", "new3", "new4"], OLD = ["old1", "old2", "old3"], VILLA = ["rust", "umber", "crimson", "ash", "blush", "slate", "cream"];
 const pickOf = (list, luck) => list[Math.floor(luck * list.length) % list.length];
 
 export const dice = (seed) => { let s = (seed * 48271 + 11) % 2147483647; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
@@ -72,9 +79,39 @@ export function spine(ring, step) {
 
 const areaOf = (ring) => Math.abs(ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) / 2);
 
-// 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]
+// ── 골목의 낮은 집 ── 벽의 재료는 자료에 없다. 거리뷰에서 본 비율로 섞되, 같은 때 지은 동네는 비슷해지고 한 사람이 나란히 지은 집은 똑같아지게 한다
+const chance = (x, y, k) => { const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+function mood(x, y, size, k) { // 동네마다 천천히 바뀌는 0~1
+  const u = x / size, v = y / size, i = Math.floor(u), j = Math.floor(v), s = (u - i) ** 2 * (3 - 2 * (u - i)), t = (v - j) ** 2 * (3 - 2 * (v - j)), at = (a, b) => chance(i + a, j + b, k);
+  return (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t;
+}
+// [무늬 묶음, 색, 낮은 집(2층까지), 3층, 4층부터, 오래된 동네에서 몇 배, 새 동네에서 몇 배]
+const HOUSES = [
+  ["band", "rust", 14, 18, 8, 1.7, 0.4], ["band", "umber", 13, 14, 6, 1.7, 0.4], ["bay", "crimson", 12, 9, 3, 1.6, 0.4], ["villa", "cocoa", 9, 7, 5, 1.3, 0.7], ["bay", "rust", 9, 7, 3, 1.5, 0.5], ["villa", "amber", 5, 6, 6, 1, 1],
+  ["stoned", "ash", 2, 8, 14, 0.7, 1.4], ["villa", "blush", 3, 8, 10, 0.9, 1.2], ["stoned", "snow", 3, 6, 9, 0.8, 1.3], ["villa", "clay", 6, 4, 3, 1.3, 0.7],
+  ["villa", "cream", 6, 4, 3, 1.2, 0.8], ["bay", "rose", 5, 3, 1, 1.4, 0.6], ["villa", "villa1", 5, 2, 1, 1.2, 0.8], ["lofty", "chalk", 1, 1, 5, 0.3, 1.8],
+  ["duo", "ivory", 0, 2, 11, 0.3, 1.8], ["lofty", "slate", 0, 1, 6, 0.3, 1.8], ["lofty", "steel", 0, 1, 7, 0.3, 1.8], ["lofty", "coal", 0, 0, 3, 0.3, 1.8], ["duo", "ash", 0, 1, 7, 0.5, 1.5],
+];
+// 층수가 낮은 상가: 길가의 작은 빌딩
+const STORES = [
+  ["market", "tile", 8, 1, 1], ["market", "rust", 11, 1.5, 0.6], ["block", "umber", 10, 1.4, 0.7], ["block", "crimson", 7, 1.4, 0.6], ["block", "ash", 11, 0.8, 1.3], ["market", "snow", 7, 0.9, 1.1], ["market", "blush", 8, 1.1, 0.9],
+  ["block", "clay", 7, 1.3, 0.7], ["market", "steel", 9, 0.5, 1.5], ["block", "slate", 6, 0.5, 1.5], ["market", "coal", 6, 0.4, 1.6], ["block", "chalk", 6, 0.5, 1.4], ["market", "market", 5, 1.4, 0.7], ["block", "amber", 6, 1.1, 0.9],
+];
+function drawn(list, weigh, r) {
+  let left = r * list.reduce((s, row) => s + weigh(row), 0);
+  for (const row of list) if ((left -= weigh(row)) <= 0) return row;
+  return list[0];
+}
+function lowly(list, { ring, height }, [ox, oy], r) {
+  const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
+  const i = Math.floor(x / 34), j = Math.floor(y / 34), k = height < 7.6 ? 2 : height < 11.4 ? 3 : 4;
+  if (chance(i, j, 5) < 0.3) r = chance(i, j, 6 + k); // 나란히 지은 집
+  return drawn(list, (row) => list === HOUSES ? row[k] * (row[5] * age + row[6] * (1 - age)) : row[2] * (row[3] * age + row[4] * (1 - age)), r);
+}
+
+// 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]. at: 집의 자리가 재어진 원점이 세상의 어디인지
 const AFAR = { old: "slab", mid: "painted", new: "modern", lux: "modern" };
-function costume({ ring, height, style, look, home }, looks, luck) {
+function costume({ ring, height, style, look, home }, looks, luck, at) {
   if (home && estate({ ring, height })) { const card = cardOf(...home, Math.round(height / 3), Math.round(ring[0][0] / 200) * 31 + Math.round(ring[0][1] / 200)); return [card.front === "curtain" ? "curtain" : AFAR[card.set], `card${card.id}`]; }
   if (look) { const [, kit, color] = looks[look - 1]; return [kit === "old" ? "arcade" : kit, color]; } // 오래된 상가도 멀리서는 여느 상가처럼 짓는다
   const pick = luck(), area = areaOf(ring);
@@ -83,16 +120,16 @@ function costume({ ring, height, style, look, home }, looks, luck) {
   if (style === 3) return pick < 0.62 ? ["glass", pickOf(["blue", "green", "dark"], luck())] : ["office", pickOf(["granite", "dark", "tile"], luck())];
   if (style === 4) return ["school", pickOf(["school1", "school2", "school3"], pick)];
   if (style === 5) return ["church", pickOf(["chapel1", "chapel2"], pick)];
-  if (style === 6) return height > 24 ? ["office", pickOf(["granite", "tile", "dark"], pick)] : ["market", pickOf(["market", "tile", "granite", "brick3"], pick)];
+  if (style === 6) return height > 24 ? ["office", pickOf(["granite", "tile", "dark"], pick)] : lowly(STORES, { ring, height }, at, pick);
   if (height > 24) return ["office", pickOf(["tile", "granite", "brick1"], pick)];
-  return area > 420 && height > 10 ? ["market", pickOf(["tile", "market", "brick1"], pick)] : ["villa", pickOf(VILLA, pick)];
+  return lowly(area > 420 && height > 10 ? STORES : HOUSES, { ring, height }, at, pick);
 }
 
 // 벽마다 층을 나눠 붙인다. 돌려주는 값은 1층 위가 시작하는 높이와 한 층의 높이로, 간판을 달 자리를 잡을 때 쓴다
-function raise(pile, b, i, looks, whole = true, rough = false) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 빼고, rough면 벽 하나를 한 장으로 붙인다
-  const luck = dice(b.luck + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck), kit = KITS[kitName], seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
+function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 빼고, rough면 벽 하나를 한 장으로 붙인다
+  const luck = dice(b.luck + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck, at), kit = KITS[kitName], kind = kit.kind || kitName, seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
   const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
-  const look = (row, tint = color) => [row, tint, seed, base], out = { kit: kitName, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
+  const look = (row, tint = color) => [row, tint, seed, base], out = { kit: kind, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
   for (const side of sides(ring)) {
     const south = side.ny < -0.35, north = side.ny > 0.35, blank = side.long < 2.4;
     const row = blank ? null : south || (side.long > 17 && !north) ? kit.front : north && kit.back ? kit.back : !north && kit.side ? kit.side : kit.front;
@@ -102,8 +139,17 @@ function raise(pile, b, i, looks, whole = true, rough = false) { // whole이 아
       if (!blank && base > 14) pile.pane(side, low, base, look(STONE));
       continue;
     }
-    let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kitName === "villa" ? "villa" : kit.front)) : kit.foot;
+    const trim = kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN;
+    let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kit.front)) : kit.foot || (side.long > 4 && kit.under);
     if (foot === "hall" && row === kit.side && kit.side !== kit.front && side.long < 17) foot = null;
+    if (blank && trim === PLAIN) { // 창이 없는 좁은 벽: 아랫단과 그 위, 두 장이면 된다
+      y = foot ? base + (short ? height - 0.6 : storyOf(foot)) : whole ? base + 0.5 : base;
+      pile.pane(side, whole || base > 14 ? low : base, y, look(STONE));
+      if (top - y > 0.05) pile.pane(side, y, top, look(PLAIN));
+      if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN));
+      out.walls.push({ ...side, kind: "" });
+      continue;
+    }
     if (whole || base > 14) pile.pane(side, low, foot || !whole ? base : base + 0.5, look(STONE));
     if (foot) {
       const tall = short ? height - 0.6 : storyOf(foot);
@@ -121,7 +167,7 @@ function raise(pile, b, i, looks, whole = true, rough = false) { // whole이 아
       }
       if (foot) Object.assign(out, { first: y, story: each, n });
     }
-    if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN));
+    if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(trim));
     if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
     out.walls.push({ ...side, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
@@ -230,7 +276,7 @@ export function townMaterial(renderer) {
 
 // 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
 // skip: 따로 지은 집의 번호. 그 가운데 수십 년 된 상가는 여기서 하나씩 만들어 malls로 돌려준다. lost: 그 자리에 큰 건물(tour-sites.js)이 서는 집
-export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), clear) {
+export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), clear = () => false, at = [0, 0]) {
   const near = new Walls(20000), plans = new Map(), malls = [], known = new Map((data.homes?.blocks || []).map(([i, k, floors, number]) => [i, [data.homes.names[k], floors, number]])), blocks = [], spare = new Walls(400);
   shape.around.forEach((b, i) => {
     if (lost.has(i)) return;
@@ -246,12 +292,12 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
     if (known.has(i) && estate(b)) { // 단지마다의 생김새로 짓는다. 간판을 달 자리만 여느 집처럼 셈한다
       const [home, floors, number] = known.get(i), block = homeOf(b, home, floors, number);
       spare.count = spare.used = 0;
-      const plan = raise(spare, b, i, data.looks);
+      const plan = raise(spare, b, i, data.looks, at);
       plans.set(i, { ...plan, first: block.plinth, story: block.story, n: block.levels, roof: b.base + b.height - 1.2 });
       blocks.push(block);
       return;
     }
-    const plan = raise(near, b, i, data.looks);
+    const plan = raise(near, b, i, data.looks, at);
     plans.set(i, plan);
     lightUp(glow, b, plan, crown(near, stuff, b, plan), true);
     if (plan.kit === "church") steeple(near, stuff, b, plan);
@@ -263,11 +309,11 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
 }
 
 // 먼 집들: 벽 하나를 한 장으로 붙이고, 높은 건물에만 지붕의 기계실을 얹는다
-export function raiseFar(list, looks, pile = new Walls(20000)) {
+export function raiseFar(list, looks, at, pile = new Walls(20000)) {
   list.forEach((b, i) => {
     if (b.style === 7) return;
     if (b.height > 500) { spire(pile, b); return; }
-    const plan = raise(pile, b, i, looks, false, true);
+    const plan = raise(pile, b, i, looks, at, false, true);
     if (b.height > 24) {
       const { points, dir } = spine(b.ring, 40);
       for (const [x, y, wide] of points) if (wide > 7) pile.block(x, y, dir, 9, wide * 0.55, plan.roof, b.base + b.height + 3.4, plan.look(PLAIN));
@@ -290,7 +336,7 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow 
       plans.set(i, plan);
       return;
     }
-    const plan = raise(away < NEAR ? near : far, b, i, data.looks, away < 650 * thin, away > NEAR && b.height < 24 && tier.level < 3);
+    const plan = raise(away < NEAR ? near : far, b, i, data.looks, [0, 0], away < 650 * thin, away > NEAR && b.height < 24 && tier.level < 3);
     if (away < NEAR) { plans.set(i, plan); lightUp(glow, b, plan, crown(near, stuff, b, plan, thin), true); if (plan.kit === "church") steeple(near, stuff, b, plan); }
     else if (b.height > 24 && away < 4200) { // 먼 건물은 지붕의 기계실만 얹어 윤곽을 만든다
       const { points, dir } = spine(b.ring, 40);

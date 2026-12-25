@@ -6,36 +6,36 @@
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { stringAlleys } from "./tour-alley.js?v=20261226cards3";
-import { paintBeds } from "./tour-bed.js?v=20261226cards3";
-import { STYLES } from "./tour-core.js?v=20261226cards3";
-import { tread } from "./tour-folk.js?v=20261226cards3";
-import { Glow } from "./tour-glow.js?v=20261226cards3";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226cards3";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226cards3";
-import { weave } from "./tour-lane.js?v=20261226cards3";
-import { drawLight } from "./tour-life.js?v=20261226cards3";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226cards3";
-import { furnish, Kits } from "./tour-props.js?v=20261226cards3";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226cards3";
-import { sheetOf } from "./tour-homes.js?v=20261226songpa";
-import { boardsOf } from "./tour-sight.js?v=20261226cards3";
-import { Mason } from "./tour-mason.js?v=20261226songpa";
-import { hangSigns } from "./tour-signs.js?v=20261226songpa";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226songpa";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226cards3";
-import { bare, steps } from "./tour-tiles.js?v=20261226cards3";
-import { forget, tier, use } from "./tour-tier.js?v=20261226cards3";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261226songpa";
-import { rowsOf } from "./tour-shrub.js?v=20261226cards3";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226cards3";
-import { Trees } from "./tour-tree.js?v=20261226cards3";
-import { Footing } from "./tour-walk.js?v=20261226songpa";
-import { hangWalls } from "./tour-wall.js?v=20261226songpa";
-import { parkCars, SAID } from "./tour-park.js?v=20261226cards3";
-import { Words } from "./tour-word.js?v=20261226cards3";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226cards3";
-import { layYard } from "./tour-yard.js?v=20261226cards3";
+import { stringAlleys } from "./tour-alley.js?v=20261226cards7";
+import { paintBeds } from "./tour-bed.js?v=20261226cards7";
+import { STYLES } from "./tour-core.js?v=20261226cards7";
+import { tread } from "./tour-folk.js?v=20261226cards7";
+import { Glow } from "./tour-glow.js?v=20261226cards7";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226cards7";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226cards7";
+import { weave } from "./tour-lane.js?v=20261226cards7";
+import { drawLight } from "./tour-life.js?v=20261226cards7";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226cards7";
+import { furnish, Kits } from "./tour-props.js?v=20261226cards7";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226cards7";
+import { sheetOf } from "./tour-homes.js?v=20261226cards7";
+import { boardsOf } from "./tour-sight.js?v=20261226cards7";
+import { Mason } from "./tour-mason.js?v=20261226cards7";
+import { hangSigns } from "./tour-signs.js?v=20261226cards7";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226cards7";
+import { buildSpans, Spans } from "./tour-span.js?v=20261226cards7";
+import { bare, steps } from "./tour-tiles.js?v=20261226cards7";
+import { forget, tier, use } from "./tour-tier.js?v=20261226cards7";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261226cards7";
+import { rowsOf } from "./tour-shrub.js?v=20261226cards7";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226cards7";
+import { Trees } from "./tour-tree.js?v=20261226cards7";
+import { Footing } from "./tour-walk.js?v=20261226cards7";
+import { hangWalls } from "./tour-wall.js?v=20261226cards7";
+import { parkCars, SAID } from "./tour-park.js?v=20261226cards7";
+import { Words } from "./tour-word.js?v=20261226cards7";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226cards7";
+import { layYard } from "./tour-yard.js?v=20261226cards7";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -210,7 +210,7 @@ async function near(name, model, ox, oy) {
   for (const mesh of land.curbs.children) out.add("curb", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
   for (const mesh of land.marks.children) out.add("mark", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
 
-  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, (x, y) => sites.clear(x + px, y + py));
+  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, (x, y) => sites.clear(x + px, y + py), [px, py]);
   out.pile("town", town.pile);
   if (town.homes) out.pile("homes", town.homes.shell);
   const [mall] = town.malls;
@@ -363,7 +363,7 @@ async function mid(name, model, ox, oy) {
   for (const [q, decks] of quarters(decksOf(model.decks)).entries()) { // 칸의 차례는 groups와 같다: 서남, 서북, 동남, 동북
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
-    out.pile("town", raiseFar(groups[q], base.looks), spot);
+    out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
     if (parts.length) out.pile("grand", (await monuments(parts, ox, oy, 1, ground, { stuff: pile })).grand, spot);
@@ -371,7 +371,7 @@ async function mid(name, model, ox, oy) {
     const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
     woods.push(Trees.prototype.plant.call(null, { trees: flat, roads, areas }, ground).map((t) => out.spot(t)));
   }
-  const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
+  const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks, [px, py]), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));
   return [{ name, at: [ox, oy], parts: out.parts, woods, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
 }
@@ -381,7 +381,7 @@ async function far(name, block, i0, j0) {
   for (const [tile, model] of Object.entries(block)) {
     const [i, j] = tile.split("_").map(Number), ox = i * TILE - origin[0], oy = j * TILE - origin[1], out = new Crate(ox, oy), pile = new Pile(400), side = TILE / 80, grid = Float32Array.from(model.ground), ground = firmGround(grid, side, 80), decks = decksOf(model.decks), [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, TILE / 2), houses = housesOf(model.houses, model.homes).filter(({ ring }) => !sites.gone(ring, px, py)), spot = { tile }, tall = sites.parts.filter((p) => p.far);
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
-    out.pile("town", raiseFar(houses, base.looks), spot);
+    out.pile("town", raiseFar(houses, base.looks, [px, py]), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
     out.pile("stuff", pile, spot);

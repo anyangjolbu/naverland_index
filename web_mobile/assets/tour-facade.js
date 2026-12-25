@@ -1,14 +1,14 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
-import { ALL } from "./tour-cards.js?v=20261226cards3";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards3";
-import { soon, tier } from "./tour-tier.js?v=20261226cards3";
+import { ALL } from "./tour-cards.js?v=20261226cards7";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards7";
+import { soon, tier } from "./tour-tier.js?v=20261226cards7";
 
 const HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실
 export const HOME = 0, GRILLE = 1, STAIR = 4;
-const SHOP = 2, WORK = 3, STAINED = 5, OPEN = 6, CLASS = 7;
+const SHOP = 2, WORK = 3, STAINED = 5, OPEN = 6, CLASS = 7, GARAGE = 8; // GARAGE: 기둥만 세우고 비워 둔 1층의 주차장(필로티)
 
 // 외벽 무늬 하나: 폭과 층 높이(m), 창 [왼쪽, 오른쪽, 아래, 위, 안쪽, 깊이, 생김새], 끊어도 되는 자리, 칠을 달리하는 곳
 const w = (x0, x1, y0, y1, inner = HOME, deep = 0.16, look = {}) => ({ x0, x1, y0, y1, inner, deep, look });
@@ -34,6 +34,14 @@ const ROWS = {
     holes: [w(0.4, 6.8, 0.95, 2.95, WORK, 0.18, { panes: 5, frame: 0.05, transom: 1.45 })] },
   villa: { wide: 6.6, story: 2.9, cuts: [0, 3.3, 6.6], trims: [[0.75, 2.85, 0.84, 0.94], [3.85, 5.15, 0.94, 1.04]], lines: [],
     holes: [w(0.85, 2.75, 0.95, 2.35, HOME, 0.14, { panes: 2, rail: 0.9 }), w(3.95, 5.05, 1.05, 2.3, HOME, 0.14, { panes: 2, rail: 0.8 }), w(5.7, 6.1, 1.5, 2.15, HOME, 0.12, { panes: 1 })] },
+  // 아래 셋은 villa와 폭, 층, 끊는 자리가 같다. 골목의 벽 장식(tour-wall.js)이 창과 창 사이를 찾을 때 villa로 셈한다
+  villaBand: { wide: 6.6, story: 2.9, cuts: [0, 3.3, 6.6], trims: [[0, 6.6, 0, 0.26], [0.5, 3, 2.4, 2.52]], lines: [0.27], // 층마다 콘크리트 띠를 두른 벽돌집
+    holes: [w(0.6, 2.9, 0.98, 2.4, HOME, 0.1, { panes: 2, frame: 0.07, bar: 0.07 }), w(4.15, 5.4, 1.08, 2.3, HOME, 0.12, { panes: 2, rail: 1.18 }), w(5.85, 6.25, 1.6, 2.15, HOME, 0.1, { panes: 1 })] },
+  villaBay: { wide: 6.6, story: 2.9, cuts: [0, 3.3, 6.6], trims: [[0.3, 2.9, 0.72, 0.92], [0.3, 2.9, 2.42, 2.58], [0.3, 0.42, 0.92, 2.42], [2.78, 2.9, 0.92, 2.42], [4.05, 5.25, 1.06, 1.16]], lines: [], // 창 둘레를 흰 틀로 두른 벽돌집
+    holes: [w(0.42, 2.78, 0.92, 2.42, HOME, 0.08, { panes: 3, frame: 0.06 }), w(4.1, 5.2, 1.16, 2.24, HOME, 0.12, { panes: 2 }), w(5.8, 6.15, 1.66, 2.12, GRILLE, 0.05)] },
+  villaNew: { wide: 6.6, story: 2.9, cuts: [0, 3.3, 6.6], trims: [[0.62, 2.98, 0.3, 0.42]], lines: [0], // 큰 창에 난간을 두른 요즘 빌라
+    holes: [w(0.7, 2.9, 0.42, 2.44, HOME, 0.12, { panes: 2, frame: 0.05, rail: 0.95 }), w(4.1, 5.15, 1.05, 2.34, HOME, 0.12, { panes: 1, frame: 0.05 }), w(5.75, 6.1, 1.05, 2.34, HOME, 0.12, { panes: 1, frame: 0.05 })] },
+  garage: { wide: 5.4, story: 2.7, cuts: [0, 5.4], trims: [], lines: [], stone: true, holes: [w(0.24, 5.16, 0.03, 2.3, GARAGE, 0.3, { open: true })] },
   school: { wide: 9, story: 3.6, cuts: [0, 9], trims: [[0, 0.3, 0, 3.6], [8.7, 9, 0, 3.6], [0.3, 8.7, 0, 0.42]], lines: [0, 0.9],
     holes: [w(0.4, 2.95, 0.95, 3.05, CLASS, 0.24, { panes: 3, frame: 0.05, transom: 1.45 }), w(3.15, 5.85, 0.95, 3.05, CLASS, 0.24, { panes: 3, frame: 0.05, transom: 1.45 }), w(6.05, 8.6, 0.95, 3.05, CLASS, 0.24, { panes: 3, frame: 0.05, transom: 1.45 })] },
   schoolBack: { wide: 4.6, story: 3.6, cuts: [0, 4.6], trims: [[0, 4.6, 0, 0.42]], lines: [0],
@@ -46,6 +54,8 @@ const ROWS = {
     holes: [w(0.7, 3.5, 0.08, 3.2, SHOP, 0.45, { door: 1.1, frame: 0.06, panes: 2 }), w(5, 7.4, 1.1, 3.1, HOME, 0.25, { panes: 2 })] },
   market: { wide: 6, story: 3.5, cuts: [0, 6], trims: [[0, 6, 0, 0.9]], lines: [0, 0.9],
     holes: [w(0.22, 5.78, 0.98, 2.8, WORK, 0.2, { panes: 5, frame: 0.05 })] },
+  block: { wide: 6, story: 3.5, cuts: [0, 6], trims: [[0.35, 2.75, 0.8, 0.9], [3.25, 5.65, 0.8, 0.9], [0, 6, 3.38, 3.5]], lines: [0], // 창을 하나씩 낸 상가
+    holes: [w(0.42, 2.68, 0.9, 2.75, WORK, 0.16, { panes: 2, frame: 0.06 }), w(3.32, 5.58, 0.9, 2.75, WORK, 0.16, { panes: 2, frame: 0.06 })] },
   mall: { wide: 6.6, story: 4.3, cuts: [0, 6.6], trims: [[0, 6.6, 3.3, 4.3]], lines: [0, 3.3, 4.28],
     holes: [w(0.35, 6.25, 0.12, 3.2, WORK, 0.24, { panes: 4, frame: 0.05, bar: 0.06 })] },
   frame: { wide: 7.8, story: 3, cuts: [0, 3.9, 7.8], trims: [], lines: [0, 2.68],
@@ -73,6 +83,8 @@ export function fit(name, long, luck) {
 
 // ── 색 ──────────────────────────────────────────────────────
 
+// 재료의 사진 없이 셰이더가 줄눈을 그리는 판: 돌 판과 타일
+const SLAB = 12, TILE = 13;
 // 벽 [색, 재료], 띠 [색, 재료], 창틀, 아랫단 돌 [색, 재료], 때 묻은 정도, 유리에 비치는 세기, 유리 빛깔
 const { concrete, plaster, brown, red } = MATTER;
 const PAINTS = {
@@ -96,10 +108,27 @@ const PAINTS = {
   granite: ["#C2BBB0", concrete, "#A79F94", concrete, "#4B4F52", "#A39B8F", concrete, 0.3, 0.2, "#86A0AC"],
   tile: ["#CFC8B8", concrete, "#9C9384", concrete, "#7A7C7C", "#A89F8F", concrete, 0.55, 0.16, "#86A0A4"],
   brick1: ["#8E6A58", brown, "#B9AFA0", concrete, "#D6D3CA", "#8F887E", concrete, 0.35, 0.14, "#8AA0A4"],
-  brick2: ["#A5654C", red, "#C3B8A6", concrete, "#5F5A55", "#938B80", concrete, 0.3, 0.14, "#8AA0A4"],
+  brick2: ["#95614D", red, "#C3B8A6", concrete, "#5F5A55", "#938B80", concrete, 0.3, 0.14, "#8AA0A4"],
   brick3: ["#B08B6E", brown, "#D2C8B6", concrete, "#6A655E", "#9E9484", concrete, 0.35, 0.14, "#8AA0A4"],
   villa1: ["#D8D2C5", plaster, "#8F8A82", concrete, "#5E6062", "#9B958B", concrete, 0.5, 0.15, "#8AA0A6"],
   villa2: ["#B9B4AA", concrete, "#7D7A74", concrete, "#4F5254", "#8D8981", concrete, 0.45, 0.16, "#8AA0A6"],
+  // 서울 골목의 낮은 집. 거리뷰에서 본 벽을 옮겼다: 짙은 적벽돌이 절반쯤이고, 화강석 판, 타일, 회벽, 두 빛깔 벽돌이 그다음이다
+  rust: ["#714D43", red, "#CFC7B6", concrete, "#DEDBD2", "#7F7A72", concrete, 0.34, 0.14, "#8AA0A4"],
+  umber: ["#5F463F", brown, "#BDB4A4", concrete, "#D5D2C8", "#76706A", concrete, 0.36, 0.14, "#8AA0A4"],
+  crimson: ["#865647", red, "#D9D4C7", concrete, "#E0DDD4", "#8C857B", concrete, 0.34, 0.14, "#8AA0A4"],
+  cocoa: ["#58403A", brown, "#8E877C", concrete, "#5A5450", "#6B6661", concrete, 0.34, 0.14, "#8AA0A4"],
+  amber: ["#85705C", brown, "#6E4C39", red, "#3F4443", "#7A7168", concrete, 0.34, 0.14, "#8AA0A4"],
+  ash: ["#BDBAB4", SLAB, "#D2CFC8", concrete, "#4A403A", "#56575A", SLAB, 0.26, 0.17, "#8AA0A6"],
+  blush: ["#C4B2A4", SLAB, "#D8CEC2", concrete, "#D8D5CC", "#A08F82", SLAB, 0.36, 0.15, "#8AA0A6"],
+  snow: ["#D3D0C9", SLAB, "#8E867B", concrete, "#D9D7D0", "#A7A198", SLAB, 0.34, 0.16, "#8AA0A6"],
+  steel: ["#A4A6A9", TILE, "#4A4D51", concrete, "#3B3E41", "#404347", SLAB, 0.2, 0.18, "#86A0AE"],
+  clay: ["#B39A86", TILE, "#D0C5B5", concrete, "#D6D3CA", "#8F8377", concrete, 0.4, 0.14, "#8AA0A4"],
+  ivory: ["#C6BFB0", brown, "#4B4E51", concrete, "#3A3D40", "#5A5D61", brown, 0.18, 0.18, "#7FA0B4"],
+  slate: ["#7A7C7E", brown, "#37393C", concrete, "#33363A", "#494B4E", brown, 0.18, 0.18, "#7FA0B4"],
+  coal: ["#4A4B4D", brown, "#2E3033", concrete, "#2F3235", "#3C3E41", SLAB, 0.16, 0.18, "#86A0AE"],
+  cream: ["#D2C0A0", plaster, "#8E4F40", red, "#D8D5CC", "#A2947E", concrete, 0.55, 0.14, "#8AA0A6"],
+  rose: ["#C0A192", plaster, "#D9CFC2", plaster, "#DDDAD1", "#958175", concrete, 0.55, 0.14, "#8AA0A6"],
+  chalk: ["#DAD8D2", plaster, "#4C4F52", concrete, "#34373A", "#6A6B6C", concrete, 0.24, 0.17, "#86A0AE"],
   school1: ["#B07C5E", red, "#DDD4C2", plaster, "#E4E2DA", "#A79C8B", concrete, 0.4, 0.14, "#88A2A6"],
   school2: ["#DFD6C3", plaster, "#8FA9B8", plaster, "#E6E4DD", "#ADA392", concrete, 0.45, 0.14, "#88A2A6"],
   school3: ["#C49A76", brown, "#E1D8C6", plaster, "#DAD7CE", "#A99E8D", concrete, 0.35, 0.14, "#88A2A6"],
@@ -138,7 +167,7 @@ function drawRow(row, look, tone) {
   const dim = (level, x0, x1, y0, y1) => { tone.fillStyle = `rgb(${level},${level},${level})`; tone.fillRect(x0, y0, x1 - x0, y1 - y0); };
   for (const [x0, x1, y0, y1] of trims) mask("#0F0", x0, x1, y0, y1);
   for (const y of lines) { dim(150, 0, wide, y - 0.012, y + 0.012); if (!y) dim(150, 0, wide, story - 0.012, story); }
-  for (const { x0, x1, y0, y1, inner, look: { panes = 2, frame = 0.055, bar = 0.05, rail = 0, glassRail = 0, transom = 0, door = 0, arch = false, bare = false } } of holes) {
+  for (const { x0, x1, y0, y1, inner, look: { panes = 2, frame = 0.055, bar = 0.05, rail = 0, glassRail = 0, transom = 0, door = 0, arch = false, bare = false, open = false } } of holes) {
     // 창 아래 벽에 흘러내린 물때
     for (const x of [x0 + 0.04, x1 - 0.1]) dim(226, x, x + 0.06, Math.max(0, y0 - 0.9), y0);
     dim(170, x0 - 0.05, x1 + 0.05, y0 - 0.05, y0 - 0.015); // 창턱 아래의 가는 그늘
@@ -148,6 +177,7 @@ function drawRow(row, look, tone) {
       for (let y = y0 + 0.05; y < y1 - 0.03; y += 0.085) dim(70, x0 + 0.04, x1 - 0.04, y, y + 0.045);
       continue;
     }
+    if (open) { mask("#F00", x0, x1, y0, y1); continue; }
     if (bare) { mask("#F00", x0, x1, y0, y1); for (const y of [y0 + 0.55, y0 + 1.05]) mask("#00F", x0, x1, y, y + 0.03); continue; }
     mask("#00F", x0, x1, y0, y1);
     const free = door ? door + bar : 0, left = x0 + frame, right = x1 - frame, each = (right - left - free) / panes;
@@ -165,13 +195,15 @@ function drawRow(row, look, tone) {
 }
 
 function facadeSheets(anisotropy) {
-  const WIDE = 1024 / tier.wall, TALL = 256 / tier.wall, names = Object.keys(ROWS), many = names.length, out = new Uint8Array(WIDE * TALL * 4 * many), bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
+  const WIDE = 1024 / tier.wall, TALL = 256 / tier.wall, names = Object.keys(ROWS), many = names.length, thin = tier.wall > 1, out = thin ? new Uint16Array(WIDE * TALL * many) : new Uint8Array(WIDE * TALL * 4 * many), // 휴대폰에서는 한 점을 네 비트씩만 담아 메모리를 반으로 줄인다. 유리와 띠의 자리라서 그걸로 넉넉하다
+    bays = new Uint8Array(256 * many * 4).fill(255), holes = new Float32Array((HOLES * 2 + 1) * many * 4);
   const canvases = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; return c; }), [look, tone] = canvases.map((c) => c.getContext("2d", { alpha: false, willReadFrequently: true }));
   names.forEach((name, j) => {
     const row = ROWS[name], base = j * WIDE * TALL * 4;
     drawRow(row, look, tone);
     const a = look.getImageData(0, 0, WIDE, TALL).data, b = tone.getImageData(0, 0, WIDE, TALL).data;
-    for (let i = 0; i < a.length; i += 4) { out[base + i] = a[i]; out[base + i + 1] = a[i + 1]; out[base + i + 2] = a[i + 2]; out[base + i + 3] = b[i]; }
+    if (thin) for (let i = 0, o = base / 4, to4 = (v) => (v + 8) / 17 | 0; i < a.length; i += 4) out[o++] = to4(a[i]) << 12 | to4(a[i + 1]) << 8 | to4(a[i + 2]) << 4 | to4(b[i]);
+    else for (let i = 0; i < a.length; i += 4) { out[base + i] = a[i]; out[base + i + 1] = a[i + 1]; out[base + i + 2] = a[i + 2]; out[base + i + 3] = b[i]; }
     row.holes.forEach(({ x0, x1, y0, y1, inner, deep, look: { panes = 2, door = 0 } }, k) => {
       const at = (i) => (j * (HOLES * 2 + 1) + i) * 4;
       holes.set([x0, x1, y0, y1], at(k));
@@ -183,6 +215,7 @@ function facadeSheets(anisotropy) {
   for (const c of canvases) c.width = c.height = 1;
   const sheet = new DataArrayTexture(out, WIDE, TALL, many);
   sheet.format = RGBAFormat;
+  if (thin) sheet.type = 1017; // three의 UnsignedShort4444Type. 줄인 three.js에는 이름이 없다
   sheet.wrapS = sheet.wrapT = RepeatWrapping;
   sheet.magFilter = LinearFilter;
   sheet.minFilter = LinearMipmapLinearFilter;
@@ -206,6 +239,7 @@ vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.), spill = vec3(0.);
 vec3 withGlass(vec3 c, vec3 hit) {
   if (glass < .004) return c;
   vec3 v = normalize(vAt - cameraPosition), r = reflect(v, pane);
+  if (shine < 0.) return mix(c, behind, glass); // 유리가 없는 트인 자리
   float f = shine + (1. - shine) * pow(1. - clamp(-dot(v, pane), 0., 1.), 5.);
   float seen = clamp(dot(hit, vec3(.333)) / max(dot(uSunColor, vec3(.333)) * max(dot(pane, uSun), .04), .02), 0., 1.);
   vec3 g = mix(behind, mirrored(r, vAt.y - vLook.w) * mix(vec3(1.), glassTint * 1.45, .45), f);
@@ -305,7 +339,31 @@ ${MATTER_GLSL}
 ${PANE}
 uniform sampler2DArray uFacade;
 uniform sampler2D uBays, uHoles, uPalette;
-${INDOORS}`;
+${INDOORS}
+// 필로티 안: 콘크리트 천장과 뒷벽, 세워 둔 차의 앞모습. 차는 1.1m 안쪽에 선 판이다
+vec3 garage(vec2 q, vec2 size, vec2 id, vec3 ray, float foot) {
+  vec3 at = vec3(q * size, 0.), to = vec3(0.);
+  float tz = 5.6 / ray.z, ty = (ray.y > 0. ? size.y + .25 - at.y : at.y) / max(abs(ray.y), 1e-3), t = min(tz, ty), lamp = step(.4, hash(id + 5.1)) * uNight;
+  vec3 hit = at + ray * t, k = tz < ty ? mix(vec3(.30, .29, .27), vec3(.16, .155, .15), step(.93, fract(hit.x / 2.6 + .1))) : ray.y > 0. ? vec3(.42, .41, .39) : vec3(.17, .168, .16);
+  vec3 day = uHorizon * .5 * (1. - uNight * .94), glow = vec3(1., .9, .72) * lamp;
+  vec3 c = k * (day * (exp(-hit.z * .42) + .06) + glow * .5 / (.6 + .12 * dot(hit - vec3(size.x * .5, size.y, 2.4), hit - vec3(size.x * .5, size.y, 2.4))));
+  vec3 p = at + ray * (1.1 / ray.z);
+  float n = floor(p.x / 2.46), r = hash(vec2(n, 3.) + id), u = abs(p.x - (n + .5) * 2.46 - (r - .5) * .16), soft = .012 + foot;
+  if (r > .42 && p.y < 2. && n >= 0. && n < 2.) {
+    float tone = hash(vec2(n, 8.) + id), tall = 1.42 + .22 * step(.6, tone), body = smoothstep(soft, -soft, max(u - .91, max(.2 - p.y, p.y - .98))), cab = smoothstep(soft, -soft, max(u - (.84 - max(p.y - .95, 0.) * .3), max(.95 - p.y, p.y - tall + u * u * .09)));
+    float wheel = smoothstep(soft, -soft, max(abs(u - .74) - .11, p.y - .34));
+    vec3 paint = tone < .34 ? vec3(.46, .46, .45) : tone < .56 ? vec3(.025) : tone < .8 ? vec3(.14, .143, .147) : tone < .9 ? vec3(.05, .08, .16) : vec3(.24, .03, .025);
+    paint *= .75 + .5 * smoothstep(.2, 1., p.y);
+    paint = mix(paint, vec3(.02), smoothstep(soft, -soft, max(u - .5, abs(p.y - .56) - .1))); // 앞 그릴
+    paint = mix(paint, vec3(.40, .41, .41), smoothstep(soft, -soft, max(abs(u - .7) - .15, abs(p.y - .72) - .06))); // 등
+    paint = mix(paint, vec3(.36), smoothstep(soft, -soft, max(u - .26, abs(p.y - .4) - .055))); // 번호판
+    vec3 pane = mix(vec3(.03, .036, .042), vec3(.12, .15, .18), smoothstep(1., tall, p.y));
+    paint = mix(paint, pane, cab * smoothstep(soft, -soft, max(u - (.77 - max(p.y - .95, 0.) * .3), max(1. - p.y, p.y - tall + .06 + u * u * .09))));
+    c = mix(c, vec3(.012), wheel);
+    c = mix(c, paint * (day * .62 + glow * .35 + .004), max(body, cab));
+  }
+  return c;
+}`;
 
 export const FACADE_COLOR = /* glsl */ `
 int row = int(vLook.x + .5);
@@ -365,7 +423,9 @@ else if (row < ${ROOF}) {
     }
     if (t.r > .003) {
       vec3 look = vec3(dot(toward, along) * flip, toward.y, max(-dot(toward, face), .02));
-      behind = indoors(int(kind.x + .5), q, size, id, look, sun, foot);
+      bool below = kind.x > ${GARAGE}. - .5;
+      behind = below ? garage(q, size, id, look, foot) : indoors(int(kind.x + .5), q, size, id, look, sun, foot);
+      if (below) shine = -1.;
       // 유리마다 아주 조금씩 다르게 기울어 비친 풍경이 조각난다
       vec2 lean = vec2(hash(id + turn * 3.7), hash(id * 1.9 + turn)) - .5;
       pane = normalize(face + along * (lean.x * .022 + (fract(q.x * kind.z) - .5) * .007) + vec3(0., lean.y * .014 + (q.y - .5) * .006, 0.));
@@ -376,12 +436,23 @@ glass = t.r;
 vec3 skin = base.rgb;
 float bare = 1. - t.r, grit = 1.;
 if (fine > 0.) {
-  int k = int((t.g > .5 ? trimP.a : base.a) + .5);
+  int k = int((t.g > .5 ? trimP.a : base.a) + .5), cut = k - ${SLAB - 1};
+  if (cut > 0) k = ${concrete};
   Skin s = skinOf(k, m, mx, my);
   float strong = k == ${plaster} || k == ${concrete} ? .75 : 1.;
   vec3 print = mix(vec3(1.), patternOf(k, s.color), fine * strong);
+  if (k == ${brown} || k == ${red}) { // 벽돌 사진의 얼룩덜룩한 빛깔을 눌러, 회색과 상아색 벽돌이 푸르거나 붉게 뜨지 않게 한다
+    vec3 tint = t.g > .5 ? trimP.rgb : base.rgb;
+    float most = max(tint.r, max(tint.g, tint.b));
+    print = mix(vec3(dot(print, vec3(.3, .5, .2))), print, .42 * smoothstep(.12, .6, 1. - min(tint.r, min(tint.g, tint.b)) / max(most, .01)));
+  }
   skin *= print;
   trimP.rgb *= print;
+  if (cut > 0) { // 돌 판과 타일: 한 장마다 빛깔이 조금씩 다르고 사이에 줄눈이 있다
+    vec2 size = cut == 1 ? vec2(1.12, .58) : vec2(.62, .31), at = vec2(m.x, rise) / size, wide = (abs(mx) + abs(my)) / size;
+    float near = smoothstep(.75, .2, max(wide.x, wide.y)), seam = cut == 1 ? .009 : .012;
+    skin *= mix(1., (.93 + .14 * hash(floor(at) + seed * 7.)) * (1. - (cut == 1 ? .36 : .3) * (1. - band(at.x, seam, 1. - seam, wide.x) * band(at.y, seam * 1.9, 1. - seam * 1.9, wide.y))), near);
+  }
   if (row != ${ROOF} && dot(bent, bent) < .5) bent = normalize(face + (along * s.slope.x + vec3(0., 1., 0.) * s.slope.y) * fine * .8 * (1. - t.b));
 }
 skin = (skin * max(bare - t.g - t.b, 0.) + trimP.rgb * t.g + frameP.rgb * t.b) / max(bare, .02) * mix(1., t.a, .9);
