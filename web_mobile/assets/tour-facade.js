@@ -1,6 +1,7 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
+import { ALL } from "./tour-cards.js?v=20261225ramps";
 import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225ramps";
 import { soon, tier } from "./tour-tier.js?v=20261225ramps";
 
@@ -110,6 +111,7 @@ const PAINTS = {
   mall2: ["#D2C5AE", concrete, "#8B7760", concrete, "#5A554D", "#A8977E", concrete, 0.25, 0.2, "#8BA0A8"],
   works: ["#B0ACA4", concrete, "#8E8B85", concrete, "#7B7873", "#A5A199", concrete, 0.35, 0.1, "#7F8A8C"],
 };
+for (const c of ALL) PAINTS[`card${c.id}`] = [c.wall, plaster, c.set === "old" || c.set === "mid" ? c.para || c.accent : c.accent, plaster, c.frame, c.stone, concrete, { old: 0.6, mid: 0.4, new: 0.2, lux: 0.12 }[c.set], c.set === "lux" ? 0.24 : 0.16, c.glass]; // 멀리서 본 단지의 색
 export const PAINT = Object.fromEntries(Object.keys(PAINTS).map((name, i) => [name, i]));
 export const paintColor = (name, k = 0) => PAINTS[name][k * 2];
 export const LOWER = Object.keys(PAINTS).length; // 색 번호에 더하면 벽을 칠 대신 아랫단 돌로 덮은 층이 된다

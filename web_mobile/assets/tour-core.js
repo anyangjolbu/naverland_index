@@ -26,6 +26,12 @@ function looks(sheet, plan, ink, cells, marks, floor) {
   return { textures: list, uniforms: { uSheet, uPlan, uInk, uCells, uMarks, uShow: { value: 0 }, uPick: { value: new Vector4() }, uFloor: { value: new Vector2(...floor) } } };
 }
 
+// 온 서울의 아파트가 나눠 입는 겉면(tour-homes.js). 그림은 일꾼이 처음에 한 번 넘긴다
+export function homesSkin(images) {
+  const dot = [new Uint8Array(4), 1, 1], { textures, uniforms } = looks(...images, dot, [new Uint8Array(4), 1, 1], [0, 3]);
+  return { textures, material: towerMaterial(uniforms) };
+}
+
 const reader = ({ box: [x0, y0, wide, high], bits }) => (x, y) => { // 50cm 칸마다 한 비트
   const i = Math.floor((x - x0) * 2), j = Math.floor((y - y0) * 2);
   if (i < 0 || j < 0 || i >= wide || j >= high) return false;

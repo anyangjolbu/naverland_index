@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Line
 import { air } from "./tour-air.js?v=20261225ramps";
 import { glowMaterial } from "./tour-glow.js?v=20261225ramps";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261225ramps";
-import { Core, coreSkins, CUTS, dig } from "./tour-core.js?v=20261225ramps";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261225ramps";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225ramps";
 import { Lane } from "./tour-lane.js?v=20261225ramps";
 import { Lamps } from "./tour-life.js?v=20261225ramps";
@@ -34,7 +34,7 @@ const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계
 const MOST = [1, 1, 2, 9]; // 손으로 다듬은 단지를 한꺼번에 세우는 수. 넘치면 가까운 것만 세우고, 나머지는 중간 거리의 집으로 보인다
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
-const CAST = new Set(["town", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
+const CAST = new Set(["town", "homes", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
 const ORDER = { mark: 1, rails: 6, prints: 8, water: 15, pane: 20, glow: 58 };
 
 const key = (i, j) => i * 8192 + j;
@@ -188,7 +188,12 @@ export class Stream {
     this.dot = new WebGLRenderTarget(1, 1);
     this.blank = new ShaderMaterial({ vertexShader: "void main() { gl_Position = vec4(2., 2., 2., 1.); }", fragmentShader: "void main() { gl_FragColor = vec4(0.); }" });
     this.dye();
-    await this.hire();
+    const { homes } = await this.hire(), skin = homesSkin(homes), dot = this.primer.children[0].geometry, mesh = new Mesh(dot, skin.material);
+    for (const t of skin.textures) { this.used.add(t); this.load(t); }
+    this.skins.homes = skin.material;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.primer.add(mesh);
     const first = this.wants(this.spot, 0).filter(({ kind, d }) => kind !== "near" || d < 180);
     let n = 0;
     for (const want of first) {

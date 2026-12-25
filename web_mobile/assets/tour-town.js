@@ -4,8 +4,10 @@ import { tier } from "./tour-tier.js?v=20261225ramps";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261225ramps";
 import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225ramps";
+import { cardOf } from "./tour-cards.js?v=20261225ramps";
 import { light, schemeOf } from "./tour-glow.js?v=20261225ramps";
 import { matter } from "./tour-matter.js?v=20261225ramps";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261225ramps";
 import { buildOldMall } from "./tour-old.js?v=20261225ramps";
 import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225ramps";
 
@@ -51,7 +53,7 @@ class Walls extends Pile {
 const boxOf = (x, y, [cos, sin], long, deep) => sides([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (cos * s * long) / 2 - (sin * t * deep) / 2, y + (sin * s * long) / 2 + (cos * t * deep) / 2]));
 
 // 긴 방향을 따라 step(m)마다 건물의 한가운데를 짚는다: [x, y, 그 자리의 폭]
-function spine(ring, step) {
+export function spine(ring, step) {
   const walls = sides(ring), { ux, uy } = walls.reduce((a, b) => (b.long > a.long ? b : a)), [ox, oy] = ring[0], out = [];
   const along = ring.map(([x, y]) => (x - ox) * ux + (y - oy) * uy), from = Math.min(...along), to = Math.max(...along), n = Math.max(1, Math.round((to - from) / step));
   for (let k = 0; k < n; k++) {
@@ -71,7 +73,9 @@ function spine(ring, step) {
 const areaOf = (ring) => Math.abs(ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) / 2);
 
 // 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]
-function costume({ ring, height, style, look }, looks, luck) {
+const AFAR = { old: "slab", mid: "painted", new: "modern", lux: "modern" };
+function costume({ ring, height, style, look, home }, looks, luck) {
+  if (home && estate({ ring, height })) { const card = cardOf(...home, Math.round(height / 3), Math.round(ring[0][0] / 200) * 31 + Math.round(ring[0][1] / 200)); return [card.front === "curtain" ? "curtain" : AFAR[card.set], `card${card.id}`]; }
   if (look) { const [, kit, color] = looks[look - 1]; return [kit === "old" ? "arcade" : kit, color]; } // 오래된 상가도 멀리서는 여느 상가처럼 짓는다
   const pick = luck(), area = areaOf(ring);
   if (style === 1) return ["modern", pickOf(NEW, pick)];
@@ -227,7 +231,7 @@ export function townMaterial(renderer) {
 // 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
 // skip: 따로 지은 집의 번호. 그 가운데 수십 년 된 상가는 여기서 하나씩 만들어 malls로 돌려준다
 export function raiseTown(data, shape, ground, stuff, glow, skip = []) {
-  const near = new Walls(20000), plans = new Map(), malls = [];
+  const near = new Walls(20000), plans = new Map(), malls = [], known = new Map((data.homes?.blocks || []).map(([i, k, floors, number]) => [i, [data.homes.names[k], floors, number]])), blocks = [], spare = new Walls(400);
   shape.around.forEach((b, i) => {
     if (skip.includes(i)) {
       if (data.looks[b.look - 1]?.[1] !== "old") return;
@@ -238,13 +242,23 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = []) {
     }
     if (b.style === 7) { shelter(stuff, b); return; }
     if (b.height > 500) { spire(near, b); return; }
+    if (known.has(i) && estate(b)) { // 단지마다의 생김새로 짓는다. 간판을 달 자리만 여느 집처럼 셈한다
+      const [home, floors, number] = known.get(i), block = homeOf(b, home, floors, number);
+      spare.count = spare.used = 0;
+      const plan = raise(spare, b, i, data.looks);
+      plans.set(i, { ...plan, first: block.plinth, story: block.story, n: block.levels, roof: b.base + b.height - 1.2 });
+      blocks.push(block);
+      return;
+    }
     const plan = raise(near, b, i, data.looks);
     plans.set(i, plan);
     lightUp(glow, b, plan, crown(near, stuff, b, plan), true);
     if (plan.kit === "church") steeple(near, stuff, b, plan);
   });
   shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).forEach((ring) => framework(near, stuff, ring, ground));
-  return { pile: near, plans, malls };
+  const homes = blocks.length ? raiseHomes(blocks, glow, { capabilities: { getMaxAnisotropy: () => 8 } }) : null;
+  if (glow && homes) for (const b of blocks) if (b.card.night) light(glow, b.card.night, { walls: sides(b.ring).map((f, i) => ({ ...f, kind: b.kinds[i] })), base: b.base, top: b.base + b.height, first: b.plinth, story: b.story, seed: b.luck, stone: b.card.set === "mid" ? 2 : 3 }, b.hats, true);
+  return { pile: near, plans, malls, homes };
 }
 
 // 먼 집들: 벽 하나를 한 장으로 붙이고, 높은 건물에만 지붕의 기계실을 얹는다

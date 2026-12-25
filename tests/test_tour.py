@@ -441,6 +441,23 @@ def test_no_line_of_a_wall_is_misspelt():
     assert [part for line in lines for part in line.split() if not re.fullmatch(word, part)] == []
 
 
+def test_every_home_is_dressed_in_words_that_the_code_knows():
+    """tour-homes.js dresses all apartments of Seoul: a cell or a paint it does not know would stop the tour anywhere in the city."""
+    text = CODE["tour-homes.js"]
+    cells = set(re.findall(r"^  (\w+): ", re.search(r"^const cells = {$(.*?)^};", text, re.M | re.S)[1], re.M)) | {"_"}
+    rules = re.sub(r"//.*", "", text[text.index("const FRONT = ") : text.index("function roles(")])
+    words = [word for line in re.findall(r'"([^"]*)"|`([^`]*)`', rules) for word in re.sub(r"\$\{.*?\}", " ", line[0] or line[1]).split()]
+    assert len(words) > 80
+    for word in words:
+        found = re.fullmatch(r"(\w+)(?::[\d.]+)?(?:@(\w*))?", word)
+        assert found and found[1] in cells, word
+        assert found[2] in (None, "", "stair", "pier", "dark", "accent", "wall", "para", "stone"), word
+    cards = CODE["tour-cards.js"]
+    assert "import " not in cards  # the worker, the page and the tests all read it
+    assert len(re.findall(r"#[0-9A-Fa-f]{6}", cards)) > 200
+    assert not re.search(r'"#(?![0-9A-Fa-f]{6}")', cards)
+
+
 def test_every_mark_on_the_road_has_a_look():
     road = CODE["tour-road.js"]
     looks = {name: int(n) for name, n in re.findall(r"(\w+): (\d+)", re.search(r"const PAINT = \{([^}]*)\}", road)[1])}

@@ -485,11 +485,12 @@ diffuseColor.rgb = skin;`;
 // ── 세우기 ──────────────────────────────────────────────────
 
 // 단지 하나의 벽과 지붕을 모은다. blocks의 동마다 base는 땅, plinth는 1층 바닥의 높이, story는 한 층의 높이다
-function raise(style, blocks, renderer, size, glow) {
-  const sheet = new Sheet(style, renderer, size), shell = new Shell(60000), rails = new Pile(12000), boards = [], porches = [], walls = [], lamps = [], bars = [], kit = new Kit({ sheet, style, shell, rails, boards, porches, lamps, bars, glow, busy: [] });
+// sheet: 이미 만들어 둔 칸 그림(tour-homes.js). 그때는 동마다 돌의 색이 다를 수 있다(style.stoneOf)
+export function raise(style, blocks, renderer, size, glow, sheet = new Sheet(style, renderer, size)) {
+  const shell = new Shell(style.stoneOf ? 4000 : 60000), rails = new Pile(style.stoneOf ? 16 : 12000), boards = [], porches = [], walls = [], lamps = [], bars = [], kit = new Kit({ sheet, style, shell, rails, boards, porches, lamps, bars, glow, busy: [] });
   let bay = 0;
   blocks.forEach((block, b) => {
-    const { base, plinth, story } = block;
+    const { base, plinth, story } = block, stone = style.stoneOf?.(block) ?? style.stone;
     Object.assign(kit, { block, base, plinth, story });
     kit.busy.length = 0;
     const wings = block.wings.map(({ ring, top, levels, bays }, w) => {
@@ -497,8 +498,9 @@ function raise(style, blocks, renderer, size, glow) {
       const faces = sides(ring).map((f, i) => { const first = bay; bay += many(i); return { ...f, i, wing: w, levels, top, bays: many(i), first }; }), mass = new Mass(ring, faces, levels, style.mass?.(block, w)), foots = style.foot?.(block, w, faces);
       style.plan(block, w, faces).forEach((zones, i) => {
         const f = faces[i], seed = seedOf(i), tops = mass.along(f, -0.15);
-        if (style.stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", style.stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
-        const strips = [...(foots ? kit.foot(f, foots[i], style.stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
+        if (style.stoneOf && base > 6) shell.on(f, 0, f.long, base - 10, base - 1.5, kit.look("plain", stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, 3]); // 비탈에 선 동의 축대
+        if (stone && !foots) shell.on(f, 0, f.long, base - 1.5, plinth, kit.look("plain", stone, seed), [0, Math.max(1, Math.round(f.long / 2.4))], [0, (plinth - base + 1.5) / story]);
+        const strips = [...(foots ? kit.foot(f, foots[i], stone, seed) : []), ...kit.clad(f, zones, tops, seed, lift)];
         // 조명으로 훑을 빈 벽: 6층에 창이 없는 칸들을 이어 붙인다
         f.bare = [];
         for (const t of strips.filter((t) => t.low <= 5 && t.high > 5).sort((a, b) => a.from - b.from)) {
