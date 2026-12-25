@@ -5,30 +5,29 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { acro } from "./tour-acro.js?v=20261225core";
-import { paintBeds } from "./tour-bed.js?v=20261225core";
-import { STYLES } from "./tour-core.js?v=20261225core";
-import { tread } from "./tour-folk.js?v=20261225core";
-import { Glow } from "./tour-glow.js?v=20261225core";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225core";
-import { weave } from "./tour-lane.js?v=20261225core";
-import { drawLight } from "./tour-life.js?v=20261225core";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225core";
-import { furnish, Kits } from "./tour-props.js?v=20261225core";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225core";
-import { boardsOf } from "./tour-sight.js?v=20261225core";
-import { hangSigns } from "./tour-signs.js?v=20261225core";
-import { buildSpans, Spans } from "./tour-span.js?v=20261225core";
-import { bare, steps } from "./tour-tiles.js?v=20261225core";
-import { forget, tier, use } from "./tour-tier.js?v=20261225core";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261225core";
-import { rowsOf } from "./tour-shrub.js?v=20261225core";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225core";
-import { Trees } from "./tour-tree.js?v=20261225core";
-import { Footing } from "./tour-walk.js?v=20261225core";
-import { Words } from "./tour-word.js?v=20261225core";
-import { buildRails, buildTunnels, Pile } from "./tour-world.js?v=20261225core";
-import { layYard } from "./tour-yard.js?v=20261225core";
+import { paintBeds } from "./tour-bed.js?v=20261225seoul";
+import { STYLES } from "./tour-core.js?v=20261225seoul";
+import { tread } from "./tour-folk.js?v=20261225seoul";
+import { Glow } from "./tour-glow.js?v=20261225seoul";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225seoul";
+import { weave } from "./tour-lane.js?v=20261225seoul";
+import { drawLight } from "./tour-life.js?v=20261225seoul";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225seoul";
+import { furnish, Kits } from "./tour-props.js?v=20261225seoul";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225seoul";
+import { boardsOf } from "./tour-sight.js?v=20261225seoul";
+import { hangSigns } from "./tour-signs.js?v=20261225seoul";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225seoul";
+import { bare, steps } from "./tour-tiles.js?v=20261225seoul";
+import { forget, tier, use } from "./tour-tier.js?v=20261225seoul";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261225seoul";
+import { rowsOf } from "./tour-shrub.js?v=20261225seoul";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225seoul";
+import { Trees } from "./tour-tree.js?v=20261225seoul";
+import { Footing } from "./tour-walk.js?v=20261225seoul";
+import { Words } from "./tour-word.js?v=20261225seoul";
+import { buildRails, buildTunnels, Pile } from "./tour-world.js?v=20261225seoul";
+import { layYard } from "./tour-yard.js?v=20261225seoul";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -95,16 +94,19 @@ const PAPER = { capabilities: { getMaxAnisotropy: () => 8 } }; // 일꾼에게�
 const STREET = Object.fromEntries("tar pave walks lines bands marks guides fences isles lamps masts posts lights stops drives strolls boards bikes gates flyovers".split(" ").map((k) => [k, []]));
 const EMPTY = { dress: [], areas: [], roads: [], rails: [], floats: [], footbridges: [], decks: [], street: STREET, yard: null };
 
-let kept0 = null;
-const heart = () => (kept0 ||= text(JOBS.url(".", "core")).then((model) => {
+const hearts = new Map();
+function heart(id) {
+  if (!hearts.has(id)) hearts.set(id, text(JOBS.url("c", id)).then((model) => {
   const ground = groundOf(model), [x, y] = model.beds.slice(0, 2).map(steps), [wide, tall, shade, turn, rim] = model.beds.slice(2).map(bare), luck = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return s - Math.floor(s); };
-  return { model, ground, spots: Array.from(x, (v, i) => ({ x: v / 50, y: y[i] / 50, h: ground.at(v / 50, y[i] / 50) - 0.03, wide: wide[i] / 100, tall: tall[i] / 100, shade: shade[i], turn: turn[i] / 40, luck: luck(i, 1), hue: luck(i, 2), phase: luck(i, 3), rim: rim[i] })) };
-}, (error) => { kept0 = null; throw error; }));
+  return { model, ground, at: [model.at[0] - origin[0], model.at[1] - origin[1]], spots: Array.from(x, (v, i) => ({ x: v / 50, y: y[i] / 50, h: ground.at(v / 50, y[i] / 50) - 0.03, wide: wide[i] / 100, tall: tall[i] / 100, shade: shade[i], turn: turn[i] / 40, luck: luck(i, 1), hue: luck(i, 2), phase: luck(i, 3), rim: rim[i] })) };
+}, (error) => { hearts.delete(id); throw error; }));
+  return hearts.get(id);
+}
 
-// 단지의 집과 마당. 구역 0,0에서 본 자리 그대로 짓는다
-async function core() {
-  const { model, ground, spots } = await heart(), out = new Crate(0, 0), shape = shapes({ ...NONE, ...EMPTY, ...model, trees: "" }), stuff = new Pile(60000), glow = new Glow();
-  const yard = layYard([acro, ...STYLES.slice(1)].flatMap((style) => style.yard || []), shape, ground, stuff, glow), towers = buildTowers(model, shape, PAPER, acro, glow), estates = buildEstates(model, shape, PAPER, STYLES.slice(1), stuff, glow);
+// 단지의 집과 마당. 단지의 한가운데에서 잰 자리로 짓고, 내보낼 때 세상의 자리로 옮긴다
+async function core(id) {
+  const { model, ground, spots, at: [dx, dy] } = await heart(id), styles = model.styles.map((name) => STYLES[name]), out = new Crate(dx, dy), shape = shapes({ ...NONE, ...EMPTY, ...model, trees: "" }), stuff = new Pile(60000), glow = new Glow();
+  const yard = layYard(styles.flatMap((style) => style.yard || []), shape, ground, stuff, glow), towers = buildTowers(model, shape, PAPER, styles[0], glow), estates = buildEstates(model, shape, PAPER, styles.slice(1), stuff, glow);
   const boards = [...boardsOf({ ...model, names: [] }, shape, ground, stuff), ...towers.boards, ...estates.boards, ...yard.boards], words = new Words(boards);
   buildTunnels(stuff, shape, ground);
   const footing = new Ledger({ ...shape, blocks: [], around: [], water: [], bridges: [], trees: [], flyovers: [], spans: null }, ground, [...towers.porches, ...estates.porches]);
@@ -113,46 +115,52 @@ async function core() {
   for (const p of yard.posts) footing.post(...p);
   for (const [ring, top] of yard.decks) footing.deck(ring, top);
 
-  const sheets = [towers.group.children, ...STYLES.slice(1).map((_, i) => estates.meshes.slice(i * 2, i * 2 + 2))].map(([body, rails], i) => {
+  const sheets = [towers.group.children, ...styles.slice(1).map((_, i) => estates.meshes.slice(i * 2, i * 2 + 2))].map(([body, rails], i) => {
     out.add(`tower${i}`, body.geometry);
     out.add("rails", rails.geometry);
-    return { images: body.userData.textures.map(({ image: { data, width, height, depth } }) => [out.give(data), width, height, depth]), floor: i ? [STYLES[i].plinth, STYLES[i].story] : model.floor };
+    return { images: body.userData.textures.map(({ image: { data, width, height, depth } }) => [out.give(data), width, height, depth]), floor: i ? [styles[i].plinth, styles[i].story] : model.floor };
   });
   for (const mesh of yard.meshes) out.add(mesh.userData.skin, mesh.geometry);
   out.pile("stuff", stuff);
   out.pile("glow", glow);
   out.add("word", words.mesh(boards).geometry);
   const corners = model.plots.flat(), x0 = Math.min(...corners.map((p) => p[0])) - 2, y0 = Math.min(...corners.map((p) => p[1])) - 2, wide = Math.ceil((Math.max(...corners.map((p) => p[0])) - x0 + 2) * 2), high = Math.ceil((Math.max(...corners.map((p) => p[1])) - y0 + 2) * 2);
-  const map = (fill) => { const bits = new Uint8Array((wide * high >> 3) + 1); fill((i, j) => { if (i >= 0 && j >= 0 && i < wide && j < high) { const o = j * wide + i; bits[o >> 3] |= 1 << (o & 7); } }); return { box: [x0, y0, wide, high], bits: out.give(bits) }; };
+  const map = (fill) => { const bits = new Uint8Array((wide * high >> 3) + 1); fill((i, j) => { if (i >= 0 && j >= 0 && i < wide && j < high) { const o = j * wide + i; bits[o >> 3] |= 1 << (o & 7); } }); return { box: [x0 + dx, y0 + dy, wide, high], bits: out.give(bits) }; };
   const beds = map((put) => { for (const { x, y, wide: w } of spots) for (let i = Math.floor((x - w / 2 - x0) * 2); i <= (x + w / 2 - x0) * 2; i++) for (let j = Math.floor((y - w / 2 - y0) * 2); j <= (y + w / 2 - y0) * 2; j++) put(i, j); });
   const bareOf = map((put) => { for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) if (yard.bare(x0 + i / 2 + 0.25, y0 + j / 2 + 0.25)) put(i, j); });
-  const shrubs = rowsOf(spots);
+  const shrubs = rowsOf(spots.map((s) => out.spot(s))), move = ([x, y, ...more]) => [x + dx, y + dy, ...more], shift = (o, ...keys) => ({ ...o, ...Object.fromEntries(keys.map((k) => [k, move(o[k])])) }), flat = ([x, y, ...more]) => [x + dx * 10, y + dy * 10, ...more];
   for (const t of shrubs.tiles) out.give(t.rows);
+  const rows = Float32Array.from(footing.rows);
+  for (let i = 0; i < rows.length; i += 9) for (const k of [0, 2]) { rows[i + k] += dx; rows[i + k + 1] += dy; }
   const doors = shape.blocks.map(({ door: [x, y, nx, ny] }) => ({ x: x + nx * 5.2, y: y + ny * 5.2, reach: 12, power: 0.95 }));
-  nets.set("core", { lamps: [...yard.lights, ...estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power })), ...glow.pools, ...doors], glows: [] });
+  nets.set(id, { lamps: [...yard.lights, ...estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power })), ...glow.pools, ...doors].map((l) => out.spot(l)), glows: [] });
   return [{
-    name: "core", parts: out.parts, sheets, words: wordsOf(out, words.map), walls: out.give(Float32Array.from(footing.rows)), floors: footing.floors || [], tunnels: footing.tunnels, cuts: footing.cuts,
-    towers: towers.walls, high: towers.floors, bays: towers.bays, cells: towers.values, estates: estates.walls.map(({ glassAt, of, ...w }) => ({ ...w, style: STYLES.findIndex((s) => s.of === of) })),
-    beds, bare: bareOf, shrubs, blocks: shape.blocks, fountain: shape.fountain, bridges: shape.bridges,
-    model: { name: model.name, spots: model.spots, sights: model.sights, zones: model.zones, plots: model.plots, tunnels: shape.tunnels, start: model.start },
+    name: id, styles: model.styles, parts: out.parts, sheets, words: wordsOf(out, words.map), walls: out.give(rows), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), tunnels: footing.tunnels.map((t) => shift(t, "a", "b")), cuts: footing.cuts.map((c) => shift(c, "a")),
+    towers: towers.walls.map((w) => shift(w, "a", "c")), high: towers.floors, bays: towers.bays, cells: towers.values, estates: estates.walls.map(({ glassAt, of, ...w }) => ({ ...shift(w, "a", "c"), style: styles.findIndex((s) => s.of === of) })),
+    beds, bare: bareOf, shrubs, blocks: shape.blocks.map((b) => ({ ...b, door: move(b.door), ...Object.fromEntries(["wings", "crown"].map((k) => [k, b[k].map((w) => ({ ...w, ring: out.ring(w.ring) }))])) })),
+    fountain: shape.fountain.map(move), bridges: shape.bridges.map((b) => ({ ...b, ring: out.ring(b.ring) })),
+    model: {
+      name: model.name, spots: model.spots.map(([name, note, ...at]) => [name, note, ...move(at)]), sights: model.sights.map(([name, ...at]) => [name, ...move(at)]), plots: model.plots.map((ring) => out.ring(ring)),
+      zones: model.zones.map((list) => list.map(([name, size, polygons]) => [name, size, polygons.map((rings) => rings.map(flat))])), tunnels: shape.tunnels.map((t) => ({ ...t, pts: out.ring(t.pts) })), start: move(model.start),
+    },
   }, out.given];
 }
 
 // ── 가까운 조각 ─────────────────────────────────────────────
 
 async function near(name, model, ox, oy) {
-  const own = model.skip ? await heart() : null; // 손으로 다듬은 단지의 땅이 든 조각
+  const own = model.cores?.length ? await Promise.all(model.cores.map(heart)) : null; // 손으로 다듬은 단지의 땅이 든 조각
   const out = new Crate(ox, oy), data = { ...NONE, ...base, ...model, street: { ...BARE, ...model.street }, yard: null };
   const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   if (own) {
-    const move = ([x, y]) => [x - ox, y - oy];
+    const from = (list, at) => list.map(([x, y]) => [x + at[0] - ox, y + at[1] - oy]);
     Object.assign(shape, {
-      plots: own.model.plots.map((ring) => ({ ring: ring.map(move) })), pines: shape.trees.length, trees: [...shape.trees, ...model.pines.flat()],
-      tunnels: shapes({ ...NONE, ...EMPTY, ...own.model, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: t.pts.map(move) })), bored: true,
+      plots: own.flatMap(({ model: { plots }, at }) => plots.map((ring) => ({ ring: from(ring, at) }))), pines: shape.trees.length, trees: [...shape.trees, ...model.pines.flat()],
+      tunnels: own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at) }))), bored: true,
     });
   }
-  const garden = own && ((canvas) => { const c = canvas.getContext("2d"); c.save(); c.translate(-ox, -oy); paintBeds(canvas, [0, 0, 0], own.spots.filter(({ x, y }) => Math.abs(x - ox) < HALF + 2 && Math.abs(y - oy) < HALF + 2)); c.restore(); });
+  const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined);
   out.add("top", land.top);
   out.add("road", land.road);
@@ -277,8 +285,7 @@ function mid(name, model, ox, oy) {
     const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
     woods.push(Trees.prototype.plant.call(null, { trees: flat, roads, areas }, ground).map((t) => out.spot(t)));
   });
-  const apart = housesOf(model.core || []); // 단지를 따로 세우면 감출 집들
-  if (apart.length) out.pile("town", raiseFar(apart, base.looks), { core: true });
+  const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows); out.pile("town", raiseFar(list, base.looks), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));
   return [{ name, at: [ox, oy], parts: out.parts, woods, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
 }
@@ -400,7 +407,7 @@ const JOBS = {
   async near({ name }) { const [i, j] = name.split("_").map(Number); return near(name, await text(JOBS.url("n", name)), i * SIDE - SIDE / 2 - origin[0], j * SIDE - SIDE / 2 - origin[1]); },
   async mid({ name }) { const [i, j] = name.split("_").map(Number); return mid(name, await text(JOBS.url("m", name)), i * TILE - origin[0], j * TILE - origin[1]); },
   async far({ name }) { const [i, j] = name.split("_").map(Number); return far(name, await text(JOBS.url("f", name)), i, j); },
-  async core() { return core(); },
+  async core({ name }) { return core(name); },
   async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
   async sheet(ask) { return sheet(ask); },
   async light(ask) { return light(ask); },

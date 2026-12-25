@@ -650,11 +650,13 @@ def test_seamless_streaming_integrates_exotics_and_crossing():
     tour, stream, wheel, folk = CODE["tour.js"], CODE["tour-stream.js"], CODE["tour-wheel.js"], CODE["tour-folk.js"]
     assert "new Garage(tier.cars, this.exotics)" in tour[tour.index("  flow("):]
     assert "tiles.flow(soon)" in tour
-    assert "this.verge()" in tour and "this.stream.rush(" in tour
+    assert "this.closest()" in tour and "this.stream.rush(" in tour
     assert "this.stream?.dispose();" in tour
     assert "footing.beyond(x, y)" in wheel and "EDGE" not in wheel
     assert "cancelRush()" in stream and "this.mind({ x, y })" in stream
     assert "if (!this.list.length || !this.spots.length) return;" in folk
+    weave = CODE["tour-drive.js"].split("  rewire(")[1].split("  size(")[0]
+    assert "home: null" not in weave and "stale: true" in weave  # new lanes must not deal out all the cars anew
 
 
 def test_the_walk_is_served(tmp_path):

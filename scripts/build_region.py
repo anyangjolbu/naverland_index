@@ -177,6 +177,7 @@ def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place
         looks=home.looks,
         # the tile with the grounds made by hand keeps what was measured there
         **({"widths": {name: home.widths[name] for name in ("신반포로15길", "신반포로16길")}, "zones": home.zones, "drives": home.drives, "squares": home.squares, "groves": home.groves} if (i, j) == (0, 0) else {}),
+        **(one.beside(home, i * STEP, j * STEP) if max(abs(i), abs(j)) < 3 else {}),
     )
 
 

@@ -513,7 +513,7 @@ export function townsHtml(towns, picked) {
   const gu = towns.find((t) => t.name === picked) || towns[0], chips = (list) => `<div class="tour-chips">${list.map((t) => `<button data-do="${t.id}">${safe(t.name)}</button>`).join("")}</div>`;
   return `<header><h2>다른 동네로</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
   <div class="tour-scroll">${towns.length > 1 ? `<h3>구</h3><div class="tour-chips">${towns.map((t) => `<button data-do="gu:${t.name}" class="${t === gu ? "on" : ""}">${safe(t.name)}</button>`).join("")}</div>` : ""}
-  ${gu.stations.length ? `<h3>${towns.length > 1 ? "역" : `${safe(gu.name)} 역`}</h3>${chips(gu.stations)}` : ""}<h3>동</h3>${chips(gu.dongs)}</div>`;
+  ${gu.made?.length ? `<h3>자세히 만든 단지</h3>${chips(gu.made)}` : ""}${gu.stations.length ? `<h3>${towns.length > 1 ? "역" : `${safe(gu.name)} 역`}</h3>${chips(gu.stations)}` : ""}<h3>동</h3>${chips(gu.dongs)}</div>`;
 }
 
 export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"], ["fall", "가을"], ["winter", "겨울"]];
@@ -563,7 +563,7 @@ const SLIDES = [
 ];
 const TIPS = [
   "길 위의 람보르기니·포르쉐 911에 다가가면 문을 열고 빼앗아 탈 수 있어요",
-  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
+  "서울 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
   "드론을 띄우면 한강 조망·겨울 햇빛·실거래를 하늘에서 한눈에 봐요",
   "동 현관 빛기둥에서 엘리베이터를 타면 층별 창밖 한강 뷰가 열려요",
   "멀리 갈 땐 퀵보드를 타고, 차 안에서 1인칭으로 핸들을 잡아 보세요",
@@ -571,7 +571,7 @@ const TIPS = [
 ];
 const DESK = [
   "차나 슈퍼카 옆에서 E를 누르면 운전자를 끌어내리고 빼앗아 타요",
-  "서초구 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
+  "서울 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
   "W A S D로 달리고 마우스로 둘러봐요 · H를 누르면 모든 키가 나와요",
   "드론으로 전환하면 한강 조망·일조량·실거래를 하늘에서 봐요",
   "동 현관 빛기둥에서 E를 눌러 원하는 층의 창밖 한강 뷰를 확인해요",

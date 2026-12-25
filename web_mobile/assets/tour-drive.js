@@ -2,12 +2,12 @@
 // 차는 단단하다: 옆구리에 닿으면 미끄러지고, 보닛과 지붕에 올라설 수 있고, 천천히 오는 차에는 밀린다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225core";
-import { flatShadow } from "./tour-body.js?v=20261225core";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225core";
-import { bend, weave } from "./tour-lane.js?v=20261225core";
-import { dice, Herd } from "./tour-mold.js?v=20261225core";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225core";
+import { AIR, air } from "./tour-air.js?v=20261225seoul";
+import { flatShadow } from "./tour-body.js?v=20261225seoul";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225seoul";
+import { bend, weave } from "./tour-lane.js?v=20261225seoul";
+import { dice, Herd } from "./tour-mold.js?v=20261225seoul";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225seoul";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -136,7 +136,7 @@ class Fleet extends Herd {
 // ── 달리기 ──────────────────────────────────────────────────
 
 const KEEP = 2.1, LAG = 1.1, GAIN = 1.9, EASE = 2.7; // 서 있는 앞차와의 거리(m), 두는 시간(초), 가속과 감속(m/s²)
-const SPACE = (lane) => (lane.bus ? 170 : lane.speed > 18 ? 52 : lane.speed > 9 ? 44 : lane.speed > 7 ? 70 : 88) * (lane.dead ? 6 : 1); // 차로마다 차 한 대가 차지하는 길이(m)
+const SPACE = (lane) => (lane.bus ? 340 : lane.speed > 18 ? 104 : lane.speed > 9 ? 88 : lane.speed > 7 ? 140 : 176) * (lane.dead ? 6 : 1); // 차로마다 차 한 대가 차지하는 길이(m)
 
 // 앞으로 gap(m)에 v의 속도로 가는 것이 있을 때 낼 가속도(IDM)
 const follow = (go, want, gap, v, keep = KEEP) => GAIN * (1 - Math.min(4, (go / Math.max(want, 0.1)) ** 4) - ((keep + Math.max(0, go * LAG + (go * (go - v)) / (2 * Math.sqrt(GAIN * EASE)))) / Math.max(gap, 0.05)) ** 2);
@@ -176,7 +176,7 @@ export class Cars {
 
   lay() { this.cells = this.lanes.flatMap((lane) => Array.from({ length: Math.floor(lane.long / 20) }, (_, i) => { const s = i * 20 + 10, [x, y] = lane.on(s); return { lane, s, x, y, want: 20 / SPACE(lane) }; })); } // 차를 놓을 자리
 
-  // 새로 엮은 길로 갈아탄다. 달리던 차는 같은 자리에서 그대로 이어 간다. 없어진 길의 차는 치운다
+  // 새로 엮은 길로 갈아탄다. 달리던 차는 같은 자리에서 그대로 이어 간다
   rewire({ lanes, links }) {
     const place = new Map(), into = (lane, s) => { // 옛 차로의 자리를 새 차로에서 찾는다
       const part = lane.from?.findLast(([, at]) => at <= s + 0.01) || lane.from?.[0], next = part && place.get(part[0]);
@@ -192,10 +192,13 @@ export class Cars {
       [exit.lane, exit.to] = next; // 옮겨 타는 길이 바뀌었으면 옛 길을 마저 달려 새 차로로 나온다
       return [car, [car.lane, car.s]];
     });
-    Object.assign(this, { lanes, links, home: null });
+    Object.assign(this, { lanes, links, stale: true });
     this.lay();
     for (const [car, to] of riders) {
-      if (!to) { this.leave(car); continue; }
+      if (!to) { // 없어진 길: 보이는 데서 사라지지 않게 옛 길을 끝까지 달리고, 멀어지면 다른 데로 간다
+        if (this.home && Math.hypot(car.x - this.home[0], car.y - this.home[1]) < 420) car.exit = null; else this.leave(car);
+        continue;
+      }
       const same = car.lane === to[0];
       [car.lane, car.s] = to;
       if (!same) car.lane.cars.push(car);
@@ -284,8 +287,9 @@ export class Cars {
 
   // 멀어진 차를 at 둘레의 차로로 옮긴다. seen(x, y)이면 눈앞이라 놓지 않는다. all이면 한꺼번에 다시 놓는다
   gather([x, y], seen, all = false) {
-    if (all || !this.home || Math.hypot(this.home[0] - x, this.home[1] - y) > 25) { // 차가 모자라지 않을 만큼만 둘레를 넓힌다
+    if (all || this.stale || !this.home || Math.hypot(this.home[0] - x, this.home[1] - y) > 25) { // 차가 모자라지 않을 만큼만 둘레를 넓힌다
       this.home = [x, y];
+      this.stale = false;
       const rings = new Float32Array(80);
       for (const c of this.cells) { c.far = Math.hypot(c.x - x, c.y - y); if (c.far < 1600) rings[Math.floor(c.far / 20)] += c.want; }
       let sum = 0, i = 0;
@@ -301,7 +305,8 @@ export class Cars {
     for (let k = 0; k < this.count && left > 0; k++) {
       const car = this.cars[this.next = ((this.next || 0) + 1) % this.count];
       if (car === this.mine) continue;
-      if (car.lane && Math.hypot(car.x - x, car.y - y) < this.wide + 40) continue;
+      const off = car.lane ? Math.hypot(car.x - x, car.y - y) : 1e9;
+      if (off < this.wide + 40 || (off < 420 && seen(car.x, car.y))) continue; // 보고 있는 차는 치우지 않는다
       left--;
       for (let i = 0; i < 24; i++) {
         const c = list[Math.floor(this.luck() * list.length)], s = c.s + (this.luck() - 0.5) * 16, far = Math.hypot(c.x - x, c.y - y);

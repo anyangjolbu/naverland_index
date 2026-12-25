@@ -20,7 +20,8 @@ BIG = ("motorway", "trunk", "primary", "secondary", "motorway_link", "trunk_link
 SMALL = ("secondary_link", "tertiary", "tertiary_link", "residential", "unclassified", "living_street", "service")
 WALKED = ("footway", "path", "pedestrian", "cycleway", "steps")
 TRACKS = ("rail", "subway", "light_rail")
-OWN = ("반포대교", "잠수교")  # built by hand
+LEVEL = {"반포대교": 8.0, "반포대로": 8.0}  # known heights: what crosses below does not lift them
+LOW = {"잠수교": (-5.9, 2.7)}  # height and half the width: close to the water, as low as the park it starts from
 CLIMB = {ROAD: 0.07, FOOT: 0.14, RAIL: 0.035}
 ROOM, TIER, OVER_RIVER = 5.8, 6.0, 9.0  # metres from a street to the deck above it, from deck to deck, from the river
 
@@ -55,12 +56,13 @@ def spread(start: dict, links: dict, cost, sign: int) -> dict:
     return best
 
 
-def decks(found: dict, net, dry, river) -> list[list]:
-    """Rows of kind, half the width, the points and the height at each. dry(x, y) is the ground without its waters."""
+def decks(found: dict, net, dry, river, land) -> list[list]:
+    """Rows of kind, half the width, the points and the height at each. dry(x, y) is the ground without its waters, land(x, y) the ground as it is."""
+    flown = {plan.name for plan in net.place.flyovers}  # built by themselves
     ways, ground, beside = [], [], defaultdict(list)
     for tags, line, nodes in found["lines"]:
         kind = kind_of(tags)
-        if kind is None or tags.get("tunnel") or len(nodes) != len(line) or tags.get("name") in OWN:
+        if kind is None or tags.get("tunnel") or len(nodes) != len(line) or tags.get("name") in flown:
             continue
         s = LineString(line)
         far = s.distance(Point(0, 0))
@@ -114,7 +116,13 @@ def decks(found: dict, net, dry, river) -> list[list]:
         low = dry(xy[:, 0], xy[:, 1])
         want = low + 0.25
         own = set(nodes)
-        if not steps:
+        name = tags.get("name")
+        if name in LEVEL:
+            want = np.maximum(want, LEVEL[name])
+        elif name in LOW:
+            want = np.maximum(land(xy[:, 0], xy[:, 1]) + 0.1, LOW[name][0])
+            half = LOW[name][1]
+        elif not steps:
             wet = contains_xy(inner, xy[:, 0], xy[:, 1])
             want = np.where(wet, OVER_RIVER + (layer(tags) - 1) * TIER, want)
             spot = points(xy)

@@ -511,7 +511,7 @@ class Streets:
             p, (ux, uy) = axis.interpolate(s), aim(s)
             return p.x + uy * o, p.y - ux * o
 
-        cross = [b.line for b in self.avenues]
+        cross = [b.line for b in self.avenues] or [s.line for s in self.streets if s.level == 0 and s.kind in ("primary", "secondary") and s.name not in ("", plan.name, plan.street)]
         meet: list[list[XY]] = [[], []]  # where the halves are when the flyover begins and ends
         for street in [s for s in self.streets if s.name == plan.street and s.level == 0 and not s.apart]:
             if not street.oneway:
@@ -1310,7 +1310,7 @@ class Streets:
                 if inside.length > (30 if which < 0 else 60) and (not part or inside.length > part[3]):  # one bridge above another: that which carries the lane from end to end
                     along = [line.project(Point(c)) for piece in lines_of(inside) for c in (piece.coords[0], piece.coords[-1])]
                     part = which, round(min(along), 1), round(max(along), 1), inside.length
-            if self.place.tile and climbs and not part:
+            if self.place.tile and climbs and not part and not deck:
                 on = line.intersection(unary_union([s.line.buffer(s.half + 1) for s in self.streets if s.level > 0 and s.line.distance(line) < s.half + 1]))
                 part = 0, *sorted(round(line.project(Point(c)), 1) for piece in lines_of(on) if piece.length > 3 for c in (piece.coords[0], piece.coords[-1]))  # from and to, for every deck
                 part = part if len(part) > 2 else ()

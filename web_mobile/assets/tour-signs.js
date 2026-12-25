@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261225core";
-import { dress } from "./tour-air.js?v=20261225core";
-import { fit, paintColor } from "./tour-facade.js?v=20261225core";
-import { cover, hex } from "./tour-matter.js?v=20261225core";
-import { Stores } from "./tour-stores.js?v=20261225core";
-import { dice } from "./tour-town.js?v=20261225core";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225core";
+import { easel, tier } from "./tour-tier.js?v=20261225seoul";
+import { dress } from "./tour-air.js?v=20261225seoul";
+import { fit, paintColor } from "./tour-facade.js?v=20261225seoul";
+import { cover, hex } from "./tour-matter.js?v=20261225seoul";
+import { Stores } from "./tour-stores.js?v=20261225seoul";
+import { dice } from "./tour-town.js?v=20261225seoul";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225seoul";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -265,7 +265,7 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
   const built = (x, y) => rings.some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
   for (const [i, shops] of data.shops) {
     const plan = plans.get(i);
-    if (!plan || plan.kit === "church" || plan.kit === "school") continue;
+    if (!plan?.foot || plan.kit === "church" || plan.kit === "school") continue;
     dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, luck: dice(i + 31), score: (side) => streetness(side, ground, built) });
   }
   for (const [i, number] of data.labels) if (plans.has(i)) labelBlock({ book, prints, plan: plans.get(i), number, brand: data.looks[shape.around[i].look - 1][0] });
