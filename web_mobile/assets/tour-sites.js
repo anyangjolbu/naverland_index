@@ -78,16 +78,16 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226wall1"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226wall1"),
-  coex: () => import("./tour-site-coex.js?v=20261226wall1"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226wall1"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226wall1"),
-  magic: () => import("./tour-site-magic.js?v=20261226wall1"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226wall1"),
-  sports: () => import("./tour-site-sports.js?v=20261226wall1"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226wall1"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226wall1"),
+  arts: () => import("./tour-site-arts.js?v=20261226cards7"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226cards7"),
+  coex: () => import("./tour-site-coex.js?v=20261226cards7"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226cards7"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226cards7"),
+  magic: () => import("./tour-site-magic.js?v=20261226cards7"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226cards7"),
+  sports: () => import("./tour-site-sports.js?v=20261226cards7"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226cards7"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226cards7"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
