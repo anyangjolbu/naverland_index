@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -156,3 +157,56 @@ def test_pieces_share_nothing():
             for *_, line, gates, deck, on, edge in piece["street"]["drives"]:
                 assert np.abs(tour_pieces.out_of(line, 100)).max() < 200.02
     assert len(seen) > 100
+
+
+# ── the big buildings made by hand (tour-sites.js) ──────────────────────────
+
+
+def sites() -> list[dict]:
+    text = (APP.parent / "tour-sites.js").read_text(encoding="utf-8")
+    rows = re.findall(r'^  \{ name: "([^"]+)"(?:, short: "[^"]+")?, gu: "([^"]+)", book: "(\w+)", at: (\[.*?\])(?:, stand: (\[.*?\]))?, drops: (\[.*?\]), parts: (\[.*\]) \},$', text, re.M)
+    assert len(rows) == text.count("{ name:"), "a site is written in another way than the others"
+    return [{"name": n, "gu": gu, "book": book, "at": json.loads(at), "stand": json.loads(stand or "null"), "drops": json.loads(drops), "parts": json.loads(parts)} for n, gu, book, at, stand, drops, parts in rows]
+
+
+def centroid(ring) -> tuple[float, float]:
+    ox, oy = ring[0]
+    s = x = y = 0.0
+    for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
+        k = (a - ox) * (d - oy) - (c - ox) * (b - oy)
+        s, x, y = s + k, x + (a + c - 2 * ox) * k, y + (b + d - 2 * oy) * k
+    return (ox + x / (3 * s), oy + y / (3 * s)) if abs(s) > 1e-6 else (ox, oy)
+
+
+def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_map():
+    """A shape without a file leaves a hole in the city, and a wrong place leaves the plain box standing inside the new building."""
+    listed = sites()
+    assert len({s["name"] for s in listed}) == len(listed)
+    recipes = set(re.findall(r"^  (\w+): \{ wall:", (APP.parent / "tour-grand.js").read_text(encoding="utf-8"), re.M))
+    towns = json.loads((TILES / "tiles.json").read_text(encoding="utf-8"))["tiles"]
+    gus = {row["dong"].split(" ")[0] for row in towns.values()}
+    near = {}
+    for site in listed:
+        assert site["gu"] in gus, site["name"]
+        code = (APP.parent / f"tour-site-{site['book']}.js").read_text(encoding="utf-8")
+        for shape, *_ in site["parts"]:
+            assert f"export function {shape}(m)" in code, shape
+        for x, y, r in site["drops"]:
+            hit = 0
+            for piece in {f"{math.floor((x + a) / 400) + 1}_{math.floor((y + b) / 400) + 1}" for a in (-r, r) for b in (-r, r)}:
+                if piece not in near:
+                    path = TILES / "n" / f"{piece}.json.br"
+                    near[piece] = json.loads(brotli.decompress(path.read_bytes()))["around"] if path.exists() else []
+                ox, oy = [int(v) * 400 - 200 for v in piece.split("_")]
+                for flat, *_ in near[piece]:
+                    px = py = 0
+                    ring = []
+                    for dx, dy in zip(flat[::2], flat[1::2]):
+                        px, py = px + dx, py + dy
+                        ring.append((ox + px / 10, oy + py / 10))
+                    mx, my = centroid(ring)
+                    hit += math.hypot(mx - x, my - y) < r
+            assert hit, f"{site['name']}: nothing stands at {x}, {y}"
+    # a skin that is not in the table would be drawn as the first one
+    words = {w for book in {s["book"] for s in listed} for w in re.findall(r'"([a-z]+[A-Z]\w*)"', (APP.parent / f"tour-site-{book}.js").read_text(encoding="utf-8"))}
+    assert words <= recipes, words - recipes

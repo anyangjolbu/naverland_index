@@ -3,9 +3,9 @@
 import { Cabin } from "./tour-cabin.js?v=20261225crew";
 import { DOORS } from "./tour-car.js?v=20261225crew";
 import { Gearbox } from "./tour-motor.js?v=20261225crew";
-import { SHAPE } from "./tour-drive.js?v=20261225glance";
+import { SHAPE } from "./tour-drive.js?v=20261226site";
 import { DRIVERS } from "./tour-look.js?v=20261225crew";
-import { brush, BODY, reach } from "./tour-walk.js?v=20261225crew";
+import { brush, BODY, reach } from "./tour-walk.js?v=20261226site";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),

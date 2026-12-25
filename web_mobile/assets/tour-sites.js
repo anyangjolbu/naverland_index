@@ -1,23 +1,26 @@
 // 3D 임장에서 하나하나 공들여 세우는 큰 건물의 자리표. 모양은 tour-site-<책>.js에 있고, 그 동네에 다가갈 때만 받아 온다.
 // 자리는 모두 0_0 조각의 한가운데(아크로리버파크)에서 동쪽 x, 북쪽 y(m)다. 조각 파일은 그대로 두고, 지도에서 온 집 가운데
 // drops에 든 것(가운데가 [x, y]에서 r m 안)만 빼고 그 자리에 세우므로 자료를 다시 만들지 않아도 된다.
-//   name  드론에서 붙는 이름, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 찾아갔을 때 서는 자리
+//   name  이동 메뉴와 드론에서 붙는 이름, short 좁은 단추에 넣을 이름, gu 구, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 이동 메뉴로 찾아가면 서는 자리(at을 보고 선다. 없으면 메뉴에 넣지 않는다)
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지]. (x, y)가 든 조각이 짓는다
 export const SITES = [
-  { name: "신세계백화점 강남점", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
-  { name: "JW 메리어트 호텔 서울", book: "banpo", at: [947, -250, 152], drops: [], parts: [] },
-  { name: "센트럴시티터미널", book: "banpo", at: [850, -300, 14], drops: [[869.5, -263, 8], [815.3, -248, 8], [915, -356, 10]], parts: [["centralGate", 845, -118], ["centralDeck", 850, -270], ["famille", 915, -356]] },
-  { name: "서울고속버스터미널", book: "banpo", at: [1029, -145, 58], stand: [1000, -48], drops: [[1026.6, -143.3, 8]], parts: [["express", 1029, -145, true]] },
-  { name: "예술의전당 오페라하우스", book: "arts", at: [1744, -3003, 98], stand: [1672, -3016], drops: [[1764, -3003, 12], [1821.5, -2952.5, 6]], parts: [["opera", 1744, -3003, true], ["plaza", 1660, -3012]] },
-  { name: "예술의전당 음악당", book: "arts", at: [1553, -3022, 92], drops: [[1565, -3022, 8]], parts: [["concert", 1553, -3022, true]] },
-  { name: "한가람미술관", book: "arts", at: [1773, -2898, 72], drops: [[1773, -2898, 8], [1650, -2935, 10]], parts: [["hangaram", 1773, -2898], ["design", 1650, -2935], ["vitamin", 1705, -2905]] },
-  { name: "서예박물관", book: "arts", at: [1580, -3104, 88], drops: [[1580, -3108, 10], [1653, -3165, 14]], parts: [["calligraphy", 1580, -3104], ["studios", 1653, -3165]] },
-  { name: "국립국악원", book: "arts", at: [1290, -3175, 96], drops: [[1295, -3172, 14], [1368, -3115, 6], [1371, -3211, 6]], parts: [["gugak", 1295, -3172]] },
+  { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
+  { name: "JW 메리어트 호텔 서울", gu: "서초구", book: "banpo", at: [947, -250, 152], drops: [], parts: [] },
+  { name: "센트럴시티터미널", gu: "서초구", book: "banpo", at: [850, -300, 14], drops: [[869.5, -263, 8], [815.3, -248, 8], [915, -356, 10]], parts: [["centralGate", 845, -118], ["centralDeck", 850, -270], ["famille", 915, -356]] },
+  { name: "서울고속버스터미널", short: "고속버스터미널", gu: "서초구", book: "banpo", at: [1029, -145, 58], stand: [1000, -48], drops: [[1026.6, -143.3, 8]], parts: [["express", 1029, -145, true]] },
+  { name: "예술의전당 오페라하우스", short: "예술의전당", gu: "서초구", book: "arts", at: [1744, -3003, 98], stand: [1650, -3031], drops: [[1764, -3003, 12], [1821.5, -2952.5, 6]], parts: [["opera", 1744, -3003, true], ["plaza", 1660, -3012]] },
+  { name: "예술의전당 음악당", gu: "서초구", book: "arts", at: [1553, -3022, 92], drops: [[1565, -3022, 8]], parts: [["concert", 1553, -3022, true]] },
+  { name: "한가람미술관", gu: "서초구", book: "arts", at: [1773, -2898, 72], drops: [[1785, -2894, 8], [1650, -2935, 10]], parts: [["hangaram", 1773, -2898], ["design", 1650, -2935], ["vitamin", 1705, -2905]] },
+  { name: "서예박물관", gu: "서초구", book: "arts", at: [1580, -3104, 88], drops: [[1580, -3108, 10], [1653, -3165, 14]], parts: [["calligraphy", 1580, -3104], ["studios", 1653, -3165]] },
+  { name: "국립국악원", gu: "서초구", book: "arts", at: [1290, -3175, 96], drops: [[1295, -3172, 14], [1368, -3115, 6], [1371, -3211, 6]], parts: [["gugak", 1295, -3172]] },
 ];
 
+// 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
+export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
+
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261225crew"),
-  banpo: () => import("./tour-site-banpo.js?v=20261225crew"),
+  arts: () => import("./tour-site-arts.js?v=20261226site"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226site"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심

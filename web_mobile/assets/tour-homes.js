@@ -2,7 +2,7 @@
 // 칸 그림은 온 서울이 한 장을 나눠 쓰므로 단지가 아무리 많아도 그래픽 메모리는 늘지 않는다. 벽을 세우는 연장은 tour-tower.js의 것이다.
 import { ALL, cardOf } from "./tour-cards.js?v=20261225crew";
 import { dent, GRANITE, GRAVEL, LOBBY, Sheet, win } from "./tour-cell.js?v=20261225crew";
-import { dice, spine } from "./tour-town.js?v=20261225crew";
+import { dice, spine } from "./tour-town.js?v=20261226site";
 import { raise } from "./tour-tower.js?v=20261225crew";
 import { inside, sides } from "./tour-world.js?v=20261225crew";
 

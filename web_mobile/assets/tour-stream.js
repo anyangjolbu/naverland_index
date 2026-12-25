@@ -6,7 +6,8 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { air } from "./tour-air.js?v=20261225crew";
 import { glowMaterial } from "./tour-glow.js?v=20261225crew";
-import { grandMaterial } from "./tour-grand.js?v=20261225crew";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226site";
+import { grandMaterial } from "./tour-grand.js?v=20261226site";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261225crew";
 import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261225crew";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225crew";
@@ -18,13 +19,13 @@ import { unpack } from "./tour-paint.js?v=20261225crew";
 import { isletGlass } from "./tour-river.js?v=20261225crew";
 import { paintMaterial } from "./tour-road.js?v=20261225crew";
 import { buildFar } from "./tour-sight.js?v=20261225crew";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225crew";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226site";
 import { Spans } from "./tour-span.js?v=20261225crew";
 import { storesMaterial } from "./tour-stores.js?v=20261225crew";
 import { tier } from "./tour-tier.js?v=20261225crew";
-import { townMaterial } from "./tour-town.js?v=20261225crew";
+import { townMaterial } from "./tour-town.js?v=20261226site";
 import { season } from "./tour-tree.js?v=20261225crew";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225crew";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226site";
 import { wordMaterial } from "./tour-word.js?v=20261225crew";
 import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225crew";
 
@@ -167,7 +168,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261225glance", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226site", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -673,6 +674,7 @@ export class Stream {
     const list = [...this.near.values()], spot = (id, name, to, note = "", face) => ({ id, name, at: to, note, face, far: Math.hypot(to[0] - mx, to[1] - my) }), sorted = (rows, most) => { const seen = new Set(); return rows.sort((a, b) => a.far - b.far).filter((r) => !seen.has(r.name) && seen.add(r.name)).slice(0, most); };
     return [
       { title: "지하철", list: sorted(list.flatMap((p) => Object.entries(p.out.fronts).map(([ref, o]) => spot(`exit${p.name}.${ref}`, `${p.out.model.station}역 ${ref}번 출구`, o.at, p.out.model.line[0], o.face))), 16) },
+      { title: "랜드마크", list: sorted(VISITS.filter((v) => this.near.has(key(Math.floor(v.x / SIDE) + 1, Math.floor(v.y / SIDE) + 1))).map((v) => spot(v.id, v.name, [v.x - this.origin[0], v.y - this.origin[1]], "", (v.turn * Math.PI) / 180)), 8) },
       { title: "상가", hint: `간판은 ${this.pieces.listed} 상가 등록 자료`, list: sorted(list.flatMap((p) => p.out.streets.map((s, i) => spot(`shop${p.name}.${i}`, s.name, s.at, s.note, s.face))), 12) },
       { title: "학교", list: sorted(list.flatMap((p) => p.out.model.schools.map(([name, x, y], i) => spot(`school${p.name}.${i}`, name, [x + p.x, y + p.y]))), 8) },
     ].filter((g) => g.list.length);
@@ -681,6 +683,7 @@ export class Stream {
   // 드론에서 이름을 붙여 줄 곳: [이름, x, y, 높이]
   sights() {
     const seen = new Set(), out = this.landmarks().map(([name, x, y, foot, tall]) => [name, x, y, foot + (tall || 30)]), high = (x, y, r) => Math.max(8, ...this.shape.around.filter((b) => Math.hypot(b.ring[0][0] - x, b.ring[0][1] - y) < r).map((b) => b.base + b.height));
+    for (const { name, at: [x, y, h] } of SITES) if ([...this.near.values()].some((p) => Math.hypot(x - this.origin[0] - p.x, y - this.origin[1] - p.y) < 2000)) out.push([name, x - this.origin[0], y - this.origin[1], h]);
     for (const { out: { model }, x, y } of this.near.values()) {
       for (const [name, size, polygons] of model.zones[0]) if (size > 15000 && !/학교|공원|운동장|공사|섬|칼리지/.test(name)) { const ring = unpack(polygons[0][0]), a = ring.reduce((s, p) => s + p[0], 0) / ring.length + x, b = ring.reduce((s, p) => s + p[1], 0) / ring.length + y; out.push([name, a, b, high(a, b, 130) + 4]); }
       for (const [name, a, b] of model.schools) out.push([name, a + x, b + y, 20]);

@@ -2,7 +2,7 @@
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
 import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261225crew";
 import { ISLET } from "./tour-sight.js?v=20261225crew";
-import { postsOf } from "./tour-town.js?v=20261225crew";
+import { postsOf } from "./tour-town.js?v=20261226site";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 export const CELL = 8;

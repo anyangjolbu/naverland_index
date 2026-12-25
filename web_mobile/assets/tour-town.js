@@ -7,7 +7,7 @@ import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PA
 import { cardOf } from "./tour-cards.js?v=20261225crew";
 import { light, schemeOf } from "./tour-glow.js?v=20261225crew";
 import { matter } from "./tour-matter.js?v=20261225crew";
-import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261225crew";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226site";
 import { buildOldMall } from "./tour-old.js?v=20261225crew";
 import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225crew";
 

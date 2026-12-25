@@ -1,6 +1,7 @@
 // 서초동의 문화 건물: 예술의전당(오페라하우스, 음악당, 미술관, 서예박물관)과 국립국악원.
 // 윤곽은 건축물대장의 도형이고, 처마와 기둥의 자리는 광장과 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, circle, MADE, paint, rect } from "./tour-mason.js?v=20261225crew";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226site";
+import { MADE, paint } from "./tour-world.js?v=20261225crew";
 
 const RAD = Math.PI / 180;
 const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -53,7 +54,7 @@ export function opera(m) {
     m.lathe(ex, ey, [[6, 10.4], [7.6, 11], [7.6, 15.2], [7.2, 15.2], [7.2, 15]], STONE, { from: 130, to: 314, n: 22 });
     for (let d = from; d < to; d += 8) { const p = polar(0, 0, 50.7, d), q = polar(0, 0, 50.7, d + 8); m.wash(q, p, 0.4, 7, "amber", { power: 0.55, step: 7 }); }
     for (let d = from + 6; d < to; d += 6.4) { const p = polar(0, 0, 41.95, d), q = polar(0, 0, 41.95, d + 6.4); m.wash(q, p, 21.8, 15.4, "gold", { power: 0.8 }); }
-    for (let d = 0; d < 360; d += 24) { const p = polar(1, -1, 10.75, d), q = polar(1, -1, 10.75, d + 24); m.wash(q, p, 28.6, 32, "gold", { power: 1 }); const r = polar(1, -1, 7.9, d), s = polar(1, -1, 7.9, d + 24); m.wash(s, r, 31.9, 40, "gold", { power: 0.45 }); }
+    for (let d = 0; d < 360; d += 24) { const p = polar(1, -1, 10.75, d), q = polar(1, -1, 10.75, d + 24); m.wash(q, p, 28.6, 32, "gold", { power: 1 }); const r = polar(1, -1, 7.9, d), s = polar(1, -1, 7.9, d + 24); m.wash(s, r, 31.9, 36.5, "gold", { power: 0.45 }); }
     m.rim(arc(0, 0, 45.6, from, to, 64), 15.35, "gold", { power: 0.7, size: 0.05 }, false);
     for (let d = 60; d < 280; d += 20) m.pool(...polar(0, 0, 56, d), 11, 0.7);
     m.sign("오페라하우스", ...polar(cx, cy, 12.5, 188), 6.5, 188, 1.5, { ink: "#4B4038", glow: 1.2, most: 9 });

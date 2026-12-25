@@ -109,6 +109,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour/matter.webp`, `tour/leaves.webp`, `tour/clouds.webp` | 벽돌, 콘크리트 같은 재료, 잎과 잔가지, 구름 사진. [ambientCG](https://ambientcg.com)와 [Poly Haven](https://polyhaven.com)의 CC0 사진을 `python scripts\build_matter.py <작업 폴더>`로 묶은 것이다 |
 | `tour.js`, `tour-*.js`, `tour.css` | 3D 화면. 누를 때 처음 받는다 |
 | `tour-body.js`, `tour-look.js`, `tour-folk.js` | 거리의 시민과 차에서 내리는 운전자. `tour-look.js`의 옷장 표에 부류마다 몸, 머리, 옷, 무늬, 색, 든 것, 걸음이 한 줄씩 있고 차종마다 모는 사람(`DRIVERS`)도 여기서 정한다. 부위는 `scripts/build_folk.py`가 같은 CC0 자료(Quaternius)로 만든 `tour/folk.bin.br`, `tour/folk.webp`에서 읽는다. `python scripts/build_folk.py <hero_work 폴더> [부위…]`로 고친 부위만 다시 만든다 |
+| `tour-sites.js`, `tour-site-*.js` | 손으로 지은 큰 건물(신세계 강남점, 예술의전당 등). 아래의 "큰 건물 짓기"를 본다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
@@ -169,6 +170,19 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 
 자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.
+
+#### 큰 건물 짓기
+
+백화점, 공연장, 터미널처럼 아파트가 아닌 큰 건물은 하나하나 손으로 짓는다. 조각 파일을 다시 자르지 않고, 앱이 동네를 세울 때 지도의 네모난 건물을 빼고 그 자리에 놓는다.
+
+1. `tour-sites.js`의 `SITES`에 한 줄을 적는다. `at`은 이름이 붙을 자리와 높이, `stand`는 이동 메뉴로 갔을 때 서는 자리, `drops`는 지도에서 뺄 건물의 가운데와
+   반지름, `parts`는 놓을 모양과 자리다. 자리는 모두 구역 `0_0`의 가운데에서 동쪽과 북쪽으로 잰 m다. 멀리서도 보일 만큼 큰 모양에는 끝에 `true`를 적는다.
+2. 모양은 동네마다 하나인 `tour-site-<이름>.js`에 함수로 적는다. 함수는 `tour-mason.js`의 `Mason`을 받아 벽(`wall`, `ring`, `prism`), 둥근 지붕(`lathe`, `vault`),
+   기둥(`column`), 간판(`sign`), 야간 조명(`wash`, `line`)을 부른다. `m.lod`는 거리에 따른 세밀함(0 가까이, 1 중간, 2 멀리)이고, `m.solid`를 부른 곳은
+   사람과 차가 지나가지 못한다.
+3. 벽의 재질은 `tour-grand.js`의 `RECIPES`에 한 줄로 적는다: 돌, 금속, 동판 같은 바탕과 창의 크기, 깊이, 살대, 유리의 색, 밤에 불이 켜지는 몫. 모든 큰 건물이 재질 하나를
+   나눠 쓰므로 그리는 횟수가 늘지 않는다.
+4. `python -m pytest tests\test_tour_tiles.py -k big_building`: 모양과 재질의 이름이 맞는지, 빼기로 한 건물이 정말 그 자리에 있는지 본다.
 
 ### 3D 화면의 무게
 

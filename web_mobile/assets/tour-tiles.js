@@ -16,7 +16,7 @@ const within = ([x0, y0, x1, y1], x, y, pad) => x > x0 - pad && x < x1 + pad && 
 export const able = () => typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap !== "undefined";
 
 export class Tiles {
-  constructor() { this.kept = new Map(); this.step = 800; this.list = {}; }
+  constructor() { this.kept = new Map(); this.step = 800; this.list = {}; this.visits = []; } // visits: 찾아갈 큰 건물. tour-sites.js의 VISITS
 
   // 어느 구역이 있는지. 받지 못하면 처음 연 구역만 걷는다
   async open() {
@@ -45,7 +45,7 @@ export class Tiles {
     const middle = (ids) => { const at = ids.map((id) => this.at(id)), [x, y] = [0, 1].map((k) => at.reduce((s, p) => s + p[k], 0) / at.length); return ids[at.map(([a, b]) => Math.hypot(a - x, b - y)).reduce((best, d, i, l) => (d < l[best] ? i : best), 0)]; };
     const sorted = (list) => list.sort((a, b) => a.name.localeCompare(b.name, "ko"));
     const own = Object.entries(this.cores || {}).map(([id, { name, tile }]) => ({ id: id === this.home ? HOME : `core:${id}`, name, gu: tile === HOME ? "서초구" : this.list[tile]?.dong.split(" ")[0] })); // 공들여 만든 단지
-    return sorted([...all].map(([name, { stations, dongs }]) => ({ name, made: sorted(own.filter((o) => o.gu === name)), stations: sorted([...stations.values()]), dongs: sorted([...dongs].map(([dong, ids]) => ({ name: dong, id: middle(ids) }))) })));
+    return sorted([...all].map(([name, { stations, dongs }]) => ({ name, made: sorted(own.filter((o) => o.gu === name)), sites: this.visits.filter((v) => v.gu === name), stations: sorted([...stations.values()]), dongs: sorted([...dongs].map(([dong, ids]) => ({ name: dong, id: middle(ids) }))) })));
   }
 
   // 로딩 화면 없이 이어 걸을 수 있는 구역인지. 그러면 조각들의 목록을 돌려준다
@@ -58,8 +58,10 @@ export class Tiles {
     } catch { this.whole = null; return null; }
   }
 
-  // 구역 하나나 손으로 다듬은 단지 하나(core:번호, 처음 여는 단지는 HOME으로도 부른다)에서 처음 설 구역과 자리
+  // 구역 하나, 손으로 다듬은 단지 하나(core:번호, 처음 여는 단지는 HOME으로도 부른다), 큰 건물 하나(site:이름)에서 처음 설 구역과 자리
   start({ starts, cores = {} }, id) {
+    const site = this.visits.find((v) => v.id === id);
+    if (site) { const [i, j] = [site.x, site.y].map((v) => Math.round(v / this.step)); return { tile: `${i}_${j}`, at: [site.x - i * this.step, site.y - j * this.step, site.turn], name: site.name }; }
     const own = cores[id === HOME ? this.home : id.split(":").pop()];
     if (!own) return id !== HOME && starts[id] ? { tile: id, at: starts[id], name: this.list[id]?.name } : null;
     const [i, j] = this.at(own.tile), [x, y, turn] = own.start;

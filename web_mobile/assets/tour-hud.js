@@ -510,10 +510,10 @@ export function placesHtml(groups, picked, more) { // more: 다른 동네도 있
 
 // 다른 동네로: 구를 고르면 그 안의 역과 동이 나온다
 export function townsHtml(towns, picked) {
-  const gu = towns.find((t) => t.name === picked) || towns[0], chips = (list) => `<div class="tour-chips">${list.map((t) => `<button data-do="${t.id}">${safe(t.name)}</button>`).join("")}</div>`;
+  const gu = towns.find((t) => t.name === picked) || towns[0], chips = (list) => `<div class="tour-chips">${list.map((t) => `<button data-do="${t.id}">${safe(t.short || t.name)}</button>`).join("")}</div>`;
   return `<header><h2>다른 동네로</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
   <div class="tour-scroll">${towns.length > 1 ? `<h3>구</h3><div class="tour-chips">${towns.map((t) => `<button data-do="gu:${t.name}" class="${t === gu ? "on" : ""}">${safe(t.name)}</button>`).join("")}</div>` : ""}
-  ${gu.made?.length ? `<h3>자세히 만든 단지</h3>${chips(gu.made)}` : ""}${gu.stations.length ? `<h3>${towns.length > 1 ? "역" : `${safe(gu.name)} 역`}</h3>${chips(gu.stations)}` : ""}<h3>동</h3>${chips(gu.dongs)}</div>`;
+  ${gu.sites?.length ? `<h3>랜드마크</h3>${chips(gu.sites)}` : ""}${gu.made?.length ? `<h3>자세히 만든 단지</h3>${chips(gu.made)}` : ""}${gu.stations.length ? `<h3>${towns.length > 1 ? "역" : `${safe(gu.name)} 역`}</h3>${chips(gu.stations)}` : ""}<h3>동</h3>${chips(gu.dongs)}</div>`;
 }
 
 export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"], ["fall", "가을"], ["winter", "겨울"]];

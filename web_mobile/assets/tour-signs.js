@@ -6,7 +6,7 @@ import { dress } from "./tour-air.js?v=20261225crew";
 import { fit, paintColor } from "./tour-facade.js?v=20261225crew";
 import { cover, hex } from "./tour-matter.js?v=20261225crew";
 import { Stores } from "./tour-stores.js?v=20261225crew";
-import { dice } from "./tour-town.js?v=20261225crew";
+import { dice } from "./tour-town.js?v=20261226site";
 import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225crew";
 
 // ── 글자 그림 ───────────────────────────────────────────────

@@ -2,8 +2,9 @@
 // 겉감 하나는 표의 한 줄이다: 벽의 재질과 판의 크기, 창 한 칸의 크기와 깊이와 창살, 유리의 빛깔, 줄무늬.
 // 점의 aWall은 [벽 따라 m, 위로 m, 창이 몇 칸, 몇 층], aLook은 [겉감, 건물마다 다른 수, 땅의 높이, 그늘]이다. 칸 밖은 창 없는 벽이 된다.
 // 건물의 모양은 tour-mason.js로 쌓고, 어디에 무엇을 세우는지는 tour-sites.js에 적는다.
-import { DataTexture, FloatType, MeshLambertMaterial, NearestFilter, RGBAFormat } from "./vendor/three.js?v=188c";
+import { DataTexture, FloatType, MeshLambertMaterial, RGBAFormat } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261225crew";
+import { still } from "./tour-cell.js?v=20261225crew";
 import { INDOORS, PANE } from "./tour-facade.js?v=20261225crew";
 import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225crew";
 import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225crew";
@@ -83,10 +84,7 @@ function table() {
     const { wall, made = PAINT, cell = [1, 1], hole = [0, 0, 0, 0], deep = 0, inner = 0, panes = [1, 1], bar = 0.05, rim = 0.04, frame = "#555555", shine = 0.16, tint = "#FFFFFF", lit = 0, joint = [0, 0, 0, 0], gloss = 0, wear = 0.3, groove = 0.7, lean = 0.3, flood = 0, extra = [0, "#000000", 0, 0, 1] } = RECIPES[name];
     [[...hex(wall), made], [...cell, hole[0], hole[1]], [hole[2], hole[3], deep, inner], [...panes, bar, rim], [...hex(frame), shine], [...hex(tint), lit], joint, [gloss, wear, groove, lean], [...hex(extra[1]), extra[0]], [extra[2], extra[3], extra[4], flood]].forEach((four, k) => out.set(four, (j * WIDE + k) * 4));
   });
-  const texture = new DataTexture(out, WIDE, names.length, RGBAFormat, FloatType);
-  texture.magFilter = texture.minFilter = NearestFilter;
-  texture.needsUpdate = true;
-  return texture;
+  return still(new DataTexture(out, WIDE, names.length, RGBAFormat, FloatType));
 }
 
 const HEAD = /* glsl */ `
