@@ -1,0 +1,240 @@
+// 3D 임장의 큰 건물(백화점, 공연장, 경기장, 궁궐, 마천루)의 겉면. 그림 없이 셰이더로만 그려서 아무리 많이 세워도 그래픽 메모리는 거의 점의 수만큼만 든다.
+// 겉감 하나는 표의 한 줄이다: 벽의 재질과 판의 크기, 창 한 칸의 크기와 깊이와 창살, 유리의 빛깔, 줄무늬.
+// 점의 aWall은 [벽 따라 m, 위로 m, 창이 몇 칸, 몇 층], aLook은 [겉감, 건물마다 다른 수, 땅의 높이, 그늘]이다. 칸 밖은 창 없는 벽이 된다.
+// 건물의 모양은 tour-mason.js로 쌓고, 어디에 무엇을 세우는지는 tour-sites.js에 적는다.
+import { DataTexture, FloatType, MeshLambertMaterial, NearestFilter, RGBAFormat } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261225crew";
+import { INDOORS, PANE } from "./tour-facade.js?v=20261225crew";
+import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225crew";
+import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225crew";
+
+const HOME = 0, SHOP = 2, WORK = 3, HALL = 8; // 창 안쪽. HALL은 밤에 환한 로비
+const STONE = -1, METAL = -2, PAINT = -3, COPPER = -4, CAST = -5; // 그림을 쓰지 않는 벽: 화강석, 금속판, 칠, 녹슨 동판, 노출 콘크리트
+const LINE = 1, POST = 2, TILE = 3, SLAT = 4, POSTER = 5, DOTS = 6, SEAM = 7; // 덧무늬: 가로줄, 세로줄, 기와, 가로살, 걸개그림, 뚫린 구멍, 거멀접기
+
+// wall 벽의 색, made 재질, cell 창 한 칸 [폭, 높이], hole 창 [왼쪽, 오른쪽, 아래, 위], deep 들어간 깊이, inner 안쪽, panes 창살로 나눈 칸 [가로, 세로], bar 창살, rim 창틀의 두께,
+// frame 창틀의 색, shine 유리가 비치는 정도, tint 유리의 빛깔, lit 밤에 안이 환한 정도, joint 판 [폭, 높이, 줄눈, 엇갈림], gloss 벽의 윤, wear 때, groove 줄눈의 밝기, lean 유리마다 기운 정도,
+// flood 밤에 벽을 비추는 조명의 세기, extra 덧무늬 [갈래, 색, 시작, 끝, 되풀이]
+const RECIPES = {
+  // ── 신세계백화점 강남점과 센트럴시티
+  ssgStone: { wall: "#B39C94", made: STONE, joint: [1.5, 0.75, 0.02, 0.5], gloss: 0.12, wear: 0.35, groove: 0.7, extra: [LINE, "#CFC0B8", 0, 0.12, 5.1] },
+  ssgTop: { wall: "#B39C94", made: STONE, cell: [3.35, 5.1], hole: [0.72, 2.63, 1.1, 4.1], deep: 0.7, inner: WORK, panes: [1, 2], bar: 0.07, rim: 0.08, frame: "#4A3B36", lit: 0.9, joint: [1.5, 0.75, 0.02, 0.5], gloss: 0.12, wear: 0.3, groove: 0.7 },
+  ssgShop: { wall: "#B39C94", made: STONE, cell: [6, 5.1], hole: [0.7, 5.3, 0.45, 4.1], deep: 0.35, inner: SHOP, panes: [2, 1], bar: 0.06, rim: 0.12, frame: "#2B2522", shine: 0.08, lit: 0.5, joint: [1.5, 0.75, 0.02, 0.5], gloss: 0.15, wear: 0.3, groove: 0.7 },
+  ssgWindow: { wall: "#2B2522", made: METAL, cell: [2.3, 2.4], hole: [0.1, 2.2, 0.1, 2.3], deep: 0.2, inner: SHOP, rim: 0.04, frame: "#1F1B19", shine: 0.07, lit: 0.6 },
+  ssgSlot: { wall: "#7F868B", made: METAL, cell: [2.4, 2.55], hole: [0.03, 2.37, 0.2, 2.53], deep: 0.1, inner: WORK, panes: [1, 1], rim: 0.03, frame: "#8D949A", shine: 0.2, tint: "#4F7C98", lit: 0.12, gloss: 0.5, lean: 1 },
+  ssgBay: { wall: "#A9B9C0", made: METAL, cell: [1.7, 2.55], hole: [0.04, 1.66, 0.06, 2.49], deep: 0.05, inner: WORK, panes: [1, 1], rim: 0.02, frame: "#C5D0D4", shine: 0.38, tint: "#93C3D6", lit: 0.25, gloss: 0.5, lean: 0.5 },
+  cityStone: { wall: "#A39B90", made: STONE, joint: [1.8, 0.6, 0.018, 0.5], gloss: 0.12, wear: 0.4, groove: 0.75, extra: [LINE, "#B79F90", 0, 0.1, 5.1] },
+  cityWindow: { wall: "#A39B90", made: STONE, cell: [5.1, 5.1], hole: [1.5, 3.6, 0.9, 3.7], deep: 0.45, inner: WORK, panes: [2, 2], bar: 0.06, rim: 0.07, frame: "#3B4247", shine: 0.2, tint: "#7E97A6", lit: 0.25, joint: [1.8, 0.6, 0.018, 0.5], gloss: 0.12, wear: 0.4, groove: 0.75, extra: [LINE, "#B79F90", 0, 0.1, 5.1] },
+  cityDark: { wall: "#30363A", made: METAL, cell: [1.6, 1.7], hole: [0.05, 1.55, 0.05, 1.65], deep: 0.12, inner: WORK, panes: [1, 1], rim: 0.03, frame: "#4B5358", shine: 0.2, tint: "#4C6270", lit: 0.2, gloss: 0.5, lean: 1 },
+  cityBox: { wall: "#C2D2D8", made: METAL, joint: [1.55, 2.6, 0.02, 0], gloss: 0.62, wear: 0.12, groove: 0.62, lean: 1, extra: [LINE, "#E3ECEE", 0, 0.16, 2.6] },
+  cityStrip: { wall: "#C2D2D8", made: METAL, cell: [1.55, 5.2], hole: [0.03, 1.52, 1.5, 3.4], deep: 0.12, inner: WORK, panes: [1, 1], rim: 0.03, frame: "#73828A", shine: 0.2, tint: "#8FAAB6", lit: 0.8, joint: [1.55, 2.6, 0.02, 0], gloss: 0.62, wear: 0.12, groove: 0.62, lean: 1 },
+  jwFloor: { wall: "#DCDDDA", made: METAL, cell: [3, 3.24], hole: [0, 3, 1.42, 3.2], deep: 0.12, inner: HOME, panes: [2, 1], bar: 0.06, rim: 0.05, frame: "#5F6B74", shine: 0.3, tint: "#6F90A8", joint: [1.5, 1.42, 0.014, 0], gloss: 0.3, wear: 0.25, groove: 0.7, lean: 0.6 },
+  jwCrown: { wall: "#DCDDDA", made: METAL, joint: [1.5, 1.2, 0.016, 0], gloss: 0.3, wear: 0.25, groove: 0.7 },
+  louver: { wall: "#4A5056", made: METAL, gloss: 0.3, extra: [SLAT, "#1C2023", 0, 0, 0.32] },
+  terrace: { wall: "#7B4A3C", made: MATTER.block, wear: 0.3 },
+  deckRoof: { wall: "#8B8A85", made: MATTER.concrete, joint: [4.5, 4.5, 0.02, 0], wear: 0.6, groove: 0.7 },
+  roof: { wall: "#77766F", made: MATTER.concrete, joint: [3, 3, 0.014, 0], wear: 0.7, groove: 0.8 },
+  roofGreen: { wall: "#3F6F55", made: MATTER.concrete, wear: 0.7 },
+  dark: { wall: "#26282A", made: PAINT, wear: 0.2 },
+  busBay: { wall: "#C4BCAE", made: MATTER.concrete, cell: [9, 6], hole: [0.7, 8.6, 0, 4.6], deep: 3, inner: HALL, panes: [4, 2], bar: 0.06, rim: 0.05, frame: "#59646A", shine: 0.08, lit: 0.7, wear: 0.5 },
+  door: { wall: "#33393C", made: METAL, cell: [2.2, 4.2], hole: [0.03, 2.17, 0, 4.05], deep: 0.06, inner: HALL, panes: [2, 1], bar: 0.07, rim: 0.05, frame: "#A9AEB0", shine: 0.1, tint: "#9FB3BA", lit: 0.9, gloss: 0.4 },
+  clear: { wall: "#C8D2D4", made: METAL, cell: [1.8, 1.8], hole: [0.04, 1.76, 0.04, 1.76], deep: 0.03, inner: HALL, panes: [1, 1], rim: 0.01, frame: "#D9E0E1", shine: 0.3, tint: "#BFD6D8", lit: 0.35, gloss: 0.5 },
+  poster: { wall: "#E9E4DB", made: PAINT, extra: [POSTER, "#B02330", 0, 0, 1] },
+
+  // ── 서울고속버스터미널
+  expBand: { wall: "#CFC5B8", made: MATTER.plaster, joint: [6, 3, 0.02, 0], wear: 0.75, groove: 0.85 },
+  expBrown: { wall: "#A4705F", made: MATTER.plaster, joint: [6, 3, 0.02, 0], wear: 0.55, groove: 0.85 },
+  expWhite: { wall: "#E4E1DA", made: MATTER.plaster, wear: 0.4 },
+  expRoof: { wall: "#8E867B", made: MATTER.concrete, wear: 0.7 },
+  expGlass: { wall: "#B9AFA3", made: MATTER.plaster, cell: [5.6, 3.4], hole: [0.35, 5.25, 0.5, 2.7], deep: 0.7, inner: WORK, panes: [4, 2], bar: 0.06, rim: 0.05, frame: "#4B5054", shine: 0.16, lit: 0.45, wear: 0.7 },
+
+  // ── 예술의전당과 국립국악원
+  artStone: { wall: "#E2D6C4", made: STONE, joint: [1.5, 0.75, 0.016, 0.5], gloss: 0.06, wear: 0.4, groove: 0.72 },
+  artPale: { wall: "#BDB9AE", made: MATTER.concrete, joint: [4, 4, 0.02, 0], wear: 0.6, groove: 0.8 },
+  copper: { wall: "#94A69C", made: COPPER, gloss: 0.12, wear: 0.4, extra: [SEAM, "#000000", 0, 0, 1.6] },
+  copperSeam: { wall: "#94A69C", made: COPPER, gloss: 0.12, wear: 0.4, extra: [SEAM, "#000000", 0, 0, 1.2] },
+  copperDark: { wall: "#56685F", made: COPPER, gloss: 0.12, wear: 0.3 },
+  artSoffit: { wall: "#DCCFB8", made: PAINT, wear: 0.15, flood: 0.35, extra: [POST, "#A8967A", 0, 0.34, 1.15] },
+  artHall: { wall: "#D6C8B2", made: STONE, cell: [4.6, 6.7], hole: [0.1, 4.5, 0.12, 6.4], deep: 0.25, inner: HALL, panes: [3, 3], bar: 0.09, rim: 0.08, frame: "#3A3F40", shine: 0.2, tint: "#C9B98F", lit: 0.6 },
+  artDoor: { wall: "#D6C8B2", made: STONE, cell: [3.2, 5.6], hole: [0.08, 3.12, 0, 5.4], deep: 0.3, inner: HALL, panes: [2, 2], bar: 0.09, rim: 0.08, frame: "#2A3032", shine: 0.12, tint: "#9FB7BE", lit: 0.7 },
+  artSkirt: { wall: "#8E9C98", made: METAL, cell: [1.9, 4.4], hole: [0.06, 1.84, 0.1, 4.3], deep: 0.06, inner: WORK, rim: 0.03, frame: "#6C7B77", shine: 0.32, tint: "#8FB0AE", lit: 0.35, gloss: 0.4, lean: 1 },
+  artGlass: { wall: "#2A3033", made: METAL, cell: [1.9, 2.2], hole: [0.05, 1.85, 0.05, 2.15], deep: 0.08, inner: WORK, rim: 0.03, frame: "#1D2224", shine: 0.26, tint: "#54666C", lit: 0.35, gloss: 0.5, lean: 1 },
+  artRibbon: { wall: "#D6C8B2", made: STONE, cell: [1.9, 2.5], hole: [0.03, 1.87, 0.02, 2.48], deep: 0.2, inner: WORK, rim: 0.03, frame: "#4C5B5E", shine: 0.26, tint: "#7FA3AC", lit: 0.6 },
+  artRows: { wall: "#E2D6C4", made: STONE, cell: [6, 4.2], hole: [1, 5, 1.1, 3.1], deep: 0.35, inner: WORK, panes: [3, 1], rim: 0.05, frame: "#3A3F40", lit: 0.3, joint: [1.5, 0.75, 0.016, 0.5], gloss: 0.06, wear: 0.6, groove: 0.72 },
+  artGlassCeil: { wall: "#4A5C66", made: PAINT, cell: [1.4, 1.4], hole: [0.05, 1.35, 0.05, 1.35], deep: 0.03, inner: HALL, rim: 0.01, frame: "#20272A", shine: 0.1, tint: "#B9C6E8", lit: 1.6 },
+  hallRoof: { wall: "#5C5F63", made: METAL, gloss: 0.16, wear: 0.3, extra: [SEAM, "#000000", 0, 0, 1.1] },
+  teal: { wall: "#7FA79E", made: METAL, cell: [2, 2.8], hole: [0.04, 1.96, 0.05, 2.75], deep: 0.05, inner: HALL, rim: 0.02, frame: "#6E9088", shine: 0.26, tint: "#7FC2B2", lit: 0.4, gloss: 0.5 },
+  tealBand: { wall: "#4F7F76", made: METAL, joint: [2, 1.8, 0.02, 0], gloss: 0.45, wear: 0.2 },
+  paving: { wall: "#A9A59C", made: MATTER.slab, wear: 0.4 },
+  gugak: { wall: "#B9B2A6", made: STONE, joint: [1.1, 0.5, 0.02, 0.5], wear: 0.5, groove: 0.7 },
+  gugakWall: { wall: "#B9B2A6", made: STONE, cell: [5, 4.4], hole: [1.2, 3.8, 1.1, 3.3], deep: 0.4, inner: WORK, panes: [4, 1], bar: 0.08, rim: 0.08, frame: "#4C3A2C", lit: 0.3, joint: [1.1, 0.5, 0.02, 0.5], wear: 0.5, groove: 0.7 },
+  eaveWood: { wall: "#6B4A36", made: PAINT, extra: [POST, "#3D5A4C", 0, 0.3, 0.6] },
+  giwa: { wall: "#54585B", made: MATTER.concrete, wear: 0.3, extra: [TILE, "#000000", 0, 0, 0.42] },
+};
+
+export const RECIPE = Object.fromEntries(Object.keys(RECIPES).map((name, i) => [name, i]));
+export const cellOf = (name) => RECIPES[name].cell || [1, 1];
+export const holed = (name) => !!RECIPES[name].hole;
+
+const WIDE = 10;
+function table() {
+  const names = Object.keys(RECIPES), out = new Float32Array(WIDE * names.length * 4);
+  names.forEach((name, j) => {
+    const { wall, made = PAINT, cell = [1, 1], hole = [0, 0, 0, 0], deep = 0, inner = 0, panes = [1, 1], bar = 0.05, rim = 0.04, frame = "#555555", shine = 0.16, tint = "#FFFFFF", lit = 0, joint = [0, 0, 0, 0], gloss = 0, wear = 0.3, groove = 0.7, lean = 0.3, flood = 0, extra = [0, "#000000", 0, 0, 1] } = RECIPES[name];
+    [[...hex(wall), made], [...cell, hole[0], hole[1]], [hole[2], hole[3], deep, inner], [...panes, bar, rim], [...hex(frame), shine], [...hex(tint), lit], joint, [gloss, wear, groove, lean], [...hex(extra[1]), extra[0]], [extra[2], extra[3], extra[4], flood]].forEach((four, k) => out.set(four, (j * WIDE + k) * 4));
+  });
+  const texture = new DataTexture(out, WIDE, names.length, RGBAFormat, FloatType);
+  texture.magFilter = texture.minFilter = NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const HEAD = /* glsl */ `
+${MATTER_GLSL}
+${PANE}
+${INDOORS}
+uniform highp sampler2D uGrand;
+float polish = 0.;
+vec3 wallFace = vec3(0.);
+vec4 cloth(int k) { return texelFetch(uGrand, ivec2(k, int(vLook.x + .5)), 0); }
+// 걸개그림: 큰 색면 위에 동그라미와 띠를 얹은 광고
+vec3 poster(vec2 q, float s) {
+  float a = hash(vec2(s, 1.)), b = hash(vec2(s, 2.)), c = hash(vec2(s, 3.));
+  vec3 paper = a < .3 ? vec3(.86, .83, .77) : a < .55 ? vec3(.62, .05, .06) : a < .8 ? vec3(.05, .10, .17) : vec3(.80, .60, .42), ink = a < .3 ? vec3(.08) : vec3(.92, .88, .80), pop = .5 + .5 * cos(6.283 * (b + vec3(0., .33, .67)));
+  vec2 d = q - vec2(.5 + .16 * (b - .5), .58);
+  d.x *= vWall.z / max(vWall.w, .1);
+  float r = length(d);
+  vec3 k = mix(paper, paper * .72, smoothstep(.2, 1., q.y));
+  k = mix(k, pop * .8, smoothstep(.31, .305, r));
+  k = mix(k, paper * .8, smoothstep(.22, .215, r) * step(.4, c));
+  k = mix(k, ink, smoothstep(.13, .125, length(d - vec2(.05, .12 * (c - .5)))));
+  float line = step(.1, q.y) * step(q.y, .155) * step(abs(q.x - .5), .26 + .12 * c) * step(.3, fract(q.x * 17. + c)) + step(.06, q.y) * step(q.y, .075) * step(abs(q.x - .5), .14);
+  k = mix(k, ink, clamp(line, 0., 1.));
+  return mix(k, vec3(.9), step(min(min(q.x, 1. - q.x), min(q.y, 1. - q.y) * 1.4), .012));
+}`;
+
+const COLOR = /* glsl */ `
+float seed = vLook.y;
+vec4 g0 = cloth(0), g1 = cloth(1), g2 = cloth(2), g3 = cloth(3), g4 = cloth(4), g5 = cloth(5), g6 = cloth(6), g7 = cloth(7), g8 = cloth(8), g9 = cloth(9);
+vec3 face = normalize(vFace), toward = vAt - cameraPosition;
+float far = length(toward);
+toward /= far;
+vec3 along = abs(face.y) > .92 ? vec3(1., 0., 0.) : normalize(vec3(face.z, 0., -face.x)), up = cross(face, along);
+pane = wallFace = face;
+shine = g4.a;
+glassTint = g5.rgb;
+vec2 m = vWall.xy, mx = dFdx(m), my = dFdy(m);
+float foot = max(length(mx), length(my)), fine = 1. - smoothstep(.06, .4, foot);
+
+// 벽: 판마다 조금씩 다른 색, 줄눈, 결
+int made = int(g0.a - (g0.a < 0. ? .5 : -.5)), extra = int(g8.a + .5);
+vec3 skin = g0.rgb;
+float joint = 0.;
+if (g6.x > .01) {
+  vec2 q = m / g6.xy;
+  vec2 w = fwidth(q) + 1e-5;
+  q.x += g6.w * mod(floor(q.y), 2.);
+  joint = 1. - band(q.x, g6.z / g6.x, 1. - g6.z / g6.x, w.x) * band(q.y, g6.z / g6.y, 1. - g6.z / g6.y, w.y);
+  float panel = hash(floor(q) + seed * 17.), blur = smoothstep(.3, 1., max(w.x, w.y));
+  skin *= mix(made == ${METAL} ? .95 + .1 * panel : .93 + .14 * panel, 1., blur);
+  vec2 lie = vec2(hash(floor(q) * 1.7 + 3.), hash(floor(q) * 2.3 + 5.)) - .5;
+  bent = normalize(face + (along * lie.x + up * lie.y) * (made == ${METAL} ? .02 * g7.w : .012) * (1. - blur));
+  wallFace = bent;
+}
+if (made >= 0) {
+  if (fine > 0.) {
+    Skin s = skinOf(made, m, mx, my);
+    skin *= mix(vec3(1.), patternOf(made, s.color), fine * .8);
+    bent = normalize(face + (along * s.slope.x + up * s.slope.y) * fine * .7);
+  }
+} else if (made == ${STONE}) skin *= mix(1., mix(.72, 1.26, smoothstep(.25, .75, texture2D(uNoise, m * 3.3).a)), fine) * mix(.92, 1.08, texture2D(uNoise, m * .21 + seed).r);
+else if (made == ${COPPER}) skin = mix(skin, skin * vec3(.55, .68, .66), smoothstep(.35, .8, texture2D(uNoise, vec2(m.x * .23, m.y * .03) + seed).r)) * mix(.84, 1.14, texture2D(uNoise, m * .37).g);
+else if (made == ${CAST}) skin *= mix(.86, 1.1, texture2D(uNoise, m * vec2(.11, .3) + seed).r) * mix(1., mix(.9, 1.08, texture2D(uNoise, m * 2.1).a), fine);
+skin = mix(skin, skin * g7.z, joint);
+if (extra == ${LINE} || extra == ${POST}) { // 줄무늬
+  float v = (extra == ${LINE} ? m.y : m.x) / g9.z;
+  skin = mix(skin, g8.rgb, band(v, g9.x / g9.z, g9.y / g9.z, fwidth(v) + 1e-5));
+} else if (extra == ${SLAT}) { // 가로살
+  float v = m.y / g9.z, w = fwidth(v);
+  skin = mix(skin, g8.rgb, mix(smoothstep(.75, .0, fract(v)), .5, smoothstep(.25, .8, w)));
+} else if (extra == ${SEAM}) { // 거멀접기 지붕: 솟은 이음매
+  float u = m.x / g9.z, w = fwidth(u) + 1e-5, e = band(u, 0., .07, w), s = band(u, .07, .16, w);
+  skin *= 1. + .35 * e - .4 * s;
+} else if (extra == ${TILE}) { // 기와: 둥근 수키와가 골을 이룬다
+  float u = m.x / g9.z, w = fwidth(u), x = fract(u) - .5, close = 1. - smoothstep(.25, .8, w), bulge = step(abs(x), .27);
+  float row = m.y / (g9.z * 1.15), step2 = smoothstep(.82, 1., fract(row));
+  skin *= mix(.72, mix(.5, 1.12, bulge) * (1. - .45 * step2) * (.88 + .24 * hash(floor(vec2(u, row)))), close);
+  bent = normalize(face + along * (bulge > .5 ? x * 2.6 : -x * .9) * close);
+} else if (extra == ${POSTER}) skin = poster(m / max(vWall.zw, vec2(.1)), seed);
+else if (extra == ${DOTS}) {
+  vec2 q = m / g9.z, w = fwidth(q);
+  float close = 1. - smoothstep(.2, .7, max(w.x, w.y)), big = mix(g9.x, g9.y, texture2D(uNoise, floor(q) * g9.z * .021 + seed).r), d = length(fract(q) - .5);
+  skin = mix(skin, g8.rgb, mix(3.1 * big * big, smoothstep(big + .5 * w.x, big - .5 * w.x, d), close));
+}
+
+// 창
+vec4 hole = vec4(g1.zw, g2.xy);
+float inHole = 0.;
+if (hole.y > hole.x && extra != ${POSTER}) {
+  vec2 cell = g1.xy, c = m / cell, w = fwidth(c) + 1e-5, id = floor(c), at = (c - id) * cell, size = hole.yw - hole.xz;
+  float room = step(-.5, id.x) * step(id.x, vWall.z - .5) * step(-.5, id.y) * step(id.y, vWall.w - .5);
+  inHole = band(c.x, hole.x / cell.x, hole.y / cell.x, w.x) * band(c.y, hole.z / cell.y, hole.w / cell.y, w.y) * room;
+  if (inHole > .003) {
+    float deep = g2.z, close = 1. - smoothstep(.35, .9, foot / max(deep, .04)), coarse = smoothstep(.3, .9, max(w.x, w.y)), sun = 1.;
+    int inner = int(g2.w + .5);
+    vec2 on = clamp(at, hole.xz + .002, hole.yw - .002), ray = vec2(dot(toward, along), dot(toward, up)) / max(-dot(toward, face), .1), g = on + ray * deep * close;
+    vec3 toSun = vec3(dot(uSun, along), dot(uSun, up), max(dot(uSun, face), .05)), color = skin * .9;
+    float clearGlass = 0.;
+    if (g.x > hole.x && g.x < hole.y && g.y > hole.z && g.y < hole.w) {
+      vec2 q = (g - hole.xz) / size, e = min(g - hole.xz, hole.yw - g), n = q * g3.xy, b = g3.z * .5 * g3.xy / size, wn = foot * g3.xy / size + 1e-5;
+      float pass = band(n.x, b.x, 1. - b.x, wn.x) * band(n.y, b.y, 1. - b.y, wn.y) * mix(smoothstep(g3.w - foot * .5, g3.w + foot * .5 + 1e-4, min(e.x, e.y)), 1. - 2. * g3.w * (1. / size.x + 1. / size.y), coarse);
+      sun = mix(1., within(g + toSun.xy / toSun.z * deep, hole, .012), close);
+      open = mix(1., .5 + .5 * smoothstep(0., max(deep, .3) * 1.4, min(e.x, hole.w - g.y)), close);
+      sunny = sun;
+      color = g4.rgb;
+      clearGlass = pass;
+      vec2 key = id + seed * 91.;
+      vec3 look = vec3(dot(toward, along), dot(toward, up), max(-dot(toward, face), .02)), lobby = vec3(1., .80, .55) * g5.a * uNight * (.55 + .45 * hash(key * .7));
+      vec3 mean = uHorizon * .085 * (1. - uNight * .9) + vec3(1., .82, .58) * uNight * (g5.a * .55 + (inner == ${HALL} ? 0. : uLit * .3));
+      if (coarse < 1.) {
+        vec3 seen = indoors(inner == ${HALL} ? ${SHOP} : inner, q, size, key, look, sun, foot);
+        if (inner == ${HALL}) seen = mix(seen, lobby * (.5 + .7 * q.y) + uHorizon * .12 * (1. - uNight), .75); else seen += lobby * (.35 + .5 * q.y) * step(.12, hash(key * 1.31));
+        behind = mix(seen, mean, coarse);
+      } else behind = mean;
+      vec2 turn = floor(n), tip = vec2(hash(key + turn * 3.7), hash(key * 1.9 + turn)) - .5;
+      pane = normalize(face + (along * (tip.x * .022 + (fract(n.x) - .5) * .008) + up * (tip.y * .015 + (fract(n.y) - .5) * .006)) * g7.w * (1. - coarse));
+      bent = face;
+    } else { // 창틀 옆면
+      vec2 to = vec2(ray.x > 0. ? hole.y - on.x : on.x - hole.x, ray.y > 0. ? hole.w - on.y : on.y - hole.z) / max(abs(ray), vec2(1e-4));
+      float reach = min(to.x, to.y);
+      vec2 r = on + ray * reach;
+      bent = to.x < to.y ? along * -sign(ray.x) : up * -sign(ray.y);
+      sunny = within(r + toSun.xy / toSun.z * reach + vec2(0., .001), hole + vec4(-.02, .02, -.02, .02), .012);
+      open = .7;
+      spill = vec3(1., .80, .55) * uNight * g5.a * .25;
+    }
+    glass = clearGlass * inHole;
+    float bare = max(1. - glass, .02);
+    skin = (skin * (1. - inHole) + color * inHole * (1. - clearGlass)) / bare;
+  }
+}
+
+// 비바람 자국
+float streak = texture2D(uNoise, vec2(m.x * .31, m.y * .011 + seed)).r * .6 + texture2D(uNoise, vec2(m.x * 1.3, m.y * .03)).g * .4, blot = texture2D(uNoise, m * .023 + seed).b;
+skin *= 1. - g7.y * (.36 * smoothstep(.45, .85, streak) * (1. - abs(face.y)) + .2 * smoothstep(.4, .8, blot)) * (1. - inHole);
+polish = g7.x * (1. - inHole);
+spill += vec3(1., .78, .50) * uNight * g9.w * (1. - inHole);
+open *= (abs(face.y) < .7 ? mix(.55, 1., smoothstep(-.3, 6., vAt.y - vLook.z)) : 1.) * (1. - vLook.w);
+diffuseColor.rgb = skin;`;
+
+const LIGHT = /* glsl */ `
+if (polish > .004) {
+  vec3 v = normalize(vAt - cameraPosition), r = reflect(v, wallFace);
+  float edge = (.12 + .88 * pow(1. - clamp(-dot(v, wallFace), 0., 1.), 4.)) * polish;
+  outgoingLight = mix(outgoingLight, mirrored(r, vAt.y) * mix(vec3(1.), diffuseColor.rgb * 1.3, .5), edge) + sunHit * pow(max(dot(r, uSun), 0.), 90.) * polish * .25;
+}
+outgoingLight = withGlass(outgoingLight + diffuseColor.rgb * spill, sunHit);`;
+
+export function grandMaterial() {
+  return dress(new MeshLambertMaterial(), "grand", { uniforms: { ...matter, uGrand: { value: table() } }, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + HEAD, color: COLOR, light: LIGHT });
+}

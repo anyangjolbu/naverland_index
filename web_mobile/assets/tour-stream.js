@@ -6,6 +6,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { air } from "./tour-air.js?v=20261225crew";
 import { glowMaterial } from "./tour-glow.js?v=20261225crew";
+import { grandMaterial } from "./tour-grand.js?v=20261225crew";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261225crew";
 import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261225crew";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225crew";
@@ -34,7 +35,7 @@ const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계
 const MOST = [1, 1, 2, 9]; // 손으로 다듬은 단지를 한꺼번에 세우는 수. 넘치면 가까운 것만 세우고, 나머지는 중간 거리의 집으로 보인다
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
-const CAST = new Set(["town", "homes", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
+const CAST = new Set(["town", "homes", "grand", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
 const ORDER = { mark: 1, rails: 6, prints: 8, water: 15, pane: 20, glow: 58 };
 
 const key = (i, j) => i * 8192 + j;
@@ -225,7 +226,7 @@ export class Stream {
     this.soil = { ...matter, uSeason: season.uSeason, uTurn: slot(0), ...NO_CUTS(CUTS), uLand1: slot(null), uKind1: slot(null), uBox1: slot(none), uLand2: slot(null), uKind2: slot(null), uBox2: slot(none) };
     const bare = { ...this.soil, uLand0: slot(null), uKind0: slot(null), uLay: slot(null), uBox0: slot(none), uYard: slot(new Vector4()) };
     for (const t of town.textures) this.used.add(t);
-    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null), deck: deckMaterial() };
+    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null), deck: deckMaterial(), grand: grandMaterial() };
     if (this.hearts.size) { const { wall, glass } = mallMaterials([0, 0, 1, 1], this.texture(null, new Uint8Array(4), 1, 1, {})); Object.assign(this.skins, coreSkins(), { mall: wall, mallGlass: glass }); }
     // 처음 보는 재료 때문에 걷다가 멈칫하지 않게, 조각마다 짓는 재료도 하나씩 미리 지어 쥐고 있는다
     this.primer = new Group();
