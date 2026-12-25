@@ -2,7 +2,7 @@
 // 윤곽은 건축물대장의 도형이고, 층과 꼭대기의 모양은 거리와 하늘에서 찍은 사진의 비율로 재었다.
 import { arc, circle, rect } from "./tour-mason.js?v=20261226ground";
 import { awning, BLACK, DARK, helipad, inset, long, mix, out, plant, roll, rounded, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226ground";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const RED = paint("#C3202B", 0.3), SILVER = paint("#C9CED0", MADE.metal), PINK = paint("#C8474A", 0.12), STONE = paint("#C9B697", MADE.stone), LIGHT = paint("#E9E5DC", MADE.stone);
 const lid = (m, ring, h, tall, skin, roof = "roof") => { m.cap(ring, h - tall, roof); if (m.lod < 2) ring.forEach((a, i) => m.wall(ring[(i + 1) % ring.length], a, h - tall, h, skin, { blank: true })); };

@@ -2,7 +2,7 @@
 // 윤곽은 건축물대장의 도형이고, 층과 어깨의 높이는 하늘과 거리에서 찍은 사진의 비율로 재었다.
 import { arc, circle, rect } from "./tour-mason.js?v=20261226ground";
 import { awning, BLACK, DARK, facade, helipad, inset, long, mass, mix, out, plant, sheet, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226ground";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const CX = [0.9281, 0.3723], GOLD = paint("#C9A24A", MADE.metal), YELLOW = paint("#E8C21E", MADE.metal), LAWN = "roofGreen", CREAM = paint("#D9D6CC", MADE.stone);
 

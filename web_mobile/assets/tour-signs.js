@@ -2,12 +2,12 @@
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { easel, tier } from "./tour-tier.js?v=20261226cards2";
-import { dress } from "./tour-air.js?v=20261226cards2";
-import { fit, paintColor } from "./tour-facade.js?v=20261226cards2";
-import { cover, hex } from "./tour-matter.js?v=20261226cards2";
-import { Stores } from "./tour-stores.js?v=20261226cards2";
-import { dice } from "./tour-town.js?v=20261226cards2";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226cards2";
+import { dress } from "./tour-air.js?v=20261226ground";
+import { fit, paintColor } from "./tour-facade.js?v=20261226ground";
+import { cover, hex } from "./tour-matter.js?v=20261226ground";
+import { Stores } from "./tour-stores.js?v=20261226ground";
+import { dice } from "./tour-town.js?v=20261226ground";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226ground";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 

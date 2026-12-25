@@ -2,7 +2,7 @@
 // 함수마다 kit = { solid, glass, boards }에 모양을 보탠다. solid와 glass는 tour-world.js의 Pile이고, boards는 글자판 목록이다.
 // at = { x, y, h, u, n }: 동쪽 x, 북쪽 y, 바닥 높이 h(m), u는 길을 따라가는 방향, n은 찻길 쪽. 점은 [동, 북, 높이]로 적는다.
 import { tier } from "./tour-tier.js?v=20261226cards2";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180, UP = [0, 0, 1];
 

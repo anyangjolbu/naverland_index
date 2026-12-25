@@ -2,7 +2,7 @@
 // 윤곽은 건축물대장의 도형이고, 층과 처마의 자리는 거리와 하늘에서 찍은 사진의 비율로 재었다.
 import { arc, rect } from "./tour-mason.js?v=20261226ground";
 import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226ground";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const GOLD = paint("#B99A55", MADE.metal), BRONZE = paint("#4B4038", MADE.metal), SKY = paint("#6E97A8", MADE.glass), STONE = paint("#CFC9BC", MADE.stone);
 const mirror = (ring) => ring.map(([a, b]) => [-a, b]).reverse();

@@ -2,6 +2,7 @@
 // 자리는 모두 0_0 조각의 한가운데(아크로리버파크)에서 동쪽 x, 북쪽 y(m)다. 조각 파일은 그대로 두고, 지도에서 온 집 가운데
 // drops에 든 것(가운데가 [x, y]에서 r m 안)만 빼고 그 자리에 세우므로 자료를 다시 만들지 않아도 된다.
 //   name  이동 메뉴와 드론에서 붙는 이름, short 좁은 단추에 넣을 이름, gu 구, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 이동 메뉴로 찾아가면 서는 자리(at을 보고 선다. 없으면 메뉴에 넣지 않는다)
+//   clear 지도에는 공사장으로 적힌 땅 [x, y, r]. 그 안에는 짓다 만 아파트를 세우지 않는다
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지]. (x, y)가 든 조각이 짓는다
 export const SITES = [
   { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
@@ -62,8 +63,8 @@ export const SITES = [
   { name: "롯데백화점 잠실점", gu: "송파구", book: "jamsil", at: [9310, 650, 68], stand: [9374, 688], drops: [[9301.7, 646.3, 6], [9162.7, 625.4, 6]], parts: [["store", 9302, 646, true]] },
   { name: "샤롯데씨어터", gu: "송파구", book: "jamsil", at: [9349, 488, 40], stand: [9416, 486], drops: [[9348.9, 487.7, 6]], parts: [["charlotte", 9349, 488]] },
   { name: "서울놀이마당", gu: "송파구", book: "jamsil", at: [9196, 341, 18], drops: [[9199.8, 338.2, 5]], parts: [["yard", 9196, 341]] },
-  { name: "매직아일랜드", gu: "송파구", book: "magic", at: [9358, 287, 64], stand: [9370, 266], drops: [[9360, 285, 112]], parts: [["castle", 9359, 287, true], ["atlantis", 9285, 281, true], ["rides", 9390, 270, true], ["village", 9390, 245], ["monorail", 9345, 310]] },
-  { name: "올림픽주경기장", gu: "송파구", book: "sports", at: [6957, 1059, 66], stand: [6998, 902], drops: [[6956.6, 1059.2, 8]], parts: [["olympic", 6957, 1059, true]] },
+  { name: "매직아일랜드", gu: "송파구", book: "magic", at: [9358, 287, 64], stand: [9376, 252], drops: [[9360, 285, 112]], parts: [["castle", 9359, 287, true], ["atlantis", 9285, 281, true], ["rides", 9390, 270, true], ["village", 9390, 245], ["monorail", 9345, 310]] },
+  { name: "올림픽주경기장", gu: "송파구", book: "sports", at: [6957, 1059, 66], stand: [6998, 902], drops: [[6956.6, 1059.2, 8]], clear: [7010, 960, 620], parts: [["olympic", 6957, 1059, true]] },
   { name: "잠실야구장", gu: "송파구", book: "sports", at: [6873, 651, 48], stand: [6924, 780], drops: [[6873.2, 650.9, 8]], parts: [["ballpark", 6873, 651, true]] },
   { name: "잠실체육관", gu: "송파구", book: "sports", at: [7236, 1097, 40], drops: [[7235.8, 1097.3, 6]], parts: [["arena", 7236, 1097, true]] },
   { name: "잠실학생체육관", gu: "송파구", book: "sports", at: [7180, 652, 40], stand: [7110, 640], drops: [[7180.3, 651.9, 6]], parts: [["students", 7180, 652, true]] },
@@ -102,7 +103,8 @@ export function sitesIn(x, y, half) {
   const parts = SITES.flatMap(({ book, parts: list }) => list.filter(([, a, b]) => a >= x - half && a < x + half && b >= y - half && b < y + half).map(([shape, a, b, far]) => ({ book, shape, at: [a, b], far: !!far })));
   // ring은 [ox, oy]에서 잰 자리
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;
-  return { parts, gone, any: drops.length + parts.length > 0 };
+  const clear = (a, b) => SITES.some((s) => s.clear && Math.hypot(a - s.clear[0], b - s.clear[1]) < s.clear[2]);
+  return { parts, gone, clear, any: drops.length + parts.length > 0 };
 }
 
 const books = new Map();

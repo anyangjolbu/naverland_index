@@ -2,7 +2,7 @@
 // 윤곽은 건축물대장의 도형이고, 층과 꼭대기의 모양은 2026년에 거리에서 찍은 사진의 비율로 재었다.
 import { arc, circle, rect } from "./tour-mason.js?v=20261226ground";
 import { awning, DARK, facade, helipad, inset, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226ground";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const FRAME = paint("#E4E8E8", MADE.metal), PALE = paint("#CFC8BA", MADE.stone);
 const lid = (m, ring, h, tall, skin, roof = "roof") => { m.cap(ring, h - tall, roof); ring.forEach((a, i) => m.wall(ring[(i + 1) % ring.length], a, h - tall, h, skin, { blank: true })); };

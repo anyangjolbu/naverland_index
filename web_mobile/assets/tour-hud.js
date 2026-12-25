@@ -557,6 +557,7 @@ export function creditsHtml() {
     <div><dt>(FREE) Porsche 911 Carrera 4S</dt><dd>제작: <a href="https://sketchfab.com/karolmiklas" target="_blank" rel="noopener noreferrer">Karol Miklas (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 모바일 경량화·바퀴·문짝 수정 (동일 조건 공유)</dd></div>
     <div><dt>주인공과 시민 · 동작</dt><dd>제작: <a href="https://quaternius.com/" target="_blank" rel="noopener noreferrer">Quaternius</a> (Universal Base Characters &amp; Animation Library)<br>라이선스: CC0 1.0 Public Domain</dd></div>
     <div><dt>지도 · 건물 · 상가</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a><br><a href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">국토교통부 V-World GIS건물통합정보</a> · 소상공인시장진흥공단</dd></div>
+    <div><dt>산과 땅의 높이</dt><dd><a href="https://doi.org/10.7717/peerj.19673" target="_blank" rel="noopener noreferrer">GEDTM30 (OpenGeoHub)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 건물 자리와 강변을 다듬음</dd></div>
     <div><dt>3D 엔진</dt><dd>Three.js (MIT License)</dd></div>
   </dl></div>`;
 }

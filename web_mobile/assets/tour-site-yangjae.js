@@ -2,7 +2,7 @@
 // 윤곽은 건축물대장의 도형이고, 높이는 2026년에 거리에서 찍은 사진의 올려다본 각도로 재었다.
 import { circle, rect } from "./tour-mason.js?v=20261226ground";
 import { awning, DARK, helipad, inset, layers, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226ground";
-import { MADE, paint } from "./tour-world.js?v=20261226cards2";
+import { MADE, paint } from "./tour-world.js?v=20261226ground";
 
 const SOFFIT = paint("#CFCDC6", MADE.stone), CROWN = paint("#E4E7E8", MADE.metal);
 const lipOf = (m, ring, low, high, skin) => ring.forEach((a, i) => m.wall(ring[(i + 1) % ring.length], a, low, high, skin, { blank: true }));
