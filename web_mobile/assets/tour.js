@@ -2,12 +2,12 @@
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225yard";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225yard";
+import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225aim";
 import { LOOSE, People } from "./tour-body.js?v=20261225yard";
 import { Feet } from "./tour-gait.js?v=20261225yard";
 import { Glow } from "./tour-glow.js?v=20261225yard";
 import { fetchHero, Hero } from "./tour-hero.js?v=20261225yard";
-import { Fight } from "./tour-fight.js?v=20261225yard";
+import { Fight } from "./tour-fight.js?v=20261225aim";
 import { Folk } from "./tour-folk.js?v=20261225yard";
 import { Gaze } from "./tour-gaze.js?v=20261225yard";
 import { groundOf, layLand } from "./tour-land.js?v=20261225yard";
@@ -423,7 +423,7 @@ class Tour {
     this.orbit = { x: 0, y: 20, heading: -0.35, pitch: -0.62, far: 560 };
     this.blocks = shape.blocks.map((b, i) => ({ i, name: `${b.name}동`, at: middle(b.wings.reduce((a, w) => (w.ring.length > a.ring.length ? w : a)).ring), top: Math.max(...b.wings.map((w) => w.top)), most: b.levels, door: this.marks.doors[i], out: Math.atan2(b.door[2], b.door[3]) }));
     this.radarBlocks = this.blocks.map((b) => ({ name: b.name.slice(0, -1), x: b.at[0], y: b.at[1] }));
-    this.pad = new Pad(this.hud.view, this.hud.$(".tour-stick"), this.hud.$('[data-do="hit"]'), { onTap: (px, py) => this.tap(px, py), onKey: (code) => this.key(code) });
+    this.pad = new Pad(this.hud.view, this.hud.$(".tour-stick"), this.hud.$('[data-do="hit"]'), { onTap: (px, py, touch) => this.tap(px, py, touch), onKey: (code) => this.key(code) });
     this.gaze = new Gaze(this.hud.view, this.pad, { freed: () => this.hud.say("화면을 누르면 다시 마우스로 둘러봐요. Esc를 한 번 더 누르면 나가요.", 4200), middle: () => this.act("info") });
     this.hud.desk(this.gaze.desk);
     if (this.back ? this.back.first : this.gaze.desk) { this.first = true; this.hud.first(true); } // PC에서는 1인칭 게임처럼 시작한다
@@ -1130,10 +1130,10 @@ class Tour {
     return { land: [ox + dx * t, oy + dy * t] };
   }
 
-  tap(px, py) {
+  tap(px, py, touch) {
     if (this.mode === "fly") { this.arrive(); return; }
     if (this.mode === "home") return;
-    if (this.mode === "walk" && this.fight.armed) { this.fight.shootAt(px, py); return; }
+    if (this.mode === "walk" && this.fight.armed) { if (touch) this.fight.shoot(); else this.fight.shootAt(px, py); return; }
     const hit = this.aim(px, py);
     if (hit?.floor) this.pick(hit);
     else if (this.mode === "drone" && hit?.land && Math.hypot(...hit.land) < 900) this.pick(null, hit.land);

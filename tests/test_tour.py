@@ -483,6 +483,13 @@ def test_both_pedals_are_on_the_screen():
     assert set(re.findall(r'data-pedal="(\w+)"', CODE["tour-hud.js"])) == set(re.search(r"this\.pedals = \{ (\w+): 0, (\w+): 0 \}", CODE["tour-hud.js"]).groups())
 
 
+def test_a_finger_on_the_screen_shoots_where_the_crosshair_points():
+    """Only a mouse shoots at the spot that was pressed."""
+    assert 'this.onTap(f.x, f.y, e.pointerType !== "mouse")' in CODE["tour-hud.js"]
+    assert "if (touch) this.fight.shoot(); else this.fight.shootAt(px, py);" in CODE["tour.js"]
+    assert "this.look = null;" in re.search(r"\n  shoot\(\) \{(.*?)\n  \}", CODE["tour-fight.js"], re.S)[1]
+
+
 def test_nothing_knocks_the_hero_over():
     """People in the street fall and get up; the one who is played stays on their feet, and cars break instead."""
     assert re.search(r"\bp\.fall\b", CODE["tour-folk.js"])

@@ -46,10 +46,17 @@ export class Fight {
     Object.assign(this, { armed: on, blow: null, queue: 0, look: null, mark: null, heat: on ? 0.8 : 0 });
     hud.armed(on, this.rounds);
     this.sound.play("draw", null, 0.7);
-    if (on && !this.told) { this.told = true; hud.say(this.tour.gaze.desk ? "왼쪽 단추로 쏘고, 오른쪽 단추로 당겨서 겨눠요" : "쏘기를 누른 채 밀면 조준이 움직여요. 화면을 톡 눌러도 그곳을 쏴요.", 4600); }
+    if (on && !this.told) { this.told = true; hud.say(this.tour.gaze.desk ? "왼쪽 단추로 쏘고, 오른쪽 단추로 당겨서 겨눠요" : "쏘기를 누른 채 밀면 조준이 움직여요. 화면을 톡 눌러도 조준점으로 쏴요.", 4600); }
   }
 
-  // 화면의 한 점을 눌러 그곳을 쏜다
+  // 손가락으로 화면을 톡 눌렀을 때. 어디를 누르든 조준점이 가리키는 쪽으로 쏜다
+  shoot() {
+    this.look = null;
+    this.queue = 1;
+    this.heat = 1.8;
+  }
+
+  // 마우스로 화면의 한 점을 눌러 그곳을 쏜다
   shootAt(px, py) {
     const ray = this.tour.rayAt(px, py), from = this.start(), seen = this.seek(from, ray, 0.075), hit = this.trace(from, ray, RANGE);
     this.look = { at: seen ? this.tour.folk.body(seen)[1].slice(0, 3) : hit ? hit.at : past(from, ray, 60), who: seen, left: 0.5 };
