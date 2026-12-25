@@ -10,7 +10,7 @@ const SS = [0.935, 0.3546], FIN = "ssGlass", SHADE = paint("#3C4850", MADE.metal
 const lock = (m, ring, low, high) => mass(m, ring, low, high, FIN, { under: low > 1 ? SHADE : null, lip: 1.4 });
 
 export function samsungC(m) { // 삼성전자 서초사옥
-  m.frame(2904.7, -1075.1, ...SS, 0, 0.21);
+  m.frame(2904.7, -1075.1, ...SS, 4.7, 0.21);
   lock(m, rect(-22, -38, 20, 22), 0, 193);
   lock(m, rect(-27.4, -8, 4, 27.5), 112, 199.3);
   lock(m, rect(2, -41.5, 27.2, 6), 27, 104);
@@ -32,7 +32,7 @@ export function samsungC(m) { // 삼성전자 서초사옥
 }
 
 export function samsungA(m) { // 삼성생명 서초타워
-  m.frame(2798.9, -1062.7, ...SS, 0, 0.55);
+  m.frame(2798.9, -1062.7, ...SS, 2, 0.55);
   lock(m, rect(-19, -31.4, 9.4, 28), 0, 144);
   lock(m, rect(-6.4, 8, 20.8, 32), 58, 149.8);
   lock(m, rect(-22.4, -7.2, -4, 26.2), 20, 92);
@@ -45,7 +45,7 @@ export function samsungA(m) { // 삼성생명 서초타워
 }
 
 export function samsungB(m) { // 삼성화재가 쓰는 B동
-  m.frame(2839.8, -1152.5, ...SS, 0, 0.83);
+  m.frame(2839.8, -1152.5, ...SS, 2.6, 0.83);
   lock(m, rect(-25, -16.7, 23.8, 11), 0, 144);
   lock(m, rect(2, -4, 28.8, 16.2), 46, 150);
   lock(m, rect(-26.4, -8, -2, 14.6), 0, 98);
@@ -58,7 +58,7 @@ export function samsungB(m) { // 삼성화재가 쓰는 B동
 
 // ── GT타워: 네 모서리가 높이마다 다르게 물결친다 ──
 export function gt(m) {
-  m.frame(2830, -922.5, 0.933, 0.3599, 0, 0.12);
+  m.frame(2830, -922.5, 0.933, 0.3599, 3.5, 0.12);
   const H = 130, steps = m.lod ? 14 : 30, foot = [[-9.5, -21], [13, -21], [13, 33], [-9.5, 33]], sway = [[-1, -1, 0], [1, -1, 1.9], [1, 1, 3.6], [-1, 1, 5.1]];
   const at = (h) => foot.map(([a, b], i) => { const [p, q, o] = sway[i], t = (h / H) * Math.PI * 2.1, k = 2.6 * Math.sin(t + o), l = 3.4 * Math.sin(t * 0.93 + o * 1.3 + 0.8); return [a + p * k, b + q * l]; });
   for (let i = 0; i < steps; i++) {
@@ -80,7 +80,7 @@ export function gt(m) {
 
 // ── 교보타워: 마리오 보타의 붉은 벽돌 쌍둥이 탑. 두 탑 사이는 깊은 유리 골이다 ──
 export function kyobo(m) {
-  m.frame(2658.8, -281.3, 0.9349, 0.3549, 0, 0.44);
+  m.frame(2658.8, -281.3, 0.9349, 0.3549, 3.8, 0.44);
   const H = 117.9, A = 24.8, brick = "botta", slit = "bottaSlit", slot = paint("#2A2422", 0.5);
   for (const s of [1, -1]) {
     const ring = s > 0 ? rect(-A, 5.2, A, 31.5) : rect(-A, -31.5, A, -5.2), top = s > 0 ? H : H - 9, outer = s > 0 ? 2 : 0;
@@ -120,7 +120,7 @@ export function kyobo(m) {
 
 // ── 부띠크모나코: 흰 뼈대 위에 푸른 유리, 곳곳이 네모나게 비어 있다 ──
 export function monaco(m) {
-  m.frame(2695.6, -985.9, 0.939, 0.3439, 0, 0.71);
+  m.frame(2695.6, -985.9, 0.939, 0.3439, 0.8, 0.71);
   const LOW = 19, H = 105.9, wood = paint("#5A4438", MADE.wood), ring = [[-28.5, -16], [-23.7, -16], [-23.7, -18.8], [29.5, -18.2], [29.5, 17.8], [10.7, 17.8], [10.7, 13.8], [-10, 13.8], [-10, 21.8], [-28.5, 21.8]];
   const hole = (s, h, w = 9.5, t = 10.5, deep = 4.5) => [s, s + w, h, h + t, deep, "monacoIn"];
   mass(m, ring, LOW, H, "monaco", {

@@ -219,7 +219,7 @@ export function coach(m, a, b, face, h, color) {
 
 // 센트럴시티터미널: 주차장 데크 밑과 옆으로 버스가 서고, 남쪽에 맞이방이 있다
 export function centralDeck(m) {
-  m.frame(0, 0, 1, 0, 0.7, 0.2);
+  m.frame(0, 0, 1, 0, 1.1, 0.2);
   const near = !m.lod, H = 6.4, deck = [[811, -287.8], [844.5, -274.8], [819.4, -208.4], [786.4, -220.8]], hall = [[809.3, -379.3], [935.3, -328.5], [929.7, -311.1], [914, -270], [890, -278], [869.5, -317.2], [796.5, -345.4]];
   m.ring(deck, 0, H, "busBay", (i, a, b) => (long(a, b) > 50 ? { m: 1 } : { skin: "ssgStone" }));
   m.cap(deck, H, "deckRoof");
@@ -244,7 +244,7 @@ export function centralDeck(m) {
 
 // 파미에스테이션의 둥근 유리 지붕
 export function famille(m) {
-  m.frame(914.8, -356.4, 1, 0, 1.6, 0.4);
+  m.frame(914.8, -356.4, 1, 0, 3.4, 0.4);
   m.lathe(0, 0, [[16.4, 0], [16.4, 0.9, "ssgStone"], [16.2, 0.9, STEEL], [16.2, 3.8, "door"], [17.2, 3.9, WHITE], [17.2, 4.3, WHITE], [12.6, 7.4, "clear"], [6.6, 10.2, "clear"], [2, 11.6, "clear"], [2, 12.3, WHITE], [0, 12.9, WHITE]], "clear", { n: 36 });
   if (!m.lod) { for (let k = 0; k < 18; k++) { const t = (k / 18) * Math.PI * 2, p = (r, h) => [Math.cos(t) * r, Math.sin(t) * r, h + 0.08]; m.rod(p(17.1, 4.2), p(6.6, 10.2), 0.08, WHITE, { sides: 5 }); } for (let k = 0; k < 6; k++) m.pool(Math.cos(k) * 19, Math.sin(k) * 19, 9, 0.5); }
   m.solid(circle(0, 0, 16.6, 16), 5);
@@ -252,7 +252,7 @@ export function famille(m) {
 
 // 서울고속버스터미널: 층마다 난간벽이 기울어 내민 1981년의 건물. 양끝에 갈색 계단탑이 비스듬히 선다
 export function express(m) {
-  m.frame(1025.95, -141, 0.3555, -0.9347, 0, 0.66); // a는 북에서 남으로, b는 서에서 동으로
+  m.frame(1025.95, -141, 0.3555, -0.9347, 0.1, 0.66); // a는 북에서 남으로, b는 서에서 동으로
   const near = !m.lod, L = 77, ends = (h) => L - 2 - h * 0.28;
   const floors = [[24.4, 7, 9.6, 22, 13.4], [22.6, 13.4, 16, 20.2, 19.6], [20.8, 19.6, 22.2, 18.6, 25.6], [19.2, 25.6, 28.6, 17.4, 30.6], [18, 30.6, 34.6, 15.8, 36]];
   const slab = (w, h, low, high, skin, more) => m.prism(rect(-ends(h), -w, ends(h), w), low, high, skin, "expRoof", more);

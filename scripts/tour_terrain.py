@@ -30,6 +30,9 @@ LAT, LNG = 37.50632, 126.99402  # tile 0,0, as in build_tour.py
 KX, KY = 111_320 * math.cos(math.radians(LAT)), 110_990
 CELL, SIDE, PAD = 16, 400, 960  # metres of the clean grid, of a near piece, and round the pieces
 LEVEL = 14  # metres above the sea of the quarters by the river, zero in the model
+TERRACES = (  # grounds that were levelled for buildings made by hand: metres above the sea, metres until the slope goes on as it was, points around
+    (70.3, 45, ((1806, -2985), (1792, -3048), (1642, -3128), (1452, -3062), (1464, -2962), (1600, -2966), (1700, -2966))),  # 예술의전당
+)
 PIECES = Path(os.environ.get("TOUR_TILES") or Path(__file__).resolve().parents[1] / "web_mobile/assets/tour/t") / "n"
 SIZE = {1: "B", 2: "c", 3: "H", 4: "I", 12: "d", 13: "I", 16: "Q"}
 
@@ -155,14 +158,16 @@ def clean(folder: Path) -> None:
     out = flat + (out - flat) * smooth(slope(blur(out, 120)), 0.025, 0.07)  # what is left of the houses makes a level quarter bumpy
     wild = np.clip(blur((~near(high > 0, 120)).astype(np.float32), 60) * 2 - 1, 0, 1)
     out += (seen - out) * np.maximum(wild, np.clip((slope(blur(out, 48)) - 0.08) / 0.1, 0, 1)) * np.clip(blur((trust > 0.5).astype(np.float32), 24) * 2 - 1, 0, 1)
-    for made in sorted((PIECES.parent / "c").glob("*.json.br")):  # the grounds made by hand were measured on level ground
-        import brotli
-        from shapely import distance, points
-        from shapely.geometry import MultiPolygon
+    import brotli
+    from shapely import distance, points
+    from shapely.geometry import MultiPolygon, Polygon
 
+    for made in sorted((PIECES.parent / "c").glob("*.json.br")):  # the grounds made by hand were measured on level ground
         made = json.loads(brotli.decompress(made.read_bytes()))
         away = distance(points(x - made["at"][0], y - made["at"][1]), MultiPolygon([(p,) for p in made["plots"]]).buffer(0))
         out = np.where(away < 400, np.minimum(out, LEVEL) + np.maximum(out - LEVEL, 0) * smooth(away, 60, 400), out)
+    for level, reach, around in TERRACES:
+        out = level + (out - level) * smooth(distance(points(x, y), Polygon(around)), 6, reach)
     np.savez_compressed(folder / "bare.npz", a=np.round(out * 10).astype(np.int16), x0=x0, y0=y0, cell=CELL)
     print(shape, "cells, lowered by up to", round(float((seen - out).max())), "m")
 
