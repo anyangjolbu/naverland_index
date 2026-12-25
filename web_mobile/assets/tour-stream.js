@@ -25,7 +25,7 @@ import { wordMaterial } from "./tour-word.js?v=20261225yard";
 import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225yard";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
-const AHEAD = 350, TIME = 14, SLACK = 150; // near를 짓는 거리(m)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
+const AHEAD = [220, 250, 320, 400], TIME = 14, SLACK = 100; // near를 짓는 거리(m, 기기의 단계마다)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
 const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms)
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
@@ -186,7 +186,7 @@ export class Stream {
 
   // 자리 [x, y]에서 필요한 조각을 급한 차례로. ahead: 곧 가 있을 자리
   wants([x, y], speed, ahead = [x, y]) {
-    const { origin } = this, reach = Math.max(AHEAD, speed * TIME), out = [], gx = x + origin[0], gy = y + origin[1], hx = ahead[0] + origin[0], hy = ahead[1] + origin[1];
+    const { origin } = this, reach = Math.max(AHEAD[tier.level], speed * TIME), out = [], gx = x + origin[0], gy = y + origin[1], hx = ahead[0] + origin[0], hy = ahead[1] + origin[1];
     const look = (kind, size, first, far, has, rank) => {
       const [i0, i1, j0, j1] = [Math.min(gx, hx) - far, Math.max(gx, hx) + far, Math.min(gy, hy) - far, Math.max(gy, hy) + far].map((v) => Math.floor((v - first) / size));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -206,7 +206,7 @@ export class Stream {
   mind({ x, y, vx = 0, vy = 0 }) {
     if (this.broke) return;
     if (this.goal) [x, y] = this.goal;
-    const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD, speed * TIME) + SLACK, gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
+    const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD[tier.level], speed * TIME) + SLACK, gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
     this.eye = [x, y];
     const far = (p, half) => Math.min(...[[gx, gy], [hx, hy]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
     for (const p of [...this.near.values()]) if (far(p, SIDE / 2) > reach) this.drop(p);
@@ -288,11 +288,12 @@ export class Stream {
   }
 
   texture(p, data, wide, high, { format, type, smooth = true, color = false }) {
-    const t = new DataTexture(data, wide, high, ...(format ? [format] : []));
+    const steps = Array.isArray(data) && data, t = new DataTexture(steps ? steps[0] : data, wide, high, ...(format ? [format] : []));
+    if (steps) t.mipmaps = steps.map((d, i) => ({ data: d, width: wide >> i, height: high >> i }));
     if (type) t.type = type;
     t.magFilter = smooth ? LinearFilter : NearestFilter;
     t.minFilter = smooth ? LinearMipmapLinearFilter : NearestFilter;
-    t.generateMipmaps = smooth;
+    t.generateMipmaps = smooth && !steps;
     if (smooth) t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     if (color) t.colorSpace = SRGBColorSpace;
     t.needsUpdate = true;
@@ -300,7 +301,7 @@ export class Stream {
     return t;
   }
 
-  load(t) { this.renderer.initTexture(t); t.image.data = null; } // 올리고 원본은 버린다
+  load(t) { this.renderer.initTexture(t); t.image.data = null; t.mipmaps.length = 0; } // 올리고 원본은 버린다
 
   // ── near ──────────────────────────────────────────────────
 
@@ -440,7 +441,7 @@ export class Stream {
     const mid = from === "mid", span = mid ? 2457.6 : 16384, step = mid ? 2.4 : 16, [cx, cy] = [x, y].map((v) => Math.round(v / step) * step), n = mid ? 1 : 2;
     this.dirty.delete(from);
     const { box, size, kinds, color, kind } = await this.call("sheet", { from, box: [cx - span / 2, cy - span / 2, span], size: 1024, kinds: 1024 });
-    const fresh = [this.texture(null, color, size, size, { color: true }), this.texture(null, kind, kinds, kinds, {})], old = this.sheets[from]?.list || [];
+    const fresh = [this.texture(null, color, size, size, { color: true }), this.texture(null, kind, kinds, kinds, { type: UnsignedShort5551Type })], old = this.sheets[from]?.list || [];
     const swap = () => {
       [this.soil[`uLand${n}`].value, this.soil[`uKind${n}`].value] = fresh;
       this.soil[`uBox${n}`].value = new Vector3(...box);
