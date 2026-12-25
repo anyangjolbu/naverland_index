@@ -86,6 +86,19 @@ def dwellings(model: dict, i: int, j: int, step: int, path: Path) -> dict[int, t
 
 
 _homes: dict[Path, tuple] = {}
+_yards: dict[Path, dict] = {}
+
+
+def yards(model: dict, i: int, j: int, step: int, path: Path) -> dict[str, list]:
+    """The gates and the garden corners that tour_yards.py found on tile i, j and round it, but for the estates made by hand."""
+    if not path.exists():
+        return {"gates": [], "spots": []}
+    if path not in _yards:
+        found, names = json.loads(path.read_text(encoding="utf-8")), json.loads((path.parent / "homes.json").read_text(encoding="utf-8"))["names"]
+        _yards[path] = {"gates": [[x, y, turn, wide, *names[name], blocks] for x, y, turn, wide, name, blocks in found["gates"]], "spots": [[x, y, turn, what] for what, x, y, turn in found["spots"]]}
+    made = [p.buffer(12) for plots in model.get("plots", {}).values() for p in plots]
+    here = lambda rows: [[x - i * step, y - j * step, *rest] for x, y, *rest in rows if max(abs(x - i * step), abs(y - j * step)) < step]
+    return {key: [r for r in here(rows) if not any(p.contains(Point(r[:2])) for p in made)] for key, rows in _yards[path].items()}
 
 
 class Knife:
@@ -207,6 +220,7 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
     homes = [[number[i], names.setdefault(tuple(known[:2]), len(names)), *known[2:]] for i, known in model.get("homes", {}).items() if i in number]
     return {
         **grafted, **({"homes": {"names": list(names), "blocks": homes}} if homes else {}),
+        **{key: found for key, rows in model.get("yards", {}).items() if (found := at_spot(rows))},
         "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
         "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
         "ground": {"side": SIDE // CELL, "size": CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, SIDE, CELL, 10))},
@@ -398,6 +412,7 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
             whole = graft(whole, key, made, i, j)
     if whole is not model:  # its rows have other numbers
         whole = {**whole, "homes": dwellings(whole, i, j, step, folder.parent / "homes.json")}
+    whole = {**whole, "yards": yards(whole, i, j, step, folder.parent / "yards.json")}
     for piece, cx, cy in cuts(i, j, step):
         size += save(folder / "n" / f"{piece}.json.br", near(whole, ground, cx, cy))
     for a, b in ((i, j), *lent):

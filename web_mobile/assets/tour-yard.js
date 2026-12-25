@@ -4,11 +4,12 @@
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
-} from "./tour-garden.js?v=20261225crew";
-import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261225crew";
-import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261225crew";
+} from "./tour-garden.js?v=20261226trini";
+import { estateGate } from "./tour-gate.js?v=20261226trini";
+import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261226trini";
+import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261226trini";
 
-const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate, oneArch, oneGate }, LINES = { corten, slabPath };
+const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate, oneArch, oneGate, estateGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)
 
 // solid: 무늬 없이 색만 있는 것들이 모이는 상자. shape.trees에서 자리를 비킬 나무를 빼고 소나무를 더하므로, 나무를 쓰는 것보다 먼저 부른다
@@ -39,8 +40,12 @@ export function layYard(list, shape, ground, solid, glow) {
   yard.bare = (x, y) => kept.has(key(x, y));
 
   const near = (x, y) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => yard.bare(x + a, y + b)), trees = [];
-  for (let i = 0; i < shape.trees.length; i += 3) if (!near(shape.trees[i], shape.trees[i + 1])) trees.push(shape.trees[i], shape.trees[i + 1], shape.trees[i + 2]);
-  shape.pines = trees.length; // 여기부터는 소나무
+  let first = -1;
+  for (let i = 0; i < shape.trees.length; i += 3) {
+    if (first < 0 && i >= (shape.pines ?? Infinity)) first = trees.length;
+    if (!near(shape.trees[i], shape.trees[i + 1])) trees.push(shape.trees[i], shape.trees[i + 1], shape.trees[i + 2]);
+  }
+  shape.pines = first < 0 ? trees.length : first; // 여기부터는 소나무
   shape.trees = [...trees, ...pines.flatMap(([x, y, tall]) => [x, y, tall])];
 
   yard.meshes = [["rock", kit.rock, rockMaterial, 0], ["leaf", kit.leaf, leafMaterial, 0], ["water", kit.water, waterMaterial, 15], ["pane", kit.glass, paneMaterial, 20]].filter(([, pile]) => pile.count).map(([skin, pile, material, order]) => {

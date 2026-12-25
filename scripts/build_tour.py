@@ -191,7 +191,7 @@ PLACES = {
         looks=(
             ("래미안원베일리", "curtain", "onebailey"), ("래미안원펜타스", "modern", "pentas"), ("신반포센트럴자이", "modern", "xi"), ("반포 힐스테이트", "modern", "hillstate"),
             ("래미안 퍼스티지", "painted", "firstige"), ("반포푸르지오", "painted", "prugio"), ("신반포2차", "slab", "shin2"),
-            ("신반포상가", "old", "arcade"), ("원베일리 스퀘어", "mall", "mall"), ("래미안퍼스티지중심상가", "mall", "mall2"), ("래미안퍼스티지신반포역상가", "office", "granite"),
+            ("신반포상가", "old", "arcade"), ("원베일리 스퀘어", "mall", "mall"), ("나인반포", "mall", "mall"), ("래미안퍼스티지중심상가", "mall", "mall2"), ("래미안퍼스티지신반포역상가", "office", "granite"),
             ("반포성당", "church", "chapel1"), ("남서울교회", "church", "chapel1"), ("신반포교회", "church", "chapel2"), ("남서울교회 비전센터", "office", "brick1"),
         ),
     ),

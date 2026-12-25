@@ -167,6 +167,8 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 6. `python scripts\tour_homes.py <작업 폴더>`: 5층이 넘는 공동주택마다 단지 이름, 지은 해, 층수, 동 번호를 뽑아 `homes.json`에 적는다. 다음 단계가 조각에 싣는다.
    아파트의 생김새는 `web_mobile/assets/tour-cards.js`에 단지마다 한 줄(벽과 유리의 색, 옆벽의 띠, 지붕 모양, 이름, 야간 조명)로 적고, `tour-homes.js`가 그것을 읽어
    벽마다 거실 창, 계단실, 옆벽을 늘어놓는다. 단지를 사진대로 고칠 때는 그 한 줄만 고치면 되고 조각을 다시 자르지 않는다. 적지 않은 단지는 상표와 지은 해로 고른다.
+   그다음 `python scripts\tour_yards.py <작업 폴더>`: 단지마다 정문, 놀이터, 정자, 운동시설 자리를 찾아 `yards.json`에 적는다. 서울 전체에 7분쯤 걸린다.
+   지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다.
 7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
 8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 

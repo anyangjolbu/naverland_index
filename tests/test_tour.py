@@ -6,6 +6,7 @@ import json
 import math
 import re
 import struct
+import sys
 from collections import defaultdict
 
 import pytest
@@ -736,6 +737,25 @@ def test_seamless_streaming_integrates_exotics_and_crossing():
     assert "if (!this.list.length || !this.spots.length) return;" in folk
     weave = CODE["tour-drive.js"].split("  rewire(")[1].split("  size(")[0]
     assert "home: null" not in weave and "stale: true" in weave  # new lanes must not deal out all the cars anew
+
+
+def test_new_complexes_are_put_in_from_their_plan():
+    pytest.importorskip("shapely")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from shapely.geometry import Polygon
+    from tour_fresh import FRESH, metres, put
+
+    for new in FRESH:
+        to = metres(new.marks)
+        for pixel, at in new.marks.items():
+            assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
+        blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
+        assert all(b.is_valid and 250 < b.area < 4000 for b in blocks)
+        assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
+        found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
+        assert put(found, new) and put(found, new)  # twice does not put it there twice
+        assert len(found["areas"]) == 1 + len(blocks) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert found["areas"][0][1]["landuse"] == "residential"
 
 
 def test_the_drone_flies_on_across_the_city():
