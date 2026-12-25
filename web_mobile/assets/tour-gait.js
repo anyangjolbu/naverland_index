@@ -194,6 +194,6 @@ export class Feet {
     for (let k = 0; k < 4; k++) { this.fall += (-190 * this.sink - 21 * this.fall) * (dt / 4); this.sink += this.fall * (dt / 4); }
     const calm = 1 - ease(0.5, 3, me.speed), head = hold(-gap(me.face, gaze), -1.05, 1.05);
     this.look = drift(this.look, Math.abs(gap(me.face, gaze)) > 2.2 ? 0 : head * mix(0.35, 0.8, calm), 6, dt);
-    Object.assign(me, { lean: this.lean, sink: hold(this.sink, -0.3, 0.05), look: this.look });
+    Object.assign(me, { lean: this.lean, sink: hold(this.sink, -0.3, 0.05), glance: this.look }); // glance: 고개를 돌린 각. look은 시민의 옷차림이라 이름을 나눠 쓴다
   }
 }

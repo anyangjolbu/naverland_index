@@ -3,9 +3,9 @@
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
 import { air } from "./tour-air.js?v=20261225crew";
 import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225crew";
-import { spot } from "./tour-body.js?v=20261225crew";
+import { spot } from "./tour-body.js?v=20261225glance";
 import { Burst } from "./tour-burst.js?v=20261225crew";
-import { HERO } from "./tour-hero.js?v=20261225crew";
+import { HERO } from "./tour-hero.js?v=20261225glance";
 import { season } from "./tour-tree.js?v=20261225crew";
 import { ease, mix } from "./tour-mold.js?v=20261225crew";
 import { Sound } from "./tour-sound.js?v=20261225crew";

@@ -3,7 +3,7 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225crew";
-import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225crew";
+import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225glance";
 import { ease, Herd, mix } from "./tour-mold.js?v=20261225crew";
 import { soon } from "./tour-tier.js?v=20261225crew";
 import { rgb } from "./tour-world.js?v=20261225crew";
@@ -326,7 +326,7 @@ export class Hero {
     let move = s.move;
     const frames = own > 0.001 ? posed(p, HERO.rig) : null;
     // 쏠림, 고개, 내려선 무릎은 동작 위에 얹는다
-    const [ahead, side] = p.lean || [0, 0], sink = p.sink || 0, look = p.look || 0, add = (name, x, y, z) => { local[at[name]] = times(about(x, y, z), local[at[name]]); };
+    const [ahead, side] = p.lean || [0, 0], sink = p.sink || 0, look = p.glance || 0, add = (name, x, y, z) => { local[at[name]] = times(about(x, y, z), local[at[name]]); };
     const sway = (p.side || 0) * (1 - this.stand) * free, [tx, ty, tz] = p.twist || [0, 0, 0], tilt = (p.tilt || 0) * (p.aim || 0); // 겨눈 채 옆으로 걸으면 골반만 가는 쪽으로 돈다
     add("pelvis", 0, sway, 0);
     add("spine_01", -0.42 * (p.aim || 0) * (1 - this.stand) * Math.min(1, this.pace / 4), -sway * 0.5, 0); // 뛰면서 겨눌 때는 가슴을 세운다
