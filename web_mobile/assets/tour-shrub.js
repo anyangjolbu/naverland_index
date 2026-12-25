@@ -1,12 +1,12 @@
 // 3D 임장의 조경 관목 무리와 조형소나무 버팀목.
 // 화단을 겹겹이 둥근 관목 덩이로 빈틈없이 채우고, 가까운 덩이에는 잔가지 사진을 얹어 가까이서는 잎이 낱낱이 보이고 멀어지면 고운 결로 이어진다.
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226alley3";
-import { foliage, LEAF } from "./tour-matter.js?v=20261226alley3";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226alley3";
-import { tube, wood } from "./tour-solid.js?v=20261226alley3";
-import { season } from "./tour-tree.js?v=20261226alley3";
-import { paint, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261226alley3";
+import { dress } from "./tour-air.js?v=20261226park1";
+import { foliage, LEAF } from "./tour-matter.js?v=20261226park1";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226park1";
+import { tube, wood } from "./tour-solid.js?v=20261226park1";
+import { season } from "./tour-tree.js?v=20261226park1";
+import { paint, Pile, rgb, stuffMaterial } from "./tour-world.js?v=20261226park1";
 
 const TAU = Math.PI * 2;
 const NEAR = 20, MIDDLE = 58, FAR = 190, TILE = 24; // 잔가지까지, 겉면만, 성긴 겉면을 그리는 거리와 나눠 담는 칸(m)

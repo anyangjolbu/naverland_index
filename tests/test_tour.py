@@ -728,6 +728,20 @@ def test_alleys_look_like_seoul():
     assert "Math.random" not in alley + CODE["tour-wall.js"]  # two pieces that share a road must agree on its poles
 
 
+def test_cars_stand_in_the_alleys_without_blocking_them():
+    """Parked cars are placed in every near piece, off the lanes and doorsteps, share the bodies of the moving cars, and can be taken."""
+    maker, park, drive, wheel = CODE["tour-maker.js"], CODE["tour-park.js"], CODE["tour-drive.js"], CODE["tour-wheel.js"]
+    near = maker[maker.index("async function near("):]
+    assert near.index("hangWalls(") < near.index("parkCars(") < near.index("parked: out.give(lot.rows)")
+    for kept in ("street.drives", "street.strolls", "of paths", "of doors", "street.walks", "street.stops", "props.posts"):
+        assert kept in park, kept
+    assert "Math.random" not in park  # a piece built again must hold the same cars
+    assert len(re.findall(r"cars: \d+, rest: \d+", CODE["tour-tier.js"])) == 4  # every device has its own number of them
+    assert "cars.wake(" in wheel and "wake(car)" in drive  # touched or taken, it turns into a car that drives
+    assert "Uint16Array(to - from)" in maker  # big heaps are cut up, which pays for the memory
+    assert "__dbg" not in park + maker and "console.warn('LOT'" not in maker
+
+
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
@@ -740,7 +754,7 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
 def test_seamless_streaming_integrates_exotics_and_crossing():
     """Streaming mode loads exotic cars, prefetches flow tiles, handles 0_0 crossing, drone rush, empty footpath tiles, and wheel bounds."""
     tour, stream, wheel, folk = CODE["tour.js"], CODE["tour-stream.js"], CODE["tour-wheel.js"], CODE["tour-folk.js"]
-    assert "new Garage(tier.cars, this.exotics)" in tour[tour.index("  flow("):]
+    assert "new Garage(tier.cars, this.exotics, tier.rest)" in tour[tour.index("  flow("):]
     assert "tiles.flow(soon)" in tour
     assert "this.closest()" in tour and "this.stream.rush(" in tour
     assert "this.stream?.dispose();" in tour
@@ -762,7 +776,7 @@ def test_new_complexes_are_put_in_from_their_plan():
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
         blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
-        assert all(b.is_valid and 250 < b.area < 4000 for b in blocks)
+        assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice

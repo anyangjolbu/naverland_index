@@ -1,6 +1,6 @@
 // 큰 건물의 모양을 적을 때 함께 쓰는 꼴: 지도 윤곽을 건물의 자리로 옮기기, 파인 곳이 있는 벽, 꼭대기, 차양, 헬기장.
-import { area, circle, rect } from "./tour-mason.js?v=20261226alley3";
-import { MADE, paint } from "./tour-world.js?v=20261226alley3";
+import { area, circle, rect } from "./tour-mason.js?v=20261226park1";
+import { MADE, paint } from "./tour-world.js?v=20261226park1";
 
 export const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 export const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);

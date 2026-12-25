@@ -42,11 +42,11 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6]];
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226alley3"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226alley3"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226alley3"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226alley3"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226alley3"),
+  arts: () => import("./tour-site-arts.js?v=20261226park1"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226park1"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226park1"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226park1"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226park1"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
