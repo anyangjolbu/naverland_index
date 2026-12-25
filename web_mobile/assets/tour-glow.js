@@ -6,8 +6,8 @@
 //   spot   점 하나로 보이는 등(옥상의 붉은 항공장애등처럼 깜박일 수 있다)
 // 자동으로 지은 새 아파트에는 tour-town.js가 light()로 단지마다 다른 조명을 입힌다. 공들여 짓는 단지는 tour-acro.js처럼 저마다 적는다.
 import { AdditiveBlending, DoubleSide, Mesh, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261226alley";
-import { paint, Pile } from "./tour-world.js?v=20261226alley";
+import { AIR, air } from "./tour-air.js?v=20261226alley2";
+import { paint, Pile } from "./tour-world.js?v=20261226alley2";
 
 const LINE = 0, SPOT = 1, WASH = 2, WAVE = 3;
 

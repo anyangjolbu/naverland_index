@@ -3,11 +3,11 @@
 // 점의 aWall은 [벽 따라 m, 위로 m, 창이 몇 칸, 몇 층], aLook은 [겉감, 건물마다 다른 수, 땅의 높이, 그늘]이다. 칸 밖은 창 없는 벽이 된다.
 // 건물의 모양은 tour-mason.js로 쌓고, 어디에 무엇을 세우는지는 tour-sites.js에 적는다.
 import { DataTexture, FloatType, MeshLambertMaterial, RGBAFormat } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226alley";
-import { still } from "./tour-cell.js?v=20261226alley";
-import { INDOORS, PANE } from "./tour-facade.js?v=20261226alley";
-import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226alley";
-import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226alley";
+import { dress } from "./tour-air.js?v=20261226alley2";
+import { still } from "./tour-cell.js?v=20261226alley2";
+import { INDOORS, PANE } from "./tour-facade.js?v=20261226alley2";
+import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226alley2";
+import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226alley2";
 
 const HOME = 0, SHOP = 2, WORK = 3, HALL = 8; // 창 안쪽. HALL은 밤에 환한 로비
 const STONE = -1, METAL = -2, PAINT = -3, COPPER = -4, CAST = -5; // 그림을 쓰지 않는 벽: 화강석, 금속판, 칠, 녹슨 동판, 노출 콘크리트
@@ -48,6 +48,71 @@ const RECIPES = {
   expWhite: { wall: "#E4E1DA", made: MATTER.plaster, wear: 0.4 },
   expRoof: { wall: "#8E867B", made: MATTER.concrete, wear: 0.7 },
   expGlass: { wall: "#B9AFA3", made: MATTER.plaster, cell: [5.6, 3.4], hole: [0.35, 5.25, 0.5, 2.7], deep: 0.7, inner: WORK, panes: [4, 2], bar: 0.06, rim: 0.05, frame: "#4B5054", shine: 0.16, lit: 0.45, wear: 0.7 },
+
+  // ── 여러 건물이 나눠 쓰는 것
+  hallGlass: { wall: "#4A5257", made: METAL, cell: [3, 4.6], hole: [0.05, 2.95, 0.04, 4.5], deep: 0.12, inner: HALL, panes: [2, 1], bar: 0.06, rim: 0.05, frame: "#59636A", shine: 0.16, tint: "#A8BCC4", lit: 0.7, gloss: 0.4 },
+
+  // ── 강남대로와 테헤란로
+  ssGlass: { wall: "#6C8CA6", made: METAL, cell: [1.5, 4.2], hole: [0.04, 1.46, 0.3, 4.16], deep: 0.08, inner: WORK, rim: 0.02, frame: "#87A5BC", shine: 0.42, tint: "#4F8AC2", lit: 0.05, gloss: 0.5, wear: 0.05, lean: 0.8 },
+  ssPod: { wall: "#93B0A8", made: METAL, cell: [3, 3.4], hole: [0.04, 2.96, 0.04, 3.36], deep: 0.06, inner: WORK, rim: 0.02, frame: "#A9C2BA", shine: 0.36, tint: "#8DB8AC", lit: 0.12, gloss: 0.5, wear: 0.1, lean: 1 },
+  ssRoof: { wall: "#8FA39C", made: METAL, joint: [3, 3, 0.03, 0], gloss: 0.4, wear: 0.4 },
+  gtGlass: { wall: "#7D97AB", made: METAL, cell: [1.5, 1.3], hole: [0, 1.5, 0.09, 1.3], deep: 0.16, inner: WORK, rim: 0, frame: "#5B7488", shine: 0.22, tint: "#2F5F92", lit: 0.05, gloss: 0.5, wear: 0.05, lean: 0.5 },
+  gtBase: { wall: "#33414C", made: METAL, cell: [2.4, 4.2], hole: [0.06, 2.34, 0.5, 4.1], deep: 0.12, inner: SHOP, rim: 0.03, frame: "#5C6A74", shine: 0.24, tint: "#6C8CA2", lit: 0.6, gloss: 0.5 },
+  botta: { wall: "#8F6152", made: MATTER.brown, joint: [60, 1.05, 0.05, 0], wear: 0.35, groove: 0.62 },
+  bottaSlit: { wall: "#8F6152", made: MATTER.brown, cell: [3.1, 2.1], hole: [0, 3.1, 1.05, 1.86], deep: 0.7, inner: WORK, rim: 0.03, frame: "#2A2220", shine: 0.16, tint: "#7C8488", lit: 0.1, joint: [60, 1.05, 0.05, 0], wear: 0.35, groove: 0.62 },
+  bottaSlot: { wall: "#2B2523", made: METAL, cell: [1.6, 4.2], hole: [0.1, 1.5, 0.3, 4.1], deep: 0.1, inner: WORK, rim: 0.03, frame: "#3B3330", shine: 0.25, tint: "#6D7F88", lit: 0.6 },
+  bottaWell: { wall: "#8F6152", made: MATTER.brown, cell: [3.4, 4.2], hole: [0.5, 2.9, 0.5, 3.6], deep: 0.4, inner: WORK, panes: [2, 2], rim: 0.06, frame: "#C9C2B6", shine: 0.2, lit: 0.5, wear: 0.3 },
+  bottaCore: { wall: "#39444A", made: METAL, cell: [1.75, 4.2], hole: [0.06, 1.69, 0.5, 4.1], deep: 0.1, inner: WORK, rim: 0.03, frame: "#54626A", shine: 0.3, tint: "#5F8296", lit: 0.25, gloss: 0.5 },
+  monaco: { wall: "#9FBDD2", made: METAL, cell: [1.6, 3.2], hole: [0.1, 1.5, 0.35, 3.02], deep: 0.25, inner: HOME, rim: 0.05, frame: "#8FA9BA", shine: 0.4, tint: "#5C9AD0", lit: 0.04, gloss: 0.5, wear: 0.08, lean: 1 },
+  monacoIn: { wall: "#5A4438", made: PAINT, cell: [2.4, 3.2], hole: [0.15, 2.25, 0.1, 2.7], deep: 0.2, inner: HOME, panes: [2, 1], rim: 0.05, frame: "#3A2E28", shine: 0.2, lit: 0.4 },
+
+  // ── 서초동 법조타운
+  scStone: { wall: "#CBC5B8", made: STONE, joint: [1.2, 0.6, 0.016, 0.5], gloss: 0.08, wear: 0.4, groove: 0.75 },
+  scGrid: { wall: "#CBC5B8", made: STONE, cell: [3.7, 3.9], hole: [0.95, 2.75, 0.95, 2.85], deep: 0.6, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#3E4244", shine: 0.2, tint: "#7C8A90", lit: 0.05, joint: [1.23, 0.65, 0.016, 0], gloss: 0.08, wear: 0.4, groove: 0.75 },
+  scTall: { wall: "#CBC5B8", made: STONE, cell: [3.1, 10], hole: [0.95, 2.15, 1.6, 8.2], deep: 0.9, inner: WORK, panes: [1, 3], rim: 0.05, frame: "#3E4244", shine: 0.18, tint: "#6E7A80", lit: 0.05, joint: [1.55, 0.6, 0.016, 0], gloss: 0.08, wear: 0.4, groove: 0.75 },
+  scRow: { wall: "#CBC5B8", made: STONE, cell: [2.6, 4.4], hole: [0.5, 2.1, 1.3, 3.2], deep: 0.45, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#3E4244", shine: 0.2, tint: "#7C8A90", lit: 0.08, joint: [1.3, 0.55, 0.016, 0], gloss: 0.08, wear: 0.4, groove: 0.75 },
+  scStripe: { wall: "#CFCABF", made: STONE, joint: [1.2, 0.62, 0.03, 0.5], gloss: 0.08, wear: 0.4, groove: 0.6, extra: [LINE, "#A9A395", 0, 0.14, 1.24] },
+  courtStone: { wall: "#D6D1C5", made: STONE, joint: [1.6, 0.9, 0.02, 0.5], gloss: 0.08, wear: 0.4, groove: 0.7 },
+  courtSlot: { wall: "#D6D1C5", made: STONE, cell: [2.27, 3.5], hole: [0.6, 1.72, 0, 3.5], deep: 0.7, inner: WORK, panes: [1, 2], bar: 0.09, rim: 0.05, frame: "#4A4541", shine: 0.2, tint: "#6F797C", lit: 0.04, gloss: 0.08, wear: 0.45, groove: 0.75 },
+  courtSmall: { wall: "#D6D1C5", made: STONE, cell: [3.2, 4.4], hole: [1.1, 2.1, 1.5, 3.1], deep: 0.45, inner: WORK, rim: 0.05, frame: "#4A4541", shine: 0.2, lit: 0.06, joint: [1.6, 0.9, 0.02, 0.5], gloss: 0.08, wear: 0.4, groove: 0.7 },
+  courtBig: { wall: "#D6D1C5", made: STONE, cell: [6.4, 6], hole: [0.8, 5.6, 0.7, 5], deep: 0.8, inner: WORK, panes: [4, 2], bar: 0.07, rim: 0.07, frame: "#33383A", shine: 0.22, tint: "#7E8F96", lit: 0.25, joint: [1.6, 0.9, 0.02, 0.5], gloss: 0.08, wear: 0.4, groove: 0.7 },
+  spoGrid: { wall: "#DDDBD4", made: STONE, cell: [5.3, 4], hole: [1.7, 3.6, 1.05, 2.95], deep: 0.5, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#3B4246", shine: 0.22, tint: "#73858E", lit: 0.05, joint: [1.77, 0.8, 0.018, 0], gloss: 0.1, wear: 0.35, groove: 0.75 },
+  spoTall: { wall: "#DDDBD4", made: STONE, cell: [5.3, 9], hole: [1.2, 4.1, 0.4, 7.8], deep: 1.1, inner: WORK, panes: [3, 3], rim: 0.06, frame: "#3B4246", shine: 0.22, tint: "#73858E", lit: 0.2, joint: [1.77, 0.8, 0.018, 0], gloss: 0.1, wear: 0.35, groove: 0.75 },
+  dpoGrid: { wall: "#94816E", made: STONE, cell: [3, 3.9], hole: [0.75, 2.25, 1, 2.7], deep: 0.5, inner: WORK, rim: 0.05, frame: "#2F2B28", shine: 0.2, tint: "#6F7A7E", lit: 0.05, joint: [1.5, 0.65, 0.018, 0], gloss: 0.12, wear: 0.35, groove: 0.72 },
+  dpoStone: { wall: "#94816E", made: STONE, joint: [1.5, 0.65, 0.018, 0.5], gloss: 0.12, wear: 0.35, groove: 0.72 },
+  hpoBand: { wall: "#C9C9C4", made: STONE, cell: [3.3, 3.9], hole: [0, 3.3, 1.2, 2.9], deep: 0.4, inner: WORK, panes: [2, 1], rim: 0.04, frame: "#444A4D", shine: 0.24, tint: "#71848D", lit: 0.06, joint: [1.65, 0.6, 0.016, 0], gloss: 0.1, wear: 0.4, groove: 0.75 },
+
+  // ── 반포대로의 병원과 도서관, 교회
+  smBand: { wall: "#DCE1E2", made: METAL, cell: [1.5, 4.2], hole: [0, 1.5, 1.05, 4.05], deep: 0.12, inner: WORK, rim: 0.03, frame: "#9FB2BC", shine: 0.34, tint: "#5C97BE", lit: 0.12, gloss: 0.35, wear: 0.15, lean: 0.5 },
+  smGlass: { wall: "#7F9DAD", made: METAL, cell: [1.6, 4.4], hole: [0.04, 1.56, 0.12, 4.32], deep: 0.08, inner: HALL, rim: 0.02, frame: "#A7BAC4", shine: 0.36, tint: "#6FA4C4", lit: 0.3, gloss: 0.45, lean: 0.7 },
+  smPanel: { wall: "#E2E3E1", made: METAL, joint: [2.4, 1.2, 0.02, 0], gloss: 0.3, wear: 0.2, groove: 0.72 },
+  smStrip: { wall: "#E2E3E1", made: METAL, cell: [2.4, 4.8], hole: [0, 2.4, 1.6, 3.5], deep: 0.35, inner: WORK, rim: 0.04, frame: "#23282B", shine: 0.2, tint: "#55656E", lit: 0.25, joint: [2.4, 1.2, 0.02, 0], gloss: 0.3, wear: 0.2, groove: 0.72 },
+  smStone: { wall: "#D3C8BD", made: STONE, cell: [3, 4.6], hole: [0.1, 2.9, 1.3, 3.5], deep: 0.3, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#5A6469", shine: 0.24, tint: "#86A3B2", lit: 0.25, joint: [1.5, 0.65, 0.016, 0], gloss: 0.1, wear: 0.3, groove: 0.75 },
+  smOrange: { wall: "#A9583A", made: MATTER.plaster, joint: [1.2, 0.4, 0.02, 0.5], wear: 0.25, groove: 0.75 },
+  annex: { wall: "#DCD9D1", made: METAL, cell: [3.3, 3.7], hole: [1.1, 2.2, 1.2, 2.4], deep: 0.2, inner: WORK, rim: 0.05, frame: "#6C767A", shine: 0.22, tint: "#80939C", lit: 0.12, joint: [3.3, 1.23, 0.02, 0], gloss: 0.15, wear: 0.4, groove: 0.75 },
+  labGlass: { wall: "#D9DDDD", made: METAL, cell: [2.2, 4.2], hole: [0.06, 2.14, 1.1, 4], deep: 0.12, inner: WORK, rim: 0.03, frame: "#8B9AA1", shine: 0.32, tint: "#67A0B8", lit: 0.12, gloss: 0.3, lean: 0.6 },
+  libStone: { wall: "#CCC6BA", made: STONE, joint: [1.2, 0.9, 0.018, 0.5], gloss: 0.06, wear: 0.55, groove: 0.72 },
+  libGlass: { wall: "#6F787A", made: METAL, cell: [1.5, 3.3], hole: [0.04, 1.46, 0.06, 3.24], deep: 0.1, inner: WORK, panes: [1, 2], bar: 0.05, rim: 0.03, frame: "#59666B", shine: 0.26, tint: "#79A9B4", lit: 0.12, gloss: 0.35, lean: 0.7 },
+  libRibbon: { wall: "#CCC6BA", made: STONE, cell: [1.5, 2.6], hole: [0, 1.5, 0.12, 2.48], deep: 0.7, inner: WORK, rim: 0.03, frame: "#59666B", shine: 0.24, tint: "#739FAB", lit: 0.12, wear: 0.5 },
+  libSide: { wall: "#CCC6BA", made: STONE, cell: [4.4, 4.2], hole: [1.2, 3.2, 1.1, 3.1], deep: 0.4, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#59666B", shine: 0.2, lit: 0.1, joint: [1.1, 0.7, 0.018, 0], gloss: 0.06, wear: 0.55, groove: 0.72 },
+  lawn: { wall: "#6B8145", made: MATTER.grass, wear: 0.3 },
+  goldFin: { wall: "#A28A66", made: METAL, cell: [3, 1.15], hole: [0, 3, 0.34, 1.15], deep: 0.3, inner: WORK, rim: 0, frame: "#4F6674", shine: 0.28, tint: "#6E93A6", lit: 0.06, gloss: 0.4, wear: 0.1, lean: 0.4 },
+  churchGlass: { wall: "#7892A0", made: METAL, cell: [1.5, 3.9], hole: [0.04, 1.46, 0.16, 3.84], deep: 0.07, inner: WORK, rim: 0.02, frame: "#93A9B5", shine: 0.38, tint: "#6C9DB8", lit: 0.08, gloss: 0.45, lean: 0.8 },
+
+  // ── 남부터미널과 양재
+  ietcGrid: { wall: "#DEDFDB", made: METAL, cell: [3.3, 4], hole: [0.45, 2.85, 1.1, 3.1], deep: 0.2, inner: WORK, panes: [2, 1], rim: 0.05, frame: "#7C8A92", shine: 0.28, tint: "#5E93B4", lit: 0.08, joint: [3.3, 1.33, 0.02, 0], gloss: 0.25, wear: 0.3, groove: 0.75 },
+  ietcTop: { wall: "#DEDFDB", made: METAL, cell: [4.2, 5], hole: [0.7, 3.5, 0.8, 4], deep: 0.4, inner: WORK, panes: [2, 1], rim: 0.06, frame: "#7C8A92", shine: 0.28, tint: "#5E93B4", lit: 0.3, gloss: 0.25, wear: 0.3 },
+  kepcoSlot: { wall: "#DAD6CC", made: STONE, cell: [3.1, 4], hole: [1.05, 2.05, 0, 4], deep: 0.6, inner: WORK, panes: [1, 2], bar: 0.09, rim: 0.05, frame: "#4B4F50", shine: 0.22, tint: "#6E828C", lit: 0.06, gloss: 0.08, wear: 0.4, groove: 0.75 },
+  hyGrid: { wall: "#DFE4E7", made: METAL, cell: [3, 4.1], hole: [0.4, 2.6, 0.85, 3.45], deep: 0.25, inner: WORK, rim: 0.03, frame: "#A9BCC8", shine: 0.4, tint: "#2F6FAE", lit: 0.06, gloss: 0.3, wear: 0.15, lean: 0.6 },
+  hyCorner: { wall: "#DFE4E7", made: METAL, cell: [2.4, 12.3], hole: [0, 2.4, 0.9, 12.3], deep: 0.08, inner: WORK, panes: [1, 3], bar: 0.05, rim: 0.02, frame: "#3D6C92", shine: 0.34, tint: "#1F63AC", lit: 0.05, gloss: 0.4, wear: 0.1, lean: 0.8 },
+  hyCore: { wall: "#5B8494", made: METAL, cell: [1.6, 4.1], hole: [0.05, 1.55, 0.14, 4.02], deep: 0.06, inner: WORK, rim: 0.02, frame: "#7FA3AF", shine: 0.38, tint: "#4C97AE", lit: 0.15, gloss: 0.45, wear: 0.1, lean: 0.7 },
+  hyBase: { wall: "#DADCDC", made: METAL, cell: [3, 5.2], hole: [0.1, 2.9, 1.3, 3.9], deep: 0.35, inner: WORK, panes: [2, 1], rim: 0.04, frame: "#6E7E88", shine: 0.3, tint: "#5B87A6", lit: 0.25, joint: [3, 1.3, 0.02, 0], gloss: 0.25, wear: 0.25, groove: 0.75 },
+  lgFin: { wall: "#B4BABC", made: METAL, cell: [1.45, 4.6], hole: [0.42, 1.03, 0, 4.6], deep: 0.2, inner: WORK, rim: 0.02, frame: "#8C989E", shine: 0.32, tint: "#7C98A8", lit: 0.05, gloss: 0.35, wear: 0.2, lean: 0.4 },
+  lgGlass: { wall: "#46525A", made: METAL, cell: [3, 12], hole: [0.03, 2.97, 0.1, 11.9], deep: 0.05, inner: WORK, panes: [1, 3], bar: 0.05, rim: 0.02, frame: "#33424B", shine: 0.42, tint: "#5E8AA6", lit: 0.1, gloss: 0.5, lean: 0.9 },
+  lgTerra: { wall: "#B7A48F", made: STONE, joint: [1.8, 0.45, 0.02, 0.5], gloss: 0.08, wear: 0.3, groove: 0.7 },
+  lgLouver: { wall: "#A9988A", made: METAL, gloss: 0.2, extra: [SLAT, "#3A4248", 0, 0, 0.62] },
+  atGlass: { wall: "#5E9AA0", made: METAL, cell: [1.5, 4.1], hole: [0.04, 1.46, 0.75, 4.05], deep: 0.06, inner: WORK, rim: 0.02, frame: "#86B6BA", shine: 0.38, tint: "#3F9CA8", lit: 0.08, gloss: 0.45, wear: 0.1, lean: 0.7 },
+  atHall: { wall: "#A9BDC0", made: METAL, cell: [2.4, 4.7], hole: [0.05, 2.35, 0.06, 4.64], deep: 0.05, inner: HALL, rim: 0.02, frame: "#C4D2D4", shine: 0.34, tint: "#9CC6CA", lit: 0.35, gloss: 0.45, lean: 0.6 },
 
   // ── 예술의전당과 국립국악원
   artStone: { wall: "#E2D6C4", made: STONE, joint: [1.5, 0.75, 0.016, 0.5], gloss: 0.06, wear: 0.4, groove: 0.72 },
