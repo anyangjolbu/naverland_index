@@ -1,0 +1,189 @@
+"""Cuts the model of a tile into the pieces the 3D walk loads on the way: near ones of 400 m and the far view of the tile.
+
+A near piece has what stands in its square, once: a building belongs to the piece its middle lies in, lines and areas end at the edge.
+Only what the ground is painted from reaches MARGIN over it, so that curbs and shade go on without a seam.
+Everything is in the units of build_tour.py, counted from the middle of the piece.
+"""
+
+from __future__ import annotations
+
+import base64
+import math
+
+import numpy as np
+from shapely import make_valid
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import substring
+
+SIDE, MARGIN = 400, 40
+CELL = 8  # metres between two heights of a near piece
+FAR_CELL = 32
+
+
+def out_of(flat: list[int], unit: float) -> np.ndarray:
+    return np.cumsum(np.asarray(flat, dtype=np.int64).reshape(-1, 2), axis=0) / unit
+
+
+def into(points, unit: float) -> list[int]:
+    p = np.round(np.asarray(points, dtype=float)[:, :2] * unit).astype(np.int64)
+    return np.diff(p, axis=0, prepend=0).ravel().tolist()
+
+
+def parts(shape, kind: str) -> list:
+    if shape.is_empty:
+        return []
+    return [shape] if shape.geom_type == kind else [p for g in getattr(shape, "geoms", ()) for p in parts(g, kind)]
+
+
+class Knife:
+    """Cuts everything to one square round (cx, cy)."""
+
+    def __init__(self, cx: float, cy: float, side: float):
+        self.at = np.array([cx, cy])
+        half = side / 2
+        self.square = box(cx - half, cy - half, cx + half, cy + half)
+        self.wide = box(cx - half - MARGIN, cy - half - MARGIN, cx + half + MARGIN, cy + half + MARGIN)
+        self.half = half
+
+    def has(self, x: float, y: float) -> bool:  # the west and south edges are its own, the others the neighbour's
+        return -self.half <= x - self.at[0] < self.half and -self.half <= y - self.at[1] < self.half
+
+    def spot(self, x: float, y: float) -> list[float]:
+        return [round(x - self.at[0], 2), round(y - self.at[1], 2)]
+
+    def rings(self, polygons: list, unit: float) -> list:
+        out = []
+        for polygon in polygons:
+            outer, *holes = (out_of(ring, unit) for ring in polygon)
+            if len(outer) < 3 or (outer.max(axis=0) < self.wide.bounds[:2]).any() or (outer.min(axis=0) > self.wide.bounds[2:]).any():
+                continue
+            shape = Polygon(outer, [h for h in holes if len(h) > 2])
+            for p in parts((shape if shape.is_valid else make_valid(shape)).intersection(self.wide), "Polygon"):
+                if p.area > 0.5:
+                    out.append([into(np.array(r.coords[:-1]) - self.at, unit) for r in (p.exterior, *p.interiors)])
+        return out
+
+    def lines(self, flat: list[int], unit: float, wide: bool = False) -> list[tuple[float, list[int]]]:
+        """The stretches inside, each with the metres from the start of the line."""
+        points = out_of(flat, unit)
+        if len(points) < 2:
+            return []
+        line, out = LineString(points), []
+        if line.length < 0.05 or not line.intersects(self.wide if wide else self.square):
+            return []
+        x0, y0, x1, y1 = (self.wide if wide else self.square).bounds
+        start = 0.0  # cut segment by segment: a line that crosses itself would come out of shapely in knots
+        run: list = []
+        first = 0.0
+        for a, b in zip(points, points[1:]):
+            long, d = math.dist(a, b), b - a
+            t0, t1 = 0.0, 1.0
+            for p, v, low, high in ((a[0], d[0], x0, x1), (a[1], d[1], y0, y1)):
+                if abs(v) < 1e-12:
+                    if not low <= p < high:
+                        t0, t1 = 1.0, 0.0
+                    continue
+                lo, hi = sorted(((low - p) / v, (high - p) / v))
+                t0, t1 = max(t0, lo), min(t1, hi)
+            if t1 > t0:
+                if not run or t0 > 0:
+                    run and out.append((first, run))
+                    run, first = [a + d * t0], float(start + long * t0)
+                run.append(a + d * t1)
+                if t1 < 1:
+                    out.append((first, run))
+                    run = []
+            elif run:
+                out.append((first, run))
+                run = []
+            start += float(long)
+        run and out.append((first, run))
+        return [(round(s, 2), into(np.array(r) - self.at, unit)) for s, r in out if sum(math.dist(p, q) for p, q in zip(r, r[1:])) > 0.3]
+
+
+def heights(ground, cx: float, cy: float, side: float, cell: float, unit: int) -> list[int]:
+    """Rows from the south, one more than there are cells, so two pieces share their edge."""
+    v = np.linspace(-side / 2, side / 2, int(side / cell) + 1)
+    x, y = np.meshgrid(cx + v, cy + v)
+    return np.round(ground.at(x.ravel(), y.ravel()) * 100 / unit).astype(np.int64).tolist()
+
+
+def pack(values) -> str:
+    return base64.b64encode(np.asarray(values).astype("<i2").tobytes()).decode()
+
+
+def near(model: dict, ground, cx: float, cy: float) -> dict:
+    cut = Knife(cx, cy, SIDE)
+    street = model["street"]
+    middles = [np.array([(r := out_of(row[0], 10)).min(axis=0), r.max(axis=0)]).mean(axis=0) for row in model["around"]]
+    mine = [i for i, m in enumerate(middles) if cut.has(*m)]
+    number = {i: n for n, i in enumerate(mine)}
+    move = lambda flat, unit: [flat[0] - round(cx * unit), flat[1] - round(cy * unit), *flat[2:]]
+    beside = []  # houses next door whose shade falls on this ground
+    for i, row in enumerate(model["around"]):
+        if i not in number and max(abs(middles[i] - cut.at)) < SIDE / 2 + MARGIN + 120 and Polygon(out_of(row[0], 10)).buffer(0).intersects(cut.wide):
+            beside.append(move(row[0], 10))
+    rows = lambda key: [[number[i], *rest] for i, *rest in model[key] if i in number]
+    at_spot = lambda list_: [[*cut.spot(x, y), *rest] for x, y, *rest in list_ if cut.has(x, y)]
+    along = lambda list_, unit: [part for flat in list_ for _, part in cut.lines(flat, unit)]
+    trees = np.frombuffer(base64.b64decode(model["trees"]), dtype="<i2").reshape(-1, 3).astype(np.int64)
+    trees = trees[(np.abs(trees[:, 0] - cx * 10 + 0.5) <= SIDE * 5) & (np.abs(trees[:, 1] - cy * 10 + 0.5) <= SIDE * 5)] - [round(cx * 10), round(cy * 10), 0]
+    points = np.frombuffer(base64.b64decode(model["paths"][0]), dtype="<i2").reshape(-1, 2) / 10
+    pairs = np.frombuffer(base64.b64decode(model["paths"][1]), dtype="<u2").reshape(-1, 2)
+    ways = [p for a, b in pairs for _, p in cut.lines(into([points[a], points[b]], 10), 10)]
+    decks = []
+    for kind, half, flat, high in model.get("decks", ()):
+        pts, high = out_of(flat, 10), np.array(high)
+        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+        for start, part in cut.lines(flat, 10):
+            p = out_of(part, 10)
+            s = start + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+            decks.append([kind, half, part, np.round(np.interp(s, far, high)).astype(int).tolist(), round(start * 10)])
+    return {
+        "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
+        "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
+        "ground": {"side": SIDE // CELL, "size": CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, SIDE, CELL, 10))},
+        "pools": cut.rings(model.get("pools", []), 10), "water": cut.rings(model["water"], 10),
+        "areas": [[kind, p] for kind, polygons in model["areas"] if (p := cut.rings(polygons, 10))],
+        "roads": [[kind, wide, part, *more] for kind, wide, flat, *more in model["roads"] for _, part in cut.lines(flat, 10, True)],
+        "decks": decks, "trees": pack(trees), "paths": ways,
+        "exits": {ref: [*cut.spot(x, y), turn] for ref, (x, y, turn) in model["exits"].items() if cut.has(x, y)},
+        "station": model["station"], "line": model["line"], "dong": model["dong"],
+        "names": [[name, *cut.spot(x, y), high] for name, x, y, high in model["names"] if cut.has(x, y)],
+        "schools": [[name, *cut.spot(x, y)] for name, x, y in model["schools"] if cut.has(x, y)],
+        "zones": [[[name, size, p] for name, size, polygons in model["zones"][0] if (p := cut.rings(polygons, 10))], [[name, w] for name, lines in model["zones"][1] if (w := along(lines, 10))]],
+        "street": {
+            "tar": cut.rings(street["tar"], 100), "pave": cut.rings(street["pave"], 10),
+            "walks": [[*cut.spot(*w[:2]), *cut.spot(*w[2:4]), *w[4:]] for w in street["walks"] if cut.has((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)],
+            "lines": [[color, wide, on, off, part, round(start * 10) % max(1, on + off)] for color, wide, on, off, flat in street["lines"] for start, part in cut.lines(flat, 100)],
+            "marks": [[what, *cut.spot(x, y), *rest] for what, x, y, *rest in street["marks"] if cut.has(x, y)],
+            "guides": along(street["guides"], 100), "fences": along(street["fences"], 100),
+            "strolls": along(street["strolls"], 10),
+            **{key: at_spot(street[key]) for key in ("lamps", "masts", "posts", "stops", "bikes", "gates", "boards")},
+            "lights": [[name, *cut.spot(x, y)] for name, x, y in street["lights"] if cut.has(x, y)],
+            "drives": lanes(cut, street["drives"]),
+        },
+    }
+
+
+def lanes(cut: Knife, drives: list) -> list:
+    """Each lane as far as it runs in the square, with whether it comes in (1) and goes out (2) over the edge."""
+    out = []
+    for bus, speed, share, flat, gates, *high in drives:
+        whole = LineString(out_of(flat, 100)).length
+        for start, part in cut.lines(flat, 100):
+            long = LineString(out_of(part, 100)).length
+            stops = [[s - round(start * 10), *rest] for s, *rest in gates if 0 < s / 10 - start < long]
+            deck, on = (high + [0, []])[:2] if high else (0, [])
+            if on:
+                spans = [[max(0, a - round(start * 10)), min(round(long * 10), b - round(start * 10))] for a, b in zip(on[1::2], on[2::2])]
+                on = [on[0], *(v for a, b in spans if b > a for v in (a, b))]
+                on = on if len(on) > 1 else []
+            out.append([bus, speed, share, part, stops, deck, on, (start > 0.05) + 2 * (start + long < whole - 0.05)])
+    return out
+
+
+def cuts(i: int, j: int, step: int) -> list[tuple[str, float, float]]:
+    """The near pieces of tile i, j: their names and their middles as seen from the middle of the tile."""
+    n = step // SIDE
+    return [(f"{i * n + a}_{j * n + b}", (a + 0.5) * SIDE - step / 2, (b + 0.5) * SIDE - step / 2) for a in range(n) for b in range(n)]
