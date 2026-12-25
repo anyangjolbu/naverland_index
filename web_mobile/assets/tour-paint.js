@@ -31,7 +31,7 @@ function streetOf(s) {
     posts: stand(s.posts, "n").map(({ more: [light, group], ...at }) => ({ ...at, light, group })),
     lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
     stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
-    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = []]) => ({ bus, speed, share, deck, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10 } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
+    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = []]) => ({ bus, speed, share, deck, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10, more: part[0] ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
     flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), rise: f.rise.map((h) => h / 100) })),
     strolls: s.strolls.map((line) => unpack(line)),
     boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
@@ -77,12 +77,14 @@ export function shapes(data) {
   const dress = new Map(data.dress.map(([i, ...rest]) => [i, rest])); // 교회(5), 상가(6), 지붕만 있는 곳(7)과 따로 정해 둔 생김새
   return {
     blocks, turn,
+    pools: (data.pools || []).map((p) => p.map((ring) => unpack(ring))), // 한강이 아닌 호수와 하천
     water: data.water.map((p) => p.map((ring) => unpack(ring))),
     areas: data.areas.map(([kind, polygons]) => [kind, polygons.map((p) => p.map((ring) => unpack(ring)))]),
     roads: data.roads.map(([kind, width, pts, level, oneway, lanes = 1, avenue = 0]) => ({ kind, width: width / 10, pts: unpack(pts), level, oneway, lanes, avenue })),
     street: streetOf(data.street), yard: data.yard,
     around: data.around.map(([ring, height, style, base, luck], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look, luck: luck ?? i }; }),
     bridges: rings(data.bridges),
+    decks: (data.decks || []).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unpack(pts), high: high.map((h) => h / 10) })), // 다리와 고가: tour-span.js
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), clear: t.clear ?? (t.car ? 4.2 : 2.9), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
     rails: data.rails.map((line) => unpack(line)),
@@ -121,6 +123,8 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
   const open = shape.roads.filter((r) => r.level === 0 && seen(r.pts, 30)), { tar, pave } = shape.street;
   const drive = open.filter((r) => r.kind in DRIVE), foot = open.filter((r) => !(r.kind in DRIVE) && r.kind !== "service"), beyond = (r) => r.pts.some(([x, y]) => Math.hypot(x, y) > 950); // 가까운 길은 윤곽이 따로 있다
+  both((ctx, look) => { ctx.fillStyle = look; for (const p of shape.pools) { trace(ctx, p); ctx.fill("evenodd"); } }, "#3E5A62", "rgb(255,0,0)"); // 다리가 그 위로 지나가게 길보다 먼저 칠한다
+  if (px > 1) for (const p of shape.pools) for (const ring of p) if (seen(ring, 0)) line(c, ring, 1.4, "#8E8C80");
   if (fine) for (const { door: [x, y, nx, ny] } of shape.blocks) both((ctx, look) => { // 현관 앞마당
     trace(ctx, [[[-5.2, 0], [5.2, 0], [5.2, 8], [-5.2, 8]].map(([a, b]) => [x - ny * a + nx * b, y + nx * a + ny * b])]);
     ctx.fillStyle = look;
@@ -174,7 +178,7 @@ export function paintPlan(shape, [x0, y0, span], size) {
   c.fillStyle = "#39404A";
   c.fillRect(x0, y0, span, span);
   for (const [name, polygons] of shape.areas) for (const p of polygons) fill(p, name === "site" ? "#4A5B4C" : SOFT.has(name) ? "#40594A" : name === "works" ? "#554C40" : "#444B54");
-  for (const p of shape.water) fill(p, "#2C5F8C");
+  for (const p of [...shape.pools, ...shape.water]) fill(p, "#2C5F8C");
   for (const { ring } of shape.floats) fill([ring], "#8C939C");
   const open = shape.roads.filter((r) => r.level >= 0), foot = (r) => !(r.kind in DRIVE) && r.kind !== "service";
   for (const r of open) if (foot(r)) line(c, r.pts, Math.max(2.4, r.width * 0.8), "#7C8791");

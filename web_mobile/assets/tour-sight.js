@@ -94,7 +94,7 @@ export function buildFar(data, shape, ground, sites) {
       loft(pile, round(x, y, 11.3), [[h(119), 1], [h(129), 1]], paint("#4F8FD6", 1.2));
       for (let k = 0; k < 6; k++) loft(pile, round(x, y, 3.4 - k * 0.45, 6), [[h(140 + (k * (height - 140)) / 6), 1], [h(140 + ((k + 1) * (height - 140)) / 6), 0.86]], k % 2 ? white : red, white);
     }
-    if (look === "spire") loft(pile, round(x, y, 38, 8), [[foot, 1], [foot + height * 0.55, 0.84], [foot + height * 0.86, 0.52], [foot + height, 0.2]], paint("#A9BBC8", 0.35), grey); // 롯데월드타워
+    if (look === "spire" && !shape.around.some((b) => b.height > 500)) loft(pile, round(x, y, 38, 8), [[foot, 1], [foot + height * 0.55, 0.84], [foot + height * 0.86, 0.52], [foot + height, 0.2]], paint("#A9BBC8", 0.35), grey); // 롯데월드타워
   }
   let seed = 23;
   const luck = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), fence = paint("#D8DAD6"), stripe = paint("#3F7C68");

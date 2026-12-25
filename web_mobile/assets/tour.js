@@ -23,6 +23,7 @@ import { Shrubs } from "./tour-shrub.js?v=20261225x";
 import { hangSigns } from "./tour-signs.js?v=20261225x";
 import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261225x";
 import { HOME, Tiles, unfold } from "./tour-tiles.js?v=20261225x";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225x";
 import { buildTown } from "./tour-town.js?v=20261225x";
 import { Trace } from "./tour-trace.js?v=20261225x";
 import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225x";
@@ -250,6 +251,8 @@ class Tour {
       this.estates = buildEstates(data, this.shape, renderer, this.plain ? [] : NEIGHBOURS, pile, glow);
       this.boards = boardsOf(data, this.shape, this.ground, pile);
       for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
+      this.shape.spans = this.shape.decks.length ? new Spans(this.shape.decks, this.ground) : null;
+      if (this.shape.spans) buildSpans(this.shape.spans, pile, this.ground);
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
       this.kits = new Kits();
       this.high = buildFlyovers(this.shape.flyovers, pile, this.kits);
@@ -578,6 +581,7 @@ class Tour {
   carHigh(x, y, ux, uy, { deck, part }) {
     const { flyovers } = this.shape, high = deck ? flyovers[deck - 1].deck(x, y) : null;
     if (high !== null) return high;
+    if (part?.way === 0) { const h = this.shape.spans?.road(x, y, ux, uy) ?? null; if (h !== null) return h; }
     if (part?.way < 0) for (const t of this.footing.tunnels) if (t.clear > 4 && Math.abs(ux * t.ux + uy * t.uy) > 0.8) { const f = this.footing.under(t, x, y); if (f !== null) return f; }
     return this.ground.at(x, y);
   }

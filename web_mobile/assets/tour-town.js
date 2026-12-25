@@ -125,6 +125,20 @@ function raise(pile, b, i, looks, whole = true, rough = false) { // whole이 아
   return { ...out, roof, look, luck };
 }
 
+// 롯데월드타워: 위로 갈수록 좁아지는 유리 탑
+function spire(pile, { ring, base, height }) {
+  const n = ring.length, cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n, row = KITS.glass.front, slices = 24, floors = Math.round(height / storyOf(row)), look = (r) => [r, PAINT.blue, 0.4, base];
+  const wide = (t) => 1 - 0.1 * t - 0.56 * t ** 3, at = ([x, y], t) => [cx + (x - cx) * wide(t), cy + (y - cy) * wide(t)], high = (t) => base - 4 + (height + 4) * t;
+  for (const { a, b, long, nx, ny } of sides(ring)) {
+    const units = fit(row, long, 0.4);
+    for (let k = 0; k < slices; k++) {
+      const t = k / slices, s = (k + 1) / slices, p = (from, v, u, x) => { const [px, py] = at(from, v); return pile.point(px, high(v), py, nx, 0.05, ny, u, v * floors, x, long, look(ROW[row])); };
+      pile.quad(p(a, t, units[0], 0), p(b, t, units[1], long), p(b, s, units[1], long), p(a, s, units[0], 0));
+    }
+  }
+  pile.cap(ring.map((p) => at(p, 1)), high(1), look(ROOF));
+}
+
 // 요즘 아파트인지. 이런 동에만 경관조명을 켠다
 const modern = ({ style }, { kit, paint: name }) => style === 1 || kit === "modern" || kit === "curtain" || name === "firstige" || name === "prugio";
 const lightUp = (glow, b, plan, hats, near) => { if (glow && modern(b, plan)) light(glow, schemeOf(plan.paint, b.ring[0]), { ...plan, stone: KITS[plan.kit].stone || 1 }, hats, near); };
@@ -211,6 +225,7 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow 
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
     if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }
+    if (b.height > 500) { spire(away < NEAR ? near : far, b); return; }
     if (skip.includes(data.looks[b.look - 1]?.[0]) && names.has(i)) return;
     if (away < NEAR && data.looks[b.look - 1]?.[1] === "old") { // 수십 년 된 상가는 창과 배관까지 하나씩 만든다
       const { group, plan } = buildOldMall({ solid: stuff }, { ring: b.ring, base: b.base, height: b.height, seed: dice(b.luck + 3)() });

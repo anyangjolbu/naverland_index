@@ -27,7 +27,7 @@ export class Lane {
     return [a[0] + ux * t, a[1] + uy * t, ux, uy];
   }
 
-  apart(s) { return !!this.part && s > this.part.from && s < this.part.to; } // 지하차도 안이나 다리 위라서 둘레의 길과 높이가 다른 곳
+  apart(s) { const { part } = this; return !!part && (part.more ? part.more.some(([a, b]) => s > a && s < b) : s > part.from && s < part.to); } // 지하차도 안이나 다리 위라서 둘레의 길과 높이가 다른 곳
 
   limit(s) { const i = this.index(s); return Math.min(this.speed, Math.sqrt(this.most[i + 1] ** 2 + 3.2 * Math.max(0, this.at[i + 1] - s))); }
 }
@@ -54,7 +54,7 @@ export function weave(street, paved) {
   for (const { bus, speed, share, pts, gates, deck, part } of street.drives) {
     const cut = clip(pts);
     if (cut.pts.length < 2) continue;
-    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, from: part.from - cut.shift, to: part.to - cut.shift }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
+    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, from: part.from - cut.shift, to: part.to - cut.shift, more: part.more?.map((o) => o.map((s) => s - cut.shift)) }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
     if (lane.long < 30) continue;
     lane.open = cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
     lane.fresh = cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길

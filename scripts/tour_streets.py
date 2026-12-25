@@ -1310,6 +1310,10 @@ class Streets:
                 if inside.length > (30 if which < 0 else 60) and (not part or inside.length > part[3]):  # one bridge above another: that which carries the lane from end to end
                     along = [line.project(Point(c)) for piece in lines_of(inside) for c in (piece.coords[0], piece.coords[-1])]
                     part = which, round(min(along), 1), round(max(along), 1), inside.length
+            if self.place.tile and climbs and not part:
+                on = line.intersection(unary_union([s.line.buffer(s.half + 1) for s in self.streets if s.level > 0 and s.line.distance(line) < 1]))
+                part = 0, *sorted(round(line.project(Point(c)), 1) for piece in lines_of(on) if piece.length > 3 for c in (piece.coords[0], piece.coords[-1]))  # from and to, for every deck
+                part = part if len(part) > 2 else ()
             gates = []
             for stop in () if deck else self.stops:
                 hit = line.intersection(LineString([stop.a, stop.b]))
@@ -1319,7 +1323,7 @@ class Streets:
                 u = heading(line, s)
                 if u[0] * stop.way[0] + u[1] * stop.way[1] > 0.6:
                     gates.append((round(s, 1), stop.junction, stop.group))
-            done.append((bus, speed, share, list(line.coords), sorted(gates), deck, part[:3]))
+            done.append((bus, speed, share, list(line.coords), sorted(gates), deck, part if part and part[0] == 0 else part[:3]))
         return done
 
 

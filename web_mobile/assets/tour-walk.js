@@ -28,13 +28,16 @@ export class Footing {
     this.decks = [];
     this.flyovers = shape.flyovers || []; // tour-fly.js의 Flyover
     for (const fly of this.flyovers) for (const w of fly.walls()) this.wall(...w);
-    const { blocks, around, areas, water, rails, tunnels, bridges, floats, trees } = shape;
+    this.spans = shape.spans; // tour-span.js의 Spans
+    if (this.spans) for (const w of this.spans.walls(ground)) this.wall(...w);
+    const { blocks, around, areas, water, pools, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
     for (const { ring, style, base, height } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1, base + height); else this.solid(ring, base + height); } // 지붕만 있는 곳은 기둥만 막는다
     for (const { ring, tall } of porches) this.ring(ring, -2, tall); // 현관의 돌 문틀
     for (const [kind, polygons] of areas) if (kind === "works") for (const [ring] of polygons) if (near(ring) && Math.abs(bent(ring)) > 4000) this.ring(ring, -99, 8); // 공사장 가림막
     for (const polygon of water) for (const ring of polygon) if (near(ring)) this.ring(ring, -99, -6.6);
+    for (const polygon of pools) for (const ring of polygon) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; if (Math.hypot(x, y) < 950) this.wall(a, b, -99, ground.at(x, y) + 0.6); }); // 다리 위로는 지나간다
 
     for (const { ring, top } of bridges) if (near(ring)) {
       this.deck(ring, top);
@@ -146,6 +149,7 @@ export class Footing {
     }
     if (land !== null) offer(land, "land");
     for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
+    this.spans?.over(x, y, (top, d) => { offer(top, "deck"); if (h < top - 1.8) roof = Math.min(roof, top - 1.2); });
     for (const fly of this.flyovers) {
       const top = fly.deck(x, y);
       if (top === null) continue;
