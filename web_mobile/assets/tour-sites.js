@@ -2,6 +2,7 @@
 // 자리는 모두 0_0 조각의 한가운데(아크로리버파크)에서 동쪽 x, 북쪽 y(m)다. 조각 파일은 그대로 두고, 지도에서 온 집 가운데
 // drops에 든 것(가운데가 [x, y]에서 r m 안)만 빼고 그 자리에 세우므로 자료를 다시 만들지 않아도 된다.
 //   name  이동 메뉴와 드론에서 붙는 이름, short 좁은 단추에 넣을 이름, gu 구, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 이동 메뉴로 찾아가면 서는 자리(at을 보고 선다. 없으면 메뉴에 넣지 않는다)
+//   clear 지도에는 공사장으로 적힌 땅 [x, y, r]. 그 안에는 짓다 만 아파트를 세우지 않는다
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지]. (x, y)가 든 조각이 짓는다
 export const SITES = [
   { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
@@ -33,6 +34,41 @@ export const SITES = [
   { name: "현대자동차그룹 본사", short: "현대차 본사", gu: "서초구", book: "yangjae", at: [4301, -4653, 112], stand: [4401, -4551], drops: [[4271.4, -4681.2, 6], [4330.1, -4625.9, 6]], parts: [["hyundai", 4301, -4653, true]] },
   { name: "LG전자 서초R&D캠퍼스", gu: "서초구", book: "yangjae", at: [3619, -5046, 130], stand: [3645, -4991], drops: [[3569.7, -5016.5, 8]], parts: [["lg", 3590, -5030, true]] },
   { name: "aT센터", gu: "서초구", book: "yangjae", at: [4022, -4245, 66], stand: [4076, -4186], drops: [[3984, -4224.6, 8]], parts: [["at", 4000, -4225, true]] },
+  { name: "트레이드타워", short: "코엑스", gu: "강남구", book: "coex", at: [5911, 442, 238], stand: [5994, 446], drops: [[5911, 442.2, 6]], parts: [["trade", 5911, 442, true]] },
+  { name: "파르나스타워", gu: "강남구", book: "coex", at: [5926, 352, 192], stand: [5978, 296], drops: [[5894.5, 325.7, 6]], parts: [["parnas", 5895, 326, true]] },
+  { name: "그랜드 인터컨티넨탈 서울 파르나스", gu: "강남구", book: "coex", at: [5895, 288, 118], drops: [], parts: [] },
+  { name: "코엑스", gu: "강남구", book: "coex", at: [5752, 780, 46], stand: [5688, 812], drops: [[5718.2, 692.3, 8], [5818.4, 510.1, 6]], parts: [["coex", 5718, 692, true], ["drum", 5818, 510]] },
+  { name: "별마당도서관", gu: "강남구", book: "coex", at: [5841, 415, 32], drops: [[5840.9, 415.2, 5]], parts: [["library", 5841, 415]] },
+  { name: "케이팝스퀘어", gu: "강남구", book: "coex", at: [5962, 391, 38], stand: [6012, 378], drops: [[5943.5, 400.7, 5]], parts: [["artium", 5944, 401]] },
+  { name: "아셈타워", gu: "강남구", book: "coex", at: [5808, 737, 180], drops: [[5807.7, 737.2, 6]], parts: [["asem", 5808, 737, true]] },
+  { name: "현대백화점 무역센터점", short: "현대백화점 무역점", gu: "강남구", book: "coex", at: [5806, 255, 74], stand: [5850, 196], drops: [[5805.9, 254.7, 6]], parts: [["hyundaiStore", 5806, 255]] },
+  { name: "한국도심공항터미널", gu: "강남구", book: "coex", at: [5779, 368, 56], drops: [[5779, 368.2, 6], [5754.9, 357.7, 4], [5682.2, 432.4, 4]], parts: [["airport", 5779, 368], ["airTower", 5682, 432, true]] },
+  { name: "오크우드 프리미어 코엑스센터", gu: "강남구", book: "coex", at: [5649, 512, 134], drops: [[5649.4, 511.6, 4]], parts: [["oakwood", 5649, 512, true]] },
+  { name: "웨스틴 서울 파르나스", gu: "강남구", book: "coex", at: [5578, 720, 120], drops: [[5578.2, 720.4, 6]], parts: [["westin", 5578, 720, true]] },
+  { name: "세븐럭카지노 강남코엑스점", gu: "강남구", book: "coex", at: [5609, 614, 38], drops: [[5609.4, 613.9, 6]], parts: [["sevenluck", 5609, 614]] },
+  { name: "강남파이낸스센터", gu: "강남구", book: "teheran", at: [3752, -699, 246], stand: [3716, -622], drops: [[3752.1, -698.8, 6]], parts: [["gfc", 3752, -699, true]] },
+  { name: "GS타워", gu: "강남구", book: "teheran", at: [3850, -465, 218], drops: [[3849.9, -464.7, 5]], parts: [["gs", 3850, -465, true]] },
+  { name: "현대모비스 본사", gu: "강남구", book: "teheran", at: [3806, -494, 160], drops: [[3806.1, -494, 5]], parts: [["mobis", 3806, -494, true]] },
+  { name: "포스코센터", gu: "강남구", book: "teheran", at: [5490, -50, 160], stand: [5452, 34], drops: [[5484.9, -56.1, 6]], parts: [["posco", 5485, -56, true]] },
+  { name: "DB금융센터", gu: "강남구", book: "teheran", at: [5362, -54, 178], drops: [[5362.1, -54.3, 4]], parts: [["db", 5362, -54, true]] },
+  { name: "섬유센터", gu: "강남구", book: "teheran", at: [5879, 130, 96], drops: [[5879.2, 130, 5]], parts: [["textile", 5879, 130]] },
+  { name: "글라스타워", gu: "강남구", book: "teheran", at: [6075, 191, 154], drops: [[6075.1, 191.2, 5]], parts: [["glasstower", 6075, 191, true]] },
+  { name: "파크 하얏트 서울", gu: "강남구", book: "teheran", at: [6195, 246, 118], drops: [[6195.7, 248.1, 5]], parts: [["hyatt", 6196, 248, true]] },
+  { name: "KT&G타워", gu: "강남구", book: "teheran", at: [6296, 29, 146], drops: [[6295.9, 28.8, 6]], parts: [["ktng", 6296, 29, true]] },
+  { name: "롯데월드타워", gu: "송파구", book: "jamsil", at: [9594, 690, 572], stand: [9500, 610], drops: [[9593.7, 690.5, 8]], parts: [["tower", 9594, 690, true]] },
+  { name: "롯데월드몰", gu: "송파구", book: "jamsil", at: [9742, 800, 78], stand: [9668, 716], drops: [[9741.7, 823.3, 8]], parts: [["mall", 9742, 823, true]] },
+  { name: "에비뉴엘 월드타워점", gu: "송파구", book: "jamsil", at: [9510, 735, 74], drops: [[9531.1, 725.3, 8]], parts: [["avenuel", 9531, 725, true]] },
+  { name: "롯데월드 어드벤처", short: "롯데월드", gu: "송파구", book: "jamsil", at: [9198, 525, 58], stand: [9216, 412], drops: [[9198.1, 525.2, 8], [9039, 587.1, 6], [9033.9, 514.5, 6], [9066.7, 458.1, 6], [8953.4, 517.3, 6]], parts: [["adventure", 9199, 525, true], ["annex", 9039, 560, true]] },
+  { name: "롯데호텔 월드", gu: "송파구", book: "jamsil", at: [9337, 563, 142], drops: [[9365.5, 569.7, 6]], parts: [["hotel", 9337, 563, true]] },
+  { name: "롯데백화점 잠실점", gu: "송파구", book: "jamsil", at: [9310, 650, 68], stand: [9374, 688], drops: [[9301.7, 646.3, 6], [9162.7, 625.4, 6]], parts: [["store", 9302, 646, true]] },
+  { name: "샤롯데씨어터", gu: "송파구", book: "jamsil", at: [9349, 488, 40], stand: [9416, 486], drops: [[9348.9, 487.7, 6]], parts: [["charlotte", 9349, 488]] },
+  { name: "서울놀이마당", gu: "송파구", book: "jamsil", at: [9196, 341, 18], drops: [[9199.8, 338.2, 5]], parts: [["yard", 9196, 341]] },
+  { name: "매직아일랜드", gu: "송파구", book: "magic", at: [9358, 287, 64], stand: [9376, 252], drops: [[9360, 285, 112]], parts: [["castle", 9359, 287, true], ["atlantis", 9285, 281, true], ["rides", 9390, 270, true], ["village", 9390, 245], ["monorail", 9345, 310]] },
+  { name: "올림픽주경기장", gu: "송파구", book: "sports", at: [6957, 1059, 66], stand: [6998, 902], drops: [[6956.6, 1059.2, 8]], clear: [7010, 960, 620], parts: [["olympic", 6957, 1059, true]] },
+  { name: "잠실야구장", gu: "송파구", book: "sports", at: [6873, 651, 48], stand: [6924, 780], drops: [[6873.2, 650.9, 8]], parts: [["ballpark", 6873, 651, true]] },
+  { name: "잠실체육관", gu: "송파구", book: "sports", at: [7236, 1097, 40], drops: [[7235.8, 1097.3, 6]], parts: [["arena", 7236, 1097, true]] },
+  { name: "잠실학생체육관", gu: "송파구", book: "sports", at: [7180, 652, 40], stand: [7110, 640], drops: [[7180.3, 651.9, 6]], parts: [["students", 7180, 652, true]] },
+  { name: "잠실실내수영장", gu: "송파구", book: "sports", at: [7248, 903, 36], drops: [[7248.5, 903.2, 6], [7275.2, 818.4, 5], [7291, 793.1, 4]], parts: [["pool", 7248, 903, true]] },
 ];
 
 // 지도에는 땅 위의 건물처럼 적혀 있지만 실제로는 땅속에 있는 것: 강남역지하쇼핑센터, 고려대 중앙광장
@@ -44,8 +80,13 @@ export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu
 const BOOKS = {
   arts: () => import("./tour-site-arts.js?v=20261226wall1"),
   banpo: () => import("./tour-site-banpo.js?v=20261226wall1"),
+  coex: () => import("./tour-site-coex.js?v=20261226wall1"),
   gangnam: () => import("./tour-site-gangnam.js?v=20261226wall1"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226wall1"),
+  magic: () => import("./tour-site-magic.js?v=20261226wall1"),
   seocho: () => import("./tour-site-seocho.js?v=20261226wall1"),
+  sports: () => import("./tour-site-sports.js?v=20261226wall1"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226wall1"),
   yangjae: () => import("./tour-site-yangjae.js?v=20261226wall1"),
 };
 
@@ -62,7 +103,8 @@ export function sitesIn(x, y, half) {
   const parts = SITES.flatMap(({ book, parts: list }) => list.filter(([, a, b]) => a >= x - half && a < x + half && b >= y - half && b < y + half).map(([shape, a, b, far]) => ({ book, shape, at: [a, b], far: !!far })));
   // ring은 [ox, oy]에서 잰 자리
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;
-  return { parts, gone, any: drops.length + parts.length > 0 };
+  const clear = (a, b) => SITES.some((s) => s.clear && Math.hypot(a - s.clear[0], b - s.clear[1]) < s.clear[2]);
+  return { parts, gone, clear, any: drops.length + parts.length > 0 };
 }
 
 const books = new Map();

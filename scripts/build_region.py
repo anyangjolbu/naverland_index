@@ -4,6 +4,7 @@
     python scripts/build_region.py register work AL_D010_11_*.zip AL_D010_41_*.zip        once: the buildings of the state, see tour_register.py
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
+    python scripts/build_region.py ground work old-tiles [--only 1,-1] [--jobs 4]      after a change of the ground only: all tiles, 8 s each
 
 The tiles are squares of STEP metres, counted from 아크로리버파크, which is tile 0,0 and stays the model that build_tour.py
 makes with its hand-written facades. A model reaches beyond its square on every side, so the one next door takes over
@@ -38,7 +39,7 @@ from shapely.ops import unary_union
 
 import build_tour as one
 import tour_register
-from tour_fold import packed
+from tour_fold import packed, unfold
 
 STEP = 800  # metres from one tile to the next
 HOME = "107613"  # the model of tile 0,0
@@ -207,6 +208,50 @@ def tile(found: bytes, i: int, j: int, district: str, work: Path) -> tuple[str, 
     return name, row_of(found, place, i, j), time.time() - start
 
 
+def lift(found: bytes, i: int, j: int, district: str, work: Path, old: Path) -> tuple[str, float]:
+    import brotli
+
+    start, name = time.time(), f"{i}_{j}.json.br"
+    found = pickle.loads(found)
+    model = unfold(json.loads(brotli.decompress((old / name).read_bytes())))
+    (OUT / name).write_bytes(packed(one.lifted(model, found, place_of(found, i, j, district), work)))
+    return name, time.time() - start
+
+
+def lift_all(argv: list[str]) -> None:
+    """Puts the tiles of another folder on new ground. A tile that is in OUT already is left alone unless --only names it."""
+    ask = argparse.ArgumentParser(prog="build_region.py ground")
+    ask.add_argument("work", type=Path)
+    ask.add_argument("old", type=Path)
+    ask.add_argument("--only", nargs="*", default=[])
+    ask.add_argument("--jobs", type=int, default=4)
+    todo = ask.parse_args(argv)
+    if OUT.resolve() == todo.old.resolve():
+        raise SystemExit("set TOUR_TILES to another folder: the old tiles are the way back")
+    OUT.mkdir(parents=True, exist_ok=True)
+    only = {t.strip().replace(",", "_") for t in todo.only}
+    for district, code in CODES.items():
+        part = todo.old / f"{code}.part.json"
+        if not part.exists():
+            continue
+        (OUT / part.name).write_bytes(part.read_bytes())
+        rows = [*json.loads(part.read_text(encoding="utf-8")), *(["0_0"] if district == "서초구" else [])]  # that one is not in the list, it has its own model
+        names = [n for n in rows if (todo.old / f"{n}.json.br").exists() and (n in only if only else not (OUT / f"{n}.json.br").exists())]
+        if not names:
+            continue
+        region = Region(pickle.loads((todo.work / f"{code}.pickle").read_bytes()))
+        with ProcessPoolExecutor(min(todo.jobs, len(names))) as pool:
+            jobs = set()
+            while jobs or names:
+                while names and len(jobs) < todo.jobs + 1:
+                    i, j = map(int, names.pop().split("_"))
+                    jobs.add(pool.submit(lift, pickle.dumps(region.around(i * STEP, j * STEP)), i, j, district, todo.work, todo.old))
+                done, jobs = wait(jobs, return_when=FIRST_COMPLETED)
+                for job in done:
+                    print(*(f"{v:.0f} s" if isinstance(v, float) else v for v in job.result()), flush=True)
+    print(write_list(), "tiles in the list")
+
+
 def write_list() -> int:
     """tiles.json: every tile there is, whichever district wrote it."""
     rows = {}
@@ -225,6 +270,9 @@ def main() -> None:
         edges = np.array([outline(d).bounds for d in CODES])
         reach = (*(edges[:, :2].min(axis=0) - MARGIN - STEP), *(edges[:, 2:].max(axis=0) + MARGIN + STEP))
         print(tour_register.collect([Path(p) for p in sys.argv[3:]], BASE, reach, Path(sys.argv[2]) / "register.pickle"), "buildings")
+        return
+    if sys.argv[1:2] == ["ground"]:
+        lift_all(sys.argv[2:])
         return
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("district", choices=CODES)

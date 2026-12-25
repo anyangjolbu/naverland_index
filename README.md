@@ -98,7 +98,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 
 ### 3D 임장 자료
 
-지도와 같은 OpenStreetMap 자료에서 단지 둘레를 잘라 내고, 산과 땅 높이는 위성 지형 자료(SRTM)를 더해 파일로 만들어 둔다. 창마다의 조망과
+지도와 같은 OpenStreetMap 자료에서 단지 둘레를 잘라 내고, 산과 땅 높이는 건물과 숲을 걷어 낸 지형 자료([GEDTM30](https://doi.org/10.7717/peerj.19673), OpenGeoHub, CC BY 4.0)를 더해 파일로 만들어 둔다. 창마다의 조망과
 햇빛도 이때 계산한다. 간판의 상호는 소상공인시장진흥공단의 [상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do)에서 가져온다.
 서버는 파일을 보내기만 한다.
 
@@ -162,6 +162,8 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 
 1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
 2. `pip install osmium shapely pillow brotli pyshp pyproj`
+   땅 높이는 한 번만 받아 둔다: `python scripts\tour_terrain.py fetch <작업 폴더>`, 이어서 `python scripts\tour_terrain.py clean <작업 폴더>`. 자료에 남은 둥근 탑과 경기장, 강변 단지의 봉우리를 깎는다.
+   큰 건물을 위해 고른 땅은 `tour_terrain.py`의 `TERRACES`에 적는다.
 3. `python scripts\build_region.py register <작업 폴더> <받은 zip>`: 건물을 한 번 읽어 둔다. 1분쯤 걸린다.
 4. `python scripts\build_region.py cut south-korea.osm.pbf <구> <작업 폴더>`: 지도에서 구와 그 둘레를 잘라 낸다.
 5. `python scripts\build_region.py <구> <작업 폴더> <상가 자료.zip> --jobs 4`: 구역을 만든다. 한 구역에 30초쯤, 작업 하나에 메모리 2GB쯤 든다.
@@ -171,6 +173,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
    벽마다 거실 창, 계단실, 옆벽을 늘어놓는다. 단지를 사진대로 고칠 때는 그 한 줄만 고치면 되고 조각을 다시 자르지 않는다. 적지 않은 단지는 상표와 지은 해로 고른다.
    그다음 `python scripts\tour_yards.py <작업 폴더>`: 단지마다 정문, 놀이터, 정자, 운동시설 자리를 찾아 `yards.json`에 적는다. 서울 전체에 7분쯤 걸린다.
    지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다.
+   땅 높이만 바꿀 때는 구를 다시 만들지 않는다. 지금 구역들을 다른 폴더에 두고 `python scripts\build_region.py ground <작업 폴더> <지금 구역 폴더>`로 높이만 다시 입힌 뒤 7번을 한다(서울 전체에 두세 시간).
 7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
 8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 

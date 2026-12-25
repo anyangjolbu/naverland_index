@@ -177,7 +177,7 @@ def test_pieces_share_nothing():
 
 def sites() -> list[dict]:
     text = (APP.parent / "tour-sites.js").read_text(encoding="utf-8")
-    rows = re.findall(r'^  \{ name: "([^"]+)"(?:, short: "[^"]+")?, gu: "([^"]+)", book: "(\w+)", at: (\[.*?\])(?:, stand: (\[.*?\]))?, drops: (\[.*?\]), parts: (\[.*\]) \},$', text, re.M)
+    rows = re.findall(r'^  \{ name: "([^"]+)"(?:, short: "[^"]+")?, gu: "([^"]+)", book: "(\w+)", at: (\[.*?\])(?:, stand: (\[.*?\]))?, drops: (\[.*?\])(?:, clear: \[[-\d, ]+\])?, parts: (\[.*\]) \},$', text, re.M)
     assert len(rows) == text.count("{ name:"), "a site is written in another way than the others"
     return [{"name": n, "gu": gu, "book": book, "at": json.loads(at), "stand": json.loads(stand or "null"), "drops": json.loads(drops), "parts": json.loads(parts)} for n, gu, book, at, stand, drops, parts in rows]
 

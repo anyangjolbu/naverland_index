@@ -210,7 +210,7 @@ async function near(name, model, ox, oy) {
   for (const mesh of land.curbs.children) out.add("curb", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
   for (const mesh of land.marks.children) out.add("mark", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
 
-  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, PLOT([ox, oy]));
+  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, (x, y) => sites.clear(x + px, y + py), [px, py]);
   out.pile("town", town.pile);
   if (town.homes) out.pile("homes", town.homes.shell);
   const [mall] = town.malls;

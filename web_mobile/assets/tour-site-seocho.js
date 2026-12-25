@@ -13,7 +13,7 @@ const half = (m, a, b, r, low, high, skin) => m.lathe(a, b, [[r, low], [r, high]
 
 // ── 대법원: 가운데 솟은 돌탑, 두 팔을 벌린 듯한 날개, 안으로 휜 현관 벽 ──
 export function supreme(m) {
-  m.frame(994.3, -1546.7, 0.9336, 0.3582, 26.5, 0.27);
+  m.frame(994.3, -1546.7, 0.9336, 0.3582, 24.9, 0.27);
   const body = rect(-42.5, -22, 42.6, 1), front = rect(-24, -23.4, 24, -20), tower = rect(-29, -20, 29, 3), wing = [[-67.6, -67.3], [-64.6, -70.4], [-52.5, -58.1], [-42.4, -56], [-42.5, 34], [-52.5, 36.4], [-64.6, 48.5], [-67.6, 45.7]];
   m.plinth(rect(-68, -70, 68, 52), "scStone", 9);
   body.forEach((a, i) => layers(m, a, body[(i + 1) % 4], [[0, 5.6, i ? "scStone" : "artGlass"], [5.6, 19, "scRow"]])); m.cap(body, 19, "roof");
@@ -44,7 +44,7 @@ export function supreme(m) {
 
 // ── 서울법원종합청사: 세로로 골이 진 쌍둥이 탑, 네 개의 돌기둥, 반달 모양 현관 ──
 export function court(m) {
-  m.frame(1543.7, -1136.6, 0.9405, 0.3398, 35.7, 0.61);
+  m.frame(1543.7, -1136.6, 0.9405, 0.3398, 24.7, 0.61);
   const H = 80, B = 22, wing = rect(-94.2, -35, 103.5, -14), stone = "courtStone";
   m.plinth(wing, stone, 12);
   // 앞의 긴 몸: 아래는 기둥 사이가 깊게 비고 위에 작은 창이 늘어선다
@@ -97,7 +97,7 @@ export function court(m) {
 
 // ── 검찰: 흰 돌 격자의 대검찰청, 갈색 돌의 서울중앙지검, 띠창의 서울고검 ──
 export function spo(m) {
-  m.frame(990, -1373.1, 0.9297, 0.3684, 18.3, 0.19);
+  m.frame(990, -1373.1, 0.9297, 0.3684, 21.8, 0.19);
   const H = 71.3, ring = rect(-39.9, -11.8, 39.9, 11.8), core = rect(-37, -9, 37, 9);
   m.plinth(ring, "scStone", 8);
   ring.forEach((a, i) => { const b = ring[(i + 1) % 4]; i % 2 ? facade(m, a, b, 9, H, "scStone", [[9.8, 13.8, 13, 60]]) : layers(m, a, b, [[9, H - 9, "spoGrid", { v: 0.4 }], [H - 9, H, "spoTall"]]); if (i % 2 && m.lod < 2) { const d = out(a, b, -1); m.wall(shift(mix(a, b, 9.8 / 23.6), d), shift(mix(a, b, 13.8 / 23.6), d), 13, 60, "bottaSlot"); } });
@@ -111,7 +111,7 @@ export function spo(m) {
 }
 
 export function dpo(m) {
-  m.frame(1241.6, -1245.5, 0.932, 0.3624, 27.8, 0.77);
+  m.frame(1241.6, -1245.5, 0.932, 0.3624, 26.5, 0.77);
   const H = 72.3, ring = rect(-62, -14, 47, 8), low = [[-77, -30], [-17.9, -30], [-17.8, -38.8], [9.8, -38.8], [9.8, -30], [69.1, -30], [69.1, 6], [50.1, 6], [50.1, 15], [-77, 15]];
   m.plinth(low, "dpoStone", 10);
   mass(m, low, 0, 9, "dpoGrid", { roof: "lawn", v: 0.6 }); mass(m, rect(9, 15, 62.3, 43.7), 0, 12, "dpoGrid", { roof: "roof" }); mass(m, rect(-43.9, 15, -17, 34.3), 0, 8, "dpoGrid", { roof: "roof" });
@@ -124,7 +124,7 @@ export function dpo(m) {
 }
 
 export function hpo(m) {
-  m.frame(1148.8, -1224, 0.9416, 0.3366, 24.3, 0.41);
+  m.frame(1148.8, -1224, 0.9416, 0.3366, 20.6, 0.41);
   const ring = rect(-33, -8.4, 33, 8.4), H = 70;
   m.plinth(ring, "scStone", 8);
   ring.forEach((a, i) => { const b = ring[(i + 1) % 4]; i % 2 ? m.wall(a, b, 0, H, "scStone") : layers(m, a, b, [[0, 5, "hallGlass"], [5, H - 4, "hpoBand", { v: 0.2 }], [H - 4, H, "scStone"]]); });
@@ -136,7 +136,7 @@ export function hpo(m) {
 
 // ── 서울성모병원: 푸른 띠창을 두른 얇고 높은 병동, 흰 상자와 비스듬한 유리의 낮은 몸 ──
 export function stmary(m) {
-  m.frame(953.9, -509.2, 0.9761, 0.2172, 0, 0.34);
+  m.frame(953.9, -509.2, 0.9761, 0.2172, 7.4, 0.34);
   const H = 91, P = 26.5, panel = "smPanel";
   // 낮은 몸: 서쪽은 앞으로 기운 유리, 위에 흰 상자가 얹혀 있다
   const west = [[-55, 45], [-55, -16]], lean = [[-58.4, 45], [-58.4, -16]];
@@ -171,7 +171,7 @@ export function stmary(m) {
 }
 
 export function annex(m) { // 서울성모병원 별관: 흰 판에 작은 창이 촘촘한 건물들
-  m.frame(1003.2, -783.1, 0.9754, 0.2205, 0.8, 0.52);
+  m.frame(1003.2, -783.1, 0.9754, 0.2205, 17.2, 0.52);
   const wall = "annex";
   m.plinth(rect(-54, -55, 41, 67), wall, 4);
   mass(m, rect(-21.8, 30.6, 41.2, 67), 0, 36.5, wall, { roof: "roofGreen" }); mass(m, rect(-19.8, 8, 41.3, 30.6), 0, 41, wall, { roof: "roofGreen" }); mass(m, rect(4, -53, 41.5, 8), 0, 30, wall, { roof: "roofGreen" });
@@ -183,7 +183,7 @@ export function annex(m) { // 서울성모병원 별관: 흰 판에 작은 창�
 }
 
 export function lab(m) { // 의과학연구원: 산기슭에 선 흰 탑
-  m.frame(1107.4, -635.3, 0.9831, 0.1832, 10, 0.93);
+  m.frame(1107.4, -635.3, 0.9831, 0.1832, 18.2, 0.93);
   const body = [[-18, -14.5], [-8, -24.5], [15.5, -24.5], [15.5, 11.8], [4.8, 26], [2, 62.3], [-18.4, 62.2]];
   m.plinth(body, "smPanel", 9); mass(m, rect(-11, -50.8, 23.1, -24.5), 0, 58, "labGlass", { roof: "roof", side: (i) => (i === 0 ? { skin: "smPanel" } : null) });
   mass(m, body, 0, 74.5, "labGlass", { roof: "roof", side: (i) => (i === 5 || i === 0 ? { skin: "smPanel" } : null) });
@@ -192,7 +192,7 @@ export function lab(m) { // 의과학연구원: 산기슭에 선 흰 탑
 
 // ── 국립중앙도서관: 굵은 돌기둥 사이의 푸른 유리, 앞으로 내민 돌 띠와 큰 글씨 ──
 export function library(m) {
-  m.frame(787.2, -964.2, 0.9359, 0.3523, 24.5, 0.66);
+  m.frame(787.2, -964.2, 0.9359, 0.3523, 23.4, 0.66);
   const A = 31.4, B = 44.8, body = rect(-A + 3, -B + 3, A - 3, B - 3), stone = "libStone", H = 36;
   m.plinth(rect(-A, -B, A, B), stone, 9);
   m.cap(rect(-A, -B, A + 4, B), 1.2, "paving"); m.ring(rect(-A, -B, A + 4, B), -5, 1.2, stone);
@@ -216,7 +216,7 @@ export function library(m) {
 }
 
 export function digital(m) { // 디지털도서관: 잔디 마당 밑에 묻힌 몸, 길 쪽으로 기운 돌벽과 유리 세모
-  m.frame(856.3, -926.6, 0.9383, 0.3459, 7.1, 0.16);
+  m.frame(856.3, -926.6, 0.9383, 0.3459, 22.3, 0.16);
   const ring = [[-31.8, -58.1], [32.1, -54.8], [33.9, 13], [38.7, 34.2], [39.4, 41.9], [-31.8, 65.6]], H = 17.4;
   m.plinth(ring, "libStone", 7);
   ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; m.wall(a, b, 0, H + 0.9, "libStone"); m.wall(b, a, H, H + 0.9, "libStone"); });
@@ -234,7 +234,7 @@ export function digital(m) { // 디지털도서관: 잔디 마당 밑에 묻힌 
 
 // ── 사랑의교회: 금빛 가로살을 두른 둥근 유리 탑 둘과 그 사이의 마당 ──
 export function sarang(m) {
-  m.frame(1205.1, -1733.1, 0.9212, 0.3892, 1.2, 0.85);
+  m.frame(1205.1, -1733.1, 0.9212, 0.3892, 13, 0.85);
   const south = [[-13.1, -57], [-8.7, -60.7], [2, -61.8], [13.9, -61.6], [17.4, -60.4], [20.2, -57.6], [21.2, -54.2], [19.7, -11.2], [17.1, -15.6], [11.8, -20.6], [7.4, -22.7], [2.7, -22.5], [-4.8, -17], [-9.1, -6.3], [-13.1, -6]], north = [[-13.1, 30], [-7.7, 30], [-7, 45], [-3.8, 52], [-0.8, 54.9], [3.3, 56.4], [9.9, 54.9], [10.1, 79.7], [4.7, 83.8], [-1.6, 85.8], [-7.9, 85.4], [-13.1, 83.1]];
   for (const [r, H] of [[south, 60], [north, 44]]) {
     m.ring(r, 0, 9.4, "churchGlass", { v: 0, u: 0, n: 99 });

@@ -249,13 +249,13 @@ function shelter(stuff, { ring, base, height }) {
 }
 
 // 짓고 있는 단지. 어디까지 올라갔는지는 알 수 없어 골조를 있을 법하게 세운다
-function framework(pile, stuff, ring, ground) {
+function framework(pile, stuff, ring, ground, clear = () => false) { // clear: 큰 건물을 따로 세워서 골조를 놓지 않을 자리
   const luck = dice(Math.round(areaOf(ring))), xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), turn = sides(ring).reduce((a, b) => (b.long > a.long ? b : a)), dir = [turn.ux, turn.uy], cross = [-turn.uy, turn.ux], [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], reach = Math.hypot(Math.max(...xs) - cx, Math.max(...ys) - cy), seed = 0.4;
   const spots = [];
   for (let s = -Math.ceil(reach / 74); s <= reach / 74; s++) for (let t = -Math.ceil(reach / 62); t <= reach / 62; t++) {
     const x = cx + dir[0] * (s * 74 + (t % 2) * 26) + cross[0] * t * 62, y = cy + dir[1] * (s * 74 + (t % 2) * 26) + cross[1] * t * 62, long = 30 + luck() * 16, deep = 13, n = 2 + Math.floor(luck() * luck() * 26);
     const corner = (a, b) => [x + dir[0] * a + cross[0] * b, y + dir[1] * a + cross[1] * b], plan = [corner(-long / 2, -deep / 2), corner(long / 2, -deep / 2), corner(long / 2, deep / 2), corner(-long / 2, deep / 2)];
-    if (Math.hypot(x, y) > 1500 || ![...plan, corner(-long / 2 - 9, 0), corner(long / 2 + 9, 0)].every(([u, v]) => inside(u, v, ring))) continue;
+    if (Math.hypot(x, y) > 1500 || clear(x, y) || ![...plan, corner(-long / 2 - 9, 0), corner(long / 2 + 9, 0)].every(([u, v]) => inside(u, v, ring))) continue;
     const base = ground.at(x, y), look = [ROW.frame, PAINT.works, seed, base], top = base + n * 3;
     for (const side of sides(plan)) pile.pane(side, base - 1, top, look, fit("frame", side.long, 0), [0, n]);
     pile.cap(plan, top, [ROOF, PAINT.works, 0.9, base]);
@@ -276,7 +276,7 @@ export function townMaterial(renderer) {
 
 // 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
 // skip: 따로 지은 집의 번호. 그 가운데 수십 년 된 상가는 여기서 하나씩 만들어 malls로 돌려준다. lost: 그 자리에 큰 건물(tour-sites.js)이 서는 집
-export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), at = [0, 0]) {
+export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = new Set(), clear = null, at = [0, 0]) {
   const near = new Walls(20000), plans = new Map(), malls = [], known = new Map((data.homes?.blocks || []).map(([i, k, floors, number]) => [i, [data.homes.names[k], floors, number]])), blocks = [], spare = new Walls(400);
   shape.around.forEach((b, i) => {
     if (lost.has(i)) return;
@@ -302,7 +302,7 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
     lightUp(glow, b, plan, crown(near, stuff, b, plan), true);
     if (plan.kit === "church") steeple(near, stuff, b, plan);
   });
-  shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).forEach((ring) => framework(near, stuff, ring, ground));
+  shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).forEach((ring) => framework(near, stuff, ring, ground, clear));
   const homes = blocks.length ? raiseHomes(blocks, glow, { capabilities: { getMaxAnisotropy: () => 8 } }) : null;
   if (glow && homes) for (const b of blocks) if (b.card.night) light(glow, b.card.night, { walls: sides(b.ring).map((f, i) => ({ ...f, kind: b.kinds[i] })), base: b.base, top: b.base + b.height, first: b.plinth, story: b.story, seed: b.luck, stone: b.card.set === "mid" ? 2 : 3 }, b.hats, true);
   return { pile: near, plans, malls, homes };
