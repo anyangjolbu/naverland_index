@@ -1311,7 +1311,7 @@ class Streets:
                     along = [line.project(Point(c)) for piece in lines_of(inside) for c in (piece.coords[0], piece.coords[-1])]
                     part = which, round(min(along), 1), round(max(along), 1), inside.length
             if self.place.tile and climbs and not part:
-                on = line.intersection(unary_union([s.line.buffer(s.half + 1) for s in self.streets if s.level > 0 and s.line.distance(line) < 1]))
+                on = line.intersection(unary_union([s.line.buffer(s.half + 1) for s in self.streets if s.level > 0 and s.line.distance(line) < s.half + 1]))
                 part = 0, *sorted(round(line.project(Point(c)), 1) for piece in lines_of(on) if piece.length > 3 for c in (piece.coords[0], piece.coords[-1]))  # from and to, for every deck
                 part = part if len(part) > 2 else ()
             gates = []

@@ -1,4 +1,5 @@
-"""Cuts the model of a tile into the pieces the 3D walk loads on the way: near ones of 400 m and the far view of the tile.
+"""Cuts the model of a tile into the pieces the 3D walk loads on the way: near ones of 400 m, the tile as it looks from
+some hundred metres (mid), and what can be seen of it from kilometres away (far), sixteen tiles in one file.
 
 A near piece has what stands in its square, once: a building belongs to the piece its middle lies in, lines and areas end at the edge.
 Only what the ground is painted from reaches MARGIN over it, so that curbs and shade go on without a seam.
@@ -13,11 +14,15 @@ import math
 import numpy as np
 from shapely import make_valid
 from shapely.geometry import LineString, Polygon, box
-from shapely.ops import substring
+
+from tour_fold import bare, curve, steps
 
 SIDE, MARGIN = 400, 40
 CELL = 8  # metres between two heights of a near piece
-FAR_CELL = 32
+MID_CELL, FAR_CELL = 32, 80
+BLOCK = 4  # tiles along the side of a far piece
+BIG, TALL = 700, 24  # square metres and metres: the buildings that make a skyline
+STREETS = ("motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link", "trunk_link", "primary_link")
 
 
 def out_of(flat: list[int], unit: float) -> np.ndarray:
@@ -133,12 +138,7 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
     ways = [p for a, b in pairs for _, p in cut.lines(into([points[a], points[b]], 10), 10)]
     decks = []
     for kind, half, flat, high in model.get("decks", ()):
-        pts, high = out_of(flat, 10), np.array(high)
-        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
-        for start, part in cut.lines(flat, 10):
-            p = out_of(part, 10)
-            s = start + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
-            decks.append([kind, half, part, np.round(np.interp(s, far, high)).astype(int).tolist(), round(start * 10)])
+        decks += [[kind, half, part, tops] for part, tops in _deck(cut, flat, high)]
     return {
         "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
         "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
@@ -187,3 +187,74 @@ def cuts(i: int, j: int, step: int) -> list[tuple[str, float, float]]:
     """The near pieces of tile i, j: their names and their middles as seen from the middle of the tile."""
     n = step // SIDE
     return [(f"{i * n + a}_{j * n + b}", (a + 0.5) * SIDE - step / 2, (b + 0.5) * SIDE - step / 2) for a in range(n) for b in range(n)]
+
+
+def houses(rows: list[list]) -> list[str]:
+    """Rows of ring, height, style, base, luck and look as columns: rings on whole metres, neighbours one after the other."""
+    kept = []
+    for flat, *rest in rows:
+        at = np.round(out_of(flat, 10)).astype(np.int64)
+        at = at[np.r_[True, (np.diff(at, axis=0) != 0).any(axis=1)]]
+        if len(at) > 2:
+            kept.append((at, *rest))
+    if not kept:
+        return []
+    order = curve(*(np.array([r[0][0] * 10 for r in kept]).T))
+    kept = [kept[i] for i in order]
+    legs = np.concatenate([np.diff(r[0], axis=0) for r in kept])
+    column = lambda k, by=1: [round(r[k] / by) for r in kept]
+    return [bare([len(r[0]) for r in kept]), steps([r[0][0][0] for r in kept]), steps([r[0][0][1] for r in kept]), bare(legs[:, 0]), bare(legs[:, 1]), bare(column(1, 10)), bare(column(2)), steps(column(3, 10)), bare([v % 32749 for v in column(4)]), bare(column(5))]
+
+
+def size_of(flat: list[int]) -> float:
+    x, y = out_of(flat, 10).T
+    return abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
+
+
+def coarse(shape_rings: list, slack: float, least: float) -> list:
+    """Rings in whole metres without the small ones."""
+    out = []
+    for outer, *holes in shape_rings:
+        shape = Polygon(out_of(outer, 10), [h for r in holes if len(h := out_of(r, 10)) > 2]).simplify(slack)
+        for p in parts(shape if shape.is_valid else make_valid(shape), "Polygon"):
+            if p.area > least:
+                out.append([into(r.coords[:-1], 1) for r in (p.exterior, *p.interiors) if r is p.exterior or Polygon(r).area > least])
+    return out
+
+
+def mid(model: dict, ground, step: int) -> dict:
+    """The whole tile, its houses by the near piece they belong to."""
+    cut, n = Knife(0, 0, step), step // SIDE
+    uses = {i: (use, look) for i, use, look in model["dress"]}
+    groups: list[list] = [[] for _ in range(n * n)]
+    for i, (flat, height, style, base, *luck) in enumerate(model["around"]):
+        at = out_of(flat, 10)
+        x, y = (at.min(axis=0) + at.max(axis=0)) / 2
+        if cut.has(x, y):
+            use, look = uses.get(i, (0, 0))
+            groups[int((x + step / 2) // SIDE) * n + int((y + step / 2) // SIDE)].append([flat, height, use or style, base, luck[0], look])
+    big = [row for g in groups for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
+    roads = [[kind, wide, part, level] for kind, wide, flat, level, *_ in model["roads"] if kind in (*STREETS, "residential", "unclassified") and level == 0 for _, part in cut.lines(flat, 10)]
+    decks = [[kind, half, part, high] for kind, half, flat, heights_ in model.get("decks", ()) if kind in (0, 2) for part, high in _deck(cut, flat, heights_)]
+    areas = [[kind, p] for kind, polygons in model["areas"] if kind != "works" and (p := coarse(cut.rings(polygons, 10), 2, 150))]
+    water, pools = coarse(cut.rings(model["water"], 10), 1.5, 40), coarse(cut.rings(model.get("pools", []), 10), 1.5, 40)
+    return {
+        "mid": {
+            "houses": [houses(g) for g in groups], "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, 0, 0, step, MID_CELL, 10))},
+            "areas": areas, "water": water, "pools": pools, "roads": roads, "decks": decks,
+        },
+        "far": {
+            "houses": houses(big), "ground": heights(ground, 0, 0, step, FAR_CELL, 100), "areas": [[k, p] for k, rings in areas if (p := coarse([[[v * 10 for v in r] for r in ring] for ring in rings], 8, 3000))],
+            "water": water, "roads": [r[:3] for r in roads if r[0] in STREETS[:3] and r[3] == 0], "decks": [d for d in decks if d[0] == 2 or d[1] > 60],
+        },
+    }  # fmt: skip
+
+
+def _deck(cut: Knife, flat: list[int], high: list[int]) -> list[tuple[list[int], list[int]]]:
+    pts = out_of(flat, 10)
+    far = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+    out = []
+    for start, part in cut.lines(flat, 10):
+        s = start + np.r_[0, np.cumsum(np.hypot(*np.diff(out_of(part, 10), axis=0).T))]
+        out.append((part, np.round(np.interp(s, far, high)).astype(int).tolist()))
+    return out

@@ -221,7 +221,7 @@ function framework(pile, stuff, ring, ground) {
 // skip: 따로 공들여 짓는 단지의 이름. glow: 경관조명을 모으는 더미(tour-glow.js). 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
 export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow = null) {
   const near = new Walls(60000), far = new Walls(90000), plans = new Map(), own = [], names = new Set(data.labels.map(([i]) => i)); // own: 따로 지은 건물
-  const thin = tier.level < 3 ? Math.min(1, 6500 / shape.around.length) ** 1.6 : 1; // 폰에서는 건물이 많은 동네일수록 가까이까지만 꼼꼼하게 짓는다
+  const thin = tier.level < 3 ? Math.min(1, 6500 / shape.around.length) ** 1.9 : 1; // 폰에서는 건물이 많은 동네일수록 가까이까지만 꼼꼼하게 짓는다
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
     if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }

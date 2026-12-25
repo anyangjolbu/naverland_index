@@ -1,5 +1,6 @@
 // 3D 임장의 다리와 고가: 서울 어디에나 있는 다리, 고가도로, 육교, 땅 위의 철길. 자료만으로 짓는다(scripts/tour_decks.py).
 // 반포대교처럼 따로 지은 다리는 tour-river.js에, 강남터미널고가도로는 tour-fly.js에 있다
+import { tier } from "./tour-tier.js?v=20261225z";
 import { MADE, paint } from "./tour-world.js?v=20261225z";
 
 const [ROAD, FOOT, RAIL, STAIRS] = [0, 1, 2, 3], CELL = 40, NEAR = 950;
@@ -78,16 +79,16 @@ export function buildSpans(spans, pile, ground) {
     const wall = (i, o, from, to, look, out) => { const [j, k] = out > 0 ? [i, i + 1] : [i + 1, i]; pile.wall(at(j, o), at(k, o), top[j] + from, top[j] + to, look, top[k] + from, top[k] + to); };
     let since = 14;
     for (let i = 0; i < last; i++) {
-      const away = Math.hypot(...pts[i]), long = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), land = away < 1500 ? ground.at(...pts[i]) : 0, tall = top[i] - land, high = RAILING[kind];
+      const away = Math.hypot(...pts[i]), long = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), land = away < 1500 ? ground.at(...pts[i]) : 0, tall = top[i] - land, high = RAILING[kind], plain = away > 900 && tier.level < 3; // 폰에서 먼 다리는 판과 옆면, 기둥만
       strip(i, -half, half, 0, floor);
-      if (tall > thick + 0.3) strip(i, -half, half, -thick, low, true);
+      if (tall > thick + 0.3 && !plain) strip(i, -half, half, -thick, low, true);
       for (const k of [-1, 1]) {
         const [x, y] = [0, 1].map((c) => (at(i, half * k)[c] + at(i + 1, half * k)[c]) / 2), h = (top[i] + top[i + 1]) / 2, open = away < 1500 && spans.shared(x, y, h, n);
-        wall(i, half * k, -(tall < 3 ? Math.max(thick, tall + 1) : thick), 0, slab, k); // 낮은 곳은 땅까지 막힌 벽이다
-        if (open || (h - land < 0.5 && kind !== RAIL)) continue;
+        wall(i, half * k, -(tall < 3 ? Math.max(thick, tall + 1) : thick), plain && kind !== STAIRS ? high : 0, slab, k); // 낮은 곳은 땅까지 막힌 벽이다
+        if (plain || open || (h - land < 0.5 && kind !== RAIL)) continue;
         if (kind === ROAD || kind === RAIL) {
           wall(i, half * k, 0, high, rail, k);
-          if (away < 1500) { wall(i, (half - 0.25) * k, 0, high, rail, -k); strip(i, k > 0 ? half - 0.25 : -half, k > 0 ? half : -half + 0.25, high, rail); }
+          if (away < (tier.level < 3 ? 600 : 1500)) { wall(i, (half - 0.25) * k, 0, high, rail, -k); strip(i, k > 0 ? half - 0.25 : -half, k > 0 ? half : -half + 0.25, high, rail); }
         } else for (const up of away < 600 ? [high, high * 0.66, high * 0.33] : [high]) { wall(i, half * k, up - 0.06, up, steel, k); wall(i, half * k, up - 0.06, up, steel, -k); }
       }
       if (kind === ROAD && away < 1100) {
@@ -104,7 +105,7 @@ export function buildSpans(spans, pile, ground) {
         if (!hit && !(away < 700 && ground.kindAt?.(...pts[i]) === 0)) {
           const [ux, uy] = d.way[i], wide = kind === FOOT ? 0.7 : Math.min(half * 1.1, 7);
           pile.box(...pts[i], [uy, -ux], wide, kind === FOOT ? 0.7 : 1.6, land - 12, top[i] - thick - (kind === FOOT ? 0 : 0.9), slab);
-          if (kind !== FOOT) pile.box(...pts[i], [uy, -ux], half * 1.7, 1.8, top[i] - thick - 0.95, top[i] - thick + 0.05, slab, true);
+          if (kind !== FOOT && !plain) pile.box(...pts[i], [uy, -ux], half * 1.7, 1.8, top[i] - thick - 0.95, top[i] - thick + 0.05, slab, true);
         }
       }
     }
