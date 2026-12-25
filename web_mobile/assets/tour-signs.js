@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261225ramps";
-import { dress } from "./tour-air.js?v=20261225ramps";
-import { fit, paintColor } from "./tour-facade.js?v=20261225ramps";
-import { cover, hex } from "./tour-matter.js?v=20261225ramps";
-import { Stores } from "./tour-stores.js?v=20261225ramps";
-import { dice } from "./tour-town.js?v=20261225ramps";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225ramps";
+import { easel, tier } from "./tour-tier.js?v=20261225folk";
+import { dress } from "./tour-air.js?v=20261225folk";
+import { fit, paintColor } from "./tour-facade.js?v=20261225folk";
+import { cover, hex } from "./tour-matter.js?v=20261225folk";
+import { Stores } from "./tour-stores.js?v=20261225folk";
+import { dice } from "./tour-town.js?v=20261225folk";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225folk";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 

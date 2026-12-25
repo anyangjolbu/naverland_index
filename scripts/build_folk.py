@@ -602,7 +602,7 @@ def join(*parts):
 
 def slender(q):
     """옷자락에 가려질 허벅지는 가늘게 줄여 옷 밖으로 비치지 않게 한다."""
-    p, k = q["at"], 1 - 0.5 * ease(0.57, 0.7, q["at"][:, 1])
+    p, k = q["at"], 1 - 0.5 * ease(0.545, 0.68, q["at"][:, 1])
     side = np.sign(p[:, 0]) * 0.094
     q["at"] = np.stack([side + (p[:, 0] - side) * k, p[:, 1], p[:, 2] * k], 1)
     return q
@@ -757,11 +757,11 @@ def wardrobe(t):
         # 윗옷
         "tee": lambda: t.top(0.93, 0.78, 0.013, (0.058, 0.062, 0.05), waist=0.25, neck=-0.01, goal=1300),
         "shirt": lambda: t.top(0.95, 1.95, 0.011, (0.054, 0.047, 0.04), waist=0.35, vee=0.055, goal=1700, kind=SHIRT),
-        "inner": lambda: t.top(0.93, 0.0, 0.008, waist=0.35 if m else 0.62, neck=-0.004, goal=300, kind=SHIRT, room="top", patch=(0.115, 1.1)),
+        "inner": lambda: t.top(0.93, 0.0, 0.004, waist=0.35 if m else 0.62, neck=-0.004, goal=300, kind=SHIRT, room="top", patch=(0.115, 1.1)),
         "jacket": lambda: t.top(0.9, 1.97, 0.022, (0.06, 0.055, 0.048), waist=0.15, collar=0.033, goal=1900),
         "hoodie": lambda: t.top(0.92, 1.95, 0.023, (0.061, 0.057, 0.049), waist=0.1, hood=True, goal=2100, cuffs=0.0),
-        "suit": lambda: t.top(0.855, 1.93, 0.017, (0.056, 0.051, 0.045), waist=0.42 if m else 0.62, neck=0.004, open_=lambda y: 0.004 + 0.062 * ease(1.12, 1.4, y) + 0.05 * ease(0.98, 0.86, y), goal=1900, fold=0.7, room="long"),
-        "coat": lambda: t.top(0.5, 1.95, 0.025, (0.061, 0.056, 0.051), waist=0.25 if m else 0.5, flare=0.1, collar=0.02, open_=lambda y: 0.002 + 0.05 * ease(1.2, 1.42, y) + 0.05 * ease(0.8, 0.5, y), goal=2100, fold=0.7),
+        "suit": lambda: t.top(0.855, 1.93, 0.017, (0.056, 0.051, 0.045), waist=0.42 if m else 0.62, neck=0.004, open_=lambda y: -0.006 + 0.072 * ease(1.12, 1.4, y) + 0.05 * ease(0.98, 0.86, y), goal=1900, fold=0.7, room="long"),
+        "coat": lambda: t.top(0.5, 1.95, 0.025, (0.061, 0.056, 0.051), waist=0.25 if m else 0.5, flare=0.1, collar=0.02, open_=lambda y: -0.006 + 0.058 * ease(1.2, 1.42, y) + 0.05 * ease(0.8, 0.5, y), goal=2100, fold=0.7),
         "padded": lambda: t.top(0.47, 1.95, 0.036, (0.074, 0.07, 0.059), waist=0.0, flare=0.03, collar=0.05, hood=True, goal=2300, quilt=0.012, wide=0.006),
         "puffer": lambda: t.top(0.93, 1.95, 0.036, (0.074, 0.07, 0.057), waist=0.0, collar=0.05, goal=2100, quilt=0.012, wide=0.006),
         "vest": lambda: t.top(0.92, 0.0, 0.028, waist=0.1, collar=0.028, goal=1100, room="top"),
@@ -800,9 +800,9 @@ def wardrobe(t):
             "long": lambda: t.model("Hair_Long", 1900), "buns": lambda: t.model("Hair_Buns", 1700),
             "bob": lambda: t.locks(lambda a, y, z: 0.021 + 0.012 * ease(1.62, 1.55, y) + 0.004 * ease(1.68, 1.74, y), brow=1.69, low=1.535, side=0.066, goal=1250, front=0.02, ragged=0.0025),
             "perm": lambda: t.locks(lambda a, y, z: 0.036 + 0.008 * ease(1.66, 1.74, y), brow=1.708, ragged=0.003, low=lambda a, z: np.where(z > 0, 1.622, 1.622 - 0.06 * ease(0, -0.05, z)), side=0.07, goal=1500, groove=0, bumps=0.0085, front=0.02),
-            "pony": lambda: t.locks(lambda a, y, z: 0.011 + 0.007 * ease(1.68, 1.75, y), brow=1.723, arch=5, low=lambda a, z: np.where(z > -0.005, 1.655, 1.655 - 0.07 * ease(-0.005, -0.05, z)), side=0.066, goal=1200, front=0.01, room="head", extra=lambda r: np.minimum(tube(r, (0, 1.715, -0.1), (0, 1.66, -0.142), 0.021, 0.032), tube(r, (0, 1.66, -0.142), (0, 1.47, -0.13), 0.032, 0.012)) - 0.003 * np.sin(r.x * 200)),
-            "bun": lambda: t.locks(lambda a, y, z: 0.012 + 0.006 * ease(1.68, 1.75, y), brow=1.722, arch=5, low=lambda a, z: np.where(z > -0.005, 1.65, 1.65 - 0.07 * ease(-0.005, -0.05, z)), side=0.066, goal=1100, front=0.01, extra=lambda r: np.sqrt(r.x**2 + (r.y - 1.605) ** 2 + (r.z + 0.108) ** 2) - 0.034 - 0.003 * np.sin(np.arctan2(r.x, r.y - 1.605) * 3 + 40 * np.hypot(r.x, r.y - 1.605))),
-            "skirt": lambda: t.skirt(0.53, (0.175, 0.135), slim=0.06), "flared": lambda: t.skirt(0.42, (0.29, 0.26), pleats=0.012), "mini": lambda: t.skirt(0.585, (0.235, 0.2), pleats=0.006, rows=8),
+            "pony": lambda: t.locks(lambda a, y, z: 0.011 + 0.007 * ease(1.68, 1.75, y), brow=1.723, arch=6, low=lambda a, z: np.where(z > -0.005, 1.655, 1.655 - 0.07 * ease(-0.005, -0.05, z)), side=0.053, goal=1200, front=0.01, room="head", extra=lambda r: np.minimum(tube(r, (0, 1.715, -0.1), (0, 1.66, -0.142), 0.021, 0.032), tube(r, (0, 1.66, -0.142), (0, 1.47, -0.13), 0.032, 0.012)) - 0.003 * np.sin(r.x * 200)),
+            "bun": lambda: t.locks(lambda a, y, z: 0.012 + 0.006 * ease(1.68, 1.75, y), brow=1.722, arch=6, low=lambda a, z: np.where(z > -0.005, 1.65, 1.65 - 0.07 * ease(-0.005, -0.05, z)), side=0.053, goal=1100, front=0.01, extra=lambda r: np.sqrt(r.x**2 + (r.y - 1.605) ** 2 + (r.z + 0.108) ** 2) - 0.034 - 0.003 * np.sin(np.arctan2(r.x, r.y - 1.605) * 3 + 40 * np.hypot(r.x, r.y - 1.605))),
+            "skirt": lambda: t.skirt(0.52, (0.183, 0.162), slim=0.03), "flared": lambda: t.skirt(0.42, (0.29, 0.26), pleats=0.012), "mini": lambda: t.skirt(0.585, (0.235, 0.2), pleats=0.006, rows=8),
             "flat": lambda: t.shoes("flat"), "visor": lambda: t.hat("visor"),
         }
     return out
@@ -856,7 +856,8 @@ def lower(at, index, goal):
     if len(index) <= goal:
         return index
     few, faces = thin(at, index, goal)
-    near = cKDTree(at).query(few)[1]
+    mine = np.unique(index)  # 같은 재질의 점에만 붙인다. 살의 점에 붙은 눈썹은 얼굴의 얼룩이 된다
+    near = mine[cKDTree(at[mine]).query(few)[1]]
     faces = near[faces]
     return faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])]
 
@@ -869,7 +870,9 @@ def steps(q):
         faces = q["index"][kinds[q["index"][:, 0]] == k]
         n = len(faces)
         eye = k in (EYE, BROW)
-        for level, share in ((1, 0.36), (2, 0.13)):
+        face = k == SKIN and q["at"][:, 1].max() > 1.6  # 눈구멍이 메워지면 눈이 살 밖으로 나온다
+        shares = (1, 0.6) if eye else (0.6, 0.32) if face else (0.7, 0.42) if k in (HAT, HAIR) or k == SHIRT and n < 500 else (0.42, 0.2) if k in (TOP, SHIRT) else (0.36, 0.13)
+        for level, share in zip((1, 2), shares):
             if level == 2 and (k in (BROW, GLASS, LIP) or (k == STRAP and n < 200)):
                 continue
             out[level].append(lower(q["at"], faces, max(int(n * share), 24 if eye else 40)))

@@ -108,6 +108,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour/<단지번호>.webp` | 상세 화면의 그림 단추 (1290×300) |
 | `tour/matter.webp`, `tour/leaves.webp`, `tour/clouds.webp` | 벽돌, 콘크리트 같은 재료, 잎과 잔가지, 구름 사진. [ambientCG](https://ambientcg.com)와 [Poly Haven](https://polyhaven.com)의 CC0 사진을 `python scripts\build_matter.py <작업 폴더>`로 묶은 것이다 |
 | `tour.js`, `tour-*.js`, `tour.css` | 3D 화면. 누를 때 처음 받는다 |
+| `tour-body.js`, `tour-look.js`, `tour-folk.js` | 거리의 시민과 차에서 내리는 운전자. `tour-look.js`의 옷장 표에 부류마다 몸, 머리, 옷, 무늬, 색, 든 것, 걸음이 한 줄씩 있고 차종마다 모는 사람(`DRIVERS`)도 여기서 정한다. 부위는 `scripts/build_folk.py`가 같은 CC0 자료(Quaternius)로 만든 `tour/folk.bin.br`, `tour/folk.webp`에서 읽는다. `python scripts/build_folk.py <hero_work 폴더> [부위…]`로 고친 부위만 다시 만든다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |

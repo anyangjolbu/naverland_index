@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225ramps";
-import { dress } from "./tour-air.js?v=20261225ramps";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225ramps";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225ramps";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225ramps";
-import { season } from "./tour-tree.js?v=20261225ramps";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225ramps";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225folk";
+import { dress } from "./tour-air.js?v=20261225folk";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225folk";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225folk";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225folk";
+import { season } from "./tour-tree.js?v=20261225folk";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225folk";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 

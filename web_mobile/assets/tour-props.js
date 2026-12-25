@@ -4,10 +4,10 @@ import { Mesh } from "./vendor/three.js?v=188c";
 import {
   bench, bikeDock, bollard, busStop, camera, guideSign, hydrant, medianFence, metroExit, phoneBooth, powerBox, roadLamp, sideFence, signalBox,
   signalMast, streetSign, trashBin, walkLamp, walkSignal,
-} from "./tour-gear.js?v=20261225ramps";
-import { dice } from "./tour-mold.js?v=20261225ramps";
-import { CURB, unpack } from "./tour-paint.js?v=20261225ramps";
-import { across, paneMaterial, Pile, stuffMaterial } from "./tour-world.js?v=20261225ramps";
+} from "./tour-gear.js?v=20261225folk";
+import { dice } from "./tour-mold.js?v=20261225folk";
+import { CURB, unpack } from "./tour-paint.js?v=20261225folk";
+import { across, paneMaterial, Pile, stuffMaterial } from "./tour-world.js?v=20261225folk";
 
 const ROOM = 200; // 이만큼(m)씩 나눠 담아, 화면 밖의 것은 통째로 그리지 않는다
 const FOOT = new Set(["footway", "pedestrian", "path", "cycleway"]);

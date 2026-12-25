@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, EqualStencilFunc, FloatType, Group, IncrementStencilOp, InstancedMesh, KeepStencilOp, LinearFilter, LinearMipmapLinearFilter,
   MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261225ramps";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225ramps";
-import { CLOTH } from "./tour-look.js?v=20261225ramps";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261225ramps";
-import { soon } from "./tour-tier.js?v=20261225ramps";
+import { air, dress } from "./tour-air.js?v=20261225folk";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225folk";
+import { CLOTH } from "./tour-look.js?v=20261225folk";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261225folk";
+import { soon } from "./tour-tier.js?v=20261225folk";
 
 const BONES = 15, PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. LEAN: 팔이 몸통에 붙지 않게 벌린 채로 만들고, 움직일 때 내린다
 
@@ -233,6 +233,8 @@ export function posed(p, rig) {
   p.sit?.feet.forEach((f, i) => tread(world, i ? 10 : 7, f, p.sit.k, rig));
   if (cower > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[2], [0.1 * s, 1.73, 0.02]), want: cower, pole: [0.8, -0.5, 0.7] }, rig);
   if (fear > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[1], [0.3 * s, 1.76, 0.13]), want: fear, pole: [1, -0.4, 0.05] }, rig);
+  const flat = p.look ? ease(0.6, 1, fall) * (1 - ease(0, 0.3, rise)) : 0; // 쓰러진 사람의 두 손은 땅에 놓인다
+  if (flat) for (const [upper, s] of [[3, 1], [5, -1]]) { const [x, , z] = spot(world[upper + 1], [rig.wrist[0] * s, rig.wrist[1], rig.wrist[2]]); reach(world, upper, { at: [x, 0.05, z], want: flat, pole: [1, 0, 0] }, rig); }
   if (p.look) grasp(world, p, rig);
   p.hands?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, hand, rig); });
   return world;
@@ -247,7 +249,7 @@ const v3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(", ")})`, own = (row) 
 const VERTEX_HEAD = /* glsl */ `
 attribute vec4 aJoint, aWeight, aTag, aLuck;
 uniform highp sampler2D uBones;
-varying vec3 vRest; varying float vShine; flat varying int vPart, vRow;
+varying vec3 vRest, vWay; varying float vShine; flat varying int vPart, vRow;
 ${own("int(aLuck.w + .5)")}
 mat4x3 boneAt(float b) { int o = int(b + .5) * 3, r = int(aLuck.w + .5); vec4 r0 = texelFetch(uBones, ivec2(o, r), 0), r1 = texelFetch(uBones, ivec2(o + 1, r), 0), r2 = texelFetch(uBones, ivec2(o + 2, r), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
 mat4x3 skinAt() { mat4x3 m = boneAt(aJoint.x) * aWeight.x; if (aWeight.y > .001) m += boneAt(aJoint.y) * aWeight.y; if (aWeight.z > .001) m += boneAt(aJoint.z) * aWeight.z; if (aWeight.w > .001) m += boneAt(aJoint.w) * aWeight.w; return m; }
@@ -280,11 +282,11 @@ vec3 shaped(vec3 p) {
 mat4x3 skin;`;
 const MOVE = /* glsl */ `
 vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
-transformed = skin * vec4(shaped(rest_), 1.); vRest = rest_; vShine = aTag.y; vPart = int(aTag.x * 255. + .5) + (aJoint.x > 14.5 ? 20 : 0); vRow = int(aLuck.w + .5);`;
+transformed = skin * vec4(shaped(rest_), 1.); vRest = rest_; vWay = normal; vShine = aTag.y; vPart = int(aTag.x * 255. + .5) + (aJoint.x > 14.5 ? 20 : 0); vRow = int(aLuck.w + .5);`;
 
 const HEAD = ({ eyes, face: [span, low, high] }) => /* glsl */ `
 uniform highp sampler2D uBones; uniform sampler2D uFace;
-varying vec3 vRest; varying float vShine; flat varying int vPart, vRow;
+varying vec3 vRest, vWay; varying float vShine; flat varying int vPart, vRow;
 ${own("vRow")}
 float hairy = 0., gloss = 0., flesh = 0., still = 0.;
 float seam(float d, float w, float px) { return clamp((w - abs(d)) / px + .5, 0., 1.) * min(1., w * 2. / px); }
@@ -325,13 +327,13 @@ vec3 eyeAt(vec3 p, vec3 skin_, float woman, float cry, float luck) {
 }
 vec3 bloom(vec2 g, vec3 c, vec3 e) { // 잔꽃
   vec2 i = floor(g); vec3 h = vec3(hash(i), hash(i + 7.3), hash(i + 19.1)); vec2 q = fract(g) - .5 - (h.xy - .5) * .45; float t = atan(q.y, q.x) + h.z * 6., r = length(q);
-  c = mix(c, h.z > .5 ? e : mix(e, c, .45), smoothstep(.03, -.03, r - (.2 + .1 * h.x) * (.75 + .25 * cos(t * 5.))));
+  c = mix(c, h.z > .5 ? e : mix(e, c, .45), smoothstep(.03, -.03, r - (.2 + .1 * h.x) * (.6 + .4 * sqrt(abs(cos(t * 2.5))))));
   return mix(c, vec3(.75, .55, .15), smoothstep(.07, .04, r));
 }
 // 옷감. w는 tour-look.js의 CLOTH, arm은 소매(0보다 크면)와 몸통을 가르는 값, t는 팔을 따라 잰 자리
 vec3 cloth(int w, vec3 p, vec3 c, vec3 e, float px, float arm, float t) {
-  float a = abs(p.x), u = p.x + p.z * .8, front = step(.0, p.z) * step(arm, 0.), dark = 0., top = step(.8, p.y); vec3 ink = c * .42;
-  c *= .93 + .14 * texture2D(uNoise, vec2(u, p.y) * 2.3).g;
+  float a = abs(p.x), u = abs(vWay.x) > abs(vWay.z) ? p.z + .31 : p.x, front = step(.0, p.z) * step(arm, 0.), dark = 0., top = step(.8, p.y); vec3 ink = c * .42;
+  c *= .93 + .14 * texture2D(uNoise, vec2(p.x + p.z * .8, p.y) * 2.3).g; // u: 옷감의 결. 앞뒤와 옆에서 따로 잰다
   if (w == ${CLOTH.zip} || w == ${CLOTH.blocks} || w == ${CLOTH.padded} || w == ${CLOTH.safety} || w == ${CLOTH.cargo} && p.y > .95) dark = max(dark, front * seam(a - .0055, .0016, px));
   if (w == ${CLOTH.zip}) { dark = max(dark, .7 * front * seam(box(vec2(a - .1, p.y - 1.04 - (a - .1) * .9), vec2(.0, .045)), .0022, px)); dark = max(dark, .5 * top * seam(p.y - (arm > 0. ? -9. : .945), .0014, px)); }
   if (w == ${CLOTH.suit} || w == ${CLOTH.coat}) {

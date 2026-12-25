@@ -2,17 +2,17 @@
 // 거리와 땅은 다른 동네와 같은 조각이고, 여기서는 그 위의 집과 마당, 나들목 지하보도만 맡는다. 꼴은 일꾼(tour-maker.js의 core)이 셈하고,
 // 여기서는 재료를 입혀 끼웠다가 멀어지면 걷어 낸다. 자료는 scripts/tour_core.py가 만든다.
 import { DataTexture, Group, Vector2, Vector4 } from "./vendor/three.js?v=188c";
-import { acro } from "./tour-acro.js?v=20261225ramps";
-import { sheetTexture, still } from "./tour-cell.js?v=20261225ramps";
-import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261225ramps";
-import { one } from "./tour-one.js?v=20261225ramps";
-import { pentas } from "./tour-pentas.js?v=20261225ramps";
-import { Shrubs } from "./tour-shrub.js?v=20261225ramps";
-import { Jets } from "./tour-sight.js?v=20261225ramps";
-import { glassOf, towerMaterial } from "./tour-tower.js?v=20261225ramps";
-import { SCULPT } from "./tour-tree.js?v=20261225ramps";
-import { upload } from "./tour-tier.js?v=20261225ramps";
-import { paneMaterial } from "./tour-world.js?v=20261225ramps";
+import { acro } from "./tour-acro.js?v=20261225folk";
+import { sheetTexture, still } from "./tour-cell.js?v=20261225folk";
+import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261225folk";
+import { one } from "./tour-one.js?v=20261225folk";
+import { pentas } from "./tour-pentas.js?v=20261225folk";
+import { Shrubs } from "./tour-shrub.js?v=20261225folk";
+import { Jets } from "./tour-sight.js?v=20261225folk";
+import { glassOf, towerMaterial } from "./tour-tower.js?v=20261225folk";
+import { SCULPT } from "./tour-tree.js?v=20261225folk";
+import { upload } from "./tour-tier.js?v=20261225folk";
+import { paneMaterial } from "./tour-world.js?v=20261225folk";
 
 export const STYLES = { acro, pentas, one }; // 집과 마당의 꼴. 단지의 자료(c/<번호>.json)가 이름으로 고른다
 export const CUTS = 14; // 도려낸 땅의 토막 수. 셰이더의 배열은 길이가 정해져 있어 미리 잡아 둔다
