@@ -475,13 +475,6 @@ a {
 /* Sections */
 .section-pad { padding: 12px 12px 0; }
 .section-block { margin-top: 16px; }
-.section-head {
-  padding: 0 16px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .section-title-group { display: flex; align-items: center; gap: 6px; }
 .section-title { margin: 0; font-size: 14px; font-weight: 800; color: #0F172A; letter-spacing: -0.02em; }
 .section-pill {
