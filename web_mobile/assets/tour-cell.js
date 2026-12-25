@@ -3,9 +3,9 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261225folk";
-import { hex } from "./tour-matter.js?v=20261225folk";
-import { easel, soon, tier } from "./tour-tier.js?v=20261225folk";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261225crew";
+import { hex } from "./tour-matter.js?v=20261225crew";
+import { easel, soon, tier } from "./tour-tier.js?v=20261225crew";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
@@ -40,7 +40,7 @@ export function pairs(words, story, low, high, bars = "v50 h38") {
   return { wide: x, tall: story * 2, holes, alt, shade, seams: [[0], [0, story]] };
 }
 
-function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams = [[], []] }, look, tone) {
+function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams = [[], []], after = [] }, look, tone) {
   const { width, height } = look.canvas;
   for (const c of [look, tone]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === look ? "#000" : `rgb(${NEUTRAL},${NEUTRAL},${NEUTRAL})`; c.fillRect(0, 0, width, height); c.setTransform(width / wide, 0, 0, -height / tall, 0, height); }
   const mask = (color, x0, x1, y0, y1) => { look.fillStyle = color; look.fillRect(x0, y0, x1 - x0, y1 - y0); };
@@ -74,6 +74,7 @@ function sketch({ wide, tall, holes = [], alt = [], shade = [], ribs = [], seams
       else { const y = low + (y1 - low) * t; mask("#0F0", a + (b - a) * p, a + (b - a) * q, y - bar / 2, y + bar / 2); }
     }
   }
+  for (const [x0, x1, y0, y1, level] of after) dim(level, x0, x1, y0, y1); // 들어간 곳 안의 문과 그늘
 }
 
 export const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilter; texture.needsUpdate = true; return texture; };

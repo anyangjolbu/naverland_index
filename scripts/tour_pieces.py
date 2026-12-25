@@ -22,8 +22,9 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from shapely import make_valid
-from shapely.geometry import LineString, Polygon, box
+import shapely
+from shapely import STRtree, make_valid
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 from tour_fold import bare, curve, steps, unfold
@@ -50,6 +51,41 @@ def parts(shape, kind: str) -> list:
     if shape.is_empty:
         return []
     return [shape] if shape.geom_type == kind else [p for g in getattr(shape, "geoms", ()) for p in parts(g, kind)]
+
+
+KNOWN = 1000  # looks from here on are numbers of names in "homes"
+
+
+def dwellings(model: dict, i: int, j: int, step: int, path: Path) -> dict[int, tuple]:
+    """The apartment buildings of tile i, j that tour_homes.py knows: their complex and year, floors and number."""
+    if not path.exists():
+        return {}
+    if path not in _homes:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        _homes[path] = found["names"], found["blocks"], np.array([b[:2] for b in found["blocks"]])
+    names, blocks, at = _homes[path]
+    here = np.flatnonzero(np.abs(at - [i * step, j * step]).max(axis=1) < 7000)
+    tree, out = STRtree(shapely.points(at[here] - [i * step, j * step])), {}
+    for k, (flat, height, style, *_) in enumerate(model["around"]):
+        if style not in (0, 1, 2):
+            continue
+        ring = Polygon(out_of(flat, 10))
+        x0, y0, x1, y1 = ring.bounds
+        middle = Point((x0 + x1) / 2, (y0 + y1) / 2)
+        n = tree.nearest(middle)
+        if tree.geometries[n].distance(middle) > (4 if style else 1.5):  # a building that was cut into pieces
+            if not style:
+                continue
+            inside = tree.query(ring.buffer(3), "contains")
+            if not len(inside):
+                continue
+            n = inside[0]
+        _, _, floors, number, name = blocks[here[n]]
+        out[k] = (*names[name], floors, number)
+    return out
+
+
+_homes: dict[Path, tuple] = {}
 
 
 class Knife:
@@ -167,8 +203,10 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
         if cut.has(*(at.min(axis=0) + at.max(axis=0)) / 2):
             high = ground.at(at[:, 0], at[:, 1]) + np.array(f["rise"]) / 100 - CURB
             flyovers.append({**f, "line": move(f["line"], 100), "high": np.round(high, 2).tolist()})
+    names: dict[tuple, int] = {}
+    homes = [[number[i], names.setdefault(tuple(known[:2]), len(names)), *known[2:]] for i, known in model.get("homes", {}).items() if i in number]
     return {
-        **grafted,
+        **grafted, **({"homes": {"names": list(names), "blocks": homes}} if homes else {}),
         "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
         "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
         "ground": {"side": SIDE // CELL, "size": CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, SIDE, CELL, 10))},
@@ -260,11 +298,15 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: dict
     groups: list[list] = [[] for _ in range(n * n)]
     own: dict[str, list] = {}
     apart = {i: key for key, rows in (core or {}).items() for i in rows}
+    names: dict[tuple, int] = {}
+    known = model.get("homes", {})
     for i, (flat, height, style, base, *luck) in enumerate(model["around"]):
         at = out_of(flat, 10)
         x, y = (at.min(axis=0) + at.max(axis=0)) / 2
         if cut.has(x, y):
             use, look = uses.get(i, (0, 0))
+            if i in known:
+                look = KNOWN + names.setdefault(tuple(known[i][:2]), len(names))
             flat = [flat[0] - round(cx * 10), flat[1] - round(cy * 10), *flat[2:]]
             (own.setdefault(apart[i], []) if i in apart else groups[int((x - cx + step / 2) // SIDE) * n + int((y - cy + step / 2) // SIDE)]).append([flat, height, use or style, base, luck[0] if luck else i, look])
     big = [row for g in (*groups, *own.values()) for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
@@ -280,11 +322,11 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: dict
     return {
         "mid": {
             "houses": [houses(g) for g in groups], **({"core": {key: houses(rows) for key, rows in own.items()}} if own else {}), "trees": woods, "ground": {"side": step // MID_CELL, "size": MID_CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, step, MID_CELL, 10))},
-            "areas": areas, "water": water, "pools": pools, "roads": roads, "decks": decks,
+            "areas": areas, "water": water, "pools": pools, "roads": roads, "decks": decks, **({"homes": list(names)} if names else {}),
         },
         "far": {
             "houses": houses(big), "ground": heights(ground, cx, cy, step, FAR_CELL, 100), "areas": [[k, p] for k, rings in areas if (p := coarse([[[v * 10 for v in r] for r in ring] for ring in rings], 8, 3000))],
-            "water": water, "roads": [r[:3] for r in roads if r[0] in STREETS[:3] and r[3] == 0], "decks": [d for d in decks if d[0] == 2 or d[1] > 60],
+            **({"homes": list(names)} if names else {}), "water": water, "roads": [r[:3] for r in roads if r[0] in STREETS[:3] and r[3] == 0], "decks": [d for d in decks if d[0] == 2 or d[1] > 60],
         },
     }  # fmt: skip
 
@@ -346,6 +388,7 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
 
     i, j = map(int, name.split("_"))
     model = load(folder, name)
+    model["homes"] = dwellings(model, i, j, step, folder.parent / "homes.json")
     ground, far, size = Ground(model), {}, 0
     from tour_core import GROUNDS, graft, held
 
@@ -353,6 +396,8 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
     for key, made in held(folder).items():
         if name in GROUNDS[key].tiles:
             whole = graft(whole, key, made, i, j)
+    if whole is not model:  # its rows have other numbers
+        whole = {**whole, "homes": dwellings(whole, i, j, step, folder.parent / "homes.json")}
     for piece, cx, cy in cuts(i, j, step):
         size += save(folder / "n" / f"{piece}.json.br", near(whole, ground, cx, cy))
     for a, b in ((i, j), *lent):

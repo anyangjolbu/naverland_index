@@ -162,8 +162,11 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 4. `python scripts\build_region.py cut south-korea.osm.pbf <구> <작업 폴더>`: 지도에서 구와 그 둘레를 잘라 낸다.
 5. `python scripts\build_region.py <구> <작업 폴더> <상가 자료.zip> --jobs 4`: 구역을 만든다. 한 구역에 30초쯤, 작업 하나에 메모리 2GB쯤 든다.
    `--only=1,-3`처럼 적으면 그 구역만 만든다. 이미 만든 구역은 건너뛴다.
-6. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
-7. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
+6. `python scripts\tour_homes.py <작업 폴더>`: 5층이 넘는 공동주택마다 단지 이름, 지은 해, 층수, 동 번호를 뽑아 `homes.json`에 적는다. 다음 단계가 조각에 싣는다.
+   아파트의 생김새는 `web_mobile/assets/tour-cards.js`에 단지마다 한 줄(벽과 유리의 색, 옆벽의 띠, 지붕 모양, 이름, 야간 조명)로 적고, `tour-homes.js`가 그것을 읽어
+   벽마다 거실 창, 계단실, 옆벽을 늘어놓는다. 단지를 사진대로 고칠 때는 그 한 줄만 고치면 되고 조각을 다시 자르지 않는다. 적지 않은 단지는 상표와 지은 해로 고른다.
+7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
+8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 
 자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.
 

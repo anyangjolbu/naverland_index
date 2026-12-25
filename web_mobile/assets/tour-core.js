@@ -2,17 +2,17 @@
 // 거리와 땅은 다른 동네와 같은 조각이고, 여기서는 그 위의 집과 마당, 나들목 지하보도만 맡는다. 꼴은 일꾼(tour-maker.js의 core)이 셈하고,
 // 여기서는 재료를 입혀 끼웠다가 멀어지면 걷어 낸다. 자료는 scripts/tour_core.py가 만든다.
 import { DataTexture, Group, Vector2, Vector4 } from "./vendor/three.js?v=188c";
-import { acro } from "./tour-acro.js?v=20261225folk";
-import { sheetTexture, still } from "./tour-cell.js?v=20261225folk";
-import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261225folk";
-import { one } from "./tour-one.js?v=20261225folk";
-import { pentas } from "./tour-pentas.js?v=20261225folk";
-import { Shrubs } from "./tour-shrub.js?v=20261225folk";
-import { Jets } from "./tour-sight.js?v=20261225folk";
-import { glassOf, towerMaterial } from "./tour-tower.js?v=20261225folk";
-import { SCULPT } from "./tour-tree.js?v=20261225folk";
-import { upload } from "./tour-tier.js?v=20261225folk";
-import { paneMaterial } from "./tour-world.js?v=20261225folk";
+import { acro } from "./tour-acro.js?v=20261225crew";
+import { sheetTexture, still } from "./tour-cell.js?v=20261225crew";
+import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261225crew";
+import { one } from "./tour-one.js?v=20261225crew";
+import { pentas } from "./tour-pentas.js?v=20261225crew";
+import { Shrubs } from "./tour-shrub.js?v=20261225crew";
+import { Jets } from "./tour-sight.js?v=20261225crew";
+import { glassOf, towerMaterial } from "./tour-tower.js?v=20261225crew";
+import { SCULPT } from "./tour-tree.js?v=20261225crew";
+import { upload } from "./tour-tier.js?v=20261225crew";
+import { paneMaterial } from "./tour-world.js?v=20261225crew";
 
 export const STYLES = { acro, pentas, one }; // 집과 마당의 꼴. 단지의 자료(c/<번호>.json)가 이름으로 고른다
 export const CUTS = 14; // 도려낸 땅의 토막 수. 셰이더의 배열은 길이가 정해져 있어 미리 잡아 둔다
@@ -24,6 +24,12 @@ export const coreSkins = () => ({ rock: rockMaterial(), leaf: leafMaterial(), wa
 function looks(sheet, plan, ink, cells, marks, floor) {
   const flat = ([data, wide, high]) => still(new DataTexture(data, wide, high, undefined, data instanceof Float32Array ? 1015 : undefined)), list = [sheetTexture(...sheet), ...[plan, ink, cells, marks].map(flat)], [uSheet, uPlan, uInk, uCells, uMarks] = list.map((value) => ({ value }));
   return { textures: list, uniforms: { uSheet, uPlan, uInk, uCells, uMarks, uShow: { value: 0 }, uPick: { value: new Vector4() }, uFloor: { value: new Vector2(...floor) } } };
+}
+
+// 온 서울의 아파트가 나눠 입는 겉면(tour-homes.js). 그림은 일꾼이 처음에 한 번 넘긴다
+export function homesSkin(images) {
+  const dot = [new Uint8Array(4), 1, 1], { textures, uniforms } = looks(...images, dot, [new Uint8Array(4), 1, 1], [0, 3]);
+  return { textures, material: towerMaterial(uniforms) };
 }
 
 const reader = ({ box: [x0, y0, wide, high], bits }) => (x, y) => { // 50cm 칸마다 한 비트
