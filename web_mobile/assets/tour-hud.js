@@ -199,6 +199,7 @@ const PAGE = `
 <div class="tour-hud">
   <button class="tour-radar" data-do="places" aria-label="지도 열기"><canvas></canvas></button>
   <div class="tour-where" aria-live="polite"><b></b><span></span></div>
+  <div class="tour-speed" aria-hidden="true" hidden><b class="num"></b><span>km/h</span></div>
   <div class="tour-tools">
     <button data-do="close">${ICON.close}<span>나가기</span></button>
     <button data-do="time" data-key="T">${ICON.sun}<span class="num" data-clock></span></button>
@@ -274,6 +275,15 @@ export class Hud {
     box.classList.remove("new");
     void box.offsetWidth; // 움직임을 처음부터 다시 보인다
     box.classList.add("new");
+  }
+
+  // 탈것의 시속. 타지 않았으면 null
+  speed(now) {
+    if (now === this.fast) return;
+    this.fast = now;
+    const box = this.$(".tour-speed");
+    box.hidden = now === null;
+    if (now !== null) box.firstElementChild.textContent = now;
   }
 
   clock(minute) { this.$("[data-clock]").textContent = clock(minute); }

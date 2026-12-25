@@ -177,7 +177,7 @@ export class Folk {
       p.fear = mix(p.fear || 0, p.mood === "fear" ? 1 : 0, Math.min(1, dt * 8));
       p.cry = mix(p.cry || 0, p.mood === "down" && p.clock > 0.7 ? -1 : p.words || p.mood === "flee" ? 1 : 0, Math.min(1, dt * 14)); // 소리칠 때는 입을 벌리고, 쓰러져 있을 때는 눈을 감는다
       if (me && near < 1 && p.mood !== "down" && p.mood !== "rise") {
-        if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 16), [me.x, me.y])) this.event("crash", p); }
+        if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 9), [me.x, me.y])) this.event("crash", p); }
         else if (near < 0.62 && me.speed > 3 && p.mood === "walk") { p.push = [(p.x - me.x) * 4 + me.vx * 0.12, (p.y - me.y) * 4 + me.vy * 0.12]; this.mood(p, "hurt", 0.5); this.say(p, "bump"); this.event("bump", p); }
       }
 

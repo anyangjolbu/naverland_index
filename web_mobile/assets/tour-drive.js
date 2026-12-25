@@ -430,7 +430,7 @@ export class Cars {
 
   // 사람이 v(m/s)로 (nx, ny)의 반대쪽으로 들이받았다: 그 자리가 우그러지고 차가 밀리며 기우뚱한다
   ram(car, x, y, nx, ny, v) {
-    const dx = x - car.x, dy = y - car.y, along = dx * car.ux + dy * car.uy, side = dy * car.ux - dx * car.uy, hard = v > 12, from = nx * -car.uy + ny * car.ux; // from: 왼쪽에서 받았으면 1, 오른쪽이면 -1
+    const dx = x - car.x, dy = y - car.y, along = dx * car.ux + dy * car.uy, side = dy * car.ux - dx * car.uy, hard = v > 10, from = nx * -car.uy + ny * car.ux; // from: 왼쪽에서 받았으면 1, 오른쪽이면 -1
     this.dent(car, along, side, hard ? hold(0.1 + v * 0.0085, 0, 0.6) : 0.02 + v * 0.007, hard ? 0 : 1, hard ? v / 60 : 0.04);
     car.rock = { t: 0, dive: -(nx * car.ux + ny * car.uy) * hold(v * 0.004, 0.02, 0.14), roll: from * hold(v * 0.005, 0.025, 0.2) };
     if (!hard) return;
