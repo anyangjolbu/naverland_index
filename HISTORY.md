@@ -17,6 +17,7 @@
 - 새 구역은 조각 파일만 앱에 넣는다(`scripts/tour_publish.py`). 구역 통짜 파일은 조각의 다섯 배 무게라 작업 폴더(`data/tour_work/seoul/tiles`)에만 둔다. 화면 뒤에서 그림을 그리지 못하는 오래된 브라우저는 통짜 파일이 있는 서초구만 걷는다(`tiles.json`의 `light`).
 - 조각의 강이 네모로 잘린 금을 물가로 알고 한강 위에 둑을 쌓던 것을 고쳤다(`tour-river.js`).
 - 구역을 처음 열 때 강물 속이나 다리 밑에 서던 것을 고쳤다(`tour_pieces.py`의 `landing`).
+- 빽빽한 동네를 차로 달릴 때 가까운 조각의 무게를 재어, 정해 둔 만큼(`tour-stream.js`의 `HEAVY`)을 넘으면 곧 디딜 곳이 아닌 조각부터 치우고 짓는다. 논현동에서 삼성동까지 시속 144km로 폰 조건 최고 276MB → 241MB(PC 시험).
 - 만드는 차례: `build_region.py <구>` → `tour_pieces.py` → `tour_publish.py`. 앞의 둘은 `TOUR_TILES`로 작업 폴더를 준다.
 
 ## 2026-12-25 — 3D 임장: 직접 만든 GT 쿠페

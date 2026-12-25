@@ -271,9 +271,10 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
   for (const [i, number] of data.labels) if (plans.has(i)) labelBlock({ book, prints, plan: plans.get(i), number, brand: data.looks[shape.around[i].look - 1][0] });
   // 이동 목록에 넣을 상가: 가게가 많은 건물의 가장 트인 앞
   const streets = data.shops.filter(([i, shops]) => shops.length > 28 && plans.has(i)).map(([i, shops]) => {
-    const b = shape.around[i], best = plans.get(i).walls.filter((w) => w.long > 9).map((w) => ({ w, s: streetness(w, ground, built) * Math.sqrt(w.long) })).sort((p, q) => q.s - p.s)[0].w, m = best.long / 2, named = data.looks[b.look - 1]?.[0];
-    const [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
-    return { name: (named || (label.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
+    const b = shape.around[i], best = plans.get(i).walls.filter((w) => w.long > 9).map((w) => ({ w, s: streetness(w, ground, built) * Math.sqrt(w.long) })).sort((p, q) => q.s - p.s)[0]?.w, named = data.looks[b.look - 1]?.[0];
+    if (!best) return { name: "상가" }; // 넓은 벽이 하나도 없다
+    const m = best.long / 2, [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
+    return { name: (named || (label?.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
   }).filter((s) => s.name !== "상가").sort((p, q) => p.far - q.far);
   if (!renderer) return { stores: stores.pile, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
   const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } }, skins = signMaterials(uniforms);

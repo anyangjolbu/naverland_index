@@ -26,6 +26,7 @@ import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225songpa";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
+const HEAVY = [70, 90, 170, 1e9]; // near를 모두 합쳐 그래픽 메모리에 둘 만큼(MB). 빽빽한 동네를 빨리 지날 때 넘지 않게, 급하지 않은 것은 미룬다
 const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
@@ -259,7 +260,8 @@ export class Stream {
     for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 320) this.lose(p);
     for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
     if (this.making || this.tray.length) return;
-    const now = performance.now(), list = this.wants([x, y], speed, probes).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), [next, ...after] = list;
+    const now = performance.now(), list = this.wants([x, y], speed, probes).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), close = ({ gx: a, gy: b }) => gap(gx + vx * 1.5, gy + vy * 1.5, [a - SIDE / 2, b - SIDE / 2, a + SIDE / 2, b + SIDE / 2]) < Math.max(110, speed * 3), full = list[0]?.kind === "near" && this.full(close, gx, gy);
+    const [next, ...after] = full ? list.filter(({ kind, i, j }) => kind !== "near" || close({ gx: i * SIDE - SIDE / 2, gy: j * SIDE - SIDE / 2 })) : list;
     // 급한 조각이 없으면 땅 그림과 길을 고친다
     const chore = this.chore(x, y, next);
     if (chore) { this.making = chore.catch((e) => console.error(e)).finally(() => { this.making = null; }); return; }
@@ -270,6 +272,16 @@ export class Stream {
       console.error(error);
       this.late.set(next.kind + next.name, performance.now() + 4000);
     }).finally(() => { this.making = null; });
+  }
+
+  // 하나를 더 지으면 HEAVY를 넘는지. 넘으면 곧 디딜 곳이 아닌 것부터 먼 차례로 치워 본다
+  full(needed, gx, gy) {
+    const list = [...this.near.values()], total = () => list.reduce((s, p) => s + p.weight, 0);
+    if (!list.length) return false;
+    const one = total() / list.length, over = () => total() + one > HEAVY[tier.level];
+    list.sort((a, b) => Math.hypot(a.gx - gx, a.gy - gy) - Math.hypot(b.gx - gx, b.gy - gy));
+    for (let i = list.length - 1; i >= 0 && over(); i--) if (!needed(list[i])) this.drop(list.splice(i, 1)[0]);
+    return over();
   }
 
   chore(x, y, next) {
@@ -301,6 +313,7 @@ export class Stream {
   known(x, y) { return this.lists.near.has(`${Math.floor((x + this.origin[0] + SIDE) / SIDE)}_${Math.floor((y + this.origin[1] + SIDE) / SIDE)}`); } // 지을 수 있는 곳인지
 
   receive(want, out) {
+    const { land, words, marks, letters } = out; // unpack이 비우기 전에
     const { kind, i, j } = want, p = { ...want, out, group: new Group() };
     if (kind === "near") Object.assign(p, { gx: i * SIDE - SIDE / 2, gy: j * SIDE - SIDE / 2 });
     if (kind === "mid") Object.assign(p, { gx: i * TILE, gy: j * TILE });
@@ -308,6 +321,8 @@ export class Stream {
     p.x = p.gx - this.origin[0];
     p.y = p.gy - this.origin[1];
     if (kind === "near") this.unpack(p);
+    const size = (o) => (ArrayBuffer.isView(o) ? o.byteLength : Array.isArray(o) ? o.reduce((s, v) => s + size(v), 0) : 0);
+    p.weight = out.parts.reduce((s, { attributes, index }) => s + size(index) + Object.values(attributes).reduce((t, a) => t + size(a.array), 0), kind === "near" ? size(land?.color) + size(land?.kind) + size(land?.lay) + (size(words?.array) + size(marks?.array)) * 1.33 + Math.min(8e6, (letters?.rows || 0) * 262144) : 0) / 1e6; // 그래픽 카드에 올릴 MB
     const { parts } = out, skins = { ...this.skins, ...p.skins };
     out.parts = null;
     for (const part of parts) this.tray.push(() => {
