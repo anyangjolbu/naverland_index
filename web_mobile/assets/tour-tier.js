@@ -21,7 +21,7 @@ const TIERS = [
 // tree: 먼 나무 그림 한 칸의 화소, glow: 밤의 불빛을 그린 그림의 화소, letter: 간판 글자 그림의 배율, plans: 작은 지도와 큰 지도의 화소
 
 export const tier = { level: 3, ...TIERS[3] };
-const use = (level) => Object.assign(tier, TIERS[level], { level });
+export const use = (level) => Object.assign(tier, TIERS[level], { level });
 
 const BEST = "tour-best", OPEN = "tour-open", WEEK = 7 * 864e5; // 일주일 뒤에는 다시 제 단계로 해 본다
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -51,6 +51,9 @@ export function lower(now = Date.now()) {
 
 export const opening = (step) => write(OPEN, { level: tier.level, step }); // 여는 중이라고 적어 둔다. 창이 죽으면 이것이 남는다
 export const opened = () => write(OPEN, null);
+
+// 그림을 그릴 화폭. 화면 뒤의 일꾼(tour-maker.js)에게는 문서가 없다
+export const easel = () => (typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas"));
 
 // 넷씩 묶인 숫자를 반으로 줄여 담는다(16비트 소수). 벗어나는 값이 near보다 크면 그대로 둔다
 const Half = typeof Float16Array === "undefined" ? null : Float16Array;

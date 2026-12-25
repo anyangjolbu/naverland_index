@@ -1,13 +1,13 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261225y";
+import { tier } from "./tour-tier.js?v=20261225yard";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225y";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225y";
-import { light, schemeOf } from "./tour-glow.js?v=20261225y";
-import { matter } from "./tour-matter.js?v=20261225y";
-import { buildOldMall } from "./tour-old.js?v=20261225y";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225y";
+import { dress } from "./tour-air.js?v=20261225yard";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261225yard";
+import { light, schemeOf } from "./tour-glow.js?v=20261225yard";
+import { matter } from "./tour-matter.js?v=20261225yard";
+import { buildOldMall } from "./tour-old.js?v=20261225yard";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261225yard";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -125,6 +125,20 @@ function raise(pile, b, i, looks, whole = true, rough = false) { // whole이 아
   return { ...out, roof, look, luck };
 }
 
+// 롯데월드타워: 위로 갈수록 좁아지는 유리 탑
+function spire(pile, { ring, base, height }) {
+  const n = ring.length, cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n, row = KITS.glass.front, slices = 24, floors = Math.round(height / storyOf(row)), look = (r) => [r, PAINT.blue, 0.4, base];
+  const wide = (t) => 1 - 0.1 * t - 0.56 * t ** 3, at = ([x, y], t) => [cx + (x - cx) * wide(t), cy + (y - cy) * wide(t)], high = (t) => base - 4 + (height + 4) * t;
+  for (const { a, b, long, nx, ny } of sides(ring)) {
+    const units = fit(row, long, 0.4);
+    for (let k = 0; k < slices; k++) {
+      const t = k / slices, s = (k + 1) / slices, p = (from, v, u, x) => { const [px, py] = at(from, v); return pile.point(px, high(v), py, nx, 0.05, ny, u, v * floors, x, long, look(ROW[row])); };
+      pile.quad(p(a, t, units[0], 0), p(b, t, units[1], long), p(b, s, units[1], long), p(a, s, units[0], 0));
+    }
+  }
+  pile.cap(ring.map((p) => at(p, 1)), high(1), look(ROOF));
+}
+
 // 요즘 아파트인지. 이런 동에만 경관조명을 켠다
 const modern = ({ style }, { kit, paint: name }) => style === 1 || kit === "modern" || kit === "curtain" || name === "firstige" || name === "prugio";
 const lightUp = (glow, b, plan, hats, near) => { if (glow && modern(b, plan)) light(glow, schemeOf(plan.paint, b.ring[0]), { ...plan, stone: KITS[plan.kit].stone || 1 }, hats, near); };
@@ -205,12 +219,47 @@ function framework(pile, stuff, ring, ground) {
 }
 
 // skip: 따로 공들여 짓는 단지의 이름. glow: 경관조명을 모으는 더미(tour-glow.js). 돌려주는 값: 그릴 것들, 건물마다의 층 자리(간판을 달 때 쓴다), 타워크레인을 세울 공사 자리
+export function townMaterial(renderer) {
+  const facades = facadeUniforms(renderer), material = dress(new MeshLambertMaterial(), "town", { uniforms: { ...facades, ...matter }, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + FACADE_HEAD, color: FACADE_COLOR, light: FACADE_LIGHT });
+  return { material, textures: Object.values(facades).map((u) => u.value) };
+}
+
+// 조각 하나의 집들(tour-maker.js). 모두 가까이 있는 것으로 보고 꼼꼼하게 짓는다
+export function raiseTown(data, shape, ground, stuff, glow) {
+  const near = new Walls(20000), plans = new Map();
+  shape.around.forEach((b, i) => {
+    if (b.style === 7) { shelter(stuff, b); return; }
+    if (b.height > 500) { spire(near, b); return; }
+    const plan = raise(near, b, i, data.looks);
+    plans.set(i, plan);
+    lightUp(glow, b, plan, crown(near, stuff, b, plan), true);
+    if (plan.kit === "church") steeple(near, stuff, b, plan);
+  });
+  shape.areas.filter(([kind]) => kind === "works").flatMap(([, polygons]) => polygons.map(([ring]) => ring)).filter((ring) => areaOf(ring) > 60000).forEach((ring) => framework(near, stuff, ring, ground));
+  return { pile: near, plans };
+}
+
+// 먼 집들: 벽 하나를 한 장으로 붙이고, 높은 건물에만 지붕의 기계실을 얹는다
+export function raiseFar(list, looks, pile = new Walls(20000)) {
+  list.forEach((b, i) => {
+    if (b.style === 7) return;
+    if (b.height > 500) { spire(pile, b); return; }
+    const plan = raise(pile, b, i, looks, false, true);
+    if (b.height > 24) {
+      const { points, dir } = spine(b.ring, 40);
+      for (const [x, y, wide] of points) if (wide > 7) pile.block(x, y, dir, 9, wide * 0.55, plan.roof, b.base + b.height + 3.4, plan.look(PLAIN));
+    }
+  });
+  return pile;
+}
+
 export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow = null) {
   const near = new Walls(60000), far = new Walls(90000), plans = new Map(), own = [], names = new Set(data.labels.map(([i]) => i)); // own: 따로 지은 건물
-  const thin = tier.level < 3 ? Math.min(1, 6500 / shape.around.length) ** 1.6 : 1; // 폰에서는 건물이 많은 동네일수록 가까이까지만 꼼꼼하게 짓는다
+  const thin = tier.level < 3 ? Math.min(1, 6500 / shape.around.length) ** 1.9 : 1; // 폰에서는 건물이 많은 동네일수록 가까이까지만 꼼꼼하게 짓는다
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
     if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }
+    if (b.height > 500) { spire(away < NEAR ? near : far, b); return; }
     if (skip.includes(data.looks[b.look - 1]?.[0]) && names.has(i)) return;
     if (away < NEAR && data.looks[b.look - 1]?.[1] === "old") { // 수십 년 된 상가는 창과 배관까지 하나씩 만든다
       const { group, plan } = buildOldMall({ solid: stuff }, { ring: b.ring, base: b.base, height: b.height, seed: dice(b.luck + 3)() });
@@ -242,13 +291,13 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow 
       far.cap(ring, top, [ROOF, ...look.slice(1)]);
     }
   }
-  const facades = facadeUniforms(renderer), material = dress(new MeshLambertMaterial(), "town", { uniforms: { ...facades, ...matter }, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + FACADE_HEAD, color: FACADE_COLOR, light: FACADE_LIGHT });
+  const { material, textures } = townMaterial(renderer);
   const meshes = [near, far].map((pile, i) => {
     const mesh = new Mesh(pile.geometry(), material);
     mesh.castShadow = mesh.receiveShadow = i === 0;
     mesh.frustumCulled = false;
     return mesh;
   });
-  meshes[0].userData.textures = Object.values(facades).map((u) => u.value);
+  meshes[0].userData.textures = textures;
   return { meshes: [...meshes, ...own], plans, sites };
 }

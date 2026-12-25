@@ -2,12 +2,12 @@
 // 차는 단단하다: 옆구리에 닿으면 미끄러지고, 보닛과 지붕에 올라설 수 있고, 천천히 오는 차에는 밀린다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225y";
-import { flatShadow } from "./tour-body.js?v=20261225wheel";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225wheel";
-import { bend, weave } from "./tour-lane.js?v=20261225y";
-import { dice, Herd } from "./tour-mold.js?v=20261225y";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225wheel";
+import { AIR, air } from "./tour-air.js?v=20261225yard";
+import { flatShadow } from "./tour-body.js?v=20261225yard";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225yard";
+import { bend, weave } from "./tour-lane.js?v=20261225yard";
+import { dice, Herd } from "./tour-mold.js?v=20261225yard";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225yard";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -154,12 +154,41 @@ export class Garage {
 
 export class Cars {
   // paved(x, y): 그 자리가 찻길인지
-  constructor(shape, signals, garage, paved) {
-    const { lanes, links } = weave(shape.street, paved), luck = this.luck = dice(41), { count } = garage;
+  constructor(shape, signals, garage, paved, net = weave(shape.street, paved)) {
+    const { lanes, links } = net, luck = this.luck = dice(41), { count } = garage;
     Object.assign(this, { lanes, links, signals, garage, paved, count, near: [], time: 0, mine: null }); // mine: 내가 모는 차
     this.yard = { loose: true, cars: [], gates: [], zebras: [], rests: [], exits: [], link: null, deck: 0, part: null, speed: 0 }; // 차로를 벗어난 차(내가 모는 차와 버려 둔 차)가 속한 빈 길. tour-wheel.js의 Wheel이 움직인다
-    this.cells = lanes.flatMap((lane) => Array.from({ length: Math.floor(lane.long / 20) }, (_, i) => { const s = i * 20 + 10, [x, y] = lane.on(s); return { lane, s, x, y, want: 20 / SPACE(lane) }; }));
+    this.lay();
     this.cars = Array.from({ length: count }, (_, id) => ({ id, luck: luck(), pace: 0.84 + luck() * 0.26, kind: 0, lane: null, s: 0, go: 0, x: 0, y: 1e5, h: 0, ux: 0, uy: 1, seen: false, waited: 0, scare: 0, held: false, rolled: luck() * 9, steer: 0, idle: 0, brake: 0, patience: 0, pinned: 0, fixed: 0, dents: [], harm: 0, sink: 0, shove: null, rock: null, aside: 0, veer: 0, snag: 0, open: [0, 0], nose: 0, lean: 0 }));
+  }
+
+  lay() { this.cells = this.lanes.flatMap((lane) => Array.from({ length: Math.floor(lane.long / 20) }, (_, i) => { const s = i * 20 + 10, [x, y] = lane.on(s); return { lane, s, x, y, want: 20 / SPACE(lane) }; })); } // 차를 놓을 자리
+
+  // 새로 엮은 길로 갈아탄다. 달리던 차는 같은 자리에서 그대로 이어 간다. 없어진 길의 차는 치운다
+  rewire({ lanes, links }) {
+    const place = new Map(), into = (lane, s) => { // 옛 차로의 자리를 새 차로에서 찾는다
+      const part = lane.from?.findLast(([, at]) => at <= s + 0.01) || lane.from?.[0], next = part && place.get(part[0]);
+      return next ? [next[0], next[1] + s - part[1]] : null;
+    };
+    for (const lane of lanes) for (const [id, at] of lane.from || []) place.set(id, [lane, at]);
+    const riders = this.cars.filter((c) => c.lane && !c.lane.loose).map((car) => {
+      if (!car.lane.link) return [car, into(car.lane, car.s)];
+      const [x, y] = car.lane.on(0), twin = links.find((l) => Math.hypot(l.pts[0][0] - x, l.pts[0][1] - y) < 0.3 && Math.abs(l.long - car.lane.long) < 0.3);
+      if (twin) return [car, [twin, car.s]];
+      const [exit] = car.lane.exits, next = into(exit.lane, exit.to);
+      if (!next) return [car, null];
+      [exit.lane, exit.to] = next; // 옮겨 타는 길이 바뀌었으면 옛 길을 마저 달려 새 차로로 나온다
+      return [car, [car.lane, car.s]];
+    });
+    Object.assign(this, { lanes, links, home: null });
+    this.lay();
+    for (const [car, to] of riders) {
+      if (!to) { this.leave(car); continue; }
+      const same = car.lane === to[0];
+      [car.lane, car.s] = to;
+      if (!same) car.lane.cars.push(car);
+      this.choose(car);
+    }
   }
 
   size({ kind }) { return CARS[kind].size; } // 길이, 폭, 높이(m)

@@ -83,8 +83,8 @@ export class Tiles {
 
 // ── 접어 둔 자료 펴기: scripts/tour_fold.py의 fold를 되돌린다 ──
 
-const bare = (text) => { const raw = bytes(text), n = raw.length / 2, out = new Int16Array(n); for (let i = 0; i < n; i++) out[i] = raw[i] | (raw[n + i] << 8); return out; };
-const steps = (text) => { const out = bare(text); for (let i = 1; i < out.length; i++) out[i] += out[i - 1]; return out; }; // 16비트를 넘으면 돌아 제 값이 된다
+export const bare = (text) => { const raw = bytes(text), n = raw.length / 2, out = new Int16Array(n); for (let i = 0; i < n; i++) out[i] = raw[i] | (raw[n + i] << 8); return out; };
+export const steps = (text) => { const out = bare(text); for (let i = 1; i < out.length; i++) out[i] += out[i - 1]; return out; }; // 16비트를 넘으면 돌아 제 값이 된다
 const text = (list) => { const raw = new Uint8Array(list.buffer), parts = []; for (let i = 0; i < raw.length; i += 32768) parts.push(String.fromCharCode(...raw.subarray(i, i + 32768))); return btoa(parts.join("")); };
 
 export function unfold(data) {

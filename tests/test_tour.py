@@ -369,9 +369,9 @@ def test_each_file_is_imported_under_one_address():
     """A second address for the same file would give the browser a second copy of it, with its own light and time."""
     found = defaultdict(set)
     for text in [*CODE.values(), (ASSETS / "app.js").read_text(encoding="utf-8")]:
-        for name, tag in re.findall(r'(?:from|import\() ?"\./((?:vendor/three|tour[\w-]*)\.js)(\?v=\w+)?"', text):
+        for name, tag in re.findall(r'(?:from|import\(|new URL\() ?"\./((?:vendor/three|tour[\w-]*)\.js)(\?v=\w+)?"', text):
             found[name].add(tag)
-    assert set(found) == {*CODE, "vendor/three.js"}
+    assert set(found) | {"tour-maker.js"} == {*CODE, "vendor/three.js"}  # the worker is opened by its address, not imported
     assert all(len(tags) == 1 and "" not in tags for tags in found.values()), dict(found)
 
 

@@ -151,7 +151,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 가장자리에 다가가면 옆 구역을 미리 받아 이어서 연다(`tour-tiles.js`).
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
-땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 화면 아래에 두 출처를 함께 적는다.
+땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 화면 아래에 두 출처를 함께 적는다.
 
 1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
 2. `pip install osmium shapely pillow brotli pyshp pyproj`

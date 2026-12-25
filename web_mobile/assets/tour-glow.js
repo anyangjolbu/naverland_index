@@ -6,8 +6,8 @@
 //   spot   점 하나로 보이는 등(옥상의 붉은 항공장애등처럼 깜박일 수 있다)
 // 자동으로 지은 새 아파트에는 tour-town.js가 light()로 단지마다 다른 조명을 입힌다. 공들여 짓는 단지는 tour-acro.js처럼 저마다 적는다.
 import { AdditiveBlending, DoubleSide, Mesh, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261225y";
-import { paint, Pile } from "./tour-world.js?v=20261225y";
+import { AIR, air } from "./tour-air.js?v=20261225yard";
+import { paint, Pile } from "./tour-world.js?v=20261225yard";
 
 const LINE = 0, SPOT = 1, WASH = 2, WAVE = 3;
 
@@ -58,12 +58,14 @@ export class Glow extends Pile {
   pool(x, y, reach = 8, power = 0.6) { this.pools.push({ x, y, reach, power }); }
 
   mesh() {
-    const mesh = new Mesh(this.geometry(), new ShaderMaterial({ uniforms: { ...air }, vertexShader: VERTEX, fragmentShader: `${AIR}\n${FRAGMENT}`, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
+    const mesh = new Mesh(this.geometry(), glowMaterial());
     mesh.frustumCulled = false;
     mesh.renderOrder = 58;
     return mesh;
   }
 }
+
+export const glowMaterial = () => new ShaderMaterial({ uniforms: { ...air }, vertexShader: VERTEX, fragmentShader: `${AIR}\n${FRAGMENT}`, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide });
 
 // 벽에 붙은 면이 벽에 파묻히지 않게 눈 쪽으로 조금 당긴다. 멀수록 깊이의 눈금이 성겨 더 당긴다
 const VERTEX = /* glsl */ `

@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { tier } from "./tour-tier.js?v=20261225y";
-import { dress } from "./tour-air.js?v=20261225y";
-import { fit, paintColor } from "./tour-facade.js?v=20261225y";
-import { cover, hex } from "./tour-matter.js?v=20261225y";
-import { Stores } from "./tour-stores.js?v=20261225y";
-import { dice } from "./tour-town.js?v=20261225y";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225y";
+import { easel, tier } from "./tour-tier.js?v=20261225yard";
+import { dress } from "./tour-air.js?v=20261225yard";
+import { fit, paintColor } from "./tour-facade.js?v=20261225yard";
+import { cover, hex } from "./tour-matter.js?v=20261225yard";
+import { Stores } from "./tour-stores.js?v=20261225yard";
+import { dice } from "./tour-town.js?v=20261225yard";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225yard";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -78,7 +78,7 @@ class Letters {
   constructor() {
     this.cells = new Map();
     this.x = this.row = 0;
-    this.ctx = document.createElement("canvas").getContext("2d");
+    this.ctx = easel().getContext("2d");
   }
 
   // 글이나 그림 하나가 들어갈 자리
@@ -96,9 +96,15 @@ class Letters {
 
   rect({ x, row, wide }) { const tall = (this.row + 1) * CELL; return [x / WIDE, ((row + 1) * CELL) / tall, (x + wide) / WIDE, (row * CELL) / tall]; }
 
-  bake(renderer) {
-    const rows = this.row + 1, STRIP = 8, canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { alpha: false }), lines = Array.from({ length: rows }, () => []);
-    for (const cell of this.cells.values()) lines[cell.row].push(cell);
+  bake(renderer) { return bakeLetters(this.list(), renderer); }
+
+  list() { return { rows: this.row + 1, cells: [...this.cells.values()] }; }
+}
+
+// 글자를 그려 가장자리까지의 거리를 적은 그림으로 굽는다
+export function bakeLetters({ rows, cells }, renderer) {
+    const STRIP = 8, canvas = easel(), ctx = canvas.getContext("2d", { alpha: false }), lines = Array.from({ length: rows }, () => []);
+    for (const cell of cells) lines[cell.row].push(cell);
     canvas.width = WIDE;
     canvas.height = STRIP * CELL;
     const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false };
@@ -134,7 +140,6 @@ class Letters {
     for (const o of [from, half, geometry, down.material, across.material]) o.dispose();
     canvas.width = canvas.height = 1;
     return out;
-  }
 }
 
 // ── 생김새 ──────────────────────────────────────────────────
@@ -223,10 +228,7 @@ class Book {
       });
       colors.forEach((v, k) => put(6 + k, v));
     });
-    const sheet = new DataTexture(out, FIELDS, this.pages.length, RGBAFormat, FloatType);
-    sheet.magFilter = sheet.minFilter = NearestFilter;
-    sheet.needsUpdate = true;
-    return sheet;
+    return signSheet({ data: out, width: FIELDS, height: this.pages.length });
   }
 }
 
@@ -273,21 +275,34 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
     const [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
     return { name: (named || (label.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
   }).filter((s) => s.name !== "상가").sort((p, q) => p.far - q.far);
-  const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } };
-  const make = (pile, name, options, extra) => {
-    const mesh = new Mesh(pile.geometry(), dress(new MeshLambertMaterial(options), name, { uniforms, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + SIGN_HEAD, ...extra }));
+  if (!renderer) return { stores: stores.pile, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
+  const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } }, skins = signMaterials(uniforms);
+  const make = (pile, name) => {
+    const mesh = new Mesh(pile.geometry(), skins[name]);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
   };
-  const panels = make(boards, "boards", {}, { color: BOARD_COLOR, light: BOARD_LIGHT }), letters = make(prints, "prints", { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { color: PRINT_COLOR });
+  const panels = make(boards, "boards"), letters = make(prints, "prints");
   panels.castShadow = true;
   panels.userData.textures = [text, uniforms.uSigns.value];
   letters.renderOrder = 8;
   const sheet = uniforms.uSigns.value;
-  const crack = (id) => { sheet.image.data[(id * FIELDS + 9) * 4 + 3] = 1; sheet.needsUpdate = true; }; // 깨진 간판은 불이 꺼진다
+  const crack = (id) => breakSign(sheet, id);
   return { meshes: [stores.mesh(), panels, letters], glows, streets, panels: boards.panels, crack };
 }
+
+export const breakSign = (sheet, id) => { sheet.image.data[(id * FIELDS + 9) * 4 + 3] = 1; sheet.needsUpdate = true; }; // 깨진 간판은 불이 꺼진다
+export function signSheet({ data, width, height }) {
+  const sheet = new DataTexture(data, width, height, RGBAFormat, FloatType);
+  sheet.magFilter = sheet.minFilter = NearestFilter;
+  sheet.needsUpdate = true;
+  return sheet;
+}
+export const signMaterials = (uniforms) => {
+  const make = (name, options, extra) => dress(new MeshLambertMaterial(options), name, { uniforms, vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + SIGN_HEAD, ...extra });
+  return { boards: make("boards", {}, { color: BOARD_COLOR, light: BOARD_LIGHT }), prints: make("prints", { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { color: PRINT_COLOR }) };
+};
 
 function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, luck, score }) {
   const mall = plan.kit === "mall", at = (side, s, out = 0) => [side.a[0] + side.ux * s + side.nx * out, side.a[1] + side.uy * s + side.ny * out];

@@ -99,3 +99,42 @@ def test_folding_keeps_what_is_near():
         return sorted(tuple(sorted((tuple(at[a]), tuple(at[b])))) for a, b in pairs)
 
     assert ways(back) == ways(model)
+
+
+def test_bridges_are_no_steps():
+    """Every deck climbs evenly, and none lies in the ground."""
+    seen = 0
+    for name in LIST["tiles"]:
+        model = read(name)
+        for kind, half, line, high in model.get("decks", ()):
+            at = np.cumsum(np.array(line).reshape(-1, 2), axis=0) / 10
+            assert len(at) == len(high) and half > 0
+            long = np.hypot(*np.diff(at, axis=0).T)
+            steep = np.abs(np.diff(high)) / 10 / np.maximum(long, 1)
+            assert steep.max(initial=0) < 0.75, (name, kind, at[0])
+            seen += 1
+    assert seen > 100
+
+
+def test_pieces_share_nothing():
+    """Two tiles next to each other, cut up: a house stands in one piece only, and lines end at its edge."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import tour_fold
+    import tour_pieces
+
+    class Ground:
+        def at(self, x, y):
+            return x * 0
+
+    seen = set()
+    for i, j in ((2, -2), (3, -2)):
+        model = tour_fold.unfold(read(f"{i}_{j}"))
+        for name, cx, cy in tour_pieces.cuts(i, j, 800):
+            piece = tour_pieces.near(model, Ground(), cx, cy)
+            for ring, *_ in piece["around"]:
+                spot = tuple(np.round(tour_pieces.out_of(ring, 10).mean(axis=0) + [i * 800 + cx, j * 800 + cy]).astype(int))
+                assert spot not in seen
+                seen.add(spot)
+            for *_, line, gates, deck, on, edge in piece["street"]["drives"]:
+                assert np.abs(tour_pieces.out_of(line, 100)).max() < 200.02
+    assert len(seen) > 100

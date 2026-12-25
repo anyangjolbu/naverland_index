@@ -1,9 +1,9 @@
 // 한강 강변 시설: 세빛섬(가빛·채빛·솔빛·예빛), 네 다리(반포·잠수·동작·한남)와 보행교, 반포한강공원 돌 호안.
 import { DoubleSide, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225y";
+import { dress } from "./tour-air.js?v=20261225yard";
 import {
   FOOTBRIDGE, GLASS, inside, MADE, near, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, spans, stuffMaterial,
-} from "./tour-world.js?v=20261225y";
+} from "./tour-world.js?v=20261225yard";
 
 const ISLET = -5.16; // 세빛섬 데크 높이
 const WATER = -11.0; // 실제 자료(107613.json)의 한강 수면 높이
@@ -619,6 +619,11 @@ function buildYevit(base, shell, ring, k) {
   shell.wall(bL, bR, scLow, scHigh, [k / 4 + 0.5, scH, scW, 3]);
 }
 
+export const isletGlass = () => dress(new MeshLambertMaterial({ side: DoubleSide }), "islets-glass", {
+  vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS,
+  color: ISLET_GLASS, light: ISLET_LIGHT,
+});
+
 export function buildIslets(shape) {
   const base = new Pile(16000), shell = new Pile(12000), panes = new Pile(4000);
   const entries = entryPoints(shape);
@@ -636,10 +641,7 @@ export function buildIslets(shape) {
   const body = new Mesh(base.geometry(), stuffMaterial());
   body.castShadow = body.receiveShadow = true;
 
-  const glassMesh = new Mesh(shell.geometry(), dress(new MeshLambertMaterial({ side: DoubleSide }), "islets-glass", {
-    vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + GLASS,
-    color: ISLET_GLASS, light: ISLET_LIGHT,
-  }));
+  const glassMesh = new Mesh(shell.geometry(), isletGlass());
   glassMesh.castShadow = glassMesh.receiveShadow = true;
 
   const railMesh = new Mesh(panes.geometry(), paneMaterial());

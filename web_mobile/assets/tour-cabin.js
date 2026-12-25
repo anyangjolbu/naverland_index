@@ -1,8 +1,8 @@
 // 3D 임장의 운전석: 1인칭으로 몰 때 눈앞에 보이는 대시보드, 계기판, 운전대, 문 안쪽과 옆자리.
 // 차의 겉은 안쪽 면을 그리지 않으므로, 이것이 없으면 바닥이 뚫려 길이 보인다. 자리는 모두 운전자의 눈을 기준으로 잡아 차종마다 저절로 맞는다.
 import { Group, Mesh } from "./vendor/three.js?v=188c";
-import { gear } from "./tour-arms.js?v=20261225wheel";
-import { paint, Pile } from "./tour-world.js?v=20261225y";
+import { gear } from "./tour-arms.js?v=20261225yard";
+import { paint, Pile } from "./tour-world.js?v=20261225yard";
 
 const SKIN = paint("#2B2D31", 0.05), SOFT = paint("#1D1E21", 0.02), SEAM = paint("#45484D", 0.12), RUG = paint("#141517"), ROOF = paint("#8A8780"), SEAT = paint("#33302D", 0.04), GLASS = paint("#0A0E14", 0.5), GLOW = paint("#7FC4FF", 0.2), MARK = paint("#F2F6FA");
 const TILT = 0.42, BUS_TILT = 0.95; // 운전대가 누운 각(라디안)

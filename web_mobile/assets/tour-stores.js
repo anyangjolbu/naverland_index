@@ -1,9 +1,9 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225y";
-import { PANE } from "./tour-facade.js?v=20261225y";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225y";
+import { dress } from "./tour-air.js?v=20261225yard";
+import { PANE } from "./tour-facade.js?v=20261225yard";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261225yard";
 
 export class Stores {
   constructor() { this.pile = new Pile(4000); }
@@ -15,12 +15,14 @@ export class Stores {
   }
 
   mesh() {
-    const mesh = new Mesh(this.pile.geometry(), dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT }));
+    const mesh = new Mesh(this.pile.geometry(), storesMaterial());
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     return mesh;
   }
 }
+
+export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
 
 const list = (type, rows) => `${type}[](${rows.map((r) => `${type}(${r.map((v) => v.toFixed(3)).join(", ")})`).join(", ")})`;
 // 업종 차례: 부동산, 병원, 약국, 학원, 식당, 카페, 미용, 옷, 세탁, 식품, 편의점, 운동, 기타, 주점

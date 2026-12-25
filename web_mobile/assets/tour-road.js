@@ -1,10 +1,10 @@
 // 3D 임장의 길바닥에 그려진 것: 차선, 횡단보도, 정지선, 글자와 화살표, 점자블록, 길가의 콘크리트 도랑, 맨홀, 빗물받이, 가로수 보호판.
 // 어디에 무엇이 있는지는 단지 자료(street)에 있다. 여기서는 땅에 얇게 덮는 면을 만들고, 땅의 세모를 따라 잘라 붙여 어디서도 뜨거나 묻히지 않게 한다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat } from "./vendor/three.js?v=188c";
-import { soon } from "./tour-tier.js?v=20261225y";
-import { dress } from "./tour-air.js?v=20261225y";
-import { dice } from "./tour-mold.js?v=20261225y";
-import { cutAt, cutsOf, rgb } from "./tour-world.js?v=20261225y";
+import { easel, soon } from "./tour-tier.js?v=20261225yard";
+import { dress } from "./tour-air.js?v=20261225yard";
+import { dice } from "./tour-mold.js?v=20261225yard";
+import { cutAt, cutsOf, rgb } from "./tour-world.js?v=20261225yard";
 
 const GRID = 8; // 가장 촘촘한 땅의 칸(m). 칸의 금은 이 수의 배수 자리에 있다
 const DRIVE = new Set(["primary", "secondary", "tertiary", "residential", "unclassified", "trunk", "motorway", "trunk_link", "motorway_link", "primary_link", "secondary_link", "tertiary_link", "living_street"]);
@@ -189,7 +189,7 @@ const CELL = [256, 512], ACROSS = 4;
 class Words {
   constructor(list) {
     this.list = [...new Set(list)];
-    const canvas = document.createElement("canvas"), rows = Math.max(1, Math.ceil(this.list.length / ACROSS)), [w, h] = CELL, wide = canvas.width = w * ACROSS, high = canvas.height = h * rows, c = canvas.getContext("2d", { willReadFrequently: true });
+    const canvas = easel(), rows = Math.max(1, Math.ceil(this.list.length / ACROSS)), [w, h] = CELL, wide = canvas.width = w * ACROSS, high = canvas.height = h * rows, c = canvas.getContext("2d", { willReadFrequently: true });
     this.rows = rows;
     c.fillStyle = "#fff";
     c.textBaseline = "alphabetic";
@@ -233,11 +233,11 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
   for (const line of curbs) for (const [a, b] of runs(line, (s) => { const { x, y } = line.spot(s, -0.9); return seen(x, y) && main(x, y) && !sunk(x, y); }, 1, 2)) paint.strip(line, a, b, -0.27, 0.54, PAINT.gutter, true); // 길가의 콘크리트 도랑
 
   const drawn = [];
-  for (const { color, wide, on, off, pts } of street.lines) {
+  for (const { color, wide, on, off, pts, gone } of street.lines) { // gone: 앞 조각에서 점선이 이만큼 지나 왔다
     const line = new Line(pts), style = COLORS[color];
     if (color === 3) drawn.unshift(() => paint.strip(line, 0, line.long, 0, wide, style, true)); // 붉은 바탕은 다른 선 밑에 깐다
     else if (!on) drawn.push(() => paint.strip(line, 0, line.long, 0, wide, style, true));
-    else drawn.push(() => { for (let s = 0; s + on <= line.long + 0.1; s += on + off) paint.strip(line, s, Math.min(line.long, s + on), 0, wide, style, true); });
+    else drawn.push(() => { for (let s = gone ? on + off - gone : 0; s + on <= line.long + 0.1; s += on + off) paint.strip(line, s, Math.min(line.long, s + on), 0, wide, style, true); });
   }
   for (const draw of drawn) draw();
   for (const [one, two] of street.bands) paint.band(one, two, PAINT.hatch);
@@ -288,7 +288,9 @@ export function layRoads(shape, ground, streets, { walks, ramps }) {
     const { x, y, u } = line.spot(s, -0.26);
     if (main(x, y) && !onWalk(x, y, 1) && !sunk(x, y)) paint.slab(x, y, u, 0.92, 0.36, PAINT.drain, true);
   }
-  return paint.meshes(paintMaterial(words.map));
+  const group = paint.meshes(paintMaterial(words.map));
+  group.userData.words = words.map;
+  return group;
 }
 
 // 고가도로에 그은 선. ground는 그 길바닥의 높이(at)를 아는 것
@@ -327,7 +329,7 @@ function arrow(paint, x, y, u, kind) {
   }
 }
 
-function paintMaterial(words) {
+export function paintMaterial(words) {
   return dress(new MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -24 }), "road-paint", {
     uniforms: { uWords: { value: words } },
     vertexHead: "attribute vec3 aMark; varying vec2 vMark; flat varying float vSort;",
