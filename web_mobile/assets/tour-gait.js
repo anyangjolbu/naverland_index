@@ -106,7 +106,7 @@ export class Feet {
   move(me, dt, floor, gaze) {
     const sin = Math.sin(me.turn), cos = Math.cos(me.turn), out = ([x, z]) => [me.x + cos * x + sin * z, me.y + sin * x - cos * z], into = (x, y) => [cos * (x - me.x) + sin * (y - me.y), sin * (x - me.x) - cos * (y - me.y)];
     if (this.was && Math.hypot(me.x - this.was.x, me.y - this.was.y) > 2) this.reset(); // 다른 곳으로 옮겨졌다
-    const was = this.was || { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn }, loose = me.up || me.ride > 0.5, moving = Math.hypot(me.vx, me.vy);
+    const was = this.was || { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn }, loose = me.up || me.ride > 0.5 || !!me.sit, moving = Math.hypot(me.vx, me.vy);
     if (me.on && !loose) { const cx = me.x - was.x - me.vx * dt, cy = me.y - was.y - me.vy * dt; for (const f of this.feet) for (const at of [f, f.step]) if (at) { at.x += cx; at.y += cy; } } // 차에 실려 가는 동안에는 딛은 자리도 같이 간다
     this.weigh(me, was, dt, sin, cos, gaze, loose);
     this.was = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, up: me.up, turn: me.turn };

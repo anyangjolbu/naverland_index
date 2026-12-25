@@ -76,6 +76,14 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-pad [data-do="hit"]:active { transform: scale(0.95); }
 .tour-pad [data-do="hit"] b { color: var(--amber); }
 .tour-pad .on { background: var(--amber); color: #201703; box-shadow: none; }
+.tour.driving .tour-pad:not(.tour-wheel), .tour:not(.driving) .tour-wheel { display: none; }
+.tour-wheel :is([data-do="exit"], [data-do="horn"], [data-pedal="brake"]) { grid-column: 1; }
+.tour-wheel [data-do="eye"] { grid-column: 2; }
+.tour-wheel [data-pedal] { height: 80px; touch-action: none; }
+.tour-wheel [data-pedal="gas"] { grid-area: 2 / 2 / 4 / 3; width: 80px; height: 100%; border-radius: 40px; font-size: 14px; gap: 4px; }
+.tour-wheel [data-pedal="gas"] svg { width: 30px; height: 30px; }
+.tour-wheel [data-pedal="brake"] { border-radius: 31px; }
+.tour-wheel [data-pedal].held { background: var(--amber); color: #201703; box-shadow: none; }
 .tour-act { position: absolute; left: 50%; bottom: calc(var(--bottom) + 232px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 22px 0 18px !important; border-radius: 28px; background: var(--amber) !important; color: #201703 !important; font-size: 16.5px !important; font-weight: 800 !important; white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); animation: tour-pop 0.32s cubic-bezier(0.2, 1.5, 0.4, 1); }
 @keyframes tour-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } }
 .tour-say { position: absolute; left: 50%; top: 34%; transform: translate(-50%, 8px); width: max-content; max-width: calc(100% - 48px); padding: 10px 18px !important; word-break: keep-all; text-wrap: balance; border-radius: 22px; background: rgba(13, 17, 23, 0.82); font-size: 15px; font-weight: 700; text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.25s; }

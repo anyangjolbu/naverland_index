@@ -37,6 +37,8 @@ const GUN = {
     outgoingLight = mix(outgoingLight, skyColor(normalize(vec3(r.x, abs(r.y) + .04, r.z))) * mix(vec3(1.), vLook.rgb * 1.6, .6), f * .75) + uSunColor * pow(max(dot(r, uSun), 0.), 60.) * vLook.a * .16; }`,
 };
 
+export const gear = () => dress(new MeshLambertMaterial(), "gun", GUN); // 운전석(tour-cabin.js)도 같은 재질을 쓴다
+
 // 몸통과, 쏠 때 뒤로 밀리는 위쪽(slide)
 export function pistol() {
   const body = new Pile(900), top = new Pile(700), steel = paint("#A4A8AE", 0.6), dark = paint("#4B4E53", 0.45), black = paint("#1C1D20", 0.1), rough = paint("#26272A", 0.04), bore = paint("#050505"), white = paint("#E8E6E0");
@@ -57,7 +59,7 @@ export function pistol() {
   slab(body, [[56, 0], [54.6, -12], [51.4, -22], [55.6, -23], [59.6, -12], [62, 0]].reverse(), 7, 1, dark);
   slab(body, [[28, 8.6], [60, 8.6], [60, 12], [28, 12]], 2.4, 0.6, dark, 13.4);
   slab(body, [[43, -9], [51, -9], [51, -2], [43, -2]], 2.4, 0.8, dark, 14.4);
-  return [body, top].map((pile) => { const mesh = new Mesh(pile.geometry(), dress(new MeshLambertMaterial(), "gun", GUN)); mesh.receiveShadow = true; return mesh; });
+  return [body, top].map((pile) => { const mesh = new Mesh(pile.geometry(), gear()); mesh.receiveShadow = true; return mesh; });
 }
 
 const round = (k, ...fields) => (x, y, z) => fields.reduce((d, f) => (d === null ? f(x, y, z) : melt(d, f(x, y, z), k)), null);

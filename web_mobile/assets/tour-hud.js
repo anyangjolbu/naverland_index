@@ -15,6 +15,13 @@ const ICON = {
   eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
   lift: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.4 10L12 7.2l2.6 2.8M9.4 14l2.6 2.8 2.6-2.8"/>'),
+  car: svg('<path d="M4.200 16.500v-3.600l1.900-5A2.200 2.200 0 0 1 8.200 6.500h7.600a2.200 2.200 0 0 1 2.100 1.400l1.900 5v3.600"/><path d="M3.400 12.900h17.200M3.400 12.900v5.200h3v-1.600h11.200v1.600h3v-5.200M6.800 14.900h1.600M15.600 14.900h1.600"/>'),
+  bike: svg('<circle cx="5.200" cy="16.800" r="3"/><circle cx="18.800" cy="16.800" r="3"/><path d="M5.200 16.800l3.600-5.300h6l2 5.300h-5.200l-2.800-5.300M14.800 11.500l-1.300-4.300h-2.700M14.800 11.500l4 5.300"/>'),
+  door: svg('<path d="M10 4H6.500A1.500 1.500 0 0 0 5 5.500v13A1.500 1.500 0 0 0 6.500 20H10M14.500 8l4 4-4 4M18.500 12H9.500"/>'),
+  horn: svg('<path d="M4 10v4h3l7 4.500v-13L7 10zM17.500 9.200a4 4 0 0 1 0 5.600M19.800 6.800a7.400 7.400 0 0 1 0 10.400"/>'),
+  free: svg('<path d="M4 12a8 8 0 1 0 2.600-5.900M4 4.500v4.200h4.200"/><path d="M12 8.500v3.800l2.600 1.600"/>'),
+  gas: svg('<path d="M6 14l6-6 6 6M6 19.500l6-6 6 6"/>'),
+  brake: svg('<circle cx="12" cy="12" r="5.600"/><path d="M4.600 5.800a9.600 9.600 0 0 0 0 12.400M19.400 5.800a9.600 9.600 0 0 1 0 12.400M12 9.300v3M12 14.800v.100"/>'),
   up: svg('<path d="M6 15l6-6 6 6"/>'),
   down: svg('<path d="M6 9l6 6 6-6"/>'),
   play: svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
@@ -50,6 +57,7 @@ export class Pad {
     this.pulled = 0; // 아직 쓰지 않은 때리기 누름
     this.fingers = new Map();
     this.keys = new Set();
+    this.pedals = { gas: 0, brake: 0 }; // 누르고 있는 가속과 브레이크 단추
     this.stop = new AbortController();
     const on = (target, type, run, options = {}) => target.addEventListener(type, run, { signal: this.stop.signal, ...options });
     on(view, "pointerdown", (e) => this.down(e));
@@ -74,11 +82,17 @@ export class Pad {
     });
     for (const type of ["pointerup", "pointercancel"]) on(button, type, (e) => { if (this.grab?.id === e.pointerId) this.pull(false); });
     on(button, "contextmenu", (e) => e.preventDefault());
+    for (const b of view.parentElement.querySelectorAll("[data-pedal]")) { // 손가락이 단추 밖으로 조금 밀려나도 놓치지 않는다
+      const { pedal } = b.dataset, press = (down) => { this.pedals[pedal] = down; b.classList.toggle("held", !!down); this.touched = performance.now(); };
+      on(b, "pointerdown", (e) => { if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch { /* 이미 떨어진 손가락 */ } press(1); });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) on(b, type, () => press(0));
+      on(b, "contextmenu", (e) => e.preventDefault());
+    }
     const MOVE = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
     on(window, "keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName) && e.code !== "Escape") return;
       this.touched = performance.now();
-      if (MOVE.includes(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (e.code === "KeyQ") { if (!e.repeat) this.pull(true); } else if (!e.repeat && onKey(e.code)) e.preventDefault();
+      if (MOVE.includes(e.code)) { this.keys.add(e.code); e.preventDefault(); } else if (e.code === "KeyQ") { if (!e.repeat) this.pull(true); } else if (e.code === "Space" && this.keys.add("Space") && e.repeat) e.preventDefault(); else if (!e.repeat && onKey(e.code)) e.preventDefault();
     });
     on(window, "keyup", (e) => { this.keys.delete(e.code); if (e.code === "KeyQ") this.pull(false); });
     on(window, "blur", () => this.letGo());
@@ -89,6 +103,8 @@ export class Pad {
     this.fingers.clear();
     this.pull(false);
     this.pulled = 0;
+    this.pedals.gas = this.pedals.brake = 0;
+    for (const b of this.view.parentElement.querySelectorAll("[data-pedal].held")) b.classList.remove("held");
     this.rest();
   }
 
@@ -177,6 +193,12 @@ export class Pad {
     return { x: x / l, y: y / l, power: k("ShiftLeft", "ShiftRight") ? 1 : 0.62 };
   }
 
+  // 운전할 때의 조작: steer는 오른쪽이 +, gas와 brake는 0~1, hand는 뒤로 가지 않고 멈추기만 하는 브레이크. 단추를 누르지 않을 때는 스틱을 위아래로 밀어서도 몬다
+  drive() {
+    const k = (...codes) => +codes.some((c) => this.keys.has(c)), x = k("KeyD", "ArrowRight") - k("KeyA", "ArrowLeft"), { stick, pedals } = this, part = (v, from) => Math.min(1, Math.max(0, (v - from) / (0.86 - from))), free = !pedals.gas && !pedals.brake;
+    return { steer: x || Math.sign(stick.x) * part(Math.abs(stick.x), 0.1) ** 1.4, gas: Math.max(k("KeyW", "ArrowUp"), pedals.gas, free ? part(stick.y, 0.4) : 0), brake: Math.max(k("KeyS", "ArrowDown"), pedals.brake, free ? part(-stick.y, 0.5) : 0), hand: k("Space") };
+  }
+
   take(name) { // 쌓인 움직임을 가져가고 비운다
     const v = this[name];
     this[name] = { pinch: 1, pulled: 0 }[name] ?? { x: 0, y: 0 };
@@ -189,7 +211,7 @@ export class Pad {
 // ── 화면 ────────────────────────────────────────────────────
 
 // PC의 조작. 처음 내려섰을 때 보이고 H로 다시 연다
-const KEYS = [["W A S D", "걷기"], ["Shift", "더 빨리"], ["Space", "점프"], ["마우스", "둘러보기"], ["왼쪽_단추", "때리기, 쏘기"], ["오른쪽_단추", "당겨 보기"], ["휠", "멀리, 가까이"], ["G", "총 꺼내기"], ["R", "퀵보드"], ["E", "엘리베이터"], ["C", "가운데 집의 조망과 햇빛"], ["V", "1인칭, 3인칭"], ["M T F", "이동, 시간, 드론"], ["Esc", "마우스 꺼내기"], ["H", "이 안내"]];
+const KEYS = [["W A S D", "걷기"], ["Shift", "더 빨리"], ["Space", "점프"], ["마우스", "둘러보기"], ["왼쪽_단추", "때리기, 쏘기"], ["오른쪽_단추", "당겨 보기"], ["휠", "멀리, 가까이"], ["G", "총 꺼내기"], ["R", "퀵보드"], ["E", "탈것 타고 내리기, 엘리베이터"], ["Q", "경적"], ["C", "가운데 집의 조망과 햇빛"], ["V", "1인칭, 3인칭"], ["M T F", "이동, 시간, 드론"], ["Esc", "마우스 꺼내기"], ["H", "이 안내"]];
 
 const PAGE = `
 <canvas class="tour-view" tabindex="0" aria-label="3D로 걷는 화면"></canvas>
@@ -216,6 +238,13 @@ const PAGE = `
     <button data-do="hit" data-key="Q"></button>
     <button data-do="eye" data-key="V"></button>
     <button data-do="board" data-key="R" aria-pressed="false">${ICON.board}<span>퀵보드</span></button>
+  </div>
+  <div class="tour-pad tour-wheel">
+    <button data-do="exit" data-key="E">${ICON.door}<span>내리기</span></button>
+    <button data-do="eye" data-key="V"></button>
+    <button data-do="horn" data-key="Q">${ICON.horn}<span>경적</span></button>
+    <button data-pedal="gas" data-key="W">${ICON.gas}<span>가속</span></button>
+    <button data-pedal="brake" data-key="S">${ICON.brake}<span>브레이크</span></button>
   </div>
   <div class="tour-keys" hidden><dl>${KEYS.map(([keys, what]) => `<div><dt>${keys.split(" ").map((k) => `<kbd>${k.replace("_", " ")}</kbd>`).join("")}</dt><dd>${what}</dd></div>`).join("")}</dl></div>
   <button class="tour-help" data-do="keys"><kbd>H</kbd>조작 안내</button>
@@ -286,11 +315,13 @@ export class Hud {
     if (now !== null) box.firstElementChild.textContent = now;
   }
 
+  drive(on) { this.root.classList.toggle("driving", on); } // 운전하는 동안에는 오른쪽 단추가 페달로 바뀐다
+
   clock(minute) { this.$("[data-clock]").textContent = clock(minute); }
 
   pressed(name, on) { const b = this.$(`.tour-pad [data-do="${name}"]`); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
-  first(on) { this.root.classList.toggle("mine", on); this.$('[data-do="eye"]').innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
+  first(on) { this.root.classList.toggle("mine", on); for (const b of this.root.querySelectorAll('[data-do="eye"]')) b.innerHTML = on ? `${ICON.person}<span>3인칭</span>` : `${ICON.eye}<span>1인칭</span>`; }
 
   // 총을 꺼냈는지에 따라 단추가 때리기와 쏘기로 바뀐다
   armed(on, rounds) {
@@ -312,12 +343,12 @@ export class Hud {
 
   struck() { this.$(".tour-cross svg").animate([{ opacity: 1, transform: "scale(1.3)" }, { opacity: 1, transform: "none", offset: 0.35 }, { opacity: 0, transform: "none" }], 280); } // 맞았다는 표시
 
-  act(text) {
+  act(text, icon = "lift") {
     if (text === this.acting) return;
     this.acting = text;
     const b = this.$(".tour-act");
     b.hidden = !text;
-    if (text) b.innerHTML = `${ICON.lift}<span>${safe(text)}</span>`;
+    if (text) b.innerHTML = `${ICON[icon]}<span>${safe(text)}</span>`;
   }
 
   route(info) {
@@ -512,8 +543,8 @@ export function homeHtml({ title, floor, most, spots, spot, river, view, sun, ru
 
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
-const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
+const TIPS = ["왼쪽 아래를 누른 채 밀면 달려요", "화면을 문지르면 둘러봐요", "멀리 갈 때는 퀵보드를 타요", "차나 버스, 오토바이에 다가가면 빼앗아 탈 수 있어요", "오른쪽 아래에서 때리거나 총을 꺼내 쏴요", "동 현관의 빛기둥에서 엘리베이터를 타요"];
+const DESK = ["W A S D로 걷고 스페이스로 뛰어요", "마우스를 움직이면 둘러봐요", "멀리 갈 때는 R을 눌러 퀵보드를 타요", "차나 버스, 오토바이 옆에서 E를 누르면 빼앗아 타요", "왼쪽 단추로 때리고, G를 누르면 총을 꺼내요", "동 현관의 빛기둥에서 E를 누르면 엘리베이터를 타요"];
 
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {

@@ -249,7 +249,7 @@ export class Hero {
   // me를 움직인 뒤 dt마다 부른다
   move(me, dt) {
     if (this.was && Math.hypot(me.x - this.was.x, me.y - this.was.y) > 2 + me.speed * dt * 2) this.reset(); // 다른 곳으로 옮겨졌다. 퀵보드는 한 장면에 2m 넘게도 간다
-    const other = me.ride > 0.02 || me.kick ? 1 : 0;
+    const other = me.ride > 0.02 || me.kick || me.sit ? 1 : 0;
     this.own = Math.abs(this.own - other) < 0.004 ? other : drift(this.own, other, other ? 13 : 8, dt);
     this.grip = drift(this.grip, me.hands || me.ride > 0.5 || me.play ? 1 : 0, 16, dt);
     if (me.play) this.act = me.play;

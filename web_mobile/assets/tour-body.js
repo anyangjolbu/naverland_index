@@ -183,6 +183,9 @@ const copy = (a) => Object.fromEntries(Object.entries(a).map(([b, v]) => [b, [..
 // 퀵보드에 선 자세: 두 발을 앞뒤로 딛고 손잡이를 잡는다
 const RIDE = [[0.12, -0.34, 0], [0.1, 0.26, 0], [-0.16, 0.08, 0], [-0.5, 0, -0.33], [-0.62, 0, 0], [-0.5, 0, 0.33], [-0.62, 0, 0], [-0.58, 0.12, -0.08], [0.42, 0, 0], [0.1, 0.2, 0], [-0.02, 0.1, 0.07], [0.42, 0, 0], [-0.44, 0.24, 0]];
 
+// 탈것에 앉은 몸통과 다리. 엉덩이와 발과 손이 갈 자리는 tour-wheel.js가 sit과 hands로 알려 준다
+const SEAT = { 0: [0.1, 0, 0], 1: [0.16, 0, 0], 2: [-0.2, 0, 0], ...both([-0.45, 0, 0.1], [-0.6, 0, 0], [-1.35, 0, 0.17], [1.4, 0, 0], [0.03, 0, 0]) };
+
 // 뛰어오를 때와 내려올 때의 팔다리
 const LEAP = { 3: [0.5, 0, 0.1], 4: [-0.9, 0, 0], 5: [-1.15, 0, -0.1], 6: [-1.2, 0, 0], 7: [-1.15, 0, 0], 8: [1.35, 0, 0], 9: [0.25, 0, 0], 10: [0.3, 0, 0], 11: [0.45, 0, 0], 12: [0.75, 0, 0] };
 const DROP = { 3: [-0.35, 0, 0.55], 4: [-0.75, 0, 0], 5: [-0.5, 0, -0.55], 6: [-0.75, 0, 0], 7: [-0.62, 0, 0.05], 8: [0.8, 0, 0], 9: [0.1, 0, 0], 10: [-0.18, 0, -0.05], 11: [0.55, 0, 0], 12: [0.2, 0, 0] };
@@ -211,12 +214,19 @@ function gait(p) {
     a[0][2] += bank * ride;
     [-Math.sin(bank) * 1.1, crouch + 0.15 - (1 - Math.cos(bank)) * 1.1, -0.03].forEach((v, i) => { lift[i] = mix(lift[i], v, ride); });
   }
+  if (p.sit) { // hip: 엉덩이가 놓일 자리, tilt: [앞으로 숙인 각, 옆으로 기운 각]
+    const { k, hip, tilt } = p.sit;
+    over(a, SEAT, k);
+    a[0][0] += tilt[0] * k;
+    a[0][2] += tilt[1] * k;
+    [hip[0], hip[1] - 0.93, hip[2]].forEach((v, i) => { lift[i] = mix(lift[i], v, k); });
+  }
   return made;
 }
 
 // 사람 p의 지금 자세를 뼈마다의 행렬로 만든다. 걸음 위에 차례로 얹는 것들은 모두 0~1이다.
 // fall 쓰러진 정도(front면 엎어진다), rise 일어난 정도, cower 웅크림, fear 손을 듦, hurt 맞고 휘청임, kick 발차기(0.4까지 무릎을 들고 1에서 다 뻗는다),
-// aim 겨눔(tilt는 위아래 각), brace 발을 벌려 버팀, side는 보는 쪽에서 잰 걷는 쪽의 각, hands는 [왼손, 오른손]이 갈 자리
+// aim 겨눔(tilt는 위아래 각), brace 발을 벌려 버팀, side는 보는 쪽에서 잰 걷는 쪽의 각, hands는 [왼손, 오른손]이 갈 자리, sit은 탈것에 앉은 정도 k와 엉덩이(hip)와 두 발(feet)이 놓일 자리
 export function posed(p, rig) {
   const { fall = 0, rise = 0, cower = 0, fear = 0, hurt = 0, kick = 0, aim = 0, tilt = 0, twist } = p, brace = (p.brace || 0) * Math.max(0, 1 - p.speed / 1.2) * (1 - (p.ride || 0));
   const { angles: a, lift, g, t } = gait(p), posing = Math.max(fall, cower, Math.min(1, kick * 2.5), brace);
@@ -238,7 +248,7 @@ export function posed(p, rig) {
     over(a, rise ? keys[i] : keys[0], rise ? 1 : fall);
     if (rise) over(a, keys[i + 1] || stood, ease(0, 1, at - i));
   }
-  const world = frame(a, lift, rig), firm = (1 - posing) * (1 - (p.air || 0)) * (1 - (p.ride || 0)) * (1 - hurt * 0.6); // firm: 발이 땅을 따라가는 정도
+  const world = frame(a, lift, rig), firm = (1 - posing) * (1 - (p.air || 0)) * (1 - (p.ride || 0)) * (1 - (p.sit?.k || 0)) * (1 - hurt * 0.6); // firm: 발이 땅을 따라가는 정도
   if (posing) settle(world, posing);
   if (firm > 0.002) {
     const feet = p.feet || [0, 1].map((i) => { const s = i ? -1 : 1, { z, y, pitch, toe, down } = stepping(g, (t + i * 0.5) % 1), side = p.side || 0, x = NARROW(g) * s; return { x: Math.cos(side) * x + Math.sin(side) * z, z: Math.cos(side) * z - Math.sin(side) * x, y, pitch, toe, down, yaw: s * 0.1 * (1 - g.run) - side }; });
@@ -247,6 +257,7 @@ export function posed(p, rig) {
     if (low > 0) for (const m of world) m[7] -= Math.min(low, 0.16) * firm;
     feet.forEach((f, i) => tread(world, i ? 10 : 7, f, firm, rig));
   }
+  p.sit?.feet.forEach((f, i) => tread(world, i ? 10 : 7, f, p.sit.k, rig));
   if (cower > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[2], [0.1 * s, 1.73, 0.02]), want: cower, pole: [0.8, -0.5, 0.7] }, rig);
   if (fear > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[1], [0.3 * s, 1.76, 0.13]), want: fear, pole: [1, -0.4, 0.05] }, rig);
   p.hands?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, hand, rig); });

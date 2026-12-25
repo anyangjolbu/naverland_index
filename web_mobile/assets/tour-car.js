@@ -75,6 +75,19 @@ export const CARS = [
   },
 ];
 
+// 앞문이 난 자리(앞바퀴 쪽이 경첩): z는 [뒤 끝, 앞 끝], y는 [아래, 위], pillar는 앞유리 기둥이 문을 비스듬히 자르는 선의 두 점 [z, y].
+// 버스는 보도 쪽 앞문이고 접혀 들어가므로 문짝(leaf)이 없다. 이륜차에는 문이 없다
+export const DOORS = [
+  { z: [-0.1, 0.8], y: [0.25, 1.37], pillar: [[0.94, 0.95], [0.2, 1.37]], leaf: true },
+  { z: [-0.1, 0.8], y: [0.29, 1.56], pillar: [[0.95, 1.1], [0.32, 1.57]], leaf: true },
+  { z: [0.24, 1.12], y: [0.27, 1.63], pillar: [[1.27, 1.08], [0.5, 1.63]], leaf: true },
+  { z: [0.16, 0.9], y: [0.24, 1.58], pillar: [[1.14, 0.96], [0.54, 1.58]], leaf: true },
+  { z: [-0.1, 0.8], y: [0.24, 1.35], pillar: [[0.9, 0.91], [0.17, 1.36]], leaf: true },
+  { z: [1.32, 2.18], y: [0.36, 1.87], pillar: [[2.3, 1.18], [2.08, 1.87]], leaf: true },
+  { z: [3.94, 4.9], y: [0.36, 2.6], pillar: [[9, 0], [9, 3]], leaf: false },
+  null,
+];
+
 // ── 단조 3차 보간 (Fritsch-Carlson PCHIP) ───────────────────
 
 function makeSpline(pts) {
@@ -1459,6 +1472,36 @@ export function carGeometry(kind, level = 0) {
   return buf.geometry();
 }
 
+// side(왼쪽 1, 오른쪽 -1) 앞문의 문짝: 차의 몸에서 문이 난 자리만 오려 내고, 안쪽 면을 덧댄다. 자리는 차의 몸과 같은 자리에 둔다
+export function doorGeometry(kind, body, side) {
+  const { z: [z0, z1], y: [y0, y1], pillar: [[pz, py], [qz, qy]] } = DOORS[kind], names = ["position", "normal", "aPart", "aWheel"], lists = names.map((n) => body.attributes[n]), sizes = lists.map((a) => a.itemSize), index = body.index.array;
+  const planes = [([, , z]) => z - z0, ([, , z]) => z1 - z, ([, y]) => y - y0, ([, y]) => y1 - y, ([x]) => x * side - 0.45, ([, y, z]) => pz + ((qz - pz) * (y - py)) / (qy - py) - z];
+  const read = (i) => lists.flatMap((a, k) => Array.from({ length: sizes[k] }, (_, j) => a.array[i * sizes[k] + j])), out = lists.map(() => []), faces = [];
+  const put = (v) => { let o = 0; lists.forEach((_, k) => { out[k].push(...v.slice(o, o + sizes[k])); o += sizes[k]; }); return out[0].length / 3 - 1; };
+  for (let t = 0; t < index.length; t += 3) {
+    let poly = [read(index[t]), read(index[t + 1]), read(index[t + 2])];
+    const part = Math.round(poly[0][6]);
+    if (part === 2 || part === 3) continue; // 바퀴는 두고 간다
+    for (const inside of planes) {
+      const next = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length], p = inside(a), q = inside(b);
+        if (p >= 0) next.push(a);
+        if (p >= 0 !== q >= 0) { const m = p / (p - q); next.push(a.map((v, k) => v + (b[k] - v) * m)); }
+      });
+      poly = next;
+      if (poly.length < 3) break;
+    }
+    if (poly.length < 3) continue;
+    const front = poly.map(put), back = part ? null : poly.map((v) => put([v[0] - side * 0.045, v[1], v[2], -v[3], -v[4], -v[5], 10, 0.5, 0, 0, 0]));
+    for (let i = 2; i < front.length; i++) { faces.push(front[0], front[i - 1], front[i]); if (back) faces.push(back[0], back[i], back[i - 1]); }
+  }
+  const g = new BufferGeometry();
+  names.forEach((n, k) => g.setAttribute(n, new BufferAttribute(new Float32Array(out[k]), sizes[k])));
+  g.setIndex(new BufferAttribute(new Uint16Array(faces), 1));
+  return g;
+}
+
 // ── 통합 셰이더 재질 (단일 재질, 텍스처 0, SDF + discard) ────
 
 // 그 차종이 입는 칠의 표
@@ -1530,6 +1573,7 @@ if (aDentA.w > 0. && abs(aPart.x - 13.) > .5) { // 탄 사람(part 13)은 그대
     transformed = at;
   }
 }
+if (HALF.x < .4 && mod(floor(floor(aLuck.w + .5) * .125), 2.) > .5 && (aPart.x > 12.5 || (abs(aPart.x - 1.) < .5 && position.y > 1.36))) transformed = vec3(0., .4, 0.); // 내린 뒤의 이륜차: 탄 사람을 접어 감춘다
 vec3 ax = vec3(1.0, 0.0, 0.0), ay = vec3(0.0, 1.0, 0.0), az = vec3(0.0, 0.0, 1.0);
 vec4 wPos = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -2646,6 +2690,13 @@ if (vDent.w > .02) { // 벗겨진 칠, 금 간 유리, 꺼진 등
   }
   cEmit *= 1. - smoothstep(.25, .5, vCrush);
 }
+if (kind != 7 && part != 2 && part != 3 && pt.x * sign(pt.x) > .45 && mod(floor(sig * (pt.x > 0. ? .125 : .0625)), 2.) > .5) { // 열린 문: 문짝은 따로 그리고, 그 자리에는 어두운 실내와 의자만 남긴다
+  vec2 q = vec2(pt.z, pt.y);
+  float gate = step(GATE.x, q.x) * step(q.x, min(GATE.y, PILLAR.x + (q.y - PILLAR.y) * PILLAR.z)) * step(GATE.z, q.y) * step(q.y, GATE.w);
+  float seat = smoothstep(.03, -.03, sdRBox2(q - vec2(GATE.x + .3, GATE.z + .34), vec2(.26, .13), .06)) + smoothstep(.03, -.03, sdRBox2(q - vec2(GATE.x + .1 - (q.y - GATE.z) * .06, GATE.z + .62), vec2(.09, .36), .06));
+  col = mix(col, mix(vec3(.010, .011, .013), vec3(.040, .038, .037), min(seat, 1.) * (kind == 6 ? 0. : 1.)), gate);
+  cCoat *= 1. - gate; cGlass *= 1. - gate; cMetal *= 1. - gate; cEmit *= 1. - gate;
+}
 diffuseColor.rgb = col;
 `;
 
@@ -2682,13 +2733,14 @@ const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) =>
 
 // 차종마다 재질이 따로다. 셰이더 하나에 모두 담으면 굳히는 데 너무 오래 걸린다. bodies는 그 차종의 모양들
 export function carMaterial(kind, bodies) {
-  const used = new Set(bodies.flatMap((g) => Array.from(g.attributes.aPart.array).filter((_, i) => i % 2 === 0).map(Math.round)));
+  const used = new Set(bodies.flatMap((g) => Array.from(g.attributes.aPart.array).filter((_, i) => i % 2 === 0).map(Math.round))), door = DOORS[kind] || { z: [9, 9], y: [9, 9], pillar: [[9, 0], [9, 1]] }, [[pz, py], [qz, qy]] = door.pillar, num = (...list) => list.map((v) => v.toFixed(4)).join(", ");
+  if (door.leaf) used.add(10); // 문짝의 안쪽
   const own = (code) => trim(code, (name, op, n) => (name === "kind" || name === "k" ? SAME[op](kind, n) : name === "part" && op === "==" && !used.has(n) ? false : null));
   const [long, wide] = CARS[kind].size, half = `vec2(${(wide / 2).toFixed(3)}, ${(long / 2).toFixed(3)})`;
   return dress(new MeshLambertMaterial(), `car${kind}`, {
     vertexHead: `const vec2 HALF = ${half};\n${VERTEX_HEAD}`,
     vertex: VERTEX_BODY,
-    head: `const int kind = ${kind};\nconst vec2 HALF = ${half};\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
+    head: `const int kind = ${kind};\nconst vec2 HALF = ${half};\nconst vec4 GATE = vec4(${num(...door.z, ...door.y)});\nconst vec3 PILLAR = vec3(${num(pz, py, (qz - pz) / (qy - py))});\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });

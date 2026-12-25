@@ -91,7 +91,34 @@ export class Sound {
     source.stop(t + up + hold + down * 7);
   }
 
-  dispose() { this.ctx?.close().catch(() => {}); this.ctx = null; }
+  // 내가 모는 차의 엔진 소리를 잇는다. hum 낮은 음(Hz), rev 엔진이 도는 정도(0~1), load 밟은 정도, speed 빠르기(m/s). 넘기지 않으면 끈다
+  engine(now) {
+    const { ctx } = this;
+    if (!now || !ctx || ctx.state !== "running") {
+      if (this.motor) { const { all, out } = this.motor, t = ctx?.currentTime || 0; this.motor = null; if (ctx && ctx.state !== "closed") { out.gain.setTargetAtTime(0, t, 0.08); for (const o of all) o.stop(t + 0.5); } }
+      return;
+    }
+    if (!this.motor) {
+      const out = ctx.createGain(), dull = ctx.createBiquadFilter(), road = ctx.createGain(), wind = ctx.createBiquadFilter(), all = [["sawtooth", 1, 0.5], ["square", 0.5, 0.26], ["sawtooth", 1.507, 0.2]].map(([type, times, gain]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.times = times; g.gain.value = gain; o.connect(g).connect(dull); o.start(); return o; }), noise = ctx.createBufferSource();
+      noise.buffer = this.grain;
+      noise.loop = true;
+      wind.type = "bandpass";
+      wind.Q.value = 0.5;
+      road.gain.value = out.gain.value = 0;
+      dull.connect(out).connect(this.master);
+      noise.connect(wind).connect(road).connect(out);
+      noise.start();
+      this.motor = { out, dull, road, wind, tones: all, all: [...all, noise] };
+    }
+    const { out, dull, road, wind, tones } = this.motor, t = ctx.currentTime, { hum, rev, load, speed } = now, to = (param, v) => param.setTargetAtTime(v, t, 0.05);
+    for (const o of tones) to(o.frequency, hum * o.times * (1 + rev * 2.4));
+    to(dull.frequency, 210 + rev * 900 + load * 700);
+    to(out.gain, 0.1 + rev * 0.1 + load * 0.08);
+    to(wind.frequency, 300 + speed * 45);
+    to(road.gain, Math.min(1.2, speed * 0.07));
+  }
+
+  dispose() { this.motor = null; this.ctx?.close().catch(() => {}); this.ctx = null; }
 }
 
 const ECHO = { shot: 0.9, crash: 0.3, smash: 0.5, horn: 0.45, metal: 0.35, glass: 0.35, wall: 0.25, shell: 0.05 };
@@ -132,5 +159,8 @@ const MAKE = {
   glass(s, t, out) { s.hiss(out, t, { type: "highpass", from: 3600, gain: 0.95, down: 0.03 }); for (let i = 0; i < 9; i++) s.tone(out, t + some(0.01, 0.4), { from: some(2900, 7800), gain: some(0.03, 0.12), down: some(0.02, 0.06) }); },
   dirt(s, t, out) { s.hiss(out, t, { from: 1200, to: 300, sweep: 0.08, gain: 2.4, up: 0.002, down: 0.03 }); },
   water(s, t, out) { s.hiss(out, t, { type: "bandpass", from: 1500, to: 420, sweep: 0.22, q: 0.7, gain: 1.7, up: 0.008, down: 0.085 }); s.tone(out, t + 0.05, { from: 330, to: 620, sweep: 0.07, gain: 0.16, up: 0.01, down: 0.03 }); },
+  door(s, t, out) { s.hiss(out, t, { type: "bandpass", from: 1500, q: 2, gain: 1.5, down: 0.011 }); s.tone(out, t + 0.012, { from: 210, to: 110, sweep: 0.05, gain: 0.4, down: 0.03 }); s.hiss(out, t + 0.1, { type: "bandpass", from: 620, to: 380, sweep: 0.2, q: 1.4, gain: 0.35, up: 0.06, down: 0.06 }); }, // 찰칵 하고 열리는 문
+  shut(s, t, out) { s.tone(out, t + 0.1, { from: 150, to: 62, sweep: 0.07, gain: 1, down: 0.045 }); s.hiss(out, t + 0.1, { from: 1300, to: 260, sweep: 0.07, gain: 2.2, down: 0.026 }); s.hiss(out, t + 0.115, { type: "bandpass", from: 2100, q: 2, gain: 0.7, down: 0.01 }); }, // 쿵 하고 닫히는 문
+  start(s, t, out) { for (let i = 0; i < 5; i++) s.tone(out, t + 0.12 + i * 0.075, { type: "sawtooth", from: 95, to: 68, sweep: 0.05, gain: 0.3, up: 0.008, down: 0.02 }); s.tone(out, t + 0.5, { type: "sawtooth", from: 62, to: 128, sweep: 0.14, gain: 0.42, up: 0.03, hold: 0.06, down: 0.12 }); s.hiss(out, t + 0.5, { from: 700, to: 300, sweep: 0.25, gain: 0.9, up: 0.03, down: 0.12 }); }, // 시동
   horn(s, t, out) { const long = some(0.35, 0.8); for (const f of [392, 494]) { s.tone(out, t, { type: "sawtooth", from: f, gain: 0.18, up: 0.012, hold: long, down: 0.025 }); s.tone(out, t, { type: "square", from: f * 1.003, gain: 0.09, up: 0.012, hold: long, down: 0.025 }); } },
 };
