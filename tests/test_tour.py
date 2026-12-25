@@ -498,13 +498,15 @@ def test_every_vehicle_can_be_driven_at_the_speed_of_a_city():
     assert len(re.findall(r"^  (?:\{|null)", doors, re.M)) == kinds
 
 
-def test_supercars_have_roaring_exhaust_and_popcorn_backfire():
-    """Aventador SVJ / Porsche 911 / sports cars use distinct exhaust voices, ignition roar, and popcorn backfire + flames."""
-    sound, wheel = CODE["tour-sound.js"], CODE["tour-wheel.js"]
-    for voice in ("v12:", "flat6:", "v8:", "bike:", "diesel:", "city:"):
-        assert voice in sound, voice
-    assert "roar(s, t, out)" in sound and "pop(s, t, out)" in sound
-    assert "backfire(" in wheel and 'voice: "v12"' in wheel and 'voice: "flat6"' in wheel
+def test_every_vehicle_has_an_engine_of_its_own():
+    """The engine is a model of cylinders and pipes on the audio thread; no oscillator buzz and no loud hiss of wind."""
+    motor, sound, wheel = CODE["tour-motor.js"], CODE["tour-sound.js"], CODE["tour-wheel.js"]
+    made = set(re.findall(r"^  (\w+): \{ .*?idle: ", motor, re.M))
+    assert set(re.findall(r'voice: "(\w+)"', wheel)) == made
+    assert 'registerProcessor("tour-motor"' in motor and "createScriptProcessor" in sound  # with and without an audio worklet
+    assert not re.search(r"^import ", motor, re.M)  # the audio thread loads this one file only
+    assert "new Gearbox(r)" in wheel and "sound.pop(" in wheel
+    assert len(set(re.findall(r"tour-motor\.js\?v=(\w+)", "".join(CODE.values())))) == 1
 
 
 def test_both_pedals_are_on_the_screen():
