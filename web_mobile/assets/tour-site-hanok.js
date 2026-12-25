@@ -1,8 +1,8 @@
 // 궁궐과 성문을 짓는 꼴: 휘어진 기와지붕, 서까래와 공포와 단청, 기둥과 문살, 돌 기단과 난간, 무지개문이 난 돌 축대, 기와 얹은 담장.
 // 집은 지금 자리(frame)의 한가운데에 선다. a는 긴 쪽, -b가 앞이다. 치수는 모두 m.
-import { arc, rect } from "./tour-mason.js?v=20261226life1";
-import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261226life1";
-import { MADE, paint } from "./tour-world.js?v=20261226life1";
+import { arc, rect } from "./tour-mason.js?v=20261226yard1";
+import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261226yard1";
+import { MADE, paint } from "./tour-world.js?v=20261226yard1";
 
 export const LIME = paint("#D8D5CB", MADE.stone), TILES = paint("#474C50"), RED = paint("#662A20", 0.09), PINE = paint("#33604A"), GRANITE = paint("#CBC3B4", MADE.stone), WOOD = paint("#6B4A35"), SOOT = paint("#1D1B1A");
 const SIDES = [(s, o) => [s, -o], (s, o) => [o, s], (s, o) => [-s, o], (s, o) => [-o, -s]]; // 앞, 오른쪽, 뒤, 왼쪽: 벽을 따라 s, 바깥으로 o
@@ -112,7 +112,7 @@ function top(m, [W, D, E], { roof, rise, G, f, lift, bow, n, white, plainRidge, 
 //   w, d 몸채, nx, ny 칸, foot 기단, tall 기둥, bracket 공포, eave 처마가 나온 길이, rise 용마루까지, G 용마루 길이의 반, f 합각이 시작하는 높이(0~1), lift 귀가 들린 높이
 //   white 양성바름, open 벽 없는 누각, upper 위층 { w, d, tall }, title 현판, steps 계단이 놓이는 쪽
 export function hall(m, o) {
-  const { w, d, nx = 5, ny = 3, foot = 0.8, tall = 3.6, bracket = 0.5, eave = 1.9, roof = "paljak", white = false, open = false, upper = null, beasts = 0, title = null, ink = "#E9E2CF", tablet = null, steps = [0], apron = 1.1, plinth = "gidan", deep = 2.5, plainRidge = false, wash = false, tile = "giwa" } = o;
+  const { w, d, nx = 5, ny = 3, foot = 0.8, tall = 3.6, bracket = 0.5, eave = 1.9, roof = "paljak", white = false, open = false, upper = null, beasts = 0, title = null, ink = "#E9E2CF", tablet = null, hang = [0, 0, 0.92], steps = [0], apron = 1.1, plinth = "gidan", deep = 2.5, plainRidge = false, wash = false, tile = "giwa" } = o;
   const n = m.lod > 1 ? 4 : m.lod ? 6 : o.n || (w > 16 ? 14 : 10), lift = o.lift ?? Math.min(1.1, 0.35 + w * 0.02), bow = lift * 0.55, W0 = w + eave * 2, D0 = d + eave * 2;
   if (foot > 0.01) {
     const base = rect(-w / 2 - apron, -d / 2 - apron, w / 2 + apron, d / 2 + apron); m.ring(base, -deep, foot, plinth); m.cap(base, foot, "paving"); m.solid(base, foot); m.deck(base, foot);
@@ -132,7 +132,7 @@ export function hall(m, o) {
   const rise = o.rise ?? edge[1] * 0.33, G = o.G ?? (roof === "ujin" ? edge[0] / 2 - edge[1] * 0.3 : edge[0] / 2 - edge[1] * 0.24), f = roof === "ujin" ? 1 : o.f ?? 0.42;
   top(m, edge, { roof, rise, G, f, lift, bow, n, white, plainRidge, beasts, big: o.big ?? (white ? 1.15 : 0.7), tile });
   if (tablet) { // 세로 현판: 글자를 위에서 아래로
-    const off = D / 2 + 0.7 + (bracket >= 0.9 ? eave * 0.3 : 0), n = tablet.length, one = 0.92, h = high - 0.9, t = one * n + 0.5; if (m.lod < 2) m.plate([[-0.8, -off, h], [0.8, -off, h], [0.8, -off - 0.5, h + t], [-0.8, -off - 0.5, h + t]], paint(o.board || "#15171A"));
+    const off = D / 2 + 0.7 + (bracket >= 0.9 ? eave * 0.3 : 0) + hang[0], n = tablet.length, one = hang[2], h = high - 0.9 + hang[1], t = one * n + 0.5; if (m.lod < 2) m.plate([[-0.8, -off, h], [0.8, -off, h], [0.8, -off - 0.5, h + t], [-0.8, -off - 0.5, h + t]], paint(o.board || "#15171A"));
     tablet.forEach((c, i) => m.sign(c, 0, -off - 0.15 - (0.5 * (n - 1 - i + 0.3)) / n, h + 0.28 + one * (n - 1 - i), 270, one * 0.8, { most: 1.3, ink, glow: 0.4, out: 0.1 }));
   }
   if (title) { const h = o.titleAt ?? high - 0.55, off = D / 2 + 0.7 + (bracket >= 0.9 ? eave * 0.3 : 0), wide = o.titleWide || 3.4, high2 = wide * 0.42; if (m.lod < 2) m.plate([[-wide / 2, -off, h], [wide / 2, -off, h], [wide / 2, -off - 0.35, h + high2], [-wide / 2, -off - 0.35, h + high2]], paint(o.board || "#15171A")); m.sign(title, 0, -off - 0.18, h + high2 * 0.2, 270, high2 * 0.6, { most: wide * 0.86, ink, glow: 0.4, out: 0.1 }); }

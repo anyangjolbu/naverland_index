@@ -1,6 +1,6 @@
 // 한양의 성문: 숭례문과 흥인지문, 그리고 종각의 보신각
-import { rect } from "./tour-mason.js?v=20261226life1";
-import { balustrade, bastion, court, flight, GRANITE, hall, parapet, put, rampart, RED } from "./tour-site-hanok.js?v=20261226life1";
+import { rect } from "./tour-mason.js?v=20261226yard1";
+import { balustrade, bastion, court, flight, GRANITE, hall, parapet, put, rampart, RED } from "./tour-site-hanok.js?v=20261226yard1";
 
 // ── 숭례문 ──
 export function sungnyemun(m) {
@@ -8,7 +8,7 @@ export function sungnyemun(m) {
   bastion(m, w, d, H, [[0, 2.7, 2.7]], "oldStone", { trim: "gateStone", under: "gateStone" });
   parapet(m, rect(-w / 2, -d / 2, w / 2, d / 2), H, { closed: true, tall: 1.4 });
   const at = m.base; m.base = at + H;
-  hall(m, { w: 25.4, d: 8.8, nx: 5, ny: 2, foot: 0.35, apron: 0.7, steps: [], tall: 2.9, bracket: 1.35, eave: 3.8, roof: "ujin", rise: 4.6, G: 11.6, lift: 1.05, white: true, beasts: 7, big: 1.1, door: "gatePanel", beam: 0.9, upper: { w: 23.2, d: 7, tall: 2.1, nx: 5, ny: 2, bracket: 1.3, eave: 4, door: "gatePanel" }, tablet: ["崇", "禮", "門"], board: "#17191A", ink: "#EDEBE2" });
+  hall(m, { w: 25.4, d: 8.8, nx: 5, ny: 2, foot: 0.35, apron: 0.7, steps: [], tall: 2.9, bracket: 1.35, eave: 3.8, roof: "ujin", rise: 4.6, G: 11.6, lift: 1.05, white: true, beasts: 7, big: 1.1, door: "gatePanel", beam: 0.9, upper: { w: 23.2, d: 7, tall: 2.1, nx: 5, ny: 2, bracket: 1.3, eave: 4, door: "gatePanel" }, tablet: ["崇", "禮", "門"], hang: [0.5, -0.9, 0.82], board: "#17191A", ink: "#EDEBE2" });
   m.base = at; if (!m.lod) { m.pool(0, -11, 9, 0.7); }
   // 서쪽의 짧은 성벽과 동쪽으로 휘어 내려가는 긴 성벽
   rampart(m, [[-30.5, -9.2], [-24, -5.2], [-w / 2, -3.6]], [[-31, -4.4], [-24, 1.4], [-w / 2, 3.4]], (i) => [4.6, 5.8, H][i], { skin: "fortStone", crown: "fortBlock", tall: 1.1, both: false });
