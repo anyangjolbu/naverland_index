@@ -40,7 +40,7 @@ function cabin([ex, eh, ez], { long, wide, tall }, bus) {
   strip(pile, [[ez + 0.72, floor], [ez + 0.68, eh - 0.6], [ez + 0.58, eh - 0.47], [ez + 0.6, eh - 0.35], [ez + 0.68, eh - 0.29], [front, eh - 0.27], [front, floor]], -w, w, SKIN);
   strip(pile, [[ez + 0.585, eh - 0.44], [ez + 0.59, eh - 0.425]], -w, w, SEAM);
   strip(pile, [[back, floor], [ez + 0.75, floor]], -w, w, RUG);
-  strip(pile, [[back, top], [ez + 0.3, top]], -w + 0.08, w - 0.08, ROOF);
+  strip(pile, [[back, top], [ez + Math.min(0.3, top - eh), top]], -w + 0.08, w - 0.08, ROOF);
   strip(pile, [[back, floor], [back - 0.05, top]], -w, w, SOFT);
   for (const s of [1, -1]) { // 문 안쪽, 창턱, 손잡이, 앞 기둥
     board(pile, s * w, -s, [back, front], [floor, eh - 0.25], SKIN);

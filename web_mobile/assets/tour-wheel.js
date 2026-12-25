@@ -17,6 +17,7 @@ export const RIDES = [
   { name: "트럭", top: 48, back: 14, pull: 2.9, stop: 7.4, lock: 0.6, grip: 4.8, mass: 3, far: 8.2, high: 2.3, eye: [0.38, 1.7, 1.55], hum: 34 },
   { name: "버스", top: 45, back: 12, pull: 2.2, stop: 6.6, lock: 0.7, grip: 4, mass: 11, far: 12.5, high: 3.2, eye: [0.72, 2.25, 4.75], hum: 28 },
   { name: "오토바이", top: 60, back: 6, pull: 5.2, stop: 8.6, lock: 0.62, grip: 7.6, mass: 0.3, far: 4.4, high: 1.6, eye: [0, 1.6, -0.24], hum: 62 },
+  { name: "스포츠카", top: 72, back: 18, pull: 6.6, stop: 11, lock: 0.56, grip: 8.6, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], hum: 58 },
 ];
 const BIKE = 7, BUS = 6;
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
@@ -217,7 +218,7 @@ export class Wheel {
     if (kind === BIKE) this.saddle(up, side, Math.sin(Math.PI * hold(k, 0, 1)) * 0.42);
     else if (kind !== BUS) me.sit = { k: up, hip: [0, 0.62, -0.05], feet: [1, -1].map((s) => ({ x: s * 0.12, y: 0.22, z: 0.42, yaw: 0, pitch: 0, toe: 0 })), tilt: [0.12, 0] };
     const { h } = me, floor = tour.footing.floor(x, y, me.h).h;
-    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + (kind === BUS ? 0.35 : 0), up));
+    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + (kind === BUS ? 0.35 : Math.min(0, SHAPE[kind].tall - 1.45)), up)); // 낮은 차에는 낮게 앉는다
     me.speed = Math.min(me.speed, 1.6);
     if (this.phase === "in" && k >= 1) this.start();
     if (this.phase === "out") {
