@@ -738,6 +738,18 @@ def test_seamless_streaming_integrates_exotics_and_crossing():
     assert "home: null" not in weave and "stale: true" in weave  # new lanes must not deal out all the cars anew
 
 
+def test_the_drone_flies_on_across_the_city():
+    """The drone is not tied to the spot where the walker stands: it goes on over the whole map and lands wherever it is."""
+    tour, stream = CODE["tour.js"], CODE["tour-stream.js"]
+    hover, roam = (re.search(rf"\n  {name}\(.*?\n  \}}\n", tour, re.S)[0] for name in ("hover", "roam"))
+    assert "this.roam(" in hover and "1500" not in hover and "this.me" not in hover + roam
+    assert "stream.mapped(" in roam and "stream.limit(" in roam  # stops at the end of the map, slows down for ground that is not there yet
+    assert "speed <= SWIFT" in stream and "o.vx" in roam  # a fast drone does not order pieces it has passed before they are built
+    assert "this.strayed()" in tour[tour.index('if (name === "drone") {'):]
+    here = re.search(r"\n  here\(\).*?\n  \}\n", tour, re.S)[0]
+    assert "shore(" in here  # a picture lost far away comes back there
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")

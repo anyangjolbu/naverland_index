@@ -34,6 +34,7 @@ const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는
 const HEAVY = [70, 90, 170, 1e9]; // near를 모두 합쳐 그래픽 메모리에 둘 만큼(MB). 빽빽한 동네를 빨리 지날 때 넘지 않게, 급하지 않은 것은 미룬다
 const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
 const MOST = [1, 1, 2, 9]; // 손으로 다듬은 단지를 한꺼번에 세우는 수. 넘치면 가까운 것만 세우고, 나머지는 중간 거리의 집으로 보인다
+const SWIFT = 75; // 이보다 빠른(m/s) 드론 아래에는 near를 새로 짓지 않는다. 짓는 사이에 지나가 버리고, 높은 데서는 mid와 다르지 않다
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
 const CAST = new Set(["town", "homes", "grand", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
@@ -267,10 +268,10 @@ export class Stream {
         if (best < 1e9) out.push({ kind, name, i, j, d: best, rank: rank(best) });
       }
     };
-    look("near", SIDE, -SIDE, AHEAD[tier.level], this.near, (d) => d, pts);
+    if (speed <= SWIFT) look("near", SIDE, -SIDE, AHEAD[tier.level], this.near, (d) => d, pts);
     const farLead = pts[pts.length - 1];
     look("mid", TILE, -TILE / 2, MID, this.mids, (d) => 120 + d * 0.25, [[gx, gy, MID], [farLead[0], farLead[1], MID]]);
-    look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => 260 + d * 0.05, [[gx, gy, FAR[tier.level]]]);
+    look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => (speed > SWIFT ? d * 0.07 : 260 + d * 0.05), [[gx, gy, FAR[tier.level]]]); // 빨리 나는 드론은 멀리까지의 땅부터
     return out.sort((a, b) => a.rank - b.rank);
   }
 
@@ -281,6 +282,7 @@ export class Stream {
     const speed = Math.hypot(vx, vy), slack = SLACK[tier.level] * (speed > 22 ? 0.4 : 1), probes = this.probes([x, y], vx, vy), gx = x + this.origin[0], gy = y + this.origin[1];
     const pts = probes.map(([px, py, r]) => [px + this.origin[0], py + this.origin[1], r]);
     this.eye = [x, y];
+    this.swift = speed > SWIFT;
     this.fast = speed > 22; // 시속 80km 넘으면 업로드 예산을 조금 늘려 고속 주행 중에도 앞 조각이 밀리지 않게 한다
     const keepNear = (p) => { const box = [p.gx - SIDE / 2, p.gy - SIDE / 2, p.gx + SIDE / 2, p.gy + SIDE / 2]; return pts.some(([ax, ay, r]) => gap(ax, ay, box) <= r + slack); };
     const far = (p, half) => Math.min(...[[gx, gy], ...(this.hold ? [this.hold] : []), [pts[pts.length - 1][0], pts[pts.length - 1][1]]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
@@ -328,11 +330,13 @@ export class Stream {
   }
 
   chore(x, y, next) {
-    const { sheets, dirty } = this, off = (o, most) => !o || Math.hypot(x - o.x, y - o.y) > most, near = next?.kind === "near" || next?.kind === "core" ? next.d : 1e9;
+    const { sheets, dirty, swift } = this, off = (o, most) => !o || Math.hypot(x - o.x, y - o.y) > most, near = next?.kind === "near" || next?.kind === "core" ? next.d : 1e9;
     if (dirty.has("net") && near > 60) { dirty.delete("net"); return this.call("net", { names: this.names() }).then((net) => this.tray.push(() => this.rewire(net))); }
-    if (off(sheets.mid, 380) || (dirty.has("mid") && next?.kind !== "mid")) return this.repaint("mid", [x, y]);
-    if (off(sheets.far, 1800) || (dirty.has("far") && next?.kind !== "far")) return this.repaint("far", [x, y]);
-    if (near > 100 && (off(this.lit, 260) || dirty.has("light"))) return this.pour([x, y]);
+    if (off(sheets.far, swift && next ? 3500 : 1800)) return this.repaint("far", [x, y]);
+    if (swift && next) return null; // 빨리 나는 드론에는 땅과 집이 먼저다. 땅 그림은 틈이 날 때 고친다
+    if (off(sheets.mid, swift ? 900 : 380) || (dirty.has("mid") && next?.kind !== "mid")) return this.repaint("mid", [x, y]);
+    if (dirty.has("far") && next?.kind !== "far") return this.repaint("far", [x, y]);
+    if (near > 100 && (off(this.lit, swift ? 700 : 260) || dirty.has("light"))) return this.pour([x, y]);
     return null;
   }
 
@@ -357,6 +361,26 @@ export class Stream {
   short() { return this.wide && (this.making || this.wants(this.goal, 0).some(({ kind, d }) => d < { near: 110, mid: 500, far: 1500 }[kind])); } // 둘레가 아직 모자라는지
 
   known(x, y) { return this.lists.near.has(`${Math.floor((x + this.origin[0] + SIDE) / SIDE)}_${Math.floor((y + this.origin[1] + SIDE) / SIDE)}`); } // 지을 수 있는 곳인지
+
+  mapped(x, y) { return this.lists.mid.has(this.tileAt(x, y)); } // 드론이 날아갈 수 있는 곳인지. 집과 땅이 있는 곳까지다
+
+  // 드론이 (ux, uy) 쪽으로 낼 수 있는 속도(m/s). 멀리까지의 땅보다, 낮게 날 때는(low) 가까운 집들보다 앞서 가지 않게 한다. 자료가 오지 않아도 멈추지는 않는다
+  limit(x, y, ux, uy, low) {
+    const gx = x + this.origin[0], gy = y + this.origin[1], bare = (list, has, d, size, first) => { const i = Math.floor((gx + ux * d - first) / size), j = Math.floor((gy + uy * d - first) / size); return list.has(`${i}_${j}`) && !has.has(key(i, j)); };
+    let most = 1e9;
+    for (let d = 0; d < 2800; d += 400) if (bare(this.lists.far, this.fars, d, BLOCK, -TILE / 2)) { most = Math.max(60, d * 0.7); break; }
+    if (low) for (let d = 0; d < 1000; d += 200) if (bare(this.lists.mid, this.mids, d, TILE, -TILE / 2)) { most = Math.min(most, Math.max(120, d * 0.7)); break; }
+    return most;
+  }
+
+  tileAt(x, y) { return `${Math.round((x + this.origin[0]) / TILE)}_${Math.round((y + this.origin[1]) / TILE)}`; }
+
+  // 가장 가까운 동네의 처음 서는 자리
+  shore(x, y) {
+    let best = 1e9, spot = this.spot;
+    for (const [name, [sx, sy]] of Object.entries(this.pieces.starts)) { const [i, j] = at(name), a = i * TILE + sx - this.origin[0], b = j * TILE + sy - this.origin[1], d = Math.hypot(a - x, b - y); if (d < best) { best = d; spot = [a, b]; } }
+    return spot;
+  }
 
   receive(want, out) {
     const { land, words, marks, letters } = out; // unpack이 비우기 전에
@@ -724,7 +748,7 @@ export class Stream {
   // 먼 경계석과 차선은 그리지 않는다. tour-land.js의 follow와 같다
   follow(x, y, high) {
     for (const p of this.near.values()) for (const mesh of p.group.children) { const { skin, at: spot } = mesh.userData; if (spot) mesh.visible = high || Math.hypot(spot[0] - x, spot[1] - y) < (skin === "curb" ? 280 : 420); }
-    if (!this.drawn || Math.hypot(this.drawn[0] - x, this.drawn[1] - y) > 90) this.chart([x, y]);
+    if (this.tour.mode !== "drone" && (!this.drawn || Math.hypot(this.drawn[0] - x, this.drawn[1] - y) > 90)) this.chart([x, y]); // 드론에는 작은 지도가 없다
     const [, wide] = this.tour.sky.sun.shadow.boxes;
     if (Math.hypot(wide.x - x, wide.z + y) > 200) { Object.assign(wide, { x, z: -y }); this.tour.sky.shadows(); }
   }

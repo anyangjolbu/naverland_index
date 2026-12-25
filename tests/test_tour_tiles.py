@@ -72,6 +72,18 @@ def test_the_list_names_the_files():
         assert set(pieces["starts"]) - {"0_0"} == set(LIST["tiles"])
 
 
+def test_everywhere_the_drone_can_land_is_on_its_map():
+    """The drone flies wherever there is a middle piece. Every piece that can be walked on must lie there, with a place to stand not far away."""
+    if not LIST.get("pieces"):
+        pytest.skip("a build folder without pieces")
+    pieces = json.loads(brotli.decompress((TILES / "pieces.json.br").read_bytes()))
+    mid, starts = set(pieces["mid"]), {tuple(map(int, name.split("_"))) for name in pieces["starts"]}
+    for name in pieces["near"]:
+        i, j = ((int(v) * 400 + 200) // 800 for v in name.split("_"))  # the tile of its middle
+        assert f"{i}_{j}" in mid, name
+        assert any((i + a, j + b) in starts for a in range(-2, 3) for b in range(-2, 3)), name
+
+
 @pytest.mark.parametrize("name", WHOLE)
 def test_a_tile_can_be_walked(name):
     assert (TILES / f"{name}.json.br").stat().st_size < 700_000
