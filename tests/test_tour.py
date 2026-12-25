@@ -583,9 +583,30 @@ def test_a_lost_picture_is_noticed_from_the_first_moment():
     assert build.count("Promise.race(") == 2 and "compileAsync" not in text
 
 
+def test_gunshots_draw_blood_and_disable_rising():
+    """Gunshots spray blood and leave puddles; heavily wounded pedestrians stay down instead of getting back up."""
+    assert "blood(at, dir" in CODE["tour-burst.js"] and "pool(x, y, h)" in CODE["tour-burst.js"]
+    assert "burst.blood(" in CODE["tour-fight.js"] and "burst.pool(" in CODE["tour-fight.js"]
+    assert "if (!p.dead && p.clock > p.rest)" in CODE["tour-folk.js"]
+
+
+def test_open_doors_reveal_three_d_cabin():
+    """Opening a car door cuts out the door opening and shows the 3D cabin with the opened side's inner panel hidden."""
+    assert "if (gate > .5) discard;" in CODE["tour-car.js"]
+    assert "c.doorL.visible = !(car.open[0] > 0.02);" in CODE["tour-cabin.js"]
+    assert "car.open[0] > 0.02 || car.open[1] > 0.02" in CODE["tour-wheel.js"]
+
+
+def test_exotic_car_credits_are_shown():
+    """Attribution for CC BY Aventador and CC BY-SA 4.0 Porsche 911 is accessible inside the 3D tour."""
+    hud = CODE["tour-hud.js"]
+    assert "Ignition Labs" in hud and "CC BY 4.0" in hud
+    assert "Karol Miklas" in hud and "CC BY-SA 4.0" in hud
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "vendor/three.js"):
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
         assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name

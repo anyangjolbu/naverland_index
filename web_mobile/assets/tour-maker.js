@@ -5,7 +5,7 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { tread } from "./tour-folk.js?v=20261225yard";
+import { tread } from "./tour-folk.js?v=20261225exo";
 import { Glow } from "./tour-glow.js?v=20261225yard";
 import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225yard";
 import { weave } from "./tour-lane.js?v=20261225yard";

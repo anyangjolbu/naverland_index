@@ -1,8 +1,8 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261225wedge";
-import { DOORS } from "./tour-car.js?v=20261225wedge3";
-import { SHAPE } from "./tour-drive.js?v=20261225wedge3";
+import { Cabin } from "./tour-cabin.js?v=20261225exo";
+import { DOORS } from "./tour-car.js?v=20261225exo";
+import { SHAPE } from "./tour-drive.js?v=20261225exo";
 import { brush, BODY, EDGE, reach } from "./tour-walk.js?v=20261225yard";
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
@@ -18,6 +18,8 @@ export const RIDES = [
   { name: "버스", top: 45, back: 12, pull: 2.2, stop: 6.6, lock: 0.7, grip: 4, mass: 11, far: 12.5, high: 3.2, eye: [0.72, 2.25, 4.75], hum: 28 },
   { name: "오토바이", top: 60, back: 6, pull: 5.2, stop: 8.6, lock: 0.62, grip: 7.6, mass: 0.3, far: 4.4, high: 1.6, eye: [0, 1.6, -0.24], hum: 62 },
   { name: "스포츠카", top: 72, back: 18, pull: 6.6, stop: 11, lock: 0.56, grip: 8.6, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], hum: 58 },
+  { name: "아벤타도르", top: 78, back: 18, pull: 7.4, stop: 12, lock: 0.56, grip: 9.2, mass: 1.6, far: 6.3, high: 1.2, eye: [0.36, 0.94, -0.02], hum: 66 },
+  { name: "포르쉐 911", top: 76, back: 18, pull: 7.0, stop: 11.5, lock: 0.58, grip: 9.0, mass: 1.5, far: 6.1, high: 1.3, eye: [0.34, 1.06, -0.05], hum: 60 },
 ];
 const BIKE = 7, BUS = 6;
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
@@ -43,7 +45,7 @@ export class Wheel {
   // phase: "" 타지 않음, go 문으로 다가감, open 문을 엶, pull 운전자를 내리게 함, in 올라탐, drive 운전, stop 내리려고 멈추는 중, out 내림, sink 물에 가라앉음
   constructor(tour) {
     Object.assign(this, { tour, car: null, near: null, phase: "", t: 0, side: 1, from: null, hands: null, rev: 0, turned: 0, swing: 0, stuck: 0, jammed: false });
-    this.cabin = new Cabin(RIDES.map((r) => r.eye), SHAPE, BUS);
+    this.cabin = new Cabin(RIDES.map((r) => r.eye), SHAPE, BUS, DOORS);
   }
 
   get driving() { return this.phase === "drive" || this.phase === "stop" || this.phase === "sink"; }
@@ -244,8 +246,14 @@ export class Wheel {
     this.hands = this.cabin.grips(car.kind, turn).map((at) => ({ at, want: 1, pole: [0.8, -1, -0.2] }));
   }
 
-  // 그리기 직전에 운전석을 차에 맞춘다
-  paint() { const { tour, car } = this; this.cabin.show(tour.mode === "walk" && tour.first && this.inside ? car : null, car ? (car.bend || 0) * 3.2 : 0); }
+  // 그리기 직전에 실내를 차에 맞춘다. 1인칭 운전 중이거나, 차를 뺏고 내리며 문이 열려 있을 때 보인다
+  paint() {
+    const { tour, car } = this, walk = tour.mode === "walk";
+    let show = null;
+    if (walk && car && car.kind !== BIKE && ((tour.first && this.inside) || car.open[0] > 0.02 || car.open[1] > 0.02)) show = car;
+    else if (walk) show = tour.cars.near.find((c) => c.kind !== BIKE && (c.open[0] > 0.02 || c.open[1] > 0.02)) || null;
+    this.cabin.show(show, show ? (show.bend || 0) * 3.2 : 0, !!(show === car && tour.first && this.inside));
+  }
 
   start() { // 시동을 건다
     const { car, tour } = this, { hud, pad, fight, me, view } = tour, { sound } = fight;

@@ -252,7 +252,7 @@ const PAGE = `
   <div class="tour-legend" hidden></div>
   <div class="tour-card" hidden></div>
   <p class="tour-say" role="status"></p>
-  <a class="tour-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><a class="tour-credit more" href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">건물 국토교통부</a>
+  <div class="tour-credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a><a class="more" href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">건물 국토교통부</a><button data-do="credits">3D 출처</button></div>
 </div>
 <div class="tour-sheet" hidden><div class="tour-sheet-back" data-do="shut"></div><section role="dialog" aria-modal="true"></section></div>
 <div class="tour-fade"></div>`;
@@ -539,6 +539,17 @@ export function homeHtml({ title, floor, most, spots, spot, river, view, sun, ru
   </dl>
   ${deals ? `<p class="tour-deals num"><span>가까운 층 실거래</span><span>${deals}</span></p>` : ""}
   ${open ? '<footer><button data-do="lookout" data-key="E" class="pri">여기서 내다보기</button></footer>' : ""}`;
+}
+
+export function creditsHtml() {
+  return `<header><h2>3D 모델·지도 출처</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
+  <div class="tour-scroll"><dl class="tour-credits-list">
+    <div><dt>Lamborghini Aventador</dt><dd>제작: <a href="https://poly.pizza/m/5zUWP5UsLg-" target="_blank" rel="noopener noreferrer">Ignition Labs (Poly Pizza)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 모바일 경량화·도장·문짝 수정</dd></div>
+    <div><dt>(FREE) Porsche 911 Carrera 4S</dt><dd>제작: <a href="https://sketchfab.com/karolmiklas" target="_blank" rel="noopener noreferrer">Karol Miklas (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 모바일 경량화·바퀴·문짝 수정 (동일 조건 공유)</dd></div>
+    <div><dt>주인공 캐릭터 · 동작</dt><dd>제작: <a href="https://quaternius.com/" target="_blank" rel="noopener noreferrer">Quaternius</a> (Universal Base Characters &amp; Animation Library)<br>라이선스: CC0 1.0 Public Domain</dd></div>
+    <div><dt>지도 · 건물 · 상가</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a><br><a href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">국토교통부 V-World GIS건물통합정보</a> · 소상공인시장진흥공단</dd></div>
+    <div><dt>3D 엔진</dt><dd>Three.js (MIT License)</dd></div>
+  </dl></div>`;
 }
 
 // ── 불러오는 화면 ───────────────────────────────────────────

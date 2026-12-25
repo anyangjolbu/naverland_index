@@ -88,7 +88,16 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 @keyframes tour-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } }
 .tour-say { position: absolute; left: 50%; top: 34%; transform: translate(-50%, 8px); width: max-content; max-width: calc(100% - 48px); padding: 10px 18px !important; word-break: keep-all; text-wrap: balance; border-radius: 22px; background: rgba(13, 17, 23, 0.82); font-size: 15px; font-weight: 700; text-align: center; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
 .tour-say.on { opacity: 1; transform: translate(-50%, 0); }
-.tour-credit { position: absolute; left: 50%; bottom: max(6px, calc(var(--bottom) - 22px)); transform: translateX(-50%); padding: 3px 8px; font-size: 11px; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.tour-credits { position: absolute; left: 50%; bottom: max(6px, calc(var(--bottom) - 22px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 11px; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); pointer-events: none; }
+.tour-credits a, .tour-credits button { pointer-events: auto; padding: 3px 4px; color: inherit; text-decoration: none; font-size: inherit; }
+.tour-credits button { text-decoration: underline; text-underline-offset: 2px; }
+.tour-credits .more { display: none; }
+.tour.plain .tour-credits .more { display: inline; }
+.tour-credits-list { display: grid; gap: 12px; padding: 6px 2px 10px; }
+.tour-credits-list div { padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, 0.06); }
+.tour-credits-list dt { font-size: 14.5px; font-weight: 800; color: #fff; margin-bottom: 3px; }
+.tour-credits-list dd { font-size: 12.5px; line-height: 1.55; color: rgba(255, 255, 255, 0.78); }
+.tour-credits-list a { color: var(--amber); text-decoration: underline; text-underline-offset: 2px; }
 
 /* 조준점 */
 .tour-cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --gap: 8px; }
@@ -246,9 +255,6 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-load.next h1 { font-size: 30px; }
 .tour-load.next .tour-bar { margin-top: 14px; }
 .tour.plain[data-mode="drone"] .tour-show { display: none; }
-.tour-credit.more { display: none; }
-.tour.plain .tour-credit { transform: translateX(-100%); }
-.tour.plain .tour-credit.more { display: block; transform: none; white-space: nowrap; }
 @keyframes tour-drift { from { transform: scale(0.8); opacity: 0; } 12% { opacity: 1; } to { transform: scale(1); } }
 .tour-load-text { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 26px calc(var(--bottom) + 40px); }
 .tour-load small { font-size: 15px; font-weight: 800; color: var(--amber); }

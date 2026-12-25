@@ -1,10 +1,10 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
-// 피는 없고, 쓰러진 사람은 모두 다시 일어나 달아난다. 학교 안에서는 쓸 수 없다.
+// 총에 맞으면 피가 튀고 바닥에 핏자국이 남으며, 일정 수준 이상 맞은 사람은 다시 일어나지 않는다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
 import { air } from "./tour-air.js?v=20261225yard";
 import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261225yard";
 import { spot } from "./tour-body.js?v=20261225yard";
-import { Burst } from "./tour-burst.js?v=20261225yard";
+import { Burst } from "./tour-burst.js?v=20261225exo";
 import { HERO } from "./tour-hero.js?v=20261225yard";
 import { season } from "./tour-tree.js?v=20261225yard";
 import { ease, mix } from "./tour-mold.js?v=20261225yard";
@@ -35,7 +35,11 @@ export class Fight {
     this.gun.add(this.frame, this.slide, this.grip, this.palm);
     this.gun.matrixAutoUpdate = this.gun.visible = false;
     this.group = [this.gun, ...this.burst.group];
-    tour.folk.event = (what, p) => { this.sound.play(what, [p.x, p.y], what === "crash" ? 1 : 0.7); if (what === "crash") { this.burst.pow([p.x, p.y, p.h + 1.1], [0, 0, 1], 1.2); this.shake = 0.7; } };
+    tour.folk.event = (what, p) => {
+      this.sound.play(what, [p.x, p.y], what === "crash" ? 1 : 0.7);
+      if (what === "crash") { this.burst.pow([p.x, p.y, p.h + 1.1], [0, 0, 1], 1.2); this.shake = 0.7; }
+      if (what === "fall" && p.dead && !p.bled) { p.bled = true; const chest = tour.folk.body(p)[1]; this.burst.pool(chest[0], chest[1], p.h); }
+    };
   }
 
   // ── 단추 ──────────────────────────────────────────────────
@@ -242,7 +246,7 @@ export class Fight {
     let best = 1, found = null;
     for (const p of folk.list) {
       const far = Math.hypot(p.x - from[0], p.y - from[1]);
-      if (far > 85 || p.fall) continue;
+      if (far > 85 || p.fall || p.dead) continue;
       for (const [x, y, h, r] of folk.body(p)) {
         const to = [x - from[0], y - from[1], h - from[2]], along = dot(to, d);
         if (along < 0.4) continue;
@@ -262,13 +266,13 @@ export class Fight {
     const [x, y, h] = from, [dx, dy, dh] = d;
     for (const p of folk.list) {
       const ax = p.x - x, ay = p.y - y;
-      if (p.mood === "down") continue; // 쓰러진 사람은 맞지 않는다
-      if (ax * dx + ay * dy < -2 || Math.abs(ax * dy - ay * dx) > 1.6) continue;
-      for (const [u, v, w, r] of folk.body(p)) {
-        const to = [u - x, v - y, w - h], along = dot(to, d), off = dot(to, to) - along * along;
+      if (ax * dx + ay * dy < -2 || Math.abs(ax * dy - ay * dx) > 1.8) continue;
+      const parts = folk.body(p);
+      for (let k = 0; k < parts.length; k++) {
+        const [u, v, w, r] = parts[k], to = [u - x, v - y, w - h], along = dot(to, d), off = dot(to, to) - along * along;
         if (off > r * r || along < 0) continue;
         const far = along - Math.sqrt(r * r - off);
-        if (far > 0 && far < best) { best = far; const at = past(from, d, far); hit = { far, n: unit([at[0] - u, at[1] - v, at[2] - w]), what: "who", who: p }; }
+        if (far > 0 && far < best) { best = far; const at = past(from, d, far); hit = { far, n: unit([at[0] - u, at[1] - v, at[2] - w]), what: "who", who: p, part: k }; }
       }
     }
     for (const c of cars.cars) {
@@ -302,7 +306,7 @@ export class Fight {
   fire() {
     const { tour, burst, sound } = this, { me, folk } = tour, from = this.tip || [me.x, me.y, me.h + 1.45], goal = this.goal(), who = this.look ? this.look.who : this.mark, d = unit(goal.map((v, i) => v - from[i]));
     let hit = this.trace(from, d, RANGE);
-    if (who && !hit?.who && (!hit || hit.far > Math.hypot(...goal.map((v, i) => v - from[i])) - 0.6)) { const [x, y, h] = folk.body(who)[1]; hit = { what: "who", who, at: [x - d[0] * 0.25, y - d[1] * 0.25, h - d[2] * 0.25], n: d.map((v) => -v) }; } // 겨눈 사람은 놓치지 않는다
+    if (who && !hit?.who && (!hit || hit.far > Math.hypot(...goal.map((v, i) => v - from[i])) - 0.6)) { const [x, y, h] = folk.body(who)[1]; hit = { what: "who", who, part: 1, at: [x - d[0] * 0.25, y - d[1] * 0.25, h - d[2] * 0.25], n: d.map((v) => -v) }; } // 겨눈 사람은 놓치지 않는다
     this.rounds--;
     this.wait = PACE;
     this.kick = 1;
@@ -323,8 +327,12 @@ export class Fight {
   impact(hit, d) {
     const { tour, burst, sound } = this, { me, folk, ground, signs } = tour, { at, n, what } = hit, spot = [at[0], at[1]], back = unit(n.map((v, i) => v * 1.2 - d[i] * 0.4));
     if (what === "who") {
-      if (folk.hit(hit.who, d[0], d[1], 1.9, [me.x, me.y])) tour.hud.struck();
-      burst.pow(at, d.map((v) => -v), 0.8);
+      const part = hit.part ?? 1, dmg = part === 0 ? 2.2 : part === 2 ? 0.75 : 1.0, wasDown = hit.who.mood === "down";
+      if (folk.hit(hit.who, d[0], d[1], dmg, [me.x, me.y], true)) tour.hud.struck();
+      burst.blood(at, d, part === 0 ? 1.45 : 1.0);
+      if (hit.who.dead && wasDown && !hit.who.bled) { hit.who.bled = true; burst.pool(at[0], at[1], hit.who.h); }
+      const behind = this.trace(past(at, d, 0.22), d, 2.8);
+      if (behind && (behind.what === "wall" || behind.what === "sign")) burst.mark(behind.at, behind.n, 3, 0.22 + Math.random() * 0.16);
       sound.play("punch", spot, 0.9);
     } else if (what === "car") {
       burst.sparks(at, n, 11);

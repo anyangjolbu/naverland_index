@@ -2,16 +2,17 @@
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225yard";
-import { clock, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225wedge3";
+import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225exo";
 import { LOOSE, People } from "./tour-body.js?v=20261225yard";
 import { Feet } from "./tour-gait.js?v=20261225yard";
 import { Glow } from "./tour-glow.js?v=20261225yard";
 import { fetchHero, Hero } from "./tour-hero.js?v=20261225yard";
-import { Fight } from "./tour-fight.js?v=20261225wedge3";
-import { Folk } from "./tour-folk.js?v=20261225yard";
+import { Fight } from "./tour-fight.js?v=20261225exo";
+import { Folk } from "./tour-folk.js?v=20261225exo";
 import { Gaze } from "./tour-gaze.js?v=20261225yard";
 import { groundOf, layLand } from "./tour-land.js?v=20261225yard";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225wedge3";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225exo";
+import { fetchExotics } from "./tour-car.js?v=20261225exo";
 import { Lamps, pourLight } from "./tour-life.js?v=20261225yard";
 import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261225yard";
 import { furnish, Kits } from "./tour-props.js?v=20261225yard";
@@ -28,7 +29,7 @@ import { buildTown } from "./tour-town.js?v=20261225yard";
 import { Trace } from "./tour-trace.js?v=20261225yard";
 import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261225yard";
 import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261225yard";
-import { Wheel } from "./tour-wheel.js?v=20261225wedge3";
+import { Wheel } from "./tour-wheel.js?v=20261225exo";
 import { Words } from "./tour-word.js?v=20261225yard";
 import { layYard } from "./tour-yard.js?v=20261225yard";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225yard";
@@ -81,7 +82,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
   document.body.append(root);
   document.body.classList.add("tour-on");
   const tiles = new Tiles(), listed = tiles.open(), first = tile, where = () => (tile === first ? { name, place } : tile === HOME ? { name: "반포동", place: "서초구 반포동" } : { name: tiles.list[tile]?.name || name, place: tiles.list[tile]?.dong || place });
-  let load = null, tour = null, body = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
+  let load = null, tour = null, body = null, exotics = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
   const ears = new AbortController(), cover = () => { load = curtain(root, { ...where(), desk }); }, leave = () => { if (!left) history.back(); left = true; };
   const clear = () => { // 세우다 만 것을 걷어 낸다
     tour?.dispose();
@@ -107,9 +108,9 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
     for (;;) {
       let lost = false;
       try {
-        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering(), fetchHero().then((v) => { body = v; })]);
+        const [text] = await Promise.all([tiles.text(tile), listed, fetchMatter(), lettering(), fetchHero().then((v) => { body = v; }), fetchExotics().then((v) => { exotics = v; })]);
         if (gone) return;
-        tour = new Tour(root, unfold(JSON.parse(text)), { body, area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
+        tour = new Tour(root, unfold(JSON.parse(text)), { body, exotics, area, at: tile === first ? at : null, deals: tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
         await tour.build({ step(part, say) { load.step(part, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
         if (gone) { tour.dispose(); return; }
         load.lift();
@@ -180,7 +181,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261225yard", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261225exo", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -189,8 +190,9 @@ function style() { // 모양은 처음 열 때만 받는다
 const lettering = () => Promise.race([document.fonts?.load('700 47px Pretendard', "가"), new Promise((done) => setTimeout(done, 5000))]);
 
 class Tour {
-  constructor(root, data, { body, area, deals, leave, back, cut, tiles, tile, pass, at }) {
+  constructor(root, data, { body, exotics, area, deals, leave, back, cut, tiles, tile, pass, at }) {
     this.body = body;
+    this.exotics = exotics;
     Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
     this.stop = new AbortController();
     root.classList.toggle("plain", this.plain);
@@ -224,7 +226,7 @@ class Tour {
       load.plan(this.plan);
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
-      this.garage = new Garage(tier.cars);
+      this.garage = new Garage(tier.cars, this.exotics);
       scene.add(...this.garage.group);
     });
     const pile = new Pile(60000), glow = new Glow(); // 다리와 난간처럼 무늬 없이 색만 있는 것들, 밤에 켜는 경관조명
@@ -1218,6 +1220,7 @@ class Tour {
       this.homeCard();
     }
     if (name === "time") this.openTime();
+    if (name === "credits") hud.sheet(creditsHtml(), "credits");
     if (name === "day") { this.day = value; if (value === "now") { const seoul = new Date(Date.now() + 9 * 36e5); this.minute = seoul.getUTCHours() * 60 + seoul.getUTCMinutes(); } this.setTime(); this.openTime(); }
     if (name === "noon" || name === "dusk" || name === "night") { this.playing = false; this.minute = name === "noon" ? 750 : this.sky.when(this.date, name === "dusk" ? 4 : -9); this.setTime(); this.openTime(); }
     if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
@@ -1423,6 +1426,7 @@ class Tour {
     });
     if (this.towers) for (const t of [this.towers.marks, this.towers.uniforms.uCells.value]) if (t) used.add(t);
     if (this.hero) used.add(this.hero.bones).add(this.hero.skin);
+    if (this.garage?.textures) for (const t of this.garage.textures) used.add(t);
     for (const p of [this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
     for (const u of used) u.dispose();
     this.trees?.dispose();
