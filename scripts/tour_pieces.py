@@ -370,6 +370,8 @@ def main() -> None:
     size = sum(save(folder / "f" / f"{name}.json.br", part) for name, part in blocks.items())
     row = {"near": sorted(p.name.split(".")[0] for p in (folder / "n").glob("*.br")), "mid": sorted(p.name.split(".")[0] for p in (folder / "m").glob("*.br")), "far": sorted(blocks), "side": SIDE, "block": BLOCK, "starts": starts, "landmarks": list(landmarks.values()), **base}
     size += save(folder / "pieces.json.br", row)
+    whole = json.loads((folder / "tiles.json").read_text(encoding="utf-8"))  # tells the browser that it can walk on without loading screens
+    (folder / "tiles.json").write_text(json.dumps({"pieces": 1, **whole}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("far", size // 1024, "KB,", len(row["near"]), "near pieces")
 
 

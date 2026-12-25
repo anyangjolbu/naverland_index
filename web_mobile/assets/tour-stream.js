@@ -74,6 +74,35 @@ class Floor extends Footing {
   }
 }
 
+// 지도에 횡단보도가 없어 끊긴 길들을 잇는다: 벽이 막지 않는 가장 가까운 두 자리끼리. 찻길을 건너는 셈이라 멀리 치고, 횡단보도가 있으면 그리로 간다
+function bridge(web, most = 60) {
+  const { at, next } = web, part = new Int32Array(at.length).fill(-1), cells = new Map(), close = [], cell = (i, j) => i * 100003 + j;
+  let parts = 0;
+  for (let n = 0; n < at.length; n++) {
+    if (part[n] < 0) { const queue = [n]; part[n] = parts; while (queue.length) for (const [m] of next[queue.pop()]) if (part[m] < 0) { part[m] = parts; queue.push(m); } parts++; }
+    const spot = cell(Math.floor(at[n][0] / most), Math.floor(at[n][1] / most)), here = cells.get(spot);
+    if (here) here.push(n); else cells.set(spot, [n]);
+  }
+  for (let n = 0; n < at.length; n++) { // 자리마다 다른 길의 가장 가까운 자리 하나씩
+    const [x, y] = at[n], i = Math.floor(x / most), j = Math.floor(y / most), best = new Map();
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const m of cells.get(cell(i + a, j + b)) || []) {
+      if (part[m] <= part[n]) continue;
+      const d = Math.hypot(at[m][0] - x, at[m][1] - y);
+      if (d < most && d < (best.get(part[m])?.[0] ?? 1e9)) best.set(part[m], [d, n, m]);
+    }
+    close.push(...best.values());
+  }
+  const boss = Array.from({ length: parts }, (_, i) => i), top = (i) => { while (boss[i] !== i) i = boss[i] = boss[boss[i]]; return i; }, tries = new Map();
+  for (const [, n, m] of close.sort((a, b) => a[0] - b[0])) {
+    const a = top(part[n]), b = top(part[m]), pair = part[n] * 65536 + part[m], tried = tries.get(pair) || 0;
+    if (a === b || tried > 12) continue;
+    tries.set(pair, tried + 1);
+    if (!web.open(n, m)) continue;
+    web.join(n, m, 3);
+    boss[a] = b;
+  }
+}
+
 // ── 이어 걷기 ───────────────────────────────────────────────
 
 export class Stream {
@@ -550,6 +579,7 @@ export class Stream {
     for (const { out } of this.near.values()) for (const pts of out.paths) { let last = null; for (const p of pts) { const n = node(p); if (last !== null && n !== last) web.join(last, n, 1); last = n; } }
     if (!web.at.length) { const [x, y] = this.eye || this.spot, a = node([x, y]), b = node([x + 2, y]); web.join(a, b, 1); }
     web.streets = web.at.length;
+    bridge(web);
     return web;
   }
 
