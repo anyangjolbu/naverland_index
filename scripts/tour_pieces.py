@@ -410,7 +410,8 @@ def main() -> None:
                 i, j = min(built, key=lambda t: (math.hypot(t[0] - a, t[1] - b), t))
                 if max(abs(i - a), abs(j - b)) <= SEEN:
                     lent[f"{i}_{j}"].append((a, b))
-    todo = [n for n in names if not ask.only or n.replace("_", ",") in ask.only]
+    only = {t.strip() for t in ask.only}  # " -1,2": a leading space keeps argparse from taking it for an option
+    todo = [n for n in names if not only or n.replace("_", ",") in only]
     blocks: dict[str, dict] = {}
     starts, landmarks = {}, {}
     if ask.only:  # the others keep what they have

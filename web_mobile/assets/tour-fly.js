@@ -1,22 +1,22 @@
 // 3D 임장의 고가도로: 두 오르막과 가운데의 다리. 길바닥, 난간, 옹벽, 다리 밑, 기둥, 길에 그은 선과 가로등을 짓고, 그 위와 밑을 딛는 높이를 알려 준다.
 // 어디를 얼마나 높이 지나는지는 단지 자료(street.flyovers)에 있다. s는 북쪽 끝에서 잰 길이, o는 가운데에서 오른쪽으로 잰 거리(m)
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261225seoul";
-import { roadLamp } from "./tour-gear.js?v=20261225seoul";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225seoul";
-import { layStripes } from "./tour-road.js?v=20261225seoul";
-import { paint } from "./tour-world.js?v=20261225seoul";
+import { dress } from "./tour-air.js?v=20261225ramps";
+import { roadLamp } from "./tour-gear.js?v=20261225ramps";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261225ramps";
+import { layStripes } from "./tour-road.js?v=20261225ramps";
+import { paint } from "./tour-world.js?v=20261225ramps";
 
 const FENCE = 0.86, RAIL = 1.22, WALLS = 7; // 난간벽과 그 위 관의 높이, 난간이 시작되는 곳
 const SLAB = 0.34, BEAM = 5.2; // 옆으로 내민 바닥판의 두께, 가운데 상자의 반폭
 
 export class Flyover {
-  constructor({ name, line, rise, half, rim, thick, open, piers }, ground) {
+  constructor({ name, line, rise, half, rim, thick, open, piers, high }, ground) { // high: 조각에 실린 고가는 다른 조각까지 뻗어서 제 높이를 들고 온다
     Object.assign(this, { name, half, rim, thick, open, piers, ground, edge: half + rim, pts: line });
     this.at = [0];
     for (let i = 1; i < line.length; i++) this.at.push(this.at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     this.long = this.at[this.at.length - 1];
-    this.high = line.map(([x, y], i) => ground.at(x, y) - ground.sink(x, y) + rise[i]);
+    this.high = high || line.map(([x, y], i) => ground.at(x, y) - ground.sink(x, y) + rise[i]);
     const dirs = line.slice(1).map((b, i) => { const l = this.at[i + 1] - this.at[i]; return [(b[0] - line[i][0]) / l, (b[1] - line[i][1]) / l]; });
     this.side = line.map((_, i) => { const a = dirs[Math.max(0, i - 1)], b = dirs[Math.min(dirs.length - 1, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [y / l, -x / l]; }); // 오른쪽
     const xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
@@ -103,7 +103,13 @@ function surface(fly) { // 아스팔트
   geometry.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
   geometry.setAttribute("aDeck", new BufferAttribute(new Float32Array(mark), 2));
   geometry.setIndex(index);
-  const material = dress(new MeshLambertMaterial(), "deck", {
+  const mesh = new Mesh(geometry, deckMaterial());
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export function deckMaterial() {
+  return dress(new MeshLambertMaterial(), "deck", {
     uniforms: matter, vertexHead: "attribute vec2 aDeck; varying vec2 vDeck; varying vec3 vFace;", vertex: "vDeck = aDeck; vFace = normal;", head: `${MATTER_GLSL}\nvarying vec2 vDeck; varying vec3 vFace;`,
     color: /* glsl */ `
       vec2 q = vDeck, dx = dFdx(q), dy = dFdy(q); float far = distance(cameraPosition, vAt), near = exp(-far / 26.);
@@ -115,9 +121,6 @@ function surface(fly) { // 아스팔트
       bent = normalize(vFace + vec3(a.slope.x, 0., -a.slope.y) * near * .7);
       diffuseColor.rgb = c;`,
   });
-  const mesh = new Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 function stripes(fly) { // 선: 가운데 노란 두 줄, 차로 사이의 끊긴 줄, 양옆의 흰 줄, 두 끝에서 갈라지는 빗금

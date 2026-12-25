@@ -4,27 +4,28 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261225seoul";
-import { glowMaterial } from "./tour-glow.js?v=20261225seoul";
-import { Core, coreSkins, CUTS, dig } from "./tour-core.js?v=20261225seoul";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225seoul";
-import { Lane } from "./tour-lane.js?v=20261225seoul";
-import { Lamps } from "./tour-life.js?v=20261225seoul";
-import { matter } from "./tour-matter.js?v=20261225seoul";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261225seoul";
-import { unpack } from "./tour-paint.js?v=20261225seoul";
-import { isletGlass } from "./tour-river.js?v=20261225seoul";
-import { paintMaterial } from "./tour-road.js?v=20261225seoul";
-import { buildFar } from "./tour-sight.js?v=20261225seoul";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225seoul";
-import { Spans } from "./tour-span.js?v=20261225seoul";
-import { storesMaterial } from "./tour-stores.js?v=20261225seoul";
-import { tier } from "./tour-tier.js?v=20261225seoul";
-import { townMaterial } from "./tour-town.js?v=20261225seoul";
-import { season } from "./tour-tree.js?v=20261225seoul";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225seoul";
-import { wordMaterial } from "./tour-word.js?v=20261225seoul";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225seoul";
+import { air } from "./tour-air.js?v=20261225ramps";
+import { glowMaterial } from "./tour-glow.js?v=20261225ramps";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261225ramps";
+import { Core, coreSkins, CUTS, dig } from "./tour-core.js?v=20261225ramps";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225ramps";
+import { Lane } from "./tour-lane.js?v=20261225ramps";
+import { Lamps } from "./tour-life.js?v=20261225ramps";
+import { matter } from "./tour-matter.js?v=20261225ramps";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261225ramps";
+import { unpack } from "./tour-paint.js?v=20261225ramps";
+import { isletGlass } from "./tour-river.js?v=20261225ramps";
+import { paintMaterial } from "./tour-road.js?v=20261225ramps";
+import { buildFar } from "./tour-sight.js?v=20261225ramps";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225ramps";
+import { Spans } from "./tour-span.js?v=20261225ramps";
+import { storesMaterial } from "./tour-stores.js?v=20261225ramps";
+import { tier } from "./tour-tier.js?v=20261225ramps";
+import { townMaterial } from "./tour-town.js?v=20261225ramps";
+import { season } from "./tour-tree.js?v=20261225ramps";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225ramps";
+import { wordMaterial } from "./tour-word.js?v=20261225ramps";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225ramps";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -68,13 +69,14 @@ class Floor extends Footing {
 
   // 서 있는 조각이 바뀌었다
   weave() {
-    const list = this.stream.stood(), decks = list.flatMap((p) => p.out.decks || []), cores = this.stream.owns();
+    const list = this.stream.stood(), near = [...this.stream.near.values()], decks = list.flatMap((p) => p.out.decks || []), cores = this.stream.owns();
     this.cells.clear();
     this.solids = list.flatMap((p) => p.solids);
     this.decks = list.flatMap((p) => p.floors);
     this.spans = decks.length ? new Spans(decks, this.ground, 1e9) : null;
-    this.tunnels = cores.flatMap((c) => c.tunnels);
-    this.cuts = cores.flatMap((c) => c.cuts);
+    this.tunnels = [...cores.flatMap((c) => c.tunnels), ...near.flatMap((p) => p.out.tunnels)];
+    this.cuts = [...cores.flatMap((c) => c.cuts), ...near.flatMap((p) => p.out.cuts)];
+    this.flyovers = near.flatMap((p) => p.out.flyovers.map((f) => (f.built ||= new Flyover(f, this.ground))));
   }
 }
 
@@ -119,7 +121,7 @@ export class Stream {
     this.hearts = new Map(); // 손으로 다듬은 단지의 땅이 든 조각과 그 단지들
     for (const [id, { near }] of Object.entries(pieces.cores || {})) for (const name of near) this.hearts.set(name, [...(this.hearts.get(name) || []), id]);
     this.cores = new Map(); // 서 있는 단지. own이 tour-core.js의 Core다
-    this.ground = { at: this.high, foot: (x, y) => { const p = this.under(x, y); return p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y); }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, farKind: () => 0 };
+    this.ground = { at: this.high, foot: (x, y) => { const p = this.under(x, y); return p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y); }, sink: (x, y) => { const p = this.under(x, y); return p ? p.ground.sink(x - p.x, y - p.y) : 0; }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, farKind: () => 0 };
     this.footing = new Floor(this);
     const stream = this;
     this.shape = { ...NONE, get blocks() { return stream.tour.core?.blocks || NONE.blocks; }, get spans() { return stream.footing.spans; }, get around() { return stream.around ||= [...stream.near.values()].flatMap((p) => p.out.around); } };
@@ -164,7 +166,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261225seoul", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261225ramps", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -218,7 +220,7 @@ export class Stream {
     this.soil = { ...matter, uSeason: season.uSeason, uTurn: slot(0), ...NO_CUTS(CUTS), uLand1: slot(null), uKind1: slot(null), uBox1: slot(none), uLand2: slot(null), uKind2: slot(null), uBox2: slot(none) };
     const bare = { ...this.soil, uLand0: slot(null), uKind0: slot(null), uLay: slot(null), uBox0: slot(none), uYard: slot(new Vector4()) };
     for (const t of town.textures) this.used.add(t);
-    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null) };
+    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null), deck: deckMaterial() };
     if (this.hearts.size) { const { wall, glass } = mallMaterials([0, 0, 1, 1], this.texture(null, new Uint8Array(4), 1, 1, {})); Object.assign(this.skins, coreSkins(), { mall: wall, mallGlass: glass }); }
     // 처음 보는 재료 때문에 걷다가 멈칫하지 않게, 조각마다 짓는 재료도 하나씩 미리 지어 쥐고 있는다
     this.primer = new Group();
@@ -465,7 +467,7 @@ export class Stream {
   found(p) {
     this.cores.set(p.name, p);
     this.group.add(p.group);
-    dig(this.soil, this.owns().flatMap((c) => c.cuts));
+    this.dig();
     this.tour.dwell();
     this.hush();
     this.changed();
@@ -474,7 +476,7 @@ export class Stream {
   raze(id) {
     const p = this.cores.get(id);
     this.cores.delete(id);
-    dig(this.soil, this.owns().flatMap((c) => c.cuts));
+    this.dig();
     this.tour.dwell();
     this.clear(p);
     p.own.dispose();
@@ -483,16 +485,24 @@ export class Stream {
     this.changed();
   }
 
+  // 지하보도와 지하차도로 내려가는 자리의 땅을 도려낸다. 자리가 모자라면 가까운 것부터
+  dig() {
+    const [x, y] = this.eye || this.spot, far = (c) => Math.hypot(c.a[0] + c.ux * c.from - x, c.a[1] + c.uy * c.from - y);
+    dig(this.soil, [...this.owns(), ...[...this.near.values()].map((p) => p.out)].flatMap((c) => c.cuts).sort((a, b) => far(a) - far(b)).slice(0, CUTS));
+  }
+
   // 다 올렸으니 세상에 끼운다
   stand(p) {
     this.near.set(key(p.i, p.j), p);
     this.group.add(p.group);
+    if (p.out.cuts.length) this.dig();
     this.hush();
     this.changed();
   }
 
   drop(p) {
     this.near.delete(key(p.i, p.j));
+    if (p.out.cuts.length) this.dig();
     if (this.last === p) this.last = null;
     this.clear(p);
     p.out.plan.close();

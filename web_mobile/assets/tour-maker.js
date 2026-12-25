@@ -5,29 +5,30 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { paintBeds } from "./tour-bed.js?v=20261225seoul";
-import { STYLES } from "./tour-core.js?v=20261225seoul";
-import { tread } from "./tour-folk.js?v=20261225seoul";
-import { Glow } from "./tour-glow.js?v=20261225seoul";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225seoul";
-import { weave } from "./tour-lane.js?v=20261225seoul";
-import { drawLight } from "./tour-life.js?v=20261225seoul";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225seoul";
-import { furnish, Kits } from "./tour-props.js?v=20261225seoul";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225seoul";
-import { boardsOf } from "./tour-sight.js?v=20261225seoul";
-import { hangSigns } from "./tour-signs.js?v=20261225seoul";
-import { buildSpans, Spans } from "./tour-span.js?v=20261225seoul";
-import { bare, steps } from "./tour-tiles.js?v=20261225seoul";
-import { forget, tier, use } from "./tour-tier.js?v=20261225seoul";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261225seoul";
-import { rowsOf } from "./tour-shrub.js?v=20261225seoul";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225seoul";
-import { Trees } from "./tour-tree.js?v=20261225seoul";
-import { Footing } from "./tour-walk.js?v=20261225seoul";
-import { Words } from "./tour-word.js?v=20261225seoul";
-import { buildRails, buildTunnels, Pile } from "./tour-world.js?v=20261225seoul";
-import { layYard } from "./tour-yard.js?v=20261225seoul";
+import { paintBeds } from "./tour-bed.js?v=20261225ramps";
+import { STYLES } from "./tour-core.js?v=20261225ramps";
+import { tread } from "./tour-folk.js?v=20261225ramps";
+import { Glow } from "./tour-glow.js?v=20261225ramps";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261225ramps";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225ramps";
+import { weave } from "./tour-lane.js?v=20261225ramps";
+import { drawLight } from "./tour-life.js?v=20261225ramps";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225ramps";
+import { furnish, Kits } from "./tour-props.js?v=20261225ramps";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225ramps";
+import { boardsOf } from "./tour-sight.js?v=20261225ramps";
+import { hangSigns } from "./tour-signs.js?v=20261225ramps";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225ramps";
+import { bare, steps } from "./tour-tiles.js?v=20261225ramps";
+import { forget, tier, use } from "./tour-tier.js?v=20261225ramps";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261225ramps";
+import { rowsOf } from "./tour-shrub.js?v=20261225ramps";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261225ramps";
+import { Trees } from "./tour-tree.js?v=20261225ramps";
+import { Footing } from "./tour-walk.js?v=20261225ramps";
+import { Words } from "./tour-word.js?v=20261225ramps";
+import { buildRails, buildTunnels, cutsOf, Pile } from "./tour-world.js?v=20261225ramps";
+import { layYard } from "./tour-yard.js?v=20261225ramps";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -157,7 +158,7 @@ async function near(name, model, ox, oy) {
     const from = (list, at) => list.map(([x, y]) => [x + at[0] - ox, y + at[1] - oy]);
     Object.assign(shape, {
       plots: own.flatMap(({ model: { plots }, at }) => plots.map((ring) => ({ ring: from(ring, at) }))), pines: shape.trees.length, trees: [...shape.trees, ...model.pines.flat()],
-      tunnels: own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at) }))), bored: true,
+      tunnels: [...shape.tunnels, ...own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at), made: true })))],
     });
   }
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
@@ -175,12 +176,16 @@ async function near(name, model, ox, oy) {
   out.pile("stores", signs.stores);
   out.pile("boards", signs.boards);
   out.pile("prints", signs.prints);
-  const named = boardsOf(data, own ? { ...shape, tunnels: [] } : shape, ground, stuff);
+  const named = boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff);
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
+  buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
+  shape.flyovers = shape.street.flyovers.map((f) => new Flyover(f, ground));
   shape.spans = shape.decks.length ? new Spans(shape.decks, ground) : null;
   if (shape.spans) buildSpans(shape.spans, stuff, ground);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
-  const footing = new Ledger(shape, ground), kits = new Kits(), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits);
+  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits);
+  above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
+  props.lamps.push(...above.lamps);
   for (const w of props.walls) footing.wall(...w);
   for (const p of props.posts) footing.post(...p);
   const words = new Words([...named, ...kits.boards]);
@@ -214,6 +219,8 @@ async function near(name, model, ox, oy) {
     words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
     walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
+    tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
+    flyovers: shape.street.flyovers.map((f) => ({ ...f, line: out.ring(f.line) })),
     seats: own ? props.seats.map(([x, y, n]) => [x + n[0] * 0.5 + ox, y + n[1] * 0.5 + oy, 1.2]) : [], mall: mall && (({ plan, group }) => { const { data: wear, width } = group.children[0].userData.textures[0].image; return { floor: [plan.base, plan.first, plan.story, plan.top - plan.base], wear: out.give(wear.slice()), size: width }; })(mall),
     trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)),
     paths: model.paths.map((flat) => out.ring(unring(flat))), panels: signs.panels.map((p) => ({ ...p, a: out.ring([p.a])[0] })),
@@ -366,17 +373,19 @@ function sew(list, stands) {
   for (const start of [...list.filter((d) => !fed.has(d)), ...list]) { // 고리로 이어진 길은 아무 데서나 시작한다
     if (used.has(start)) continue;
     const one = { ...start, pts: [], gates: [], from: [], part: null }, more = [];
+    let way = 0; // 한 토막이라도 땅 밑을 지나면 -1
     let at = 0, last = start;
     for (let d = start; d && !used.has(d); d = next.get(d)) {
       used.add(d);
       one.from.push([d.id, at]);
       one.gates.push(...d.gates.map((g) => ({ ...g, at: g.at + at })));
+      if (d.part?.way < 0) way = -1;
       if (d.part) more.push(...(d.part.more || [[d.part.from, d.part.to]]).map(([a, b]) => [a + at, b + at]));
       one.pts.push(...(one.pts.length ? d.pts.slice(1) : d.pts));
       at += long(d.pts);
       last = d;
     }
-    if (more.length) one.part = { way: 0, from: more[0][0], to: more[more.length - 1][1], more };
+    if (more.length) one.part = { way, from: more[0][0], to: more[more.length - 1][1], more };
     const n = one.pts.length;
     one.ends = [!!(start.edge & 1) && beyond(one.pts[0], one.pts[1]), !!(last.edge & 2) && beyond(one.pts[n - 1], one.pts[n - 2])];
     out.push(one);

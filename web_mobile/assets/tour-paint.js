@@ -1,7 +1,7 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
-import { behind, easel } from "./tour-tier.js?v=20261225seoul";
+import { behind, easel } from "./tour-tier.js?v=20261225ramps";
 
 // 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
 export function unpack(flat, unit = 10) {
@@ -34,7 +34,7 @@ function streetOf(s) {
     lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
     stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
     drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = [], edge = 0]) => ({ bus, speed, share, deck, edge, part: part.length ? { way: part[0], from: part[1] / 10, to: part[2] / 10, more: part[0] ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
-    flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), rise: f.rise.map((h) => h / 100) })),
+    flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), high: f.high, rise: f.rise.map((h) => h / 100) })),
     strolls: s.strolls.map((line) => unpack(line)),
     boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
     bikes: s.bikes, gates: s.gates,

@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225seoul";
-import { dress } from "./tour-air.js?v=20261225seoul";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225seoul";
-import { CURB, paintGround } from "./tour-paint.js?v=20261225seoul";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225seoul";
-import { season } from "./tour-tree.js?v=20261225seoul";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225seoul";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261225ramps";
+import { dress } from "./tour-air.js?v=20261225ramps";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261225ramps";
+import { CURB, paintGround } from "./tour-paint.js?v=20261225ramps";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261225ramps";
+import { season } from "./tour-tree.js?v=20261225ramps";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225ramps";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -108,6 +108,7 @@ vec3 inkOf(int k, vec2 at, vec2 dx, vec2 dy) { vec2 s = vec2(1., -1.) / SPAN[k];
 const LAND_COLOR = /* glsl */ `
 vec2 p = vec2(vAt.x, -vAt.z);
 for (int i = 0; i < CUTS; i++) { // 지하보도로 내려가는 길은 땅을 도려낸다
+  if (uCutB[i].x <= 0.) break;
   vec2 a = uCutA[i].xy, d = uCutA[i].zw - a, e = p - a;
   float l = length(d), t = dot(e, d) / (l * l);
   if (t >= 0. && t <= 1. && abs(e.x * d.y - e.y * d.x) / l < uCutB[i].x) discard;

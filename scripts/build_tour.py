@@ -34,7 +34,7 @@ import sys
 import time
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import lru_cache
@@ -45,7 +45,7 @@ from shapely import STRtree, contains_xy, prepare
 from shapely.affinity import rotate
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import unary_union
+from shapely.ops import nearest_points, unary_union
 
 from tour_plans import PLANS
 from tour_decks import decks as raised
@@ -733,12 +733,13 @@ class Ground:
 
     def _riverside(self, river):
         """The strip between the road on the bank and the water."""
-        for wide, high in ((2200, 1500), (1500, 1200), (1100, 1000), (800, 800)):
-            strip = box(-wide, -high, wide, high).difference(self.wall.buffer(1.5)).difference(river)
-            found = [p for p in pieces(strip) if p.distance(river) < 2 and p.distance(self.wall) < 4]
-            if not self.all or not any(p.area >= 1_200_000 and p.intersects(box(-640, -640, 640, 640)) for p in found):
-                break  # else the road ends in there and the land goes round it: a smaller square may not hold the end
-        return unary_union([p for p in found if (self.all or not p.contains(Point(0, 0)) and p.centroid.y > -900) and p.area < (1_200_000 if self.all else 900_000)])
+        wall, most = self.wall, 900_000
+        if self.all:  # where the road ends the land goes round it: a line from each end to the water keeps the two sides apart
+            ends = Counter(c for part in lines_of(self.wall) for c in (part.coords[0], part.coords[-1]))
+            wall, most = unary_union([wall, *(LineString(nearest_points(Point(c), river)) for c, n in ends.items() if n == 1 and 3 < Point(c).distance(river) < 700)]), 1_200_000
+        bank = river.buffer(700)  # what reaches further inland is not the riverside
+        strip = box(-2200, -1500, 2200, 1500).difference(wall.buffer(1.5)).difference(river)
+        return unary_union([p for p in pieces(strip) if p.distance(river) < 2 and p.distance(self.wall) < 4 and (self.all or not p.contains(Point(0, 0)) and p.centroid.y > -900) and p.area < most and (not self.all or p.difference(bank).area < 0.1 * p.area)])
 
     def dry(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         """Without the waters and the banks of the river."""
@@ -785,7 +786,7 @@ class Ground:
             low = distance(p, self.south) < 0.5
             h = out[near]
             h = np.where(road < 60, np.maximum(h, BANK * (1 - step(road, 15, 27))), h)
-            h = np.where(low, BANK + (PARK - BANK) * step(road, 15, 42), h)
+            h = np.where(low, BANK + (PARK - BANK) * step(road, 15, 42) + (out[near] if self.all else 0), h)  # a hill by the water stays one
             out[near] = h
         out = self._shaped(x, y, out)
         for pool in self.pools:
