@@ -99,6 +99,13 @@ export const SITES = [
   { name: "명동성당", gu: "중구", book: "namsan", at: [-594, 6320, 58], stand: [-618, 6372], drops: [[-589.9, 6316.6, 5]], parts: [["myeongdong", -590, 6317, true]] },
   { name: "N서울타워", gu: "용산구", book: "namsan", at: [-500, 4987, 250], stand: [-520, 5026], drops: [], parts: [["ntower", -500, 4987, true], ["octagon", -532, 5024]] },
   { name: "동대문디자인플라자", short: "DDP", gu: "중구", book: "ddp", at: [1376, 6690, 44], stand: [1262, 6642], drops: [[1379.9, 6714.1, 6]], parts: [["ddp", 1370, 6690, true], ["mast", 1462, 6838]] },
+  { name: "광화문광장 세종대왕상", short: "세종대왕상", gu: "종로구", book: "hwamun", at: [-1512, 7377, 20], stand: [-1512, 7352], drops: [[-1512, 7388, 6]], parts: [["sejong", -1512, 7377]] },
+  { name: "이순신 장군상", gu: "종로구", book: "hwamun", at: [-1513, 7185, 26], stand: [-1513, 7164], drops: [], parts: [["yisunsin", -1513, 7185]] },
+  { name: "세종문화회관", gu: "종로구", book: "hwamun", at: [-1600, 7361, 42], stand: [-1546, 7340], drops: [[-1615.2, 7361.1, 5]], parts: [["sejongcenter", -1610, 7361, true]] },
+  { name: "교보생명", gu: "종로구", book: "hwamun", at: [-1427, 7174, 112], stand: [-1462, 7156], drops: [[-1427.1, 7174.2, 5]], parts: [["kyobo", -1427, 7174, true]] },
+  { name: "정부서울청사", gu: "종로구", book: "hwamun", at: [-1666, 7615, 94], stand: [-1620, 7600], drops: [[-1666.1, 7615.2, 5], [-1641.7, 7615.5, 4], [-1643, 7611.8, 4], [-1691.9, 7613.9, 4]], parts: [["government", -1666, 7615, true]] },
+  { name: "서울파이낸스센터", gu: "중구", book: "hwamun", at: [-1390, 6893, 140], stand: [-1456, 6886], drops: [[-1390.5, 6893.1, 5]], parts: [["sfc", -1390, 6893, true]] },
+  { name: "종로타워", gu: "종로구", book: "hwamun", at: [-918, 7152, 148], stand: [-950, 7116], drops: [[-918.5, 7152, 5]], parts: [["jongno", -918, 7152, true]] },
   { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
@@ -122,6 +129,7 @@ const BOOKS = {
   sogong: () => import("./tour-site-sogong.js?v=20261226songpa"),
   namsan: () => import("./tour-site-namsan.js?v=20261226songpa"),
   ddp: () => import("./tour-site-ddp.js?v=20261226songpa"),
+  hwamun: () => import("./tour-site-hwamun.js?v=20261226songpa"),
   deoksu: () => import("./tour-site-deoksu.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
