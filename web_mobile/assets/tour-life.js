@@ -3,8 +3,8 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter,
   MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261226trini";
-import { behind, easel, soon, tier } from "./tour-tier.js?v=20261226trini";
+import { AIR, air, dress } from "./tour-air.js?v=20261226alley";
+import { behind, easel, soon, tier } from "./tour-tier.js?v=20261226alley";
 
 const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.95, 0.42], left: [0.03, 0.95, 0.42] };
 
@@ -51,6 +51,7 @@ export function pourLight(shape, lamps, glows) {
   map.generateMipmaps = false;
   air.uLamps.value = soon(map);
   air.uLampBox.value.set(-960, -960, 1920);
+  air.uLampFoot.value.set(0, 0);
 }
 
 const square = () => {

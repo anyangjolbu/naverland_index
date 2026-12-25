@@ -5,33 +5,35 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { paintBeds } from "./tour-bed.js?v=20261226trini";
-import { STYLES } from "./tour-core.js?v=20261226trini";
-import { tread } from "./tour-folk.js?v=20261226trini";
-import { Glow } from "./tour-glow.js?v=20261226trini";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226trini";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226trini";
-import { weave } from "./tour-lane.js?v=20261226trini";
-import { drawLight } from "./tour-life.js?v=20261226trini";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226trini";
-import { furnish, Kits } from "./tour-props.js?v=20261226trini";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226trini";
-import { sheetOf } from "./tour-homes.js?v=20261226trini";
-import { boardsOf } from "./tour-sight.js?v=20261226trini";
-import { Mason } from "./tour-mason.js?v=20261226trini";
-import { hangSigns } from "./tour-signs.js?v=20261226trini";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226trini";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226trini";
-import { bare, steps } from "./tour-tiles.js?v=20261226trini";
-import { forget, tier, use } from "./tour-tier.js?v=20261226trini";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261226trini";
-import { rowsOf } from "./tour-shrub.js?v=20261226trini";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226trini";
-import { Trees } from "./tour-tree.js?v=20261226trini";
-import { Footing } from "./tour-walk.js?v=20261226trini";
-import { Words } from "./tour-word.js?v=20261226trini";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226trini";
-import { layYard } from "./tour-yard.js?v=20261226trini";
+import { stringAlleys } from "./tour-alley.js?v=20261226alley";
+import { paintBeds } from "./tour-bed.js?v=20261226alley";
+import { STYLES } from "./tour-core.js?v=20261226alley";
+import { tread } from "./tour-folk.js?v=20261226alley";
+import { Glow } from "./tour-glow.js?v=20261226alley";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226alley";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226alley";
+import { weave } from "./tour-lane.js?v=20261226alley";
+import { drawLight } from "./tour-life.js?v=20261226alley";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226alley";
+import { furnish, Kits } from "./tour-props.js?v=20261226alley";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226alley";
+import { sheetOf } from "./tour-homes.js?v=20261226alley";
+import { boardsOf } from "./tour-sight.js?v=20261226alley";
+import { Mason } from "./tour-mason.js?v=20261226alley";
+import { hangSigns } from "./tour-signs.js?v=20261226alley";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226alley";
+import { buildSpans, Spans } from "./tour-span.js?v=20261226alley";
+import { bare, steps } from "./tour-tiles.js?v=20261226alley";
+import { forget, tier, use } from "./tour-tier.js?v=20261226alley";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261226alley";
+import { rowsOf } from "./tour-shrub.js?v=20261226alley";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226alley";
+import { Trees } from "./tour-tree.js?v=20261226alley";
+import { Footing } from "./tour-walk.js?v=20261226alley";
+import { hangWalls } from "./tour-wall.js?v=20261226alley";
+import { Words } from "./tour-word.js?v=20261226alley";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226alley";
+import { layYard } from "./tour-yard.js?v=20261226alley";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -208,6 +210,8 @@ async function near(name, model, ox, oy) {
   const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
+  out.add("wire", stringAlleys(shape, beside, ground, props, kits, [ox, oy]).geometry());
+  hangWalls(shape, ground, town.plans, stuff, props.lamps);
   for (const { walls, posts, decks = [] } of yard ? [props, grand, yard] : [props, grand]) {
     for (const w of walls) footing.wall(...w);
     for (const p of posts) footing.post(...p);
@@ -239,7 +243,8 @@ async function near(name, model, ox, oy) {
     strolls: street.strolls.map((pts, i) => ({ id: id(`s${i}`), pts: out.ring(pts), width: 2.2 })), roads: shape.roads.map((r, i) => ({ ...r, id: id(`r${i}`), pts: out.ring(r.pts) })).filter((r) => r.pts.every(([x, y]) => Math.abs(x - ox) < SIDE / 2 + 60 && Math.abs(y - oy) < SIDE / 2 + 60)),
     schools: model.zones[0].filter(([n]) => /학교|칼리지|유치원|어린이집/.test(n)).flatMap(([, , polygons]) => polygons.map((p) => out.ring(unring(p[0])))),
   });
-  Object.assign(nets.get(name), { lamps: [...props.lamps, ...glow.pools].map(({ x, y, reach, power }) => ({ x: x + ox, y: y + oy, reach, power })), glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]) });
+  const kept = firmGround(grids[0].slice(), side, size); // 원본은 화면 쪽으로 넘어간다
+  Object.assign(nets.get(name), { at: (x, y) => kept.at(x - ox, y - oy), lamps: [...props.lamps, ...glow.pools].map(({ x, y, reach, power }) => ({ x: x + ox, y: y + oy, reach, power })), glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]) });
   const plan = paintPlan(shape, [-HALF, -HALF, HALF * 2], 512).transferToImageBitmap();
   out.given.push(plan);
   return [{
@@ -376,7 +381,16 @@ const read = (canvas) => { const n = canvas.width, d = canvas.getContext("2d").g
 // 등불이 닿는 바닥의 그림
 function light({ box }) {
   const seen = [...nets.values()], color = read(drawLight({ blocks: [] }, seen.flatMap((o) => o.lamps), seen.flatMap((o) => o.glows), box));
-  return [{ box, color, size: tier.glow }, [color.buffer]];
+  // 넷째 값에는 땅의 높이를 적는다. 가로등은 제 발밑만 밝히므로, 언덕 위에서도 땅에서 얼마나 떨어졌는지를 알아야 한다
+  const n = tier.glow, step = n >> 9, cell = (box[2] / n) * step, wide = n / step, high = new Float32Array(wide * wide).fill(NaN);
+  let low = 1e9, top = -1e9;
+  for (const { at, x0, y0 } of seen) if (at) {
+    const [i0, j0, i1, j1] = [x0 + HALF - SIDE / 2 - box[0], y0 + HALF - SIDE / 2 - box[1], x0 + HALF + SIDE / 2 - box[0], y0 + HALF + SIDE / 2 - box[1]].map((v) => Math.min(wide, Math.max(0, Math.round(v / cell))));
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const h = (high[j * wide + i] = at(box[0] + (i + 0.5) * cell, box[1] + (j + 0.5) * cell)); if (h < low) low = h; if (h > top) top = h; }
+  }
+  const span = Math.max(1, top - low);
+  for (let j = 0, o = 3; j < n; j++) for (let i = 0; i < n; i++, o += 4) { const h = high[Math.floor(j / step) * wide + Math.floor(i / step)]; color[o] = h === h ? ((h - low) / span) * 255 : 0; }
+  return [{ box, color, size: n, foot: [low < 1e9 ? low : 0, span] }, [color.buffer]];
 }
 
 // 반씩 줄인 그림들. 그래픽 카드에게 시키면 화면이 멈칫하므로 여기서 셈해 준다. short면 화소마다 두 바이트(5551)다

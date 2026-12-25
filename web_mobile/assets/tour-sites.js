@@ -19,8 +19,8 @@ export const SITES = [
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226trini"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226trini"),
+  arts: () => import("./tour-site-arts.js?v=20261226alley"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226alley"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심

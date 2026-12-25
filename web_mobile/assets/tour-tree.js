@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { air, dress, SHADE } from "./tour-air.js?v=20261226trini";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226trini";
-import { tier } from "./tour-tier.js?v=20261226trini";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226trini";
-import { Streets } from "./tour-road.js?v=20261226trini";
-import { inside, rgb } from "./tour-world.js?v=20261226trini";
+import { air, dress, SHADE } from "./tour-air.js?v=20261226alley";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226alley";
+import { tier } from "./tour-tier.js?v=20261226alley";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226alley";
+import { Streets } from "./tour-road.js?v=20261226alley";
+import { inside, rgb } from "./tour-world.js?v=20261226alley";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -390,7 +390,7 @@ vec4 leafAt(int kind, vec2 q, float luck) {
   bool crapeFlower = kind == ${CRAPE} && crapeBloom > .05 && luck > .62;
   int cell = bare ? ${LEAF.bare} : crapeFlower ? ${LEAF.azalea} : CELL[kind];
   vec2 dx = dFdx(q), dy = dFdy(q), r = q;
-  if (conifer) { r = fract(q * 2.); if (mod(floor(q.x * 2.) + floor(q.y * 2.), 2.) > .5) r.x = 1. - r.x; dx *= 2.; dy *= 2.; } // 솔잎은 사진 한 장에 네 송이를 담아 곱게 한다
+  if (conifer || kind == 0 || kind == 2 || kind == 4) { r = fract(q * 2.); if (mod(floor(q.x * 2.) + floor(q.y * 2.), 2.) > .5) r.x = 1. - r.x; dx *= 2.; dy *= 2.; } // 솔잎과 잎이 작은 나무(느티, 은행, 단풍)는 사진 한 장에 네 송이를 담아 실제 크기로 줄인다
   vec4 t = textureGrad(uLeaf, (vec2(float(cell % 4), float(cell / 4)) + vec2(r.x, 1. - r.y)) * vec2(.25, .5), dx * vec2(.25, .5), dy * vec2(.25, .5));
   t.a *= 1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 262144.)) * (bare ? .4 : conifer ? .13 : .24); // 작게 줄여도 성겨 보이지 않게
   if (bare) return vec4(t.rgb * 1.25, t.a * step(fract(luck * 13.7), .5));
@@ -410,7 +410,7 @@ vec4 leafAt(int kind, vec2 q, float luck) {
       vec3 pink = mix(${rgb("#9E4268")}, ${rgb("#D66B95")}, smoothstep(.42, 1.35, l));
       c = mix(foliageCol, pink, petal * crapeBloom);
     } else c = foliageCol;
-  } else c = mix(t.rgb, vec3(l * LIGHT[kind]), kind == 1 || kind == 4 ? .3 : .16) * mix(vec3(.60, .68, .60), vec3(.74, .78, .56), uSeason.x);
+  } else c = mix(t.rgb, vec3(l * LIGHT[kind]), kind == 1 || kind == 4 ? .38 : .26) * mix(vec3(.58, .67, .60), vec3(.71, .77, .60), uSeason.x) * mix(.8, 1.16, fract(luck * 5.77)); // 서울의 여름 가로수는 형광빛이 아니라 차분한 풀빛이고, 가지마다 밝기가 다르다
   c = mix(c, FALL[kind] * l, turned * (conifer ? .08 : kind == ${LACE} ? .85 : 1.));
   return vec4(c, t.a);
 }

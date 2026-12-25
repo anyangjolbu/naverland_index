@@ -4,30 +4,31 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226trini";
-import { glowMaterial } from "./tour-glow.js?v=20261226trini";
-import { SITES, VISITS } from "./tour-sites.js?v=20261226trini";
-import { grandMaterial } from "./tour-grand.js?v=20261226trini";
-import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226trini";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226trini";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226trini";
-import { Lane } from "./tour-lane.js?v=20261226trini";
-import { Lamps } from "./tour-life.js?v=20261226trini";
-import { matter } from "./tour-matter.js?v=20261226trini";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226trini";
-import { unpack } from "./tour-paint.js?v=20261226trini";
-import { isletGlass } from "./tour-river.js?v=20261226trini";
-import { paintMaterial } from "./tour-road.js?v=20261226trini";
-import { buildFar } from "./tour-sight.js?v=20261226trini";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226trini";
-import { Spans } from "./tour-span.js?v=20261226trini";
-import { storesMaterial } from "./tour-stores.js?v=20261226trini";
-import { tier } from "./tour-tier.js?v=20261226trini";
-import { townMaterial } from "./tour-town.js?v=20261226trini";
-import { season } from "./tour-tree.js?v=20261226trini";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226trini";
-import { wordMaterial } from "./tour-word.js?v=20261226trini";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226trini";
+import { air } from "./tour-air.js?v=20261226alley";
+import { wireMaterial } from "./tour-alley.js?v=20261226alley";
+import { glowMaterial } from "./tour-glow.js?v=20261226alley";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226alley";
+import { grandMaterial } from "./tour-grand.js?v=20261226alley";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226alley";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226alley";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226alley";
+import { Lane } from "./tour-lane.js?v=20261226alley";
+import { Lamps } from "./tour-life.js?v=20261226alley";
+import { matter } from "./tour-matter.js?v=20261226alley";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226alley";
+import { unpack } from "./tour-paint.js?v=20261226alley";
+import { isletGlass } from "./tour-river.js?v=20261226alley";
+import { paintMaterial } from "./tour-road.js?v=20261226alley";
+import { buildFar } from "./tour-sight.js?v=20261226alley";
+import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226alley";
+import { Spans } from "./tour-span.js?v=20261226alley";
+import { storesMaterial } from "./tour-stores.js?v=20261226alley";
+import { tier } from "./tour-tier.js?v=20261226alley";
+import { townMaterial } from "./tour-town.js?v=20261226alley";
+import { season } from "./tour-tree.js?v=20261226alley";
+import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226alley";
+import { wordMaterial } from "./tour-word.js?v=20261226alley";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226alley";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -37,8 +38,8 @@ const MOST = [1, 1, 2, 9]; // 손으로 다듬은 단지를 한꺼번에 세우�
 const SWIFT = 75; // 이보다 빠른(m/s) 드론 아래에는 near를 새로 짓지 않는다. 짓는 사이에 지나가 버리고, 높은 데서는 mid와 다르지 않다
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms). 고속 주행 중에는 조금 늘린다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
-const CAST = new Set(["town", "homes", "grand", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
-const ORDER = { mark: 1, rails: 6, prints: 8, water: 15, pane: 20, glow: 58 };
+const CAST = new Set(["town", "homes", "grand", "stuff", "boards", "islet", "mall", "rock", "leaf", "tower0", "tower1", "tower2"]), DEAF = new Set(["glow", "pane", "wire"]); // 그림자를 만드는 것, 그림자를 받지 않는 것
+const ORDER = { mark: 1, rails: 6, prints: 8, wire: 12, water: 15, pane: 20, glow: 58 };
 
 const key = (i, j) => i * 8192 + j;
 const at = (name) => name.split("_").map(Number);
@@ -169,7 +170,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261226trini", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226alley", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -228,7 +229,7 @@ export class Stream {
     this.soil = { ...matter, uSeason: season.uSeason, uTurn: slot(0), ...NO_CUTS(CUTS), uLand1: slot(null), uKind1: slot(null), uBox1: slot(none), uLand2: slot(null), uKind2: slot(null), uBox2: slot(none) };
     const bare = { ...this.soil, uLand0: slot(null), uKind0: slot(null), uLay: slot(null), uBox0: slot(none), uYard: slot(new Vector4()) };
     for (const t of town.textures) this.used.add(t);
-    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null), deck: deckMaterial(), grand: grandMaterial() };
+    this.skins = { town: town.material, curb: curbMaterial(), stuff: stuffMaterial(), islet: isletGlass(), pane: paneMaterial(), glow: glowMaterial(), stores: storesMaterial(), plate: landMaterial(bare, 0), mark: paintMaterial(null), deck: deckMaterial(), grand: grandMaterial(), wire: wireMaterial() };
     if (this.hearts.size) { const { wall, glass } = mallMaterials([0, 0, 1, 1], this.texture(null, new Uint8Array(4), 1, 1, {})); Object.assign(this.skins, coreSkins(), { mall: wall, mallGlass: glass }); }
     // 처음 보는 재료 때문에 걷다가 멈칫하지 않게, 조각마다 짓는 재료도 하나씩 미리 지어 쥐고 있는다
     this.primer = new Group();
@@ -642,11 +643,11 @@ export class Stream {
   async pour([x, y]) { // 밤에 바닥에 고이는 불빛
     this.dirty.delete("light");
     this.lit = { x, y };
-    const { box, color, size } = await this.call("light", { box: [Math.round(x) - 960, Math.round(y) - 960, 1920] }), map = this.texture(null, color, size, size, {}), old = this.pool;
+    const { box, color, size, foot } = await this.call("light", { box: [Math.round(x) - 960, Math.round(y) - 960, 1920] }), map = this.texture(null, color, size, size, {}), old = this.pool;
     map.minFilter = LinearFilter;
     map.generateMipmaps = false;
     this.pool = map;
-    const run = () => { this.load(map); air.uLamps.value = map; air.uLampBox.value.set(...box); if (old) { this.used.delete(old); old.dispose(); } };
+    const run = () => { this.load(map); air.uLamps.value = map; air.uLampBox.value.set(...box); air.uLampFoot.value.set(...foot); if (old) { this.used.delete(old); old.dispose(); } };
     if (this.lamps) this.tray.push(run); else run();
   }
 

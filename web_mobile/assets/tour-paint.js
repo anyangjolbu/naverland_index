@@ -1,7 +1,7 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
-import { behind, easel } from "./tour-tier.js?v=20261226trini";
+import { behind, easel } from "./tour-tier.js?v=20261226alley";
 
 // 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
 export function unpack(flat, unit = 10) {
@@ -147,10 +147,13 @@ export function paintGround(shape, box, size, kindSize, ramps) {
 
   // 건물이 땅에 닿는 곳의 그늘
   c.save();
-  c.shadowColor = "rgba(38,34,28,.62)";
-  c.shadowBlur = Math.min(26, px * 3.2);
   c.fillStyle = "#7D776C";
-  for (const ring of [...near, ...own]) { trace(c, [ring]); c.fill(); }
+  trace(c, [...near, ...own].map((ring) => (ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) > 0 ? ring : ring.slice().reverse()))); // 도는 쪽을 맞춰 두면 한 번에 칠해도 겹친 곳에 구멍이 나지 않는다
+  for (const [dim, blur] of px > 1 ? [[0.8, 7], [0.75, 2.6]] : [[0.7, 3.2]]) { // 넓고 옅은 그늘 위에, 벽 밑의 좁고 짙은 그늘
+    c.shadowColor = `rgba(22,19,15,${dim})`;
+    c.shadowBlur = Math.min(26, px * blur);
+    c.fill();
+  }
   c.restore();
   if (px > 1) { // 나무 밑의 그늘
     for (let i = 0; i < shape.trees.length; i += 3) {
