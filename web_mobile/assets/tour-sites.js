@@ -13,6 +13,12 @@ export const SITES = [
   { name: "한가람미술관", gu: "서초구", book: "arts", at: [1773, -2898, 72], drops: [[1785, -2894, 8], [1650, -2935, 10]], parts: [["hangaram", 1773, -2898], ["design", 1650, -2935], ["vitamin", 1705, -2905]] },
   { name: "서예박물관", gu: "서초구", book: "arts", at: [1580, -3104, 88], drops: [[1580, -3108, 10], [1653, -3165, 14]], parts: [["calligraphy", 1580, -3104], ["studios", 1653, -3165]] },
   { name: "국립국악원", gu: "서초구", book: "arts", at: [1290, -3175, 96], drops: [[1295, -3172, 14], [1368, -3115, 6], [1371, -3211, 6]], parts: [["gugak", 1295, -3172]] },
+  { name: "삼성전자 서초사옥", short: "삼성타운", gu: "서초구", book: "gangnam", at: [2905, -1075, 200], stand: [2985, -958], drops: [[2904.7, -1075.1, 8]], parts: [["samsungC", 2905, -1075, true]] },
+  { name: "삼성생명 서초타워", gu: "서초구", book: "gangnam", at: [2799, -1063, 151], drops: [[2798.9, -1062.7, 6]], parts: [["samsungA", 2799, -1063, true]] },
+  { name: "삼성화재 서초사옥", gu: "서초구", book: "gangnam", at: [2840, -1153, 151], drops: [[2839.8, -1152.5, 6]], parts: [["samsungB", 2840, -1153, true]] },
+  { name: "GT타워", gu: "서초구", book: "gangnam", at: [2830, -922, 132], stand: [2795, -1000], drops: [[2830, -922.5, 6]], parts: [["gt", 2830, -922, true]] },
+  { name: "부띠크모나코", gu: "서초구", book: "gangnam", at: [2696, -986, 108], stand: [2760, -1012], drops: [[2695.6, -985.9, 6]], parts: [["monaco", 2696, -986, true]] },
+  { name: "교보타워", gu: "서초구", book: "gangnam", at: [2659, -281, 120], stand: [2716, -196], drops: [[2658.8, -281.3, 6]], parts: [["kyobo", 2659, -281, true]] },
 ];
 
 // 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
@@ -21,6 +27,7 @@ export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu
 const BOOKS = {
   arts: () => import("./tour-site-arts.js?v=20261226site"),
   banpo: () => import("./tour-site-banpo.js?v=20261226site"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226site"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심

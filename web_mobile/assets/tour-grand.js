@@ -49,6 +49,22 @@ const RECIPES = {
   expRoof: { wall: "#8E867B", made: MATTER.concrete, wear: 0.7 },
   expGlass: { wall: "#B9AFA3", made: MATTER.plaster, cell: [5.6, 3.4], hole: [0.35, 5.25, 0.5, 2.7], deep: 0.7, inner: WORK, panes: [4, 2], bar: 0.06, rim: 0.05, frame: "#4B5054", shine: 0.16, lit: 0.45, wear: 0.7 },
 
+  // ── 여러 건물이 나눠 쓰는 것
+  hallGlass: { wall: "#4A5257", made: METAL, cell: [3, 4.6], hole: [0.05, 2.95, 0.04, 4.5], deep: 0.12, inner: HALL, panes: [2, 1], bar: 0.06, rim: 0.05, frame: "#59636A", shine: 0.16, tint: "#A8BCC4", lit: 0.7, gloss: 0.4 },
+
+  // ── 강남대로와 테헤란로
+  ssGlass: { wall: "#6C8CA6", made: METAL, cell: [1.5, 4.2], hole: [0.04, 1.46, 0.3, 4.16], deep: 0.08, inner: WORK, rim: 0.02, frame: "#87A5BC", shine: 0.42, tint: "#4F8AC2", lit: 0.05, gloss: 0.5, wear: 0.05, lean: 0.8 },
+  ssPod: { wall: "#93B0A8", made: METAL, cell: [3, 3.4], hole: [0.04, 2.96, 0.04, 3.36], deep: 0.06, inner: WORK, rim: 0.02, frame: "#A9C2BA", shine: 0.36, tint: "#8DB8AC", lit: 0.12, gloss: 0.5, wear: 0.1, lean: 1 },
+  ssRoof: { wall: "#8FA39C", made: METAL, joint: [3, 3, 0.03, 0], gloss: 0.4, wear: 0.4 },
+  gtGlass: { wall: "#7D97AB", made: METAL, cell: [1.5, 1.3], hole: [0, 1.5, 0.09, 1.3], deep: 0.16, inner: WORK, rim: 0, frame: "#5B7488", shine: 0.22, tint: "#2F5F92", lit: 0.05, gloss: 0.5, wear: 0.05, lean: 0.5 },
+  gtBase: { wall: "#33414C", made: METAL, cell: [2.4, 4.2], hole: [0.06, 2.34, 0.5, 4.1], deep: 0.12, inner: SHOP, rim: 0.03, frame: "#5C6A74", shine: 0.24, tint: "#6C8CA2", lit: 0.6, gloss: 0.5 },
+  botta: { wall: "#8F6152", made: MATTER.brown, joint: [60, 1.05, 0.05, 0], wear: 0.35, groove: 0.62 },
+  bottaSlit: { wall: "#8F6152", made: MATTER.brown, cell: [3.1, 2.1], hole: [0, 3.1, 1.05, 1.86], deep: 0.7, inner: WORK, rim: 0.03, frame: "#2A2220", shine: 0.16, tint: "#7C8488", lit: 0.1, joint: [60, 1.05, 0.05, 0], wear: 0.35, groove: 0.62 },
+  bottaSlot: { wall: "#2B2523", made: METAL, cell: [1.6, 4.2], hole: [0.1, 1.5, 0.3, 4.1], deep: 0.1, inner: WORK, rim: 0.03, frame: "#3B3330", shine: 0.25, tint: "#6D7F88", lit: 0.6 },
+  bottaWell: { wall: "#8F6152", made: MATTER.brown, cell: [3.4, 4.2], hole: [0.5, 2.9, 0.5, 3.6], deep: 0.4, inner: WORK, panes: [2, 2], rim: 0.06, frame: "#C9C2B6", shine: 0.2, lit: 0.5, wear: 0.3 },
+  bottaCore: { wall: "#39444A", made: METAL, cell: [1.75, 4.2], hole: [0.06, 1.69, 0.5, 4.1], deep: 0.1, inner: WORK, rim: 0.03, frame: "#54626A", shine: 0.3, tint: "#5F8296", lit: 0.25, gloss: 0.5 },
+  monaco: { wall: "#9FBDD2", made: METAL, cell: [1.6, 3.2], hole: [0.1, 1.5, 0.35, 3.02], deep: 0.25, inner: HOME, rim: 0.05, frame: "#8FA9BA", shine: 0.4, tint: "#5C9AD0", lit: 0.04, gloss: 0.5, wear: 0.08, lean: 1 },
+  monacoIn: { wall: "#5A4438", made: PAINT, cell: [2.4, 3.2], hole: [0.15, 2.25, 0.1, 2.7], deep: 0.2, inner: HOME, panes: [2, 1], rim: 0.05, frame: "#3A2E28", shine: 0.2, lit: 0.4 },
   // ── 예술의전당과 국립국악원
   artStone: { wall: "#E2D6C4", made: STONE, joint: [1.5, 0.75, 0.016, 0.5], gloss: 0.06, wear: 0.4, groove: 0.72 },
   artPale: { wall: "#BDB9AE", made: MATTER.concrete, joint: [4, 4, 0.02, 0], wear: 0.6, groove: 0.8 },
