@@ -18,7 +18,7 @@ const cast = (grid, pts, pad, it) => pts.slice(1).forEach((b, i) => { const a = 
 
 // beside: 옆 조각의 건물, paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
 // 돌려주는 것: rows는 한 대에 여섯 수(x, y, 앞쪽 x, 앞쪽 y, 차종, 주사위), sheet는 바닥에 칠한 것
-export function parkCars(shape, beside, ground, props, { paths, doors, plots = [], words, spot }) {
+export function parkCars(shape, beside, ground, props, { paths, doors, plots = [], words, spot, calm = () => false }) {
   const luck = dice(Math.abs(Math.round(spot[0] * 3 + spot[1] * 7)) + 5), homes = new Grid(), busy = new Grid(), taken = new Grid(), rows = [], paint = new Paint(ground, HALF * 4), { street } = shape;
   for (const { ring, style } of [...shape.around, ...beside]) if (style !== 7) {
     const box = span(ring);
@@ -37,7 +37,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plots = [
   for (let i = 0; i < shape.trees.length; i += 3) dot(shape.trees[i], shape.trees[i + 1], 0.55);
 
   const own = (x, y) => plots.some((ring) => inside(x, y, ring)), high = (x, y) => ground.at(x, y) - ground.sink(x, y);
-  const built = (x, y) => homes.at(x, y).some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
+  const built = (x, y) => calm(x, y) || homes.at(x, y).some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
   const blocked = (x, y) => busy.at(x, y).some(({ a, b, gap }) => apart(a, b, x, y)[0] < gap);
   const covered = (x, y, pad = 0) => taken.at(x, y).some((t) => { const dx = x - t.x, dy = y - t.y; return Math.abs(dx * t.u[0] + dy * t.u[1]) < t.long / 2 + pad && Math.abs(dy * t.u[0] - dx * t.u[1]) < t.wide / 2 + pad; });
   // 가운데 (x, y), 앞쪽 u, 길이와 폭의 네모가 비었는지. on(종류)은 설 수 있는 바닥인지

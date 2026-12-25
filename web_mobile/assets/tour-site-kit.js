@@ -107,12 +107,12 @@ export function slab(m, p, q, shape, thick, skin, edge = skin) {
 export const layers = (m, a, b, bands) => { for (const [low, high, skin, more] of bands) m.wall(a, b, low, high, skin, more); };
 
 // 휘어진 넓은 면(지붕, 그물 천장, 배흘림 탑). rows[i][j] = [a, b, 높이]: 바깥에서 볼 때 j는 오른쪽, i는 위쪽. 이음매는 j를 따라 되풀이된다(turn이면 i를 따라)
-//   units 자리마다 정해 둔 u(m). 위로 갈수록 좁아지는 벽에서 창의 줄이 함께 모인다. windows 겉감의 창을 넣는다. closed 첫 줄과 끝 줄이 만나는 고리
-export function sheet(m, rows, skin, { dim = 0, both = false, turn = false, units = null, windows = false, closed = false } = {}) {
+//   units 자리마다 정해 둔 u(m)의 묶음이나 (i, j)에서 구하는 함수. 위로 갈수록 좁아지는 벽에서 창의 줄이 함께 모인다. windows 겉감의 창을 넣는다. whole 무늬가 면 전체의 크기를 알아야 하는 겉감. closed 첫 줄과 끝 줄이 만나는 고리
+export function sheet(m, rows, skin, { dim = 0, both = false, turn = false, units = null, windows = false, closed = false, whole = false } = {}) {
   const pile = m.pileOf(skin), look = m.lookOf(skin, dim), R = rows.length, C = rows[0].length, far = (p, q) => Math.hypot(...vary(p, q)), v = rows.map(() => new Float64Array(C));
-  const wide = units ? units[C - 1] : rows[0].reduce((s, p, j) => (j ? s + far(rows[0][j - 1], p) : 0), 0), mid = C >> 1, tall = rows.reduce((s, r, i) => (i ? s + far(rows[i - 1][mid], r[mid]) : 0), 0), [u0, v0, n, rowsIn] = windows ? m.grid(skin, wide, tall) : [0, 0, 0, 0];
+  const wide = Array.isArray(units) ? units[C - 1] : rows[0].reduce((s, p, j) => (j ? s + far(rows[0][j - 1], p) : 0), 0), mid = C >> 1, tall = rows.reduce((s, r, i) => (i ? s + far(rows[i - 1][mid], r[mid]) : 0), 0), [u0, v0, n, rowsIn] = windows ? m.grid(skin, wide, tall) : [0, 0, whole ? wide : 0, whole ? tall : 0];
   const ids = rows.map((row, i) => { let u = 0; return row.map((p, j) => {
-    if (j) u = units ? units[j] : u + far(row[j - 1], p);
+    if (typeof units === "function") u = units(i, j); else if (j) u = units ? units[j] : u + far(row[j - 1], p);
     if (i) v[i][j] = v[i - 1][j] + far(rows[i - 1][j], p);
     const left = j ? row[j - 1] : closed ? row[C - 2] : row[0], right = j < C - 1 ? row[j + 1] : closed ? row[1] : row[C - 1], k = even(crossed(vary(left, right), vary(rows[Math.max(0, i - 1)][j], rows[Math.min(R - 1, i + 1)][j])));
     return m.point(pile, p, k, turn ? v[i][j] : u + u0, turn ? u : v[i][j] + v0, n, rowsIn, look);

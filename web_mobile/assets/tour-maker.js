@@ -231,12 +231,12 @@ async function near(name, model, ox, oy) {
   shape.spans = shape.decks.length ? new Spans(shape.decks, ground) : null;
   if (shape.spans) buildSpans(shape.spans, stuff, ground);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
-  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits);
+  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py), props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
   out.add("wire", stringAlleys(shape, beside, ground, props, kits, [ox, oy]).geometry());
   const doors = hangWalls(shape, ground, town.plans, stuff, props.lamps);
-  const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy] });
+  const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy], calm });
   if (lot.sheet) out.add("mark", lot.sheet);
   for (const { walls, posts, decks = [] } of yard ? [props, grand, yard] : [props, grand]) {
     for (const w of walls) footing.wall(...w);

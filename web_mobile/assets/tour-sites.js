@@ -3,6 +3,7 @@
 // drops에 든 것(가운데가 [x, y]에서 r m 안)만 빼고 그 자리에 세우므로 자료를 다시 만들지 않아도 된다.
 //   name  이동 메뉴와 드론에서 붙는 이름, short 좁은 단추에 넣을 이름, gu 구, at 이름이 붙는 자리와 높이 [x, y, 높이], stand 이동 메뉴로 찾아가면 서는 자리(at을 보고 선다. 없으면 메뉴에 넣지 않는다)
 //   clear 지도에는 공사장으로 적힌 땅 [x, y, r]. 그 안에는 짓다 만 아파트를 세우지 않는다
+//   calm 가로등과 세워 둔 차를 놓지 않을 뜰 [[서, 남, 동, 북], ...]
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지]. (x, y)가 든 조각이 짓는다
 export const SITES = [
   { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
@@ -69,6 +70,15 @@ export const SITES = [
   { name: "잠실체육관", gu: "송파구", book: "sports", at: [7236, 1097, 40], drops: [[7235.8, 1097.3, 6]], parts: [["arena", 7236, 1097, true]] },
   { name: "잠실학생체육관", gu: "송파구", book: "sports", at: [7180, 652, 40], stand: [7110, 640], drops: [[7180.3, 651.9, 6]], parts: [["students", 7180, 652, true]] },
   { name: "잠실실내수영장", gu: "송파구", book: "sports", at: [7248, 903, 36], drops: [[7248.5, 903.2, 6], [7275.2, 818.4, 5], [7291, 793.1, 4]], parts: [["pool", 7248, 903, true]] },
+  { name: "광화문", gu: "종로구", book: "palace", at: [-1517, 7726, 42], stand: [-1514, 7652], drops: [[-1505, 7765, 76]], parts: [["gwanghwamun", -1517, 7726, true], ["dongsip", -1290, 7746]] },
+  { name: "경복궁 근정전", short: "경복궁", gu: "종로구", book: "palace", at: [-1504, 8018, 52], stand: [-1509, 7955], drops: [[-1480, 7985, 185]], calm: [[-1692, 7664, -1345, 8210], [-1545, 8210, -1375, 8600]], parts: [["heungnyemun", -1513, 7900], ["geunjeongjeon", -1504, 8018, true], ["inner", -1500, 8110], ["east", -1400, 8110], ["eastWall", -1288, 7990]] },
+  { name: "경회루", gu: "종로구", book: "palace", at: [-1590, 8151, 46], stand: [-1640, 8088], drops: [[-1592.5, 8151.1, 8], [-1762.7, 8041.1, 6], [-1616, 8016.9, 5], [-1667, 8017.2, 5], [-1732, 7959.4, 6], [-1721.8, 7994, 5], [-1640, 7984.3, 5], [-1657, 7985, 8], [-1673.8, 7985, 5]], parts: [["gyeonghoeru", -1592, 8151, true], ["yeongchumun", -1763, 8041]] },
+  { name: "향원정", gu: "종로구", book: "palace", at: [-1497, 8440, 46], stand: [-1500, 8384], drops: [[-1470, 8190, 130], [-1515, 8350, 45], [-1493, 8535, 75], [-1500.2, 8441.1, 6]], parts: [["north", -1500, 8270], ["hyangwonjeong", -1497, 8440]] },
+  { name: "국립민속박물관", gu: "종로구", book: "palace", at: [-1338, 8340, 70], stand: [-1346, 8262], drops: [[-1330, 8360.4, 8], [-1365.8, 8339.2, 6], [-1290.1, 8340.7, 8], [-1360, 8432, 16]], parts: [["folk", -1330, 8360, true]] },
+  { name: "숭례문", gu: "중구", book: "gates", at: [-1648, 5957, 38], stand: [-1678, 5921], drops: [[-1648, 5956.5, 22]], clear: [-1652, 5945, 34], calm: [[-1684, 5896, -1614, 5984]], parts: [["sungnyemun", -1648, 5957, true]] },
+  { name: "흥인지문", gu: "종로구", book: "gates", at: [1376, 7194, 38], stand: [1341, 7180], drops: [[1383.2, 7193, 14], [1373.5, 7194.3, 10]], clear: [1388, 7193, 30], calm: [[1356, 7160, 1416, 7222]], parts: [["heunginjimun", 1376, 7194, true]] },
+  { name: "보신각", gu: "종로구", book: "gates", at: [-913, 7044, 32], stand: [-916, 7012], drops: [[-913, 7044, 6]], clear: [-913, 7036, 20], parts: [["bosingak", -913, 7044]] },
+  { name: "국립고궁박물관", gu: "종로구", book: "palace", at: [-1691, 7800, 48], drops: [[-1681.9, 7801.3, 8], [-1702, 7761.5, 9]], parts: [["royal", -1691, 7800, true]] },
 ];
 
 // 지도에는 땅 위의 건물처럼 적혀 있지만 실제로는 땅속에 있는 것: 강남역지하쇼핑센터, 고려대 중앙광장
@@ -84,6 +94,8 @@ const BOOKS = {
   gangnam: () => import("./tour-site-gangnam.js?v=20261226songpa"),
   jamsil: () => import("./tour-site-jamsil.js?v=20261226songpa"),
   magic: () => import("./tour-site-magic.js?v=20261226songpa"),
+  palace: () => import("./tour-site-palace.js?v=20261226songpa"),
+  gates: () => import("./tour-site-gates.js?v=20261226songpa"),
   seocho: () => import("./tour-site-seocho.js?v=20261226songpa"),
   sports: () => import("./tour-site-sports.js?v=20261226songpa"),
   teheran: () => import("./tour-site-teheran.js?v=20261226songpa"),
@@ -104,7 +116,8 @@ export function sitesIn(x, y, half) {
   // ring은 [ox, oy]에서 잰 자리
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;
   const clear = (a, b) => SITES.some((s) => s.clear && Math.hypot(a - s.clear[0], b - s.clear[1]) < s.clear[2]);
-  return { parts, gone, clear, any: drops.length + parts.length > 0 };
+  const calm = (a, b) => SITES.some((s) => s.calm?.some(([x0, y0, x1, y1]) => a > x0 && a < x1 && b > y0 && b < y1));
+  return { parts, gone, clear, calm, any: drops.length + parts.length > 0 };
 }
 
 const books = new Map();
