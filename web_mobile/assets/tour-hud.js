@@ -292,6 +292,12 @@ export class Hud {
     if (high !== this.decked) this.root.style.setProperty("--deck", (this.decked = high));
   }
 
+  // 드론 단추의 글: 걷는 중에는 드론, 나는 중에는 걷기(서 있던 자리로), 멀리 날아왔을 때는 내리기(드론 아래로)
+  landing(here, flying = true) {
+    const text = flying ? (here ? "내리기" : "걷기") : "드론", label = this.$('[data-do="drone"]').lastElementChild;
+    if (label.textContent !== text) label.textContent = text;
+  }
+
   leaning(on) { const b = this.$('[data-do="lean"]'); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
   where({ spot, area }) {
@@ -371,6 +377,8 @@ export class Hud {
     clearTimeout(this.saying);
     this.saying = setTimeout(() => p.classList.remove("on"), time);
   }
+
+  hush() { this.$(".tour-say").classList.remove("on"); }
 
   fade(on) { this.$(".tour-fade").classList.toggle("on", on); }
 

@@ -1,11 +1,11 @@
 // 3D 임장의 단지 문주와 스카이브릿지. 첫 인자는 kit = { solid, glass, boards }이고, at = { x, y, h, u, n }에서 u는 단지 안쪽, n은 오른쪽이다.
 import {
   add, block, board, card, chamferRect, cross, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sub, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261225crew";
-import { paint } from "./tour-world.js?v=20261225crew";
+} from "./tour-solid.js?v=20261226trini";
+import { paint } from "./tour-world.js?v=20261226trini";
 
 // 경비실과 차단기(공통 부속)
-function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {
+export function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {
   const p = kit.solid, g = kit.glass, frame = metal(frameHex), roof = paint(roofHex), base = stone("#4B4D50"), glass = pane("#4B6472"), warm = led("#FFE2B2", 1.25);
   block(p, F, a, b, 0, d, w, 0.22, base, 0.04, 1, 2);
   block(p, F, a, b, 0.22, d - 0.12, w - 0.12, 0.68, frame, 0.03, 1, 2);
@@ -18,7 +18,7 @@ function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, fra
   lights.push([...F.P(a, b, h - 0.35), 0.55]);
 }
 
-function barrierGate(kit, walls, F, a, b, dir, armLen = 3.6) {
+export function barrierGate(kit, walls, F, a, b, dir, armLen = 3.6) {
   const p = kit.solid, body = metal("#383B40"), cap = metal("#282B2F"), red = paint("#C6382E", 0.35), white = paint("#E6E7E4");
   block(p, F, a, b, 0, 0.46, 0.38, 1.06, body, 0.03, 1, 2);
   block(p, F, a, b, 1.06, 0.5, 0.42, 0.06, cap, 0.03, 1, 3);
