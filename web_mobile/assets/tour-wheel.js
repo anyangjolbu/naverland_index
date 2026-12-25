@@ -3,6 +3,7 @@
 import { Cabin } from "./tour-cabin.js?v=20261225ramps";
 import { DOORS } from "./tour-car.js?v=20261225ramps";
 import { SHAPE } from "./tour-drive.js?v=20261225ramps";
+import { DRIVERS } from "./tour-look.js?v=20261225ramps";
 import { brush, BODY, reach } from "./tour-walk.js?v=20261225ramps";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
@@ -23,6 +24,7 @@ export const RIDES = [
   { name: "GT 쿠페", top: 195, back: 26, pull: 11.9, stop: 16.4, lock: 0.57, grip: 12.4, mass: 1.6, far: 6.2, high: 1.25, eye: [0.36, 1.02, -0.14], hum: 62, gears: 7, voice: "v8", pop: 0.75 },
 ];
 const BIKE = 7, BUS = 6;
+const driverOf = ({ kind, luck }) => [DRIVERS[kind][Math.floor(luck * 97) % DRIVERS[kind].length], luck]; // 차종에 어울리는 운전자. 같은 차는 늘 같은 사람이 몬다
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
 const KERB = 0.4, SHORE = -8, DEEP = -10.6; // 바퀴가 타고 넘는 턱(m), 이보다 낮은 바닥은 강이다, 물에 잠긴 높이
 const SADDLE = { hip: [0, 0.87, -0.14], feet: [0.195, 0.37, 0.24], hands: [0.32, 1.02, 0.26] }; // 오토바이에 앉은 엉덩이, 두 발, 두 손의 자리 [왼쪽, 높이, 앞]
@@ -195,7 +197,7 @@ export class Wheel {
   // 운전자를 내리게 한다. 버스에서는 손님도 함께 내려 달아난다
   pull(dt) {
     const { car, side, t } = this, { folk, me, fight } = this.tour, { kind } = car, half = SHAPE[kind].wide / 2, left = [-car.uy, car.ux], was = this.out || 0;
-    const oust = (from, along, power, lean = 0.15) => { const s = Math.sign(from); folk.eject([...this.at(from, along), car.h], [left[0] * s + car.ux * lean, left[1] * s + car.uy * lean], power, [me.x, me.y]); };
+    const oust = (from, along, power, lean = 0.15) => { const s = Math.sign(from); folk.eject([...this.at(from, along), car.h], [left[0] * s + car.ux * lean, left[1] * s + car.uy * lean], power, [me.x, me.y], this.out > 1 ? null : driverOf(car)); }; // 먼저 내리는 사람이 운전자다
     if (kind === BUS) {
       const next = Math.floor((t - 0.05) / 0.38) + 1;
       if (next > was && was < 3) { this.out = was + 1; oust(-half * 0.8, DOORS[kind].z[0] + 0.5, 0, 0.5 - was * 0.35); }

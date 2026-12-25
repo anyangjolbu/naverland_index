@@ -556,9 +556,61 @@ def test_what_people_shout_fits_in_a_bubble():
     said = re.search(r"const SAY = \{(.*?)\n\};", CODE["tour-folk.js"], re.S)[1]
     kinds = dict(re.findall(r"^  (\w+): \[(.*)\],$", said, re.M))
     asked = set(re.findall(r'this\.say\(p, "(\w+)"\)', CODE["tour-folk.js"])) | {"flee", "cower"}  # the last two go by the mood
+    asked |= set(re.findall(r'says: "(\w+)"', CODE["tour-look.js"])) | {"robbed"}  # what a driver shouts when the car is taken
     assert asked == set(kinds)
     for words in kinds.values():
         assert all(0 < len(text) <= 12 for text in re.findall(r'"([^"]+)"', words))
+
+
+def wardrobe():
+    """The kinds of people in tour-look.js, each with the names of the parts it may wear, the driver lists, and the parts that are made."""
+    look, script = CODE["tour-look.js"], (ROOT / "scripts" / "build_folk.py").read_text(encoding="utf-8")
+    people = {}
+    for found in re.finditer(r"^  (\w+): \(d\) => ", look, re.M):
+        name, row = found[1], look[found.end():]
+        at = row.index("parts: [") + 7
+        depth, end = 0, at
+        while True:
+            depth += {"[": 1, "]": -1}.get(row[end], 0)
+            end += 1
+            if not depth:
+                break
+        people[name] = set(re.findall(r'"(\w+)"', row[at:end]))
+    drivers = json.loads(re.search(r"export const DRIVERS = (\[\[.*?\]\]);", look)[1])
+    parts = script[script.index("def wardrobe(t):"):script.index("WIDE, TALL, SPAN, LOW, HIGH =")]
+    return people, drivers, set(re.findall(r'"(\w+)": lambda', parts)) | set(re.findall(r'"(\w+)"', re.search(r"for n in (\(.*?\))", parts)[1]))
+
+
+def test_everyone_wears_clothes_that_are_made():
+    """An unknown part would stop the picture the moment that person walks in."""
+    people, _, made = wardrobe()
+    assert len(people) == 30 and {name: worn - made for name, worn in people.items() if worn - made} == {}
+    look, body = CODE["tour-look.js"], CODE["tour-body.js"]
+    held = set(re.findall(r'"(\w+)"', re.search(r"held = \[(.*?)\]", look)[1]))
+    assert held <= made
+    poses = set(re.findall(r"(\w+): \[", re.search(r"const HOLD = \{(.*?)\n\};", body, re.S)[1])) | set(re.findall(r"(\w+): [\d.]+", re.search(r"const LONG = \{(.*?)\}", body)[1]))
+    asked = {h for row in re.findall(r"hold: (?:d\.any\(\[(.*?)\]\)|(\"\w+\"))", look) for h in re.findall(r'"(\w+)"', "".join(row))}
+    assert held <= poses and asked <= poses and len(asked) > 7
+    cloths = set(re.findall(r"(\w+): \d+", re.search(r"export const CLOTH = \{(.*?)\}", look)[1]))
+    worn = {w for row in re.findall(r"(?:weave|stitch|cloth): (?:d\.any\(\[(.*?)\]\)|(\"\w+\"))", look) for w in re.findall(r'"(\w+)"', "".join(row))}
+    assert worn <= cloths and set(re.findall(r"CLOTH\.(\w+)", body)) <= cloths
+
+
+def test_the_driver_matches_the_vehicle():
+    """A taxi driver gets out of a taxi and a rider falls off a motorbike, never a student with a backpack out of a taxi."""
+    people, drivers, _ = wardrobe()
+    cars = re.findall(r'^    name: "([^"]+)", size:', CODE["tour-car.js"], re.M)
+    assert len(drivers) == len(cars) and all(set(row) <= set(people) for row in drivers)
+    by = dict(zip(cars, drivers, strict=True))
+    assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
+    assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))
+    street = set(re.findall(r"(\w+): \d+", re.search(r"const STREET = \{(.*?)\}", CODE["tour-look.js"])[1]))
+    assert street | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+
+
+def test_citizens_stay_light_enough_for_a_phone():
+    raw = (ASSETS / "tour" / "folk.bin.br").read_bytes()
+    assert len(raw) < 1_000_000 and (ASSETS / "tour" / "folk.webp").stat().st_size < 40_000
 
 
 def test_every_level_of_quality_has_all_its_numbers():
@@ -662,7 +714,7 @@ def test_seamless_streaming_integrates_exotics_and_crossing():
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
-    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
     assert tiles_meta.status_code == 200 and tiles_meta.json().get("pieces") == 1

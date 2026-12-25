@@ -1,88 +1,23 @@
-// 3D 임장의 사람: 몸의 모양, 뼈, 자세와 걸음, 바닥에 눕는 그림자.
-// 거리 함수(SDF)로 모양을 정의하고 겉면을 떠내서 만든다. 내려받는 모델 파일이 없다.
+// 3D 임장의 사람: 뼈, 자세와 걸음, 시민을 그리는 셰이더, 바닥에 눕는 그림자.
+// 시민의 몸과 옷은 tour-look.js가 읽어 온 부위(tour/folk.bin.br)를 한 벌로 엮어 그린다. 살집, 얼굴, 색은 사람마다 셰이더에서 달라진다.
 import {
-  BufferAttribute, BufferGeometry, DataTexture, EqualStencilFunc, FloatType, IncrementStencilOp, InstancedMesh, KeepStencilOp, MeshLambertMaterial,
-  NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, EqualStencilFunc, FloatType, Group, IncrementStencilOp, InstancedMesh, KeepStencilOp, LinearFilter, LinearMipmapLinearFilter,
+  MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225ramps";
-import { FACE_HEAD, headMesh, SHORT } from "./tour-face.js?v=20261225ramps";
 import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261225ramps";
-import { brick, ease, Herd, melt, mix, mold, tube } from "./tour-mold.js?v=20261225ramps";
-import { rgb } from "./tour-world.js?v=20261225ramps";
+import { CLOTH } from "./tour-look.js?v=20261225ramps";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261225ramps";
+import { soon } from "./tour-tier.js?v=20261225ramps";
 
-const BONES = 15, WIDE = BONES * 3 + 1; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. 끝의 한 칸에는 숨길 곳을 적는다
-const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // LEAN: 팔이 몸통에 붙지 않게 벌린 채로 떠내고, 움직일 때 내린다
+const BONES = 15, PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. LEAN: 팔이 몸통에 붙지 않게 벌린 채로 만들고, 움직일 때 내린다
 
 // 뼈대: 어깨, 팔꿈치, 손목의 자리를 주면 나머지는 누구나 같다
 export function rigOf(shoulder, elbow, wrist) {
   const flip = ([x, y, z]) => [-x, y, z], leg = [[0.09, 0.93, 0], [0.096, 0.51, 0.008], [0.1, 0.09, -0.02]], toe = [0.102, 0.03, 0.105], long = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
   return { shoulder, elbow, wrist, upper: long(shoulder, elbow), fore: long(elbow, wrist), pivot: [[0, 0.96, 0], [0, 1.1, 0], [0, 1.5, 0], shoulder, elbow, flip(shoulder), flip(elbow), ...leg, ...leg.map(flip), toe, flip(toe)] };
 }
-const FOLK = rigOf([0.185, 1.405, 0], [0.3, 1.175, -0.012], [0.392, 0.985, 0.022]), { shoulder: SHOULDER, elbow: ELBOW, wrist: WRIST } = FOLK;
-
-const made = new Map(); // 한 번 떠낸 몸은 그림자를 그릴 때 다시 쓴다
-
-// s: 몸을 떠내는 칸의 크기, face: 머리를 떠내는 칸의 크기(m)
-function personGeometry(s, face) {
-  const key = `${s} ${face}`, geometry = new BufferGeometry();
-  if (!made.has(key)) made.set(key, carve(s, face));
-  const { index, ...rest } = made.get(key);
-  for (const name in rest) geometry.setAttribute(name, new BufferAttribute(rest[name], 3 - 2 * (name === "aPart")));
-  geometry.setIndex(index);
-  return geometry;
-}
-
-function carve(s, face) {
-  // 부위: 0 살과 머리카락, 1 귀, 2 겉옷, 3 바지, 4 신발, 5 가방
-  const m = (f) => (x, y, z) => f(Math.abs(x), y, z);
-  const palm = m(tube(0.398, 0.968, 0.026, 0.424, 0.912, 0.042, 0.034, 0.033, 0.66, 1.08)), fingers = m(tube(0.424, 0.912, 0.042, 0.434, 0.868, 0.064, 0.03, 0.021, 0.7, 1.1)), thumb = m(tube(0.4, 0.945, 0.052, 0.402, 0.912, 0.082, 0.014, 0.012));
-  const torso = [tube(0, 1.02, 0, 0, 1.34, 0.004, 0.128, 0.142, 1.3, 0.94), tube(0, 1.03, 0, 0, 1.08, 0, 0.136, 0.13, 1.24, 0.96)];
-  const yoke = tube(-0.135, 1.408, -0.008, 0.135, 1.408, -0.008, 0.07, 0.07), hood = tube(-0.055, 1.475, -0.062, 0.055, 1.475, -0.062, 0.062, 0.062, 1, 0.92), collar = tube(0, 1.45, -0.002, 0, 1.486, 0.002, 0.08, 0.069);
-  const upper = m(tube(...SHOULDER, ...ELBOW, 0.066, 0.055)), fore = m(tube(...ELBOW, ...WRIST, 0.054, 0.042)), cuff = m(tube(0.372, 1.026, 0.016, 0.383, 1.004, 0.02, 0.044, 0.044));
-  const hip = tube(0, 0.93, 0, 0, 0.99, 0, 0.122, 0.12, 1.22, 0.98), thigh = m(tube(0.086, 0.91, 0, 0.096, 0.51, 0.008, 0.088, 0.064)), shin = m(tube(0.096, 0.51, 0.008, 0.1, 0.12, -0.014, 0.063, 0.055));
-  const shoe = m((x, y, z) => Math.max(melt(tube(0.1, 0.062, -0.05, 0.108, 0.05, 0.142, 0.052, 0.045, 0.98)(x, y, z), tube(0.1, 0.1, -0.03, 0.1, 0.06, 0.02, 0.046, 0.05)(x, y, z), 0.05), 0.004 - y));
-  const bag = brick(0, 1.23, -0.205, 0.135, 0.185, 0.075, 0.055), pocket = brick(0, 1.15, -0.275, 0.1, 0.08, 0.035, 0.028), band = [[0.118, 1.37, -0.16], [0.13, 1.468, -0.06], [0.128, 1.464, 0.04], [0.121, 1.4, 0.088], [0.123, 1.22, 0.132], [0.166, 1.1, 0.06], [0.125, 1.07, -0.15]], straps = band.slice(1).map((b, i) => m(tube(...band[i], ...b, 0.019, 0.019, 1.2, 1)));
-  const parts = {
-    0: (x, y, z) => melt(melt(palm(x, y, z), fingers(x, y, z), 0.02), thumb(x, y, z), 0.012),
-    2: (x, y, z) => {
-      let d = melt(torso[0](x, y, z), torso[1](x, y, z), 0.05);
-      d = melt(d, yoke(x, y, z), 0.07);
-      d = melt(d, melt(upper(x, y, z), fore(x, y, z), 0.03), 0.04);
-      return Math.min(melt(melt(d, hood(x, y, z), 0.03), collar(x, y, z), 0.02), cuff(x, y, z));
-    },
-    3: (x, y, z) => melt(hip(x, y, z), melt(thigh(x, y, z), shin(x, y, z), 0.03), 0.04),
-    4: shoe,
-  }, body = Object.entries(parts).map(([k, f]) => [+k, f]);
-  const nearest = (x, y, z) => { let best = 9, kind = 0; for (const [k, f] of body) { const d = f(x, y, z); if (d < best) { best = d; kind = k; } } return kind; };
-  // 머리와 가방은 따로 떠내야 경계가 깨끗하고, 가방을 안 멘 사람의 등이 뚫리지 않는다
-  const trunk = mold((x, y, z) => { let d = 9; for (const [, f] of body) d = Math.min(d, f(x, y, z)); return d; }, [-0.5, -0.03, -0.2], [0.5, 1.62, 0.24], s), head = headMesh(face), pack = mold((x, y, z) => Math.min(melt(bag(x, y, z), pocket(x, y, z), 0.02), ...straps.map((f) => f(x, y, z))), [-0.22, 1, -0.36], [0.22, 1.54, 0.2], s * 0.72);
-  const at = [], normal = [], index = [], part = [], trim = [];
-  for (const [mesh, kind] of [[trunk, (i, x, y, z) => nearest(x, y, z)], [head, (i) => (head.ear[i] ? 1 : 0)], [pack, () => 5]]) {
-    const own = at.length / 3, n = mesh.at.length / 3;
-    index.push(...mesh.index.map((i) => i + own));
-    at.push(...mesh.at);
-    normal.push(...mesh.normal);
-    trim.push(...(mesh.trim || new Array(n * 3).fill(0)));
-    for (let i = 0; i < n; i++) part.push(kind(i, mesh.at[i * 3], mesh.at[i * 3 + 1], mesh.at[i * 3 + 2]));
-  }
-  const n = at.length / 3, bone = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2], k = part[i], right = x < 0, a = Math.abs(x);
-    let b = [0, 0, 0];
-    const arm = right ? 5 : 3, leg = right ? 10 : 7;
-    if (k < 2 && y > 1.4) b = [1, 2, ease(1.45, 1.55, y)];
-    else if (k === 0 || (k === 2 && Math.min(upper(x, y, z), fore(x, y, z), cuff(x, y, z)) < Math.min(torso[0](x, y, z), yoke(x, y, z)))) {
-      const u = [0, 1, 2].map((j) => ELBOW[j] - SHOULDER[j]), t = ((a - SHOULDER[0]) * u[0] + (y - SHOULDER[1]) * u[1]) / (u[0] * u[0] + u[1] * u[1]); // 어깨 0, 팔꿈치 1
-      b = t < 0.6 ? [1, arm, ease(-0.25, 0.3, t)] : [arm, arm + 1, ease(0.84, 1.14, t)];
-    }
-    else if (k === 2) b = [0, 1, ease(1.0, 1.2, y)];
-    else if (k === 5) b = [1, 1, 0];
-    else if (k === 4) b = [leg + 2, right ? 14 : 13, ease(0.075, 0.135, z)];
-    else b = y > 0.75 ? [0, leg, ease(0.96, 0.82, y) * ease(0, 0.05, a)] : y > 0.25 ? [leg, leg + 1, ease(0.57, 0.45, y)] : [leg + 1, leg + 2, ease(0.13, 0.07, y)];
-    bone.set(b, i * 3);
-  }
-  return { position: new Float32Array(at), normal: new Float32Array(normal), aPart: new Float32Array(part), aBone: bone, aTrim: new Float32Array(trim), index };
-}
+const RIG = { m: rigOf([0.17, 1.402, 0], [0.284, 1.173, -0.012], [0.376, 0.983, 0.022]), f: rigOf([0.15, 1.398, 0], [0.253, 1.17, -0.012], [0.334, 0.985, 0.022]) }; // scripts/build_folk.py의 RIG와 같다
 
 // ── 자세 ────────────────────────────────────────────────────
 // 몸의 축: x는 그 사람의 왼쪽, y는 위, z는 앞. 뼈마다의 행렬은 세 줄 네 칸이다
@@ -224,6 +159,43 @@ function gait(p) {
   return made;
 }
 
+// ── 손에 든 것 ──────────────────────────────────────────────
+// 손이 갈 자리는 가슴의 뼈에서 잰다. [왼손, 오른손]마다 [자리, 팔꿈치가 향하는 쪽]
+const HOLD = {
+  phone: [null, [[-0.075, 1.235, 0.265], [0.5, -1, -0.1]]], cup: [null, [[-0.15, 1.2, 0.25], [0.6, -1, -0.2]]], strap: [null, [[-0.115, 1.31, 0.15], [0.35, -1, 0.1]]],
+  back: [[[0.03, 1.005, -0.185], [1, -0.2, -0.6]], [[-0.04, 0.985, -0.2], [1, -0.2, -0.6]]], parcel: [[[0.17, 1.03, 0.25], [0.5, -1, -0.3]], [[-0.17, 1.03, 0.25], [0.5, -1, -0.3]]],
+};
+const LONG = { case: 0.34, tote: 0.62, purse: 0.29, sacks: 0.41, cane: 0.83 }; // 손잡이에서 아래 끝까지
+const calm = (p) => (1 - Math.max(p.fall || 0, p.cower || 0, p.fear || 0, p.hurt || 0)) * (1 - ease(2, 3.4, p.speed)); // 놀라거나 뛰지 않는 정도
+
+// 굽은 등, 휴대폰을 보는 고개, 짐을 든 팔은 걸음의 각에 얹는다
+function burden(a, { stoop = 0, hold, shape: [, fat] }, k) {
+  a[3][2] -= (0.075 - fat * 0.04) * k; a[5][2] += (0.075 - fat * 0.04) * k; // 팔을 편히 늘어뜨린다
+  a[0][0] += stoop * 0.1 * k; a[1][0] += stoop * 0.3 * k; a[2][0] -= stoop * 0.27 * k;
+  if (hold === "phone") { a[2][0] += 0.34 * k; a[2][1] -= 0.08 * k; }
+  if (hold in LONG && hold !== "cane") { a[5] = [mix(a[5][0], -0.02, 0.7 * k), a[5][1], a[5][2] - 0.05 * k, a[5][3]]; a[6][0] = mix(a[6][0], -0.1, 0.8 * k); }
+}
+
+function grasp(world, p, rig) {
+  const { hold } = p.look, k = calm(p);
+  if (hold === "cane") { const s = Math.sin(p.step - 0.3) * Math.min(1, p.speed); reach(world, 5, { at: [-0.27, 0.835 + 0.02 * Math.max(0, Math.cos(p.step)), 0.17 + 0.13 * s], want: k, pole: [0.8, -0.6, -0.8] }, rig); return; }
+  HOLD[hold]?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, { at: spot(world[1], hand[0]), want: k, pole: hand[1] }, rig); });
+}
+
+// 두 손에 매달린 뼈의 행렬. 늘어뜨린 것은 똑바로 드리우고, 손이 낮아지면(넘어지면) 땅에 눕는다
+function held(world, { look: { hold, size }, step, speed }, rig) {
+  const out = new Float32Array(HELD * 12), way = unit(less(rig.wrist, rig.elbow));
+  for (const [i, s] of [[0, -1], [1, 1]]) {
+    const at = spot(world[s > 0 ? 4 : 6], rig.wrist.map((v, j) => (v + way[j] * 0.08) * (j ? 1 : s))), long = LONG[hold] || 0;
+    let lean = long ? Math.min(1.5, Math.acos(Math.min(1, Math.max(0, at[1] / long)))) : 0, r = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    if (hold === "phone") r = [-1, 0, 0, 0, 0.72, 0.69, 0, 0.69, -0.72];
+    else if (hold === "parcel") { const o = spot(world[4], [rig.wrist[0], rig.wrist[1], rig.wrist[2]]); at.forEach((v, j) => { at[j] = (v + o[j]) / 2; }); }
+    else { if (long && hold !== "cane") lean += 0.12 * Math.sin(step - 0.6) * Math.min(1, speed) ; const c = Math.cos(lean), n = Math.sin(lean); r = [1, 0, 0, 0, c, -n, 0, n, c]; }
+    out.set([r[0], r[1], r[2], at[0], r[3], r[4], r[5], at[1], r[6], r[7], r[8], at[2]], i * 12);
+  }
+  return out;
+}
+
 // 사람 p의 지금 자세를 뼈마다의 행렬로 만든다. 걸음 위에 차례로 얹는 것들은 모두 0~1이다.
 // fall 쓰러진 정도(front면 엎어진다), rise 일어난 정도, cower 웅크림, fear 손을 듦, hurt 맞고 휘청임, kick 발차기(0.4까지 무릎을 들고 1에서 다 뻗는다),
 // aim 겨눔(tilt는 위아래 각), brace 발을 벌려 버팀, side는 보는 쪽에서 잰 걷는 쪽의 각, hands는 [왼손, 오른손]이 갈 자리, sit은 탈것에 앉은 정도 k와 엉덩이(hip)와 두 발(feet)이 놓일 자리
@@ -248,6 +220,7 @@ export function posed(p, rig) {
     over(a, rise ? keys[i] : keys[0], rise ? 1 : fall);
     if (rise) over(a, keys[i + 1] || stood, ease(0, 1, at - i));
   }
+  if (p.look) burden(a, p.look, calm(p));
   const world = frame(a, lift, rig), firm = (1 - posing) * (1 - (p.air || 0)) * (1 - (p.ride || 0)) * (1 - (p.sit?.k || 0)) * (1 - hurt * 0.6); // firm: 발이 땅을 따라가는 정도
   if (posing) settle(world, posing);
   if (firm > 0.002) {
@@ -260,63 +233,199 @@ export function posed(p, rig) {
   p.sit?.feet.forEach((f, i) => tread(world, i ? 10 : 7, f, p.sit.k, rig));
   if (cower > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[2], [0.1 * s, 1.73, 0.02]), want: cower, pole: [0.8, -0.5, 0.7] }, rig);
   if (fear > 0.02) for (const [upper, s] of [[3, 1], [5, -1]]) reach(world, upper, { at: spot(world[1], [0.3 * s, 1.76, 0.13]), want: fear, pole: [1, -0.4, 0.05] }, rig);
+  if (p.look) grasp(world, p, rig);
   p.hands?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, hand, rig); });
   return world;
 }
 
-const PERSON_VERTEX_HEAD = /* glsl */ `
-attribute float aPart; attribute vec3 aBone, aTrim; attribute vec4 aLuck;
-uniform sampler2D uBones;
-varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;
-${SHORT}
-mat4x3 boneAt(float b) { // 세 줄로 적힌 3×4 행렬
-  int o = int(b + .5) * 3;
-  vec4 r0 = texelFetch(uBones, ivec2(o, gl_InstanceID), 0), r1 = texelFetch(uBones, ivec2(o + 1, gl_InstanceID), 0), r2 = texelFetch(uBones, ivec2(o + 2, gl_InstanceID), 0);
-  return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w);
-}`;
-const PERSON_MOVE = `mat4x3 skin = boneAt(aBone.x) * (1. - aBone.z) + boneAt(aBone.y) * aBone.z; transformed = skin * vec4(position + aTrim * shortHair(aLuck), 1.); vRest = position; vPart = aPart; vLuck = aLuck;
-  vHide = texelFetch(uBones, ivec2(${BONES * 3}, gl_InstanceID), 0); vArm = aBone.y > 2.5 && aBone.y < 6.5 ? (aBone.x > 2.5 ? 1. : aBone.z) : 0.;`;
+// ── 시민을 그리는 셰이더 ────────────────────────────────────
+// 사람 하나가 그림의 한 줄이다: 뼈 열일곱 개(열다섯에 두 손에 든 것), 그다음 칸들은 [나이, 살집, 얼굴 폭, 얼굴 길이], [표정, 키, 주사위], 색 열 가지
 
-const PERSON_COLOR = /* glsl */ `
-int part = int(vPart + .5);
-if (part == 3 || part == 4) part = vRest.y > .096 + .012 * smoothstep(-.02, .08, vRest.z) ? 3 : 4; // 바짓단은 곧게 자른다
-if (part == 2 || part == 3) part = abs(vRest.x) < .24 && vRest.y < 1. ? (vRest.y > .957 ? 2 : 3) : part; // 겉옷의 아랫단과 소매 끝도 곧게
-if (part != 1 && part < 3 && abs(vRest.x) > .3 && vRest.y < 1.06) part = dot(vec3(abs(vRest.x), vRest.yz) - vec3(.392, .985, .022), vec3(.43, -.889, .159)) > .004 ? 0 : 2;
-float luck = vLuck.x, own = vLuck.w; // own이 1이면 내가 조종하는 사람
-vec3 p = vRest, c;
-if (vHide.z > .5 && (vArm < .5 || vHide.z > 1.5)) discard; // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
-if (part == 0 && p.y < 1.2 && (p.x > 0. ? vHide.x : vHide.y) > .5) discard; // 주먹이나 총을 쥔 손은 따로 그린다
-vec3 coat = own > .5 ? ${rgb("#2F3A4A")} : luck < .2 ? ${rgb("#26282C")} : luck < .36 ? ${rgb("#7A6A58")} : luck < .5 ? ${rgb("#8E9398")} : luck < .62 ? ${rgb("#D8D0C2")} : luck < .74 ? ${rgb("#3E5470")} : luck < .86 ? ${rgb("#7C3B36")} : ${rgb("#4F6150")};
-vec3 pants = own > .5 ? ${rgb("#3B4048")} : vLuck.y < .4 ? ${rgb("#34405A")} : vLuck.y < .7 ? ${rgb("#2B2C30")} : ${rgb("#8A7C66")};
-float hairy = 0.;
-if (part < 2) {
-  float px = length(fwidth(p)) * .6;
-  vec3 flesh = own > .5 ? ${rgb("#D9A583")} : mix(${rgb("#CF9874")}, ${rgb("#E6BC9E")}, fract(vLuck.z * 5.3));
-  c = flesh;
-  if (p.y > 1.4) {
-    float shade = fract(vLuck.y * 7.7), strand = texture2D(uNoise, vec2(atan(p.x, p.z + .012) * 2.2, p.y * .7)).r * .55 + texture2D(uNoise, vec2(atan(p.x, p.z + .012) * 5., p.y * .55)).a * .45;
-    vec3 lock = own > .5 || shade < .55 ? ${rgb("#2A2220")} : shade < .8 ? ${rgb("#3C2C22")} : shade < .93 ? ${rgb("#5C4333")} : ${rgb("#8F8B86")};
-    if (p.z > .035 && p.y > 1.545 && px < .012) c = faceAt(p, c, lock, vHide.w, vLuck.x, px);
-    if (part == 0) hairy = hairAt(p, shortHair(vLuck), px); else c *= mix(1., .72, smoothstep(.088, .082, abs(p.x)) * smoothstep(.018, .004, length(p.yz - vec2(1.64, .003))));
-    c = mix(c, lock * (.55 + .9 * strand), hairy);
+const HELD = 2, ROW = (BONES + HELD) * 3, HUES = 10, WIDE = ROW + 2 + HUES;
+const v3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(", ")})`, own = (row) => `vec4 own(int k) { return texelFetch(uBones, ivec2(${ROW} + k, ${row}), 0); }`;
+
+const VERTEX_HEAD = /* glsl */ `
+attribute vec4 aJoint, aWeight, aTag, aLuck;
+uniform highp sampler2D uBones;
+varying vec3 vRest; varying float vShine; flat varying int vPart, vRow;
+${own("int(aLuck.w + .5)")}
+mat4x3 boneAt(float b) { int o = int(b + .5) * 3, r = int(aLuck.w + .5); vec4 r0 = texelFetch(uBones, ivec2(o, r), 0), r1 = texelFetch(uBones, ivec2(o + 1, r), 0), r2 = texelFetch(uBones, ivec2(o + 2, r), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
+mat4x3 skinAt() { mat4x3 m = boneAt(aJoint.x) * aWeight.x; if (aWeight.y > .001) m += boneAt(aJoint.y) * aWeight.y; if (aWeight.z > .001) m += boneAt(aJoint.z) * aWeight.z; if (aWeight.w > .001) m += boneAt(aJoint.w) * aWeight.w; return m; }
+vec3 thicken(vec3 p, vec3 a, vec3 b, float k) { vec3 d = b - a; vec3 c = a + d * clamp(dot(p - a, d) / dot(d, d), 0., 1.); return c + (p - c) * k; }
+// 살집과 얼굴 생김새를 기본 자세에서 바꾼다. 옷과 머리카락과 모자도 같이 따라간다
+vec3 shaped(vec3 p) {
+  if (aJoint.x > 14.5) return p;
+  vec4 s = own(0), life = own(1);
+  float trunk = 0., head = 0., arm = 0., leg = 0., fat = s.y, side = p.x < 0. ? -1. : 1.;
+  for (int i = 0; i < 4; i++) { float j = aJoint[i], w = aWeight[i]; if (j < 1.5) trunk += w; else if (j < 2.5) head += w; else if (j < 6.5) arm += w; else leg += w; }
+  vec3 q = p, out_ = p;
+  float k = smoothstep(.76, .95, p.y) * smoothstep(1.47, 1.28, p.y), belly = exp(-pow((p.y - 1.07) / .135, 2.));
+  q.x *= 1. + fat * (.13 * k + .08 * belly);
+  q.z = q.z * (1. + fat * .13 * k) + max(fat, 0.) * .085 * belly * smoothstep(-.04, .12, p.z);
+  out_ += (q - p) * trunk;
+  if (leg > 0.) { float up = smoothstep(.1, .6, p.y) * fat * .2, ax = side * .095; out_ += (vec3(ax * (1. + .1 * fat) + (p.x - ax) * (1. + up), p.y, p.z * (1. + up)) - p) * leg; }
+  if (arm > 0.) {
+    float f = own(${2 + 5}).w; vec3 S = mix(${v3([...RIG.m.shoulder])}, ${v3([...RIG.f.shoulder])}, f), E = mix(${v3([...RIG.m.elbow])}, ${v3([...RIG.f.elbow])}, f), W = mix(${v3([...RIG.m.wrist])}, ${v3([...RIG.f.wrist])}, f), r = vec3(p.x * side, p.yz);
+    float grow = 1. + fat * .24 * smoothstep(W.y - .01, W.y + .05, r.y);
+    r = r.y > E.y ? thicken(r, S, E, grow) : thicken(r, E, W, grow);
+    out_ += (vec3((r.x + .022 * fat) * side, r.yz) - p) * arm;
   }
+  if (head > 0.) {
+    float big = 1. + (1. - life.y) * .55;
+    q = vec3(p.x * (1. + .04 * s.z + max(fat, 0.) * .09 * smoothstep(1.68, 1.55, p.y)), 1.49 + (p.y - 1.49) * (1. + .025 * s.w), p.z * (1. + .015 * s.z));
+    out_ += (vec3(0., 1.49, 0.) + (q - vec3(0., 1.49, 0.)) * big - p) * head;
+  }
+  return out_;
 }
-else if (part == 2) {
-  c = coat * (.94 + .12 * texture2D(uNoise, p.xy * 2.3 + p.z).g);
-  float quilt = own > .5 && p.y < 1.4 ? smoothstep(.0, .12, abs(fract(p.y * 9.5) - .5) * 2.) : 1.; // 누빈 겉옷
-  c *= mix(.62, 1., quilt);
-  if (p.z > .05 && abs(p.x) < .006 && p.y < 1.45) c = mix(c, vec3(.55), .6);
-  if (own > .5 && p.y > 1.43) c = mix(c, ${rgb("#C9BFAE")}, .85);
-} else if (part == 3) c = pants * (.92 + .16 * texture2D(uNoise, p.xy * 4.1).b) * (1. - .25 * smoothstep(.004, .0, abs(p.z)) * step(.06, abs(p.x)));
-else if (part == 4) c = p.y < .028 ? ${rgb("#EDEAE3")} : own > .5 ? ${rgb("#E9E4DA")} : vLuck.y < .5 ? ${rgb("#E4E1DA")} : ${rgb("#33302E")};
-else {
-  if (own < .5 && vLuck.z < .55) discard; // 가방은 멘 사람만
-  c = own > .5 ? ${rgb("#D9822B")} : luck < .5 ? ${rgb("#2E3136")} : ${rgb("#6D5B48")};
-  c *= p.z < -.262 && p.z > -.268 ? .5 : 1.;
-  if (abs(p.y - 1.335) < .006 && p.z < -.1) c *= .45;
-  if (p.z > -.12) c *= .62;
+mat4x3 skin;`;
+const MOVE = /* glsl */ `
+vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
+transformed = skin * vec4(shaped(rest_), 1.); vRest = rest_; vShine = aTag.y; vPart = int(aTag.x * 255. + .5) + (aJoint.x > 14.5 ? 20 : 0); vRow = int(aLuck.w + .5);`;
+
+const HEAD = ({ eyes, face: [span, low, high] }) => /* glsl */ `
+uniform highp sampler2D uBones; uniform sampler2D uFace;
+varying vec3 vRest; varying float vShine; flat varying int vPart, vRow;
+${own("vRow")}
+float hairy = 0., gloss = 0., flesh = 0., still = 0.;
+float seam(float d, float w, float px) { return clamp((w - abs(d)) / px + .5, 0., 1.) * min(1., w * 2. / px); }
+float box(vec2 q, vec2 h) { q = abs(q) - h; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
+vec3 faceAt(vec3 p, float px, vec4 shape_, float woman, float made, float cry) { // 살빛에 곱할 얼굴의 색. 주름과 벌린 입도 여기서 그린다
+  float a = abs(p.x), age = shape_.x;
+  vec2 q = vec2(atan(p.x, p.z + .02) / ${(span * 2).toFixed(4)} + .5, (${high.toFixed(4)} - p.y) / ${(high - low).toFixed(4)});
+  vec3 f = textureLod(uFace, vec2((clamp(q.x, .004, .996) + woman) * .5, clamp(q.y, 0., 1.)), clamp(log2(px * 1600.), 0., 5.)).rgb * 1.9922;
+  f *= f;
+  f = mix(f, vec3(1.), .85 * smoothstep(1.685, 1.71, p.y)); // 머리카락 밑의 두피도 살빛이다
+  f = mix(f, vec3(dot(f, vec3(.33))), .35);
+  float chin = smoothstep(1.6, 1.575, p.y) * (1. - smoothstep(.0, .012, max(a - .026, abs(p.y - 1.567) - .009)));
+  f = mix(f, vec3(1., .97, .95), (1. - made) * (woman > .5 ? .55 : .6 * smoothstep(1.6, 1.57, p.y) * (1. - chin))); // 화장이 옅은 얼굴, 말끔히 민 턱
+  if (woman > .5) { vec2 m = vec2(a, p.y - 1.5625) / vec2(.024, .0085); f = mix(f, vec3(.72, .3, .3), .55 * made * smoothstep(1.1, .7, length(m))); }
+  if (age > .25) {
+    float old = smoothstep(.25, 1., age), ey = woman > .5 ? 1.6375 : 1.646, d;
+    d = a - .0175 - (1.6 - p.y) * .52; f *= 1. - .34 * old * exp(-d * d / 5e-6) * smoothstep(1.605, 1.597, p.y) * smoothstep(1.562, 1.572, p.y); // 팔자 주름
+    d = p.y - (ey - .0165 + 14. * (a - .031) * (a - .031)); f *= 1. - .3 * old * exp(-d * d / 4e-6) * smoothstep(.019, .012, abs(a - .031)); // 눈 밑
+    d = abs(fract((p.y + .6 * a * a) * 105.) - .5) - .5; f *= 1. - .3 * old * exp(-d * d / .006) * smoothstep(.052, .036, a) * smoothstep(1.673, 1.679, p.y) * smoothstep(1.712, 1.703, p.y); // 이마
+    f *= 1. - .22 * old * smoothstep(.5, .1, abs(fract(atan(p.y - ey, a - .05) * 2.4) - .5)) * smoothstep(.05, .054, a) * smoothstep(.068, .06, a) * smoothstep(.012, .006, abs(p.y - ey)); // 눈가
+    f = mix(f, f * vec3(1.03, .93, .88), old * .5 * smoothstep(.45, .62, texture2D(uNoise, p.xy * 6.).g));
+  }
+  if (cry > .02) { vec2 o = vec2(a, p.y - 1.561 + .003 * cry) / vec2(.0155, .0135 * cry); float gape = smoothstep(1.08, .92, length(o)); f = mix(f, mix(vec3(.06, .015, .012), vec3(.95, .92, .88), smoothstep(.4, .5, o.y) * smoothstep(.95, .8, abs(o.x))), gape); }
+  return f;
 }
+vec3 eyeAt(vec3 p, vec3 skin_, float woman, float cry, float luck) {
+  vec2 mid = woman > .5 ? vec2(${eyes.f[0][0].toFixed(4)}, ${eyes.f[0][1].toFixed(4)}) : vec2(${eyes.m[0][0].toFixed(4)}, ${eyes.m[0][1].toFixed(4)}), e = vec2(abs(p.x) - mid.x, p.y - mid.y) / .06, o = e;
+  e.x -= (p.x < 0. ? -1. : 1.) * .03 * sin(uTime * .6 + luck * 50.);
+  float r = length(e), beat = fract(uTime * .21 + luck * 7.3), wink = max(smoothstep(0., .01, beat) * smoothstep(.036, .02, beat), smoothstep(-.2, -.8, cry));
+  vec3 c = mix(vec3(.72, .70, .68), vec3(.46, .41, .40), smoothstep(.1, .24, r));
+  c = mix(c, mix(vec3(.10, .045, .02), vec3(.03, .014, .008), smoothstep(-.09, .08, e.y)), smoothstep(.112, .104, r));
+  c = mix(c, vec3(.01, .007, .006), max(smoothstep(.05, .044, r), smoothstep(.09, .1, r) * smoothstep(.116, .108, r)));
+  c = mix(c, vec3(1.2), smoothstep(.024, .018, length(e - vec2(.035, .042))));
+  c *= mix(.5, 1., smoothstep(.12, .05, o.y));
+  float shut = smoothstep(-.006, .006, o.y - mix(.17, -.13, wink) + .9 * o.x * o.x);
+  still = 1. - shut; flesh = shut;
+  return mix(c, skin_ * vec3(.72, .6, .56), shut);
+}
+vec3 bloom(vec2 g, vec3 c, vec3 e) { // 잔꽃
+  vec2 i = floor(g); vec3 h = vec3(hash(i), hash(i + 7.3), hash(i + 19.1)); vec2 q = fract(g) - .5 - (h.xy - .5) * .45; float t = atan(q.y, q.x) + h.z * 6., r = length(q);
+  c = mix(c, h.z > .5 ? e : mix(e, c, .45), smoothstep(.03, -.03, r - (.2 + .1 * h.x) * (.75 + .25 * cos(t * 5.))));
+  return mix(c, vec3(.75, .55, .15), smoothstep(.07, .04, r));
+}
+// 옷감. w는 tour-look.js의 CLOTH, arm은 소매(0보다 크면)와 몸통을 가르는 값, t는 팔을 따라 잰 자리
+vec3 cloth(int w, vec3 p, vec3 c, vec3 e, float px, float arm, float t) {
+  float a = abs(p.x), u = p.x + p.z * .8, front = step(.0, p.z) * step(arm, 0.), dark = 0., top = step(.8, p.y); vec3 ink = c * .42;
+  c *= .93 + .14 * texture2D(uNoise, vec2(u, p.y) * 2.3).g;
+  if (w == ${CLOTH.zip} || w == ${CLOTH.blocks} || w == ${CLOTH.padded} || w == ${CLOTH.safety} || w == ${CLOTH.cargo} && p.y > .95) dark = max(dark, front * seam(a - .0055, .0016, px));
+  if (w == ${CLOTH.zip}) { dark = max(dark, .7 * front * seam(box(vec2(a - .1, p.y - 1.04 - (a - .1) * .9), vec2(.0, .045)), .0022, px)); dark = max(dark, .5 * top * seam(p.y - (arm > 0. ? -9. : .945), .0014, px)); }
+  if (w == ${CLOTH.suit} || w == ${CLOTH.coat}) {
+    float low = w == ${CLOTH.suit} ? 1.12 : 1.2, y = p.y - low, edge = .012 + y * .34 - .7 * y * y * step(.12, y);
+    float lapel = front * step(0., y) * step(p.y, 1.47);
+    c = mix(c, c * 1.18, lapel * smoothstep(px, -px, a - edge)); dark = max(dark, lapel * seam(a - edge, .0018, px));
+    dark = max(dark, lapel * step(a, edge) * step(edge - .032, a) * seam(p.y - 1.385 + (a - edge) * .5, .0017, px));
+    if (p.x > 0.) dark = max(dark, .8 * front * seam(p.y - 1.275 - (p.x - .09) * .12, .0022, px) * step(abs(p.x - .092), .026));
+    dark = max(dark, .8 * front * seam(p.y - .985 + (a - .1) * .15, .0022, px) * step(abs(a - .1), .038));
+    vec2 b = w == ${CLOTH.suit} ? vec2(p.x - .012, p.y - (p.y > 1.035 ? 1.085 : .985)) : vec2(a - .042, mod(p.y - .72, .12) - .06); if (w == ${CLOTH.suit} || p.y < 1.2 && p.y > .84) c = mix(c, vec3(.03, .025, .02), front * smoothstep(px, -px, length(b) - .0075));
+    if (w == ${CLOTH.coat}) { float belt = seam(p.y - 1.075, .02, px) * step(arm, 0.); c = mix(c, c * .78, belt); dark = max(dark, .7 * step(arm, 0.) * max(seam(p.y - 1.095, .0012, px), seam(p.y - 1.055, .0012, px))); }
+  } else if (w == ${CLOTH.padded}) { float q = arm > .03 ? t * 3.1 : (p.y - .03) / .075; dark = max(dark, .62 * smoothstep(.13, .0, abs(fract(q + .5) - .5))); }
+  else if (w == ${CLOTH.check}) { vec2 g = vec2(u, p.y) / .062; float x = band(g.x, .0, .42, px / .062), y = band(g.y, .0, .42, px / .062); c = mix(c, e, .38 * x + .38 * y); c = mix(c, vec3(.75), .3 * max(band(g.x + .3, 0., .06, px / .062), band(g.y + .3, 0., .06, px / .062))); }
+  else if (w == ${CLOTH.stripe}) c = mix(c, e, band((arm > 0. ? t * .24 : p.y) / .052, 0., .36, px / .052));
+  else if (w == ${CLOTH.pin}) c = mix(c, c * .55 + .02, .5 * band(u / .017, 0., .22, px / .017));
+  else if (w == ${CLOTH.flower}) c = mix(bloom(vec2(u, p.y) / .047 + 3., c, e), mix(c, e, .2), smoothstep(.008, .02, px));
+  else if (w == ${CLOTH.knit}) { c *= 1. - .3 * smoothstep(.004, .0012, px) * pow(abs(sin(u * 330.)), 2.) ; if (p.y < .965 && arm < 0.) c *= .82 + .18 * step(.5, fract(u * 80.)); if (arm < 0.) c *= 1. - .16 * smoothstep(.0035, .001, abs(fract(u * 14.) - .5) / 14.); }
+  else if (w == ${CLOTH.safety}) {
+    if (top > .5) c = mix(c, e * vec3(.98, 1., .9), step(1.27, p.y) * step(arm, 0.) * step(dot(c, vec3(.33)), .2));
+    float s_ = max(max(seam(p.y - (top > .5 ? 1.03 : .36), .021, px), top * seam(p.y - 1.19, .021, px)) * step(arm, 0.), max(top * seam(a - .1, .017, px) * step(1.19, p.y) * step(arm, 0.), step(0., arm) * seam(t - 1.25, .085, px * 4.)));
+    c = mix(c, vec3(.62, .65, .67), s_); if (s_ > .5) gloss = 2.;
+  } else if (w == ${CLOTH.button} || w == ${CLOTH.uniform}) {
+    dark = max(dark, .5 * front * seam(p.x - .016, .0011, px)); c = mix(c, vec3(.8), front * smoothstep(px, -px, length(vec2(p.x, mod(p.y, .078) - .039)) - .0052));
+    dark = max(dark, .55 * front * seam(box(vec2(a - .078, p.y - 1.262), vec2(.034, .04)), .0012, px)); dark = max(dark, .5 * front * seam(p.y - 1.285, .0012, px) * step(abs(a - .078), .034));
+    if (w == ${CLOTH.uniform}) { c = mix(c, vec3(.03, .04, .08), step(1.39, p.y) * step(abs(a - .135), .042)); c = mix(c, e, step(1.39, p.y) * max(seam(a - .15, .003, px), seam(a - .162, .003, px))); vec2 b = vec2(p.x - .078, p.y - 1.325); c = mix(c, e, front * smoothstep(px, -px, length(b * vec2(1., .8)) - .0165)); if (p.x < 0.) c = mix(c, vec3(.7), front * smoothstep(px, -px, box(vec2(p.x + .078, p.y - 1.318), vec2(.026, .006)))); }
+  } else if (w == ${CLOTH.blocks}) {
+    float yoke = p.y - 1.29 - (p.z > 0. ? a * .25 : -a * .1); c = mix(c, e, smoothstep(-px, px, arm > .02 ? (t < .95 ? 1. : -1.) * .01 : yoke)); dark = max(dark, .6 * seam(yoke, .0014, px) * step(arm, .02));
+    c = mix(c, vec3(.85), front * smoothstep(px, -px, box(vec2(p.x - .085, p.y - 1.245), vec2(.018, .005))));
+  } else if (w == ${CLOTH.camo}) { vec3 n = texture2D(uNoise, vec2(u, p.y) * 1.7).rgb; c = mix(mix(c, e, step(.52, n.r)), ink, step(.6, n.g)); }
+  else if (w == ${CLOTH.mark}) { vec2 q = vec2(p.x, p.y - 1.255); float on = 0., i = floor(q.x / .03); on = step(abs(q.x), .09) * step(abs(q.y), .02) * step(.18, fract(q.x / .03)) * step(hash(vec2(i, 4.)) * .6, .5 + .5 * sin(q.y * 190. + i * 2.)); c = mix(c, e, front * max(on, .9 * step(abs(q.x), .06) * seam(q.y + .032, .003, px))); }
+  else if (w == ${CLOTH.denim}) {
+    c *= .86 + .28 * texture2D(uNoise, vec2(u * 3., p.y * 14.)).a; c = mix(c, c * 1.55 + .015, .45 * step(0., p.z) * smoothstep(.09, .0, abs(a - .095)) * smoothstep(.28, .0, abs(p.y - .66)));
+    c = mix(c, vec3(.42, .24, .09), .55 * step(.1, a) * seam(p.z, .0012, px)); dark = max(dark, .7 * seam(p.y - .97, .0014, px)); dark = max(dark, .7 * front * seam(a - .06 - (.97 - p.y) * .9, .0016, px) * step(.89, p.y)); if (p.z < 0.) dark = max(dark, .6 * seam(box(vec2(a - .075, p.y - .87), vec2(.038, .045)), .0014, px));
+  } else if (w == ${CLOTH.side}) { float s_ = top > .5 ? step(.0, arm) * seam(p.z, .008, px) : step(.1, a) * seam(p.z, .008, px); c = mix(c, e, s_); if (top > .5) c = mix(c, e, front * smoothstep(px, -px, abs(box(vec2(p.x - .08, p.y - 1.29), vec2(.004, .012)) - .003) - .002)); }
+  else if (w == ${CLOTH.cargo}) {
+    if (p.y > .95) { for (int i = 0; i < 2; i++) { vec2 q = vec2(a - .085, p.y - (i > 0 ? 1.27 : 1.06)), h = i > 0 ? vec2(.036, .042) : vec2(.045, .055); dark = max(dark, .75 * front * max(seam(box(q, h), .0016, px), seam(q.y - h.y * .45, .0016, px) * step(abs(q.x), h.x))); } c = mix(c, vec3(.62, .65, .67), step(p.z, 0.) * seam(p.y - 1.2, .012, px)); }
+    else { vec2 q = vec2(p.z - .005, p.y - .62); dark = max(dark, .75 * step(.11, a) * max(seam(box(q, vec2(.05, .075)), .0016, px), seam(q.y - .035, .0016, px) * step(abs(q.x), .05))); }
+  } else if (top < .5 || p.y < 1.) dark = max(dark, .28 * step(p.y, .9) * step(0., p.z) * seam(a - .1, .0014, px)); // 다린 줄
+  return mix(c, ink, dark);
+}`;
+
+const COLOR = /* glsl */ `
+int part = vPart;
+vec4 shape_ = own(0), life = own(1), skin_ = own(7); vec3 p = vRest, c;
+float a = abs(p.x), px = length(fwidth(p)) * .6, woman = skin_.w, cry = life.x;
+float arm = a - mix(.17, .15, woman) - .5 * max(0., 1.315 - p.y), t = p.y > 1.172 ? (a - mix(.17, .15, woman) + (1.405 - p.y) * 2.) / .575 : 1. + (1.172 - p.y) / .187;
+if ((part == 0 || part == 3) && own(10).w >= 0. && p.y > (part == 3 && p.z > .05 ? 1.69 : 1.716) + .1 * max(0., -p.z)) discard; // 모자에 가려진 머리
+if (part == 0) {
+  c = skin_.rgb; flesh = 1.; gloss = 1.;
+  if (p.y > 1.45) c *= faceAt(p, px, shape_, woman, own(6).w, cry); else c *= vec3(1., .97, .95) * mix(1., .9, smoothstep(1.02, .9, p.y) * step(.25, a));
+} else if (part == 1) c = eyeAt(p, skin_.rgb, woman, cry, life.z);
+else if (part == 2) { c = mix(mix(own(6).rgb, vec3(.03, .02, .016), .4), skin_.rgb, woman > .5 ? .25 : .16); still = .6; }
+else if (part == 3) {
+  vec4 h = own(6); float turn = atan(p.x, p.z + .012), strand = texture2D(uNoise, vec2(turn * 2.2, p.y * .7)).r * .55 + texture2D(uNoise, vec2(turn * 5., p.y * .55)).a * .45;
+  c = h.rgb * (.5 + 1. * strand); hairy = 1.;
+} else if (part == 4) c = cloth(int(own(2).w + .5), p, own(2).rgb, own(11).rgb, px, arm, t);
+else if (part == 5) c = cloth(int(own(3).w + .5), p, own(3).rgb, own(11).rgb, px, arm, t);
+else if (part == 6) c = cloth(int(own(4).w + .5), p, own(4).rgb, own(11).rgb, px, -1., 0.);
+else if (part == 7) {
+  vec4 s = own(5); c = s.rgb;
+  if (s.w > 1.) { float sole = .034 + .008 * smoothstep(.1, .17, p.z); c = mix(c, vec3(.78, .76, .72), smoothstep(px, -px, p.y - sole)); c *= 1. - .5 * seam(p.y - sole, .0012, px); if (p.y > .07 && p.z > .0 && p.z < .085 && abs(a - .103) < .022) c = mix(c, vec3(.8), smoothstep(.36, .24, abs(fract((p.z - p.y * .7) * 52.) - .5))); if (p.z < .05 && p.z > -.03) c = mix(c, own(11).rgb, .8 * seam(p.y - .07 + (p.z - .01) * .5, .004, px) * step(.1, abs(a - .1) * 3.)); }
+  else { c *= p.y < .018 ? .35 : 1.; gloss = 1.25; }
+} else if (part == 8 || part == 14) { c = own(8).rgb * (part == 14 ? .7 : 1.); if (part == 8) { c *= 1. - .5 * max(seam(p.y - 1.3, .0016, px), seam(box(vec2(p.x, p.y - 1.14), vec2(.1, .07)), .0016, px) * step(p.z, -.2)); c = mix(c, vec3(.75), smoothstep(px, -px, box(vec2(p.x, p.y - 1.175), vec2(.016, .005))) * step(p.z, -.2)); } }
+else if (part == 9) { vec4 h = own(9); c = h.rgb; if (h.w > .45) c = mix(c, c * .4 + .12, band((p.x + p.y) / .03, 0., .3, px / .03)); }
+else if (part == 10) {
+  vec4 h = own(10); c = h.rgb * (.93 + .14 * texture2D(uNoise, p.xy * 3.).g);
+  if (int(own(3).w + .5) == ${CLOTH.uniform} || int(own(2).w + .5) == ${CLOTH.uniform}) { c = mix(c, c * .35, step(p.y, 1.715)); if (p.z > .05) c = mix(c, own(11).rgb, smoothstep(px, -px, length(vec2(p.x, (p.y - 1.727) * .85)) - .015)); }
+  else if (p.z > .04) c = mix(c, vec3(.8), .85 * step(.4, h.w) * smoothstep(px, -px, box(vec2(p.x, p.y - 1.722), vec2(.02, .008))));
+  gloss = int(own(2).w + .5) == ${CLOTH.safety} ? 2. : 0.;
+} else if (part == 11) { c = vec3(.018, .017, .018); gloss = 2.; }
+else if (part == 25) { c = p.y > -.075 ? mix(vec3(.07, .03, .015), vec3(.55, .5, .46), smoothstep(.045, .052, p.y)) : own(8).w < .5 ? vec3(.68, .70, .72) : vec3(.12, .13, .15); gloss = 2.; }
+else if (part == 28) { c = own(8).rgb; if (own(8).w > .5) c *= 1. - .45 * seam(p.y + .16, .002, px); gloss = 1.3; }
+else if (part == 32) { c = p.z > .012 && p.y < .12 ? vec3(.02) : vec3(.05, .05, .055); gloss = 2.; }
+else c = vec3(.05);
+if (!gl_FrontFacing && part > 3 && part < 20) c *= .3;
 diffuseColor.rgb = c;`;
+
+// 만화처럼 끊어지는 명암: 햇빛을 두 단으로 나누고, 그늘은 살은 붉게 옷은 푸르게 물들인다. 옴폭한 곳(vShine)은 먼저 그늘지고, 남이 드리운 그림자(shade)는 그대로 받는다
+// 셰이더에 flesh(살), hairy(머리카락), gloss(윤기), still(눈처럼 그늘지지 않는 곳)이 있어야 한다. tone은 머릿결의 밝고 어두움
+export const cel = (tone) => /* glsl */ `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), half_ = normalize(v + uSun);
+  float facing = dot(n, uSun), whole = max(dot(uSunColor, vec3(.333)), 1e-3), deep = (1. - smoothstep(.25, .75, vShine)) * .5 * (1. - still);
+  float shade = facing > .03 ? clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .03)), 0., 1.) : 0.;
+  shade = smoothstep(.25, .75, shade);
+  float bias = facing - deep, lit = smoothstep(.08, .08 + mix(.05, .035, flesh), bias) * shade, full = smoothstep(.6, .66, bias) * shade * (1. - flesh);
+  if (still > .1) lit = max(lit, shade * .8);
+  float edge = lit * (1. - lit) * 4.;
+  vec3 sun = uSunColor * (lit * .7 + full * .12) * mix(vec3(1.), vec3(1.2, .86, .76), edge * flesh);
+  outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * (sun - sunHit);
+  outgoingLight *= mix(mix(vec3(.95, .97, 1.05), vec3(1.1, .93, .9), flesh), vec3(1.), lit) * mix(.72, 1., smoothstep(.1, .55, vShine));
+  outgoingLight *= mix(1.32, 1., max(shade * step(.03, facing), uNight)); // 그늘에서도 사람은 배경보다 밝게 선다
+  float rim = smoothstep(.66, .74, 1. - max(dot(n, v), 0.)) * smoothstep(-.2, .3, facing) * (1. - still);
+  outgoingLight += (diffuseColor.rgb * .9 + .02) * (uHorizon * .35 + uSunColor * .13 * shade) * rim; // 테두리에 걸리는 빛
+  if (gloss > 1.) outgoingLight += uSunColor * shade * .16 * (gloss - 1.) * smoothstep(.88, .92, dot(n, half_));
+  if (hairy > .5) { vec3 along = normalize(vec3(0., .55, 1.) - n * dot(n, vec3(0., .55, 1.))); float s = dot(along, half_); outgoingLight += (uSunColor * shade * .026 + uHorizon * .02) * vec3(1., .82, .68) * mix(.3, 1., smoothstep(-.05, .06, vRest.z)) * smoothstep(.945, .97, 1. - s * s + ${tone}); } }`; // 머리에 띠처럼 걸리는 윤기
 
 // 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다. sloped이면 차처럼 기울어진 바닥 면에 눕힌다
 export function flatShadow(name, uniforms = {}, head = "", move = "", sloped = false) {
@@ -356,61 +465,92 @@ export function blob(most) {
   }), most);
 }
 
-export const LOOSE = [0.046, 0.036]; // 멀리 있는 사람을 떠내는 칸
+// ── 시민 ────────────────────────────────────────────────────
 
+const NEAR = ["position", "normal", "aJoint", "aWeight", "aTag"], FLAT = 3, KEEP = 110; // 겉면마다 같이 쓰는 점들, 땅에 눕힌 몸의 단계, 간직해 두는 옷차림의 수
+
+// 시민 여럿을 그린다. 점은 한 벌만 올려 두고, 옷차림(look.key)과 단계(가까울수록 촘촘하다)마다 쓸 삼각형만 모아 둔다
 export class People {
-  constructor(most, fine, face) {
+  constructor(most, data) { // data: fetchFolk()가 읽은 것
+    const { mesh } = this.data = data;
     this.most = most;
     this.values = new Float32Array(WIDE * most * 4);
     this.frames = []; // 방금 그린 사람들의 뼈
     this.bones = new DataTexture(this.values, WIDE, most, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    const geometry = personGeometry(fine, face), uniforms = { uBones: { value: this.bones } };
-    const material = dress(new MeshLambertMaterial(), "people", {
-      uniforms, vertexHead: PERSON_VERTEX_HEAD, vertex: PERSON_MOVE,
-      head: `varying vec3 vRest; varying float vArm; flat varying float vPart; flat varying vec4 vLuck, vHide;\n${SHORT}\n${FACE_HEAD}`, color: PERSON_COLOR,
-      light: `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(n, v), 0.), 3.) * .5;
-        if (hairy > .5) { vec3 along = normalize(vec3(0., 1., 0.) - n * n.y); float s = dot(along, normalize(v + uSun)); outgoingLight += sunHit * (diffuseColor.rgb * 1.6 + .012) * pow(max(0., 1. - s * s), 40.) * .3; } }`, // 머릿결을 가로지르는 윤기
-    });
-    const move = material.onBeforeCompile;
-    material.onBeforeCompile = (s) => {
-      move(s);
-      // 방향도 뼈를 따라 돈다
-      s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "vec3 objectNormal = mat3(boneAt(aBone.x) * (1. - aBone.z) + boneAt(aBone.y) * aBone.z) * normal;");
-    };
-    this.herd = new Herd(geometry, material, most);
-
-    const flat = personGeometry(...LOOSE); // 그림자는 성긴 몸으로도 티가 나지 않는다
-    flat.setAttribute("aLuck", this.herd.luck);
-    this.shadow = new InstancedMesh(flat, flatShadow("people-shadow", uniforms, PERSON_VERTEX_HEAD, PERSON_MOVE), most);
-    this.shadow.instanceMatrix = this.herd.mesh.instanceMatrix;
-    this.shadow.frustumCulled = false;
-    this.shadow.receiveShadow = true;
-    this.shadow.renderOrder = 8;
-
+    this.skin = soon(new CanvasTexture(data.picture));
+    Object.assign(this.skin, { flipY: false, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+    this.points = Object.fromEntries([["position", "at", true], ["normal", "normal", true], ["aJoint", "joint", false], ["aWeight", "weight", true], ["aTag", "tag", true]].map(([name, key, norm]) => [name, new BufferAttribute(mesh[key], 4, norm)]));
+    const uniforms = { uBones: { value: this.bones }, uFace: { value: this.skin } };
+    this.material = dress(new MeshLambertMaterial({ side: 2 }), "people", { uniforms, vertexHead: VERTEX_HEAD, vertex: MOVE, head: HEAD(data), color: COLOR, light: cel("(texture2D(uNoise, vec2(atan(vRest.x, vRest.z + .012) * 2.2, vRest.y * .7)).r - .5) * .12") });
+    const move = this.material.onBeforeCompile;
+    this.material.onBeforeCompile = (s) => { move(s); s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "skin = skinAt(); vec3 objectNormal = mat3(skin) * normal;"); }; // 방향도 뼈를 따라 돈다
+    this.dark = flatShadow("people-shadow", uniforms, VERTEX_HEAD, `skin = skinAt(); ${MOVE}`);
+    this.lumps = new Map();
+    this.tick = 0;
+    this.bodies = new Group();
     this.blob = blob(most);
-    this.blob.instanceMatrix = this.herd.mesh.instanceMatrix;
-    this.blob.frustumCulled = false;
-    this.blob.renderOrder = 7;
-    this.group = [this.herd.mesh, this.shadow, this.blob];
+    this.under = new Herd(this.blob.geometry, this.blob.material, most); // 발밑의 그늘
+    this.under.mesh.renderOrder = 7;
+    this.group = [this.bodies, this.under.mesh];
   }
 
-  // shades: 앞에서부터 몇 명까지 땅에 그림자를 눕히는지. list: [{x, y, h, turn, step, speed, still, air, size, luck: [넷], hide: [왼손, 오른손, 몸통]}]와 posed()가 읽는 값들
-  draw(list, shades = list.length) {
-    this.herd.clear();
-    this.frames = list.slice(0, this.most).map((p, i) => {
-      const world = posed(p, FOLK), row = i * WIDE * 4;
+  // 옷차림 look을 level 단계로 그리는 덩이
+  lump(look, level) {
+    const key = `${level} ${look.key}`;
+    let l = this.lumps.get(key);
+    if (!l) {
+      const { parts, mesh } = this.data, ranges = look.parts.map((name) => [parts[name][0], parts[name][2][Math.min(level, 2)]]), index = new Uint16Array(ranges.reduce((n, [, [, count]]) => n + count, 0)), geometry = new BufferGeometry();
+      let o = 0;
+      for (const [first, [start, count]] of ranges) for (let i = 0; i < count; i++) index[o++] = mesh.index[start + i] + first;
+      for (const name of NEAR) geometry.setAttribute(name, this.points[name]);
+      geometry.setIndex(new BufferAttribute(index, 1));
+      l = new Herd(geometry, level === FLAT ? this.dark : this.material, 6);
+      if (level === FLAT) l.mesh.renderOrder = 8;
+      this.bodies.add(l.mesh);
+      this.lumps.set(key, l);
+    }
+    l.used = this.tick;
+    return l;
+  }
+
+  // 오래 보이지 않은 옷차림은 치운다. 점은 다른 옷차림이 같이 쓰므로 떼어 놓고 버린다
+  tidy() {
+    if (this.lumps.size <= KEEP) return;
+    for (const [key, l] of [...this.lumps].sort((a, b) => a[1].used - b[1].used).slice(0, this.lumps.size - (KEEP >> 1))) {
+      if (l.used === this.tick) break;
+      for (const name of NEAR) l.mesh.geometry.deleteAttribute(name);
+      l.mesh.geometry.dispose();
+      l.mesh.dispose();
+      this.bodies.remove(l.mesh);
+      this.lumps.delete(key);
+    }
+  }
+
+  // list: [[{x, y, h, turn, step, speed, still, look: dressed()가 고른 사람}와 posed()가 읽는 값들, 단계(0~2), 땅에 그림자를 눕히는지]]
+  draw(list) {
+    this.tick++;
+    for (const l of this.lumps.values()) l.clear();
+    this.under.clear();
+    this.frames = list.slice(0, this.most).map(([p, level, shade], i) => {
+      const { look } = p, rig = RIG[look.sex], world = posed(p, rig), row = i * WIDE * 4, at = [p.x, p.h, p.y, look.size, p.turn, 0, 0, 0, i];
       world.forEach((m, b) => this.values.set(m, row + b * 12));
-      this.values.set(p.hide || NONE, row + BONES * 12);
-      this.values[row + BONES * 12 + 3] = p.cry || 0; // 표정
-      this.herd.add(p.x, p.h, p.y, p.size || 1, p.turn, ...p.luck);
+      this.values.set(held(world, p, rig), row + BONES * 12);
+      this.values.set([...look.shape, p.cry || 0, look.size, look.hues[39], look.hold === "cup" ? 1 : 0], row + ROW * 4);
+      this.values.set(look.hues, row + (ROW + 2) * 4);
+      this.lump(look, level).add(...at);
+      if (shade) this.lump(look, FLAT).add(...at);
+      this.under.add(...at);
       return world;
     });
-    this.herd.done();
-    this.blob.count = this.herd.mesh.count;
-    this.shadow.count = Math.min(shades, this.blob.count);
+    for (const l of this.lumps.values()) l.done();
+    this.under.done();
     this.bones.needsUpdate = true;
+    this.tidy();
   }
+
+  set shaded(on) { for (const [key, l] of this.lumps) if (key[0] === `${FLAT}`) l.mesh.visible &&= on; } // 해가 들지 않는 곳에서는 눕힌 그림자를 끈다
+
+  textures() { return [this.bones, this.skin]; }
 }
 
-const NONE = [0, 0, 0, 0];

@@ -3,12 +3,13 @@
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
 import { Air, air, TONE } from "./tour-air.js?v=20261225ramps";
 import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261225ramps";
-import { LOOSE, People } from "./tour-body.js?v=20261225ramps";
+import { People } from "./tour-body.js?v=20261225ramps";
 import { Feet } from "./tour-gait.js?v=20261225ramps";
 import { Glow } from "./tour-glow.js?v=20261225ramps";
 import { fetchHero, Hero } from "./tour-hero.js?v=20261225ramps";
 import { Fight } from "./tour-fight.js?v=20261225ramps";
 import { Folk } from "./tour-folk.js?v=20261225ramps";
+import { fetchFolk } from "./tour-look.js?v=20261225ramps";
 import { Gaze } from "./tour-gaze.js?v=20261225ramps";
 import { groundOf, layLand } from "./tour-land.js?v=20261225ramps";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261225ramps";
@@ -83,7 +84,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
   document.body.append(root);
   document.body.classList.add("tour-on");
   const tiles = new Tiles(), listed = tiles.open(), first = tile, where = () => (tile === first ? { name, place } : tile === HOME ? { name: "아크로리버파크", place: "서초구 반포동" } : { name: tiles.list[tile]?.name || name, place: tiles.list[tile]?.dong || place });
-  let load = null, tour = null, body = null, exotics = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
+  let load = null, tour = null, body = null, folk = null, exotics = null, gone = false, left = false, broke = 0; // left: 닫기를 두 번 눌러 사이트 밖으로 나가지 않게, broke: 걷다가 끊긴 때
   const ears = new AbortController(), cover = () => { load = curtain(root, { ...where(), desk }); }, leave = () => { if (!left) history.back(); left = true; };
   const clear = () => { // 세우다 만 것을 걷어 낸다
     tour?.dispose();
@@ -110,7 +111,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
       let lost = false;
       try {
         let got = 0;
-        const tick = (p, say) => p.then((v) => { got++; if (!gone) load.step(0.03 + (got / 5) * 0.15, say); return v; });
+        const tick = (p, say) => p.then((v) => { got++; if (!gone) load.step(0.03 + (got / 6) * 0.15, say); return v; });
         const mapJob = tick(listed.then(async () => {
           const flow = able() ? await tiles.flow(tile) : null;
           return flow ? { flow, text: null } : { flow: null, text: await tiles.text(tile) };
@@ -120,10 +121,11 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
           tick(fetchMatter(), "재질 텍스처 불러오는 중"),
           tick(lettering(), "간판 글꼴 준비 중"),
           tick(fetchHero().then((v) => { body = v; }), "주인공 불러오는 중"),
+          tick(fetchFolk().then((v) => { folk = v; }), "시민들 불러오는 중"),
           tick(fetchExotics().then((v) => { exotics = v; }), "슈퍼카 모델 불러오는 중"),
         ]);
         if (gone) return;
-        tour = new Tour(root, flow ? flat(flow, tile, tiles) : unfold(JSON.parse(text)), { flow, body, exotics, area, at: tile === first ? at : null, deals: flow ? deals : tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
+        tour = new Tour(root, flow ? flat(flow, tile, tiles) : unfold(JSON.parse(text)), { flow, body, folk, exotics, area, at: tile === first ? at : null, deals: flow ? deals : tile === HOME ? deals : null, leave, back, cut, tiles, tile, pass });
         await tour.build({ step(part, say) { load.step(0.18 + part * 0.82, say); if (say) { opening(say); trace.at(say); } }, plan: (canvas) => load.plan(canvas) }, () => gone);
         if (gone) { tour.dispose(); return; }
         load.lift();
@@ -206,8 +208,9 @@ const lettering = () => Promise.race([document.fonts?.load('700 47px Pretendard'
 const flat = (flow, id, tiles, { tile, at } = tiles.start(flow, id)) => ({ tile, lat: 37.50632, lng: 126.99402, name: tiles.list[tile]?.name || "", dong: tiles.list[tile]?.dong || "서초구 반포동", station: "", line: [""], zones: [[], []], exits: {}, schools: [], spots: [], sights: [], landmarks: [], floor: flow.floor, listed: flow.listed, view: flow.view, step: flow.step, start: at });
 
 class Tour {
-  constructor(root, data, { flow = null, body, exotics, area, deals, leave, back, cut, tiles, tile, pass, at }) {
+  constructor(root, data, { flow = null, body, folk, exotics, area, deals, leave, back, cut, tiles, tile, pass, at }) {
     this.body = body;
+    this.clothes = folk;
     this.exotics = exotics;
     if (flow) tile = data.tile; // 단지의 이름으로 열었으면 그 단지가 있는 구역
     Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
@@ -313,14 +316,12 @@ class Tour {
       this.folk = new Folk(this.shape, this.footing, tier.folk, schools, this.stream?.net);
       this.hero = new Hero(this.body); // 나
       this.feet = new Feet();
-      this.self = new People(4, 0.0175, 0.009); // 바로 앞의 몇 사람. 멀어질수록 성긴 몸으로 그린다
-      this.crowd = new People(14, 0.03, 0.018);
-      this.throng = new People(this.folk.list.length, ...LOOSE);
+      this.people = new People(this.folk.list.length, this.clothes);
       this.board = new Board();
       this.signals = this.folk.signals = new Signals();
       this.cars = this.folk.cars = new Cars(this.shape, this.signals, this.garage, (x, y) => this.ground.kindAt(x, y) === 0, this.stream?.net);
       this.cars.mind(this.folk.zebras);
-      scene.add(...this.hero.group, ...this.self.group, this.board.mesh, ...this.crowd.group, ...this.throng.group);
+      scene.add(...this.hero.group, ...this.people.group, this.board.mesh);
       if (!this.stream) this.paths = new Paths(data, this.footing, this.site);
       this.nameAt = this.stream ? this.stream.nameAt : namer(data, this.shape, (flat) => unpack(flat));
       this.fight = new Fight(this, schools);
@@ -600,6 +601,7 @@ class Tour {
     this.sky.set(date, this.minute, shade);
     this.trees.wear([FRESH[date[1]], FALL[date[1]], LEAVES[date[1]]]);
     this.jets.set(date, this.minute);
+    if (this.folk) this.folk.month = date[1];
     this.hud.clock(this.minute);
   }
 
@@ -746,22 +748,19 @@ class Tour {
     const walk = this.mode === "walk", seen = walk ? !this.hidden : high, body = this.fight.pose();
     if (walk && this.hidden) this.me.hide[2] = body.hide[2] = this.first && (this.fight.armed || this.fight.up > 0.02 || this.wheel.driving) ? 1 : 2; // 내 눈으로 볼 때는 두 팔과 그림자만 남는다
     if (this.wheel.hands) body.hands = this.me.hands = this.wheel.hands;
-    const ahead = [Math.sin(eye.heading), Math.cos(eye.heading)], rows = [[], [], []];
-    let shades = 0;
+    const ahead = [Math.sin(eye.heading), Math.cos(eye.heading)], rows = [], count = [0, 0, 0], zoom = Math.tan((camera.fov * Math.PI) / 360) / 0.55;
     for (const [far, p] of this.folk.list.map((p) => [Math.hypot(p.x - eye.x, p.y - eye.y), p]).sort((a, b) => a[0] - b[0])) {
       if (far > 330 || (p.x - eye.x) * ahead[0] + (p.y - eye.y) * ahead[1] < -5) continue; // 등 뒤의 사람은 그리지 않는다
-      const row = far < 8 && rows[0].length < 4 ? 0 : far < 34 && rows[1].length < 14 ? 1 : 2;
-      rows[row].push(p);
-      if (row === 2 && far < 75) shades++;
+      const near = far * zoom, level = near < 11 && count[0] < 6 ? 0 : near < 38 && count[1] < 16 ? 1 : 2; // 멀어질수록 성긴 몸으로 그린다
+      count[level]++;
+      rows.push([p, level, far < 75]);
     }
     this.hero.draw((seen || walk) && (this.first || !this.wheel.inside) ? [body] : []);
     this.wheel.paint();
-    this.self.draw(rows[0]);
-    this.crowd.draw(rows[1]);
-    this.throng.draw(rows[2], shades);
+    this.people.draw(rows);
     this.board.draw(this.me, seen);
     this.fight.place(seen || (walk && this.first));
-    this.hero.shadow.visible = this.self.shadow.visible = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
+    this.hero.shadow.visible = this.people.shaded = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
     this.marks.pillars.visible = !high && this.mode !== "home";
     if (sky.sun.shadow.needsUpdate) { const [box] = sky.sun.shadow.boxes; trees.castFrom(box.x, -box.z); }
     renderer.render(scene, camera);
@@ -1598,7 +1597,7 @@ class Tour {
     if (this.towers) for (const t of [this.towers.marks, this.towers.uniforms.uCells.value]) if (t) used.add(t);
     if (this.hero) used.add(this.hero.bones).add(this.hero.skin);
     if (this.garage?.textures) for (const t of this.garage.textures) used.add(t);
-    for (const p of [this.self, this.crowd, this.throng]) if (p) used.add(p.bones);
+    for (const t of this.people?.textures() || []) used.add(t);
     for (const u of used) u.dispose();
     this.stream?.dispose();
     this.trees?.dispose();

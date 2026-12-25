@@ -2,6 +2,7 @@
 // 일정 수준 이상 총이나 큰 충격을 맞은 사람은 다시 일어나지 않는다. 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
 import { dice, ease, mix } from "./tour-mold.js?v=20261225ramps";
 import { stride } from "./tour-gait.js?v=20261225ramps";
+import { dressed, passer } from "./tour-look.js?v=20261225ramps";
 import { inside } from "./tour-world.js?v=20261225ramps";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
@@ -9,6 +10,11 @@ const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
 const SAY = {
   hurt: ["악!", "아야!", "왜 이러세요!", "으악!", "아프잖아요!", "뭐예요 진짜!"],
   robbed: ["내 차 내놔요!", "도둑이야!", "왜 이러세요!", "제 차예요!", "경찰 불러요!", "거기 서요!"],
+  taxi: ["내 택시 내놔!", "손님, 왜 이래요!", "아이고, 내 차!", "택시 도둑이야!", "나 개인택시야!"],
+  bus: ["버스는 안 됩니다!", "승객이 있어요!", "이거 시내버스예요!", "회사에 신고합니다!"],
+  truck: ["짐 실렸다고요!", "내 밥줄이야!", "야! 거기 서!", "트럭 내놔!"],
+  rider: ["배달 늦는다고요!", "내 오토바이!", "음식 식어요!", "헬멧도 없으면서!"],
+  rich: ["이게 얼만데!", "내 차 건들지 마!", "할부도 안 끝났어!", "변호사 부를 거야!"],
   dive: ["으악!", "비켜요!", "위험해요!", "미쳤어요?!"],
   bump: ["어이쿠!", "조심하세요!", "앞 좀 보세요!", "깜짝이야!"],
   flee: ["도망쳐!", "꺄악!", "경찰 불러요!", "신고할 거예요!", "총이다!", "사람 살려!"],
@@ -69,7 +75,8 @@ export class Folk {
     Object.assign(this, net);
     this.footing = footing;
     this.turn = 0; // 다음에 옮길 사람
-    this.list = Array.from({ length: count }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
+    this.list = Array.from({ length: count }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", look: dressed("casual", luck()), clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
+    this.month = 5; // 옷차림을 고르는 달
     this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
   }
 
@@ -84,7 +91,11 @@ export class Folk {
 
   joints(way, end) { return jointsOf(this.ways, way, end); }
 
+  // p를 부류 name의 사람으로 바꾼다. seed가 같으면 늘 같은 사람이다
+  cast(p, name = passer(this.luck, this.month), seed = this.luck()) { const look = p.look = dressed(name, seed); p.pace = look.pace; p.size = look.size; }
+
   place(p, way, s) { // 그 길 위에 새로 세운다
+    this.cast(p);
     const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
     Object.assign(p, { way, s, back, lane, wait: 0, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, wound: 0, dead: false, bled: false, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
     p.h = this.footing.ground.at(p.x, p.y);
@@ -171,18 +182,20 @@ export class Folk {
   }
 
   // 탈것에서 내린 사람을 (x, y, h)에 세운다. [dx, dy] 쪽으로 밀려나고, power 1 이상이면 넘어졌다가 일어나 달아난다. 가까운 보도까지 난 길을 걷는다
-  eject([x, y, h], [dx, dy], power, from) {
+  // who는 [부류, 씨앗]이다. 없으면 지나가던 사람처럼 고른다
+  eject([x, y, h], [dx, dy], power, from, who) {
     const p = this.list.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) - (b.words ? 1e4 : 0) > Math.hypot(a.x - x, a.y - y) - (a.words ? 1e4 : 0) ? b : a), this.list[0]);
     if (!p) return null;
     let best = 60, to = [x + dx * 45, y + dy * 45];
     for (const [, , a, b] of this.spots) { const far = Math.hypot(a - x, b - y); if (far < best && far > 9 && (a - x) * dx + (b - y) * dy > 0) { best = far; to = [a, b]; } }
     const pts = [[x, y], to], at = length(pts), way = { pts, at, long: at[1], width: 1, cross: null, ends: [[], null], doors: [], busy: 0 };
     this.place(p, way, 0);
+    if (who) this.cast(p, ...who);
     Object.assign(p, { lane: 0, back: false, x, y, h, speed: 0, turn: Math.atan2(dx, -dy) });
     this.fright = from;
     if (power > 0) this.hit(p, dx, dy, power, from); else this.flee(p);
     p.words = "";
-    this.say(p, "robbed");
+    this.say(p, who ? p.look.says : "flee");
     return p;
   }
 

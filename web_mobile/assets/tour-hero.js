@@ -3,7 +3,7 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225ramps";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225ramps";
+import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225ramps";
 import { ease, Herd, mix } from "./tour-mold.js?v=20261225ramps";
 import { soon } from "./tour-tier.js?v=20261225ramps";
 import { rgb } from "./tour-world.js?v=20261225ramps";
@@ -142,22 +142,7 @@ else if (part == 8) { c = ${rgb("#4A2E1E")}; if (p.z > .06 && a < .026) { c = ${
 else { c = ${rgb("#1E2026")}; c = mix(c, ${rgb("#D09A3E")}, seam(a - .722, .003, px)); }
 diffuseColor.rgb = c;`;
 
-// 만화처럼 끊어지는 명암: 햇빛을 두 단으로 나누고, 그늘은 살은 붉게 옷은 푸르게 물들인다. 옴폭한 곳(vShine)은 먼저 그늘지고, 남이 드리운 그림자(shade)는 그대로 받는다
-const LIGHT = `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), half_ = normalize(v + uSun);
-  float facing = dot(n, uSun), whole = max(dot(uSunColor, vec3(.333)), 1e-3), deep = (1. - smoothstep(.25, .75, vShine)) * .5 * (1. - still);
-  float shade = facing > .03 ? clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .03)), 0., 1.) : 0.;
-  shade = smoothstep(.25, .75, shade);
-  float bias = facing - deep, lit = smoothstep(.08, .08 + mix(.05, .035, flesh), bias) * shade, full = smoothstep(.6, .66, bias) * shade * (1. - flesh);
-  if (still > .1) lit = max(lit, shade * .8);
-  float edge = lit * (1. - lit) * 4.;
-  vec3 sun = uSunColor * (lit * .7 + full * .12) * mix(vec3(1.), vec3(1.2, .86, .76), edge * flesh);
-  outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * (sun - sunHit);
-  outgoingLight *= mix(mix(vec3(.95, .97, 1.05), vec3(1.1, .93, .9), flesh), vec3(1.), lit) * mix(.72, 1., smoothstep(.1, .55, vShine));
-  outgoingLight *= mix(1.32, 1., max(shade * step(.03, facing), uNight)); // 그늘에서도 사람은 배경보다 밝게 선다
-  float rim = smoothstep(.66, .74, 1. - max(dot(n, v), 0.)) * smoothstep(-.2, .3, facing) * (1. - still);
-  outgoingLight += (diffuseColor.rgb * .9 + .02) * (uHorizon * .35 + uSunColor * .13 * shade) * rim; // 테두리에 걸리는 빛
-  if (gloss > 1.5) outgoingLight += uSunColor * shade * .16 * smoothstep(.88, .92, dot(n, half_));
-  if (hairy > .5) { vec3 along = normalize(vec3(0., .55, 1.) - n * dot(n, vec3(0., .55, 1.))); float s = dot(along, half_); outgoingLight += (uSunColor * shade * .026 + uHorizon * .02) * vec3(1., .82, .68) * mix(.3, 1., smoothstep(-.05, .06, vRest.z)) * smoothstep(.945, .97, 1. - s * s + (vUv2.x - .6) * .12); } }`; // 머리에 띠처럼 걸리는 윤기
+const LIGHT = cel("(vUv2.x - .6) * .12"); // 시민과 같은 명암
 
 const INK = /* glsl */ `part == 0 ? vec3(.10, .032, .02) : part == 3 || part == 2 ? vec3(.008, .005, .004) : part == 6 ? vec3(.035, .036, .05) : part == 7 ? vec3(.02, .02, .026) : vec3(.008, .009, .014)`;
 
