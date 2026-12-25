@@ -927,8 +927,9 @@ def plant(found, place: Place, own_shapes, around: list[dict], lines, areas, riv
     scatter(river_park, 520, 6, 12, 7)
     islets = unary_union([shape(p) for _, t, p in found["areas"] if t.get("place") == "islet" and shape(p).area > 8000] or [Point(9e5, 9e5).buffer(1)])
     scatter(islets.intersection(box(-1000, -700, 1100, 900)).buffer(-4), 150, 6, 13, 6)
-    known = unary_union([planned(found, name) for name in PLANS])
-    for plan in PLANS.values():  # in rows along the avenues
+    plans = {} if place.tile else PLANS
+    known = unary_union([planned(found, name) for name in plans])
+    for plan in plans.values():  # in rows along the avenues
         for wide, *points in plan.ways:
             for side in (1, -1) if wide >= 7 else ():
                 row = LineString(points).parallel_offset(wide / 2 + 1.7, "left" if side > 0 else "right")
@@ -1240,7 +1241,8 @@ def street_things(found: dict[str, list], net: Streets) -> dict[str, list]:
 def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None = None, say=None) -> dict:
     start = time.time()
     found = moved(found, place)
-    repave(found)
+    if not place.tile:  # the plans are counted from the middle of 아크로리버파크: in a tile their ways would lie anywhere
+        repave(found)
     say = say or (lambda text: print(f"{time.time() - start:5.1f} s  {text}", flush=True))
     frame = Frame(place.lat, place.lng)
     own = [] if place.tile else blocks(found, place)

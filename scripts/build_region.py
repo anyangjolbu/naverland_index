@@ -21,12 +21,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+
+for many in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):  # before numpy: each worker would keep room for every core
+    os.environ.setdefault(many, "1")
 import math
 import pickle
 import re
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 
 import numpy as np
@@ -181,19 +184,19 @@ def row_of(found: dict[str, list], place: one.Place, i: int, j: int) -> dict:
     return {"at": [i, j], "name": place.name, "dong": place.dong, "station": place.station, "away": round(min(spots, default=0))}
 
 
-region: Region | None = None  # in each worker
+# in each worker
 trade: tuple[list[tuple], str] | None = None
 
 
-def wake(found: Path, shops: Path | None) -> None:
-    global region, trade
-    region = Region(pickle.loads(found.read_bytes()))
-    trade = pickle.loads(shops.read_bytes()) if shops else None
+def wake(shops: Path | None) -> None:
+    global trade
+    if shops:
+        trade = pickle.loads(shops.read_bytes())
 
 
-def tile(i: int, j: int, district: str, work: Path) -> tuple[str, dict, float]:
+def tile(found: bytes, i: int, j: int, district: str, work: Path) -> tuple[str, dict, float]:
     start = time.time()
-    found = region.around(i * STEP, j * STEP)
+    found = pickle.loads(found)
     place = place_of(found, i, j, district)
     model = one.build(found, place, work, trade, say=lambda text: None)
     name = f"{i}_{j}"
@@ -243,14 +246,20 @@ def main() -> None:
     want = asked or [t for t in tiles_of(todo.district) if t != (0, 0) and "{}_{}".format(*t) not in rows]
     print(len(want), "tiles", flush=True)
     failed = []
-    with ProcessPoolExecutor(min(todo.jobs, max(1, len(want))), initializer=wake, initargs=(kept, stores)) as pool:
-        jobs = {pool.submit(tile, i, j, todo.district, todo.work): (i, j) for i, j in want}
-        for job in as_completed(jobs):
+    region = Region(pickle.loads(kept.read_bytes()))  # here only: a worker gets what lies around its tile, a tenth of the memory
+    with ProcessPoolExecutor(min(todo.jobs, max(1, len(want))), initializer=wake, initargs=(stores,)) as pool:
+        jobs, left = {}, list(want)
+        while jobs or left:
+            while left and len(jobs) < todo.jobs + 1:
+                i, j = left.pop(0)
+                jobs[pool.submit(tile, pickle.dumps(region.around(i * STEP, j * STEP)), i, j, todo.district, todo.work)] = i, j
+            job = next(iter(wait(jobs, return_when=FIRST_COMPLETED).done))
+            at = jobs.pop(job)
             try:
                 name, row, took = job.result()
             except Exception as error:  # the others go on
-                failed.append(jobs[job])
-                print(jobs[job], "failed:", type(error).__name__, error, flush=True)
+                failed.append(at)
+                print(at, "failed:", type(error).__name__, error, flush=True)
                 continue
             rows[name] = row
             part.write_text(json.dumps(dict(sorted(rows.items())), ensure_ascii=False, indent=0), encoding="utf-8")
