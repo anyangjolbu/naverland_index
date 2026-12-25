@@ -476,7 +476,7 @@ def test_every_vehicle_can_be_driven_at_the_speed_of_a_city():
     assert len(rides) == kinds and len({tuple(re.findall(r"(\w+): ", ride)) for ride in rides}) == 1
     tops = {re.search(r'name: "([^"]+)"', r)[1]: int(re.search(r"top: (\d+)", r)[1]) for r in rides}
     assert all(50 <= v <= 240 for v in tops.values())
-    assert tops["버스"] < tops["트럭"] < tops["경차"] < tops["승용차"] < tops["스포츠카"] < tops["포르쉐 911"] < tops["아벤타도르"]
+    assert tops["버스"] < tops["트럭"] < tops["경차"] < tops["승용차"] < tops["스포츠카"] < tops["GT 쿠페"] < tops["포르쉐 911"] < tops["아벤타도르"]
     doors = re.search(r"export const DOORS = \[\n(.*?)\n\];", CODE["tour-car.js"], re.S)[1]
     assert len(re.findall(r"^  (?:\{|null)", doors, re.M)) == kinds
 

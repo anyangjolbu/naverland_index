@@ -4,7 +4,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
 import { AIR, air } from "./tour-air.js?v=20261225stream";
 import { flatShadow } from "./tour-body.js?v=20261225stream";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225nine";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261225ten";
 import { bend, weave } from "./tour-lane.js?v=20261225yard";
 import { dice, Herd } from "./tour-mold.js?v=20261225yard";
 import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261225stream";
@@ -55,6 +55,7 @@ const TOPS = [
   [[2.39, 0.5], [1.95, 0.65], [1.38, 0.76], [0.8, 0.82], [0, 1.12], [-0.5, 1.15], [-1.45, 1.0], [-2.39, 0.96]],
   [[2.45, 0.48], [1.95, 0.66], [1.32, 0.76], [0.76, 0.84], [0, 1.14], [-0.62, 1.15], [-1.62, 1.02], [-2.45, 0.94]],
   [[2.25, 0.56], [1.82, 0.74], [1.22, 0.85], [0.72, 0.92], [0.05, 1.26], [-0.62, 1.24], [-1.42, 1.02], [-2.25, 0.86]],
+  [[2.37, 0.54], [1.9, 0.75], [1.4, 0.83], [0.76, 0.87], [-0.08, 1.24], [-0.45, 1.28], [-0.85, 1.25], [-1.66, 1.0], [-2.37, 0.94]],
 ];
 export const SHAPE = CARS.map(({ size: [long, wide, tall], wheels }, kind) => {
   const front = Math.max(...wheels.map((w) => w[1])), rear = Math.min(...wheels.map((w) => w[1]));
@@ -69,7 +70,7 @@ export function topAt(kind, along) { // 차 몸의 along(m) 자리의 높이
 }
 
 // 차종마다 가장 깊이 우그러지는 길이(m), 엔진이 있어 연기가 나는 자리 [앞뒤, 높이]
-const SOFT = [0.62, 0.6, 0.6, 0.48, 0.62, 0.42, 0.4, 0.14, 0.5, 0.46, 0.48], ENGINE = [[1.75, 0.95], [1.7, 1.08], [1.95, 1.1], [1.35, 1.0], [1.7, 0.9], [2.3, 1.2], [-5.3, 1.3], [-0.3, 0.5], [-1.1, 1.0], [-1.15, 0.96], [-1.55, 0.95]];
+const SOFT = [0.62, 0.6, 0.6, 0.48, 0.62, 0.42, 0.4, 0.14, 0.5, 0.46, 0.48, 0.6], ENGINE = [[1.75, 0.95], [1.7, 1.08], [1.95, 1.1], [1.35, 1.0], [1.7, 0.9], [2.3, 1.2], [-5.3, 1.3], [-0.3, 0.5], [-1.1, 1.0], [-1.15, 0.96], [-1.55, 0.95], [1.5, 0.88]];
 const CRUSH = 9; // 우그러져 들어가는 빠르기(m/s)
 
 // 마지막에 놓은 항목을 앞으로 dive, 왼쪽을 들어 roll(라디안)만큼 기울인다
@@ -237,7 +238,7 @@ export class Cars {
     if (lane.bus) return 6;
     for (;;) {
       let s = this.luck();
-      for (const exotic of [9, 10, 8]) if ((s -= CARS[exotic].often) < 0) return exotic; // 슈퍼카(아벤타도르, 포르쉐 911, 자체 스포츠카)는 드물게
+      for (const exotic of [9, 10, 11, 8]) if ((s -= CARS[exotic].often) < 0) return exotic; // 슈퍼카(아벤타도르, 포르쉐 911, 직접 만든 쿠페와 스포츠카)는 드물게
       let r = this.luck() * 0.95, kind = 0;
       while (kind < 7 && (r -= kind === 6 ? 0 : CARS[kind].often) > 0) kind++;
       if (kind === 7 && lane.speed > 18) continue; // 이륜차는 올림픽대로에 들어가지 못한다

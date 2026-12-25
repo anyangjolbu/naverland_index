@@ -1,8 +1,8 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
 import { Cabin } from "./tour-cabin.js?v=20261225stream";
-import { DOORS } from "./tour-car.js?v=20261225nine";
-import { SHAPE } from "./tour-drive.js?v=20261225nine";
+import { DOORS } from "./tour-car.js?v=20261225ten";
+import { SHAPE } from "./tour-drive.js?v=20261225ten";
 import { brush, BODY, reach } from "./tour-walk.js?v=20261225stream";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
@@ -20,6 +20,7 @@ export const RIDES = [
   { name: "스포츠카", top: 185, back: 26, pull: 11.2, stop: 15.5, lock: 0.56, grip: 11.8, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], hum: 58, gears: 6, voice: "v8", pop: 0.7 },
   { name: "아벤타도르", top: 230, back: 28, pull: 14.5, stop: 19.0, lock: 0.56, grip: 14.2, mass: 1.6, far: 6.3, high: 1.2, eye: [0.36, 0.94, -0.02], hum: 72, gears: 7, voice: "v12", pop: 1.0 },
   { name: "포르쉐 911", top: 205, back: 28, pull: 12.8, stop: 17.5, lock: 0.58, grip: 13.4, mass: 1.5, far: 6.1, high: 1.3, eye: [0.34, 1.06, -0.05], hum: 66, gears: 7, voice: "flat6", pop: 0.85 },
+  { name: "GT 쿠페", top: 195, back: 26, pull: 11.9, stop: 16.4, lock: 0.57, grip: 12.4, mass: 1.6, far: 6.2, high: 1.25, eye: [0.36, 1.02, -0.14], hum: 62, gears: 7, voice: "v8", pop: 0.75 },
 ];
 const BIKE = 7, BUS = 6;
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
