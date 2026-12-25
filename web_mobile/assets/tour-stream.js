@@ -4,30 +4,6 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-<<<<<<< HEAD
-import { air } from "./tour-air.js?v=20261225yard";
-import { glowMaterial } from "./tour-glow.js?v=20261225yard";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225yard";
-import { Lane } from "./tour-lane.js?v=20261225yard";
-import { Lamps } from "./tour-life.js?v=20261225yard";
-import { matter } from "./tour-matter.js?v=20261225yard";
-import { unpack } from "./tour-paint.js?v=20261225yard";
-import { isletGlass } from "./tour-river.js?v=20261225yard";
-import { paintMaterial } from "./tour-road.js?v=20261225yard";
-import { buildFar } from "./tour-sight.js?v=20261225yard";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261225yard";
-import { Spans } from "./tour-span.js?v=20261225yard";
-import { storesMaterial } from "./tour-stores.js?v=20261225yard";
-import { tier } from "./tour-tier.js?v=20261225yard";
-import { townMaterial } from "./tour-town.js?v=20261225yard";
-import { season } from "./tour-tree.js?v=20261225yard";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261225yard";
-import { wordMaterial } from "./tour-word.js?v=20261225yard";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225yard";
-
-const SIDE = 400, TILE = 800, BLOCK = 3200;
-const AHEAD = [220, 250, 320, 400], TIME = 14, SLACK = 100; // near를 짓는 거리(m, 기기의 단계마다)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
-=======
 import { air } from "./tour-air.js?v=20261225stream";
 import { glowMaterial } from "./tour-glow.js?v=20261225stream";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261225stream";
@@ -50,7 +26,6 @@ import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261225stream";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], TIME = 14, SLACK = [70, 75, 90, 100]; // near를 짓는 거리(m, 기기의 단계마다)와 앞서는 시간(초). 빠른 것을 타면 AHEAD보다 TIME만큼의 거리가 길어진다. 이보다 SLACK만큼 더 멀어지면 치운다
->>>>>>> origin/main
 const MID = 800, FAR = [3600, 4200, 5200, 6400]; // mid를 짓는 거리, 단계마다 far를 짓는 거리
 const BUDGET = 3; // 걷는 동안 한 화면에 쓰는 시간(ms)
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], floats: [], flyovers: [], areas: [], water: [], pools: [], rails: [], footbridges: [], trees: [], around: [], decks: [], plots: [], roads: [] };
@@ -178,11 +153,7 @@ export class Stream {
   }
 
   hire() {
-<<<<<<< HEAD
-    const url = new URL("./tour-maker.js?v=20261225yard", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
-=======
     const url = new URL("./tour-maker.js?v=20261225stream", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
->>>>>>> origin/main
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -264,19 +235,11 @@ export class Stream {
   mind({ x, y, vx = 0, vy = 0 }) {
     if (this.broke) return;
     if (this.goal) [x, y] = this.goal;
-<<<<<<< HEAD
-    const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD[tier.level], speed * TIME) + SLACK, gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
-    this.eye = [x, y];
-    const far = (p, half) => Math.min(...[[gx, gy], [hx, hy]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
-    for (const p of [...this.near.values()]) if (far(p, SIDE / 2) > reach) this.drop(p);
-    for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 450) this.lose(p);
-=======
     const speed = Math.hypot(vx, vy), reach = Math.max(AHEAD[tier.level], speed * TIME) + SLACK[tier.level], gx = x + this.origin[0], gy = y + this.origin[1], ahead = [x + vx * 5, y + vy * 5], hx = ahead[0] + this.origin[0], hy = ahead[1] + this.origin[1];
     this.eye = [x, y];
     const far = (p, half) => Math.min(...[[gx, gy], [hx, hy]].map(([a, b]) => gap(a, b, [p.gx - half, p.gy - half, p.gx + half, p.gy + half])));
     for (const p of [...this.near.values()]) if (far(p, SIDE / 2) > reach) this.drop(p);
     for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 320) this.lose(p);
->>>>>>> origin/main
     for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
     if (this.making || this.tray.length) return;
     const now = performance.now(), list = this.wants([x, y], speed, ahead).filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), [next, ...after] = list;
@@ -309,9 +272,6 @@ export class Stream {
   }
 
   // 그 자리를 먼저 짓는다. 다 지으면 끝난다
-<<<<<<< HEAD
-  rush(x, y) { this.goal = [x, y]; return new Promise((done) => { this.done = done; }); }
-=======
   rush(x, y) {
     this.goal = [x, y];
     const wait = new Promise((done) => { this.done = done; });
@@ -320,7 +280,6 @@ export class Stream {
   }
 
   cancelRush() { this.goal = this.done = null; }
->>>>>>> origin/main
 
   known(x, y) { return this.lists.near.has(`${Math.floor((x + this.origin[0] + SIDE) / SIDE)}_${Math.floor((y + this.origin[1] + SIDE) / SIDE)}`); } // 지을 수 있는 곳인지
 
@@ -399,11 +358,7 @@ export class Stream {
     const signs = { uText: { value: null }, uSigns: { value: p.sheet = signSheet(sheet) } };
     p.textures.push(p.sheet);
     Object.assign(p.skins, signMaterials(signs));
-<<<<<<< HEAD
-    if (letters.cells.length) this.tray.push(() => { const baked = bakeLetters(letters, this.renderer); signs.uText.value = baked.texture; p.textures.push(baked); });
-=======
     if (letters.cells.length) this.tray.push(() => { const baked = bakeLetters(letters, this.renderer, 6e6); signs.uText.value = baked.texture; p.textures.push(baked); });
->>>>>>> origin/main
     // 벽은 수천 개라 나눠서 세운다
     const book = Object.assign(Object.create(Footing.prototype), { cells: p.walls });
     for (let from = 0; from < walls.length; from += 9 * 600) this.tray.push(() => { for (let i = from; i < Math.min(walls.length, from + 9 * 600); i += 9) book.wall([walls[i], walls[i + 1]], [walls[i + 2], walls[i + 3]], walls[i + 4], walls[i + 5], walls[i + 6], !!walls[i + 7], walls[i + 8]); });
@@ -649,16 +604,11 @@ export class Stream {
     this.worker?.terminate();
     this.waits.clear();
     this.tray.length = 0;
-<<<<<<< HEAD
-    for (const t of this.used) t.dispose();
-    for (const p of this.near.values()) { this.clear(p); p.out.plan.close(); }
-=======
     this.cancelRush();
     for (const t of this.used) t.dispose();
     for (const p of this.near.values()) { this.clear(p); p.out.plan.close(); }
     for (const p of [...this.mids.values(), ...this.fars.values()]) this.clear(p);
     if (this.primer) { for (const m of this.primer.children) { m.geometry.dispose(); m.material.dispose(); } this.primer = null; }
->>>>>>> origin/main
     this.dot?.dispose();
     this.blank?.dispose();
   }

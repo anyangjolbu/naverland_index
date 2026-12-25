@@ -1,16 +1,9 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-<<<<<<< HEAD
-import { Cabin } from "./tour-cabin.js?v=20261225yard";
-import { DOORS } from "./tour-car.js?v=20261225yard";
-import { SHAPE } from "./tour-drive.js?v=20261225yard";
-import { brush, BODY, reach } from "./tour-walk.js?v=20261225yard";
-=======
 import { Cabin } from "./tour-cabin.js?v=20261225stream";
 import { DOORS } from "./tour-car.js?v=20261225stream";
 import { SHAPE } from "./tour-drive.js?v=20261225stream";
 import { brush, BODY, reach } from "./tour-walk.js?v=20261225stream";
->>>>>>> origin/main
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
 // name 단추에 쓰는 이름, top과 back 앞뒤로 낼 수 있는 가장 빠른 시속(km/h), pull 힘껏 밟을 때의 가속(m/s²), stop 브레이크(m/s²), lock 앞바퀴가 꺾이는 각(라디안), grip 버티는 옆 쏠림(m/s²), mass 무게(t),
@@ -454,11 +447,7 @@ export class Wheel {
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
       const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
       if (footing.beyond(x, y)) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
-<<<<<<< HEAD
-      if (f.place === "high" || footing.blocked(x, y) || (car.fixed && f.h - high > KERB)) return false;
-=======
       if (f.place === "high" || footing.blocked(x, y) || (was && f.h - high > KERB)) return false;
->>>>>>> origin/main
       ends.push(f);
     }
     car.axle = ends.map((f) => f.h);
