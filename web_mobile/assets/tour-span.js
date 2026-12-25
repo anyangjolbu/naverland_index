@@ -65,7 +65,7 @@ export class Spans {
   }
 }
 
-export function buildSpans(spans, pile, ground) {
+export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀리서만 볼 다리
   const tar = paint("#4A4B4E"), slab = paint("#A5A196", MADE.stone), low = paint("#827F77"), rail = paint("#B9B7AF", MADE.stone), steel = paint("#8D9499", MADE.metal), stone = paint("#B4AC9F", MADE.stone), gravel = paint("#7B756C"), track = paint("#5A5552", MADE.metal), white = paint("#DADAD4"), yellow = paint("#D8A93A");
   spans.list.forEach((d, n) => {
     const { kind, half, pts, top, side } = d, thick = THICK[kind], floor = [tar, stone, gravel, stone][kind], last = pts.length - 1;
@@ -79,7 +79,7 @@ export function buildSpans(spans, pile, ground) {
     const wall = (i, o, from, to, look, out) => { const [j, k] = out > 0 ? [i, i + 1] : [i + 1, i]; pile.wall(at(j, o), at(k, o), top[j] + from, top[j] + to, look, top[k] + from, top[k] + to); };
     let since = 14;
     for (let i = 0; i < last; i++) {
-      const away = Math.hypot(...pts[i]), long = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), land = away < 1500 ? ground.at(...pts[i]) : 0, tall = top[i] - land, high = RAILING[kind], plain = away > 900 && tier.level < 3; // 폰에서 먼 다리는 판과 옆면, 기둥만
+      const away = Math.hypot(...pts[i]), long = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), land = away < 1500 ? ground.at(...pts[i]) : 0, tall = top[i] - land, high = RAILING[kind], plain = rough || (away > 900 && tier.level < 3); // 폰에서 먼 다리는 판과 옆면, 기둥만
       strip(i, -half, half, 0, floor);
       if (tall > thick + 0.3 && !plain) strip(i, -half, half, -thick, low, true);
       for (const k of [-1, 1]) {

@@ -48,8 +48,7 @@ export class Footing {
     }
     for (const { half, a, dir: [ux, uy], from, to } of gaps) {
       const at = (s, o) => [a[0] + ux * s - uy * o, a[1] + uy * s + ux * o];
-      const on = (x, y) => { const s = (x - a[0]) * ux + (y - a[1]) * uy, o = (x - a[0]) * -uy + (y - a[1]) * ux; return s > from && s < to && Math.abs(o) < half; };
-      this.decks.push({ top: FOOTBRIDGE, box: boxOf([at(from, half), at(from, -half), at(to, half), at(to, -half)]), on });
+      this.deck([at(from, half), at(from, -half), at(to, -half), at(to, half)], FOOTBRIDGE);
       for (const o of [half, -half]) this.wall(at(from + half * 2, o), at(to - half * 2, o), FOOTBRIDGE - 1, FOOTBRIDGE + 1);
     }
     for (const { ring, houses } of floats) {

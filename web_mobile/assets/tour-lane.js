@@ -32,18 +32,20 @@ export class Lane {
   limit(s) { const i = this.index(s); return Math.min(this.speed, Math.sqrt(this.most[i + 1] ** 2 + 3.2 * Math.max(0, this.at[i + 1] - s))); }
 }
 
+const fine = (pts) => pts.flatMap((p, i) => { const q = pts[i + 1], n = q ? Math.max(1, Math.ceil(far(p, q) / 12)) : 1; return Array.from({ length: n }, (_, k) => (q ? [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n] : p)); });
+
 // 둘레에 드는 가장 긴 토막. shift는 앞에서 잘려 나간 길이다
-function clip(pts) {
-  const fine = pts.flatMap((p, i) => { const q = pts[i + 1], n = q ? Math.max(1, Math.ceil(far(p, q) / 12)) : 1; return Array.from({ length: n }, (_, k) => (q ? [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n] : p)); });
+function clip(all) {
+  const pts = fine(all);
   let best = [0, -1], from = -1;
-  fine.forEach((p, i) => {
+  pts.forEach((p, i) => {
     const inside = Math.hypot(...p) < EDGE;
     if (inside && from < 0) from = i;
-    if (from >= 0 && (!inside || i === fine.length - 1)) { const to = inside ? i : i - 1; if (to - from > best[1] - best[0]) best = [from, to]; from = -1; }
+    if (from >= 0 && (!inside || i === pts.length - 1)) { const to = inside ? i : i - 1; if (to - from > best[1] - best[0]) best = [from, to]; from = -1; }
   });
   let shift = 0;
-  for (let i = 0; i < best[0]; i++) shift += far(fine[i], fine[i + 1]);
-  return { pts: fine.slice(best[0], best[1] + 1), shift, open: best[1] < fine.length - 1 };
+  for (let i = 0; i < best[0]; i++) shift += far(pts[i], pts[i + 1]);
+  return { pts: pts.slice(best[0], best[1] + 1), shift, open: best[1] < pts.length - 1 };
 }
 
 const curve = (p, c, d, q, n) => Array.from({ length: n + 1 }, (_, k) => { const t = k / n, a = 1 - t; return [0, 1].map((i) => a * a * a * p[i] + 3 * a * a * t * c[i] + 3 * a * t * t * d[i] + t * t * t * q[i]); });
@@ -51,13 +53,14 @@ const curve = (p, c, d, q, n) => Array.from({ length: n + 1 }, (_, k) => { const
 // street: tour-paint.js의 shape.street, paved(x, y): 그 자리가 찻길인지
 export function weave(street, paved) {
   const lanes = [];
-  for (const { bus, speed, share, pts, gates, deck, part } of street.drives) {
-    const cut = clip(pts);
+  for (const { bus, speed, share, pts, gates, deck, part, ends, from } of street.drives) { // ends: 조각을 이은 길. [앞이 트였는지, 뒤가 트였는지]
+    const cut = ends ? { pts: fine(pts), shift: 0 } : clip(pts);
     if (cut.pts.length < 2) continue;
     const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, from: part.from - cut.shift, to: part.to - cut.shift, more: part.more?.map((o) => o.map((s) => s - cut.shift)) }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
     if (lane.long < 30) continue;
-    lane.open = cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
-    lane.fresh = cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길
+    lane.open = ends ? ends[1] : cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
+    lane.fresh = ends ? ends[0] : cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길
+    if (from) lane.from = from; // 어느 조각의 어느 차로에서 왔는지: [[이름, 어디부터], …]
     lanes.push(lane);
   }
 

@@ -14,19 +14,23 @@ import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261225riv
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
-// firm: 조각의 땅. 끝을 조금 넘어선 자리는 끝의 높이로 본다
+const reader = (side) => (g, s, x, y) => {
+  const wide = side + 1, half = (side * s) / 2, u = (x + half) / s, v = (y + half) / s, i = Math.min(side - 1, Math.floor(u)), j = Math.min(side - 1, Math.floor(v)), a = u - i, b = v - j, o = j * wide + i;
+  return a + b <= 1 ? g[o] + (g[o + 1] - g[o]) * a + (g[o + wide] - g[o]) * b : g[o + wide + 1] + (g[o + wide] - g[o + wide + 1]) * (1 - a) + (g[o + 1] - g[o + wide + 1]) * (1 - b);
+};
+
+// 조각의 땅. 눈금이 하나뿐이고, 밖으로 나가면 끝의 높이로 본다
+export function firmGround(grid, side, size) {
+  const half = (side * size) / 2, keep = (v) => Math.min(half, Math.max(-half, v)), all = reader(side), read = (g, s, x, y) => all(g, s, keep(x), keep(y));
+  return { at: (x, y) => read(grid, size, x, y), grids: [grid], side, sizes: [size], read, firm: true };
+}
+
 export function groundOf({ ground }, firm = false) {
-  const { side, sizes } = ground, wide = side + 1;
+  const { side, sizes } = ground;
   const grids = ground.heights.map((h, k) => Float32Array.from(new Int16Array(bytes(h).buffer), (v) => v / (ground.units?.[k] ?? 2)));
   // 화면의 삼각형과 같은 대각선으로 나눠야 발이 땅에 묻히지 않는다
-  const read = (g, s, x, y) => {
-    const half = (side * s) / 2, u = (x + half) / s, v = (y + half) / s, i = Math.min(side - 1, Math.floor(u)), j = Math.min(side - 1, Math.floor(v)), a = u - i, b = v - j, o = j * wide + i;
-    return a + b <= 1 ? g[o] + (g[o + 1] - g[o]) * a + (g[o + wide] - g[o]) * b : g[o + wide + 1] + (g[o + wide] - g[o + wide + 1]) * (1 - a) + (g[o + 1] - g[o + wide + 1]) * (1 - b);
-  };
-  if (firm) { // 조각에는 눈금이 하나뿐이다
-    const half = (side * sizes[0]) / 2, keep = (v) => Math.min(half, Math.max(-half, v)), clamped = (g, s, x, y) => read(g, s, keep(x), keep(y));
-    return { at: (x, y) => clamped(grids[0], sizes[0], x, y), grids, side, sizes, read: clamped, firm };
-  }
+  const read = reader(side);
+  if (firm) return firmGround(grids[0], side, sizes[0]); // 조각에는 눈금이 하나뿐이다
   const at = (x, y) => {
     for (let k = 0; k < sizes.length; k++) if (Math.abs(x) < (side * sizes[k]) / 2 && Math.abs(y) < (side * sizes[k]) / 2) return read(grids[k], sizes[k], x, y);
     return 0;

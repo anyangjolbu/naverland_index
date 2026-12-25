@@ -21,52 +21,59 @@ const over = ({ pts: [[ax, ay], [bx, by]], width }, { x, y }) => { // 그 횡단
   return on > -0.5 && on < l + 0.5 && Math.abs((y - ay) * ux - (x - ax) * uy) < width / 2 + 0.4;
 };
 
+// 걸어 다닐 길을 엮는다: 길(ways), 그 가운데 횡단보도(zebras), 사람이 설 자리(spots). schools: 학교 터의 고리들
+export function tread(shape, schools, most = 900) {
+  const taught = (x, y) => schools.some((ring) => inside(x, y, ring)), { strolls, walks, posts } = shape.street, lines = [
+    ...shape.roads.filter((r) => FOOT.has(r.kind) && !r.level && Math.hypot(...r.pts[r.pts.length >> 1]) < most && !r.pts.some(([x, y]) => taught(x, y))),
+    ...strolls.map((line) => (Array.isArray(line) ? { pts: line, width: 2.2 } : line)),
+  ];
+  const way = ({ pts, width, id, cross = null }) => { const at = length(pts); return { pts, at, long: at[at.length - 1], width, id, cross, ends: [null, null], doors: [], busy: 0 }; };
+  const along = lines.map(way).filter((w) => w.long > 20);
+  const zebras = walks.filter(({ a, b }) => !taught(...a) && !taught(...b)).map(({ a, b, half, light, id }) => { // 횡단보도. 양 끝은 보도 안쪽까지다
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], near = (p) => Math.min(Math.hypot(p.x - a[0], p.y - a[1]), Math.hypot(p.x - b[0], p.y - b[1])), post = posts.filter((p) => p.light === light).sort((p, q) => near(p) - near(q))[0];
+    return way({ pts: [[a[0] - u[0] * 1.3, a[1] - u[1] * 1.3], [b[0] + u[0] * 1.3, b[1] + u[1] * 1.3]], width: half * 2 - 1.4, id, cross: { light: post ? light : -1, group: post?.group } });
+  });
+  const ways = [...along, ...zebras];
+  for (const zebra of zebras) for (const end of [0, 1]) for (const [other, s] of jointsOf(ways, zebra, end)) if (!other.cross) other.doors.push({ s, zebra, end }); // 지나가다 건널 수 있는 곳
+  return { ways, zebras, spots: along.flatMap((way) => Array.from({ length: Math.ceil(way.long / 9) }, (_, i) => { const s = Math.min(way.long, i * 9 + 4); return [way, s, ...onWay(way, s)]; })) };
+}
+
+function onWay(way, s) { // 길의 s(m)에 있는 자리와 그곳의 방향
+  let i = 0;
+  while (i < way.at.length - 2 && way.at[i + 1] < s) i++;
+  const a = way.pts[i], b = way.pts[i + 1], l = way.at[i + 1] - way.at[i] || 1, t = (s - way.at[i]) / l;
+  return [mix(a[0], b[0], t), mix(a[1], b[1], t), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+}
+
+// 길의 끝에서 이어지는 다른 길. 처음 닿을 때 찾아 둔다
+const jointsOf = (ways, way, end) => (way.ends[end] ||= (() => {
+  const [x, y] = way.pts[end ? way.pts.length - 1 : 0], out = [];
+  for (const other of ways) {
+    if (other === way) continue;
+    let best = 3.4, at = -1;
+    for (let i = 0; i < other.pts.length - 1; i++) {
+      const [ax, ay] = other.pts[i], [bx, by] = other.pts[i + 1], ex = bx - ax, ey = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+      if (d < best) { best = d; at = other.at[i] + (other.at[i + 1] - other.at[i]) * t; }
+    }
+    if (at >= 0) out.push([other, at]);
+  }
+  return out;
+})());
+
 export class Folk {
-  // schools: 학교 터의 고리들
-  constructor(shape, footing, count, schools) {
-    const { ground } = footing, luck = this.luck = dice(91), taught = (x, y) => schools.some((ring) => inside(x, y, ring));
-    const { strolls, walks, posts } = shape.street, lines = [
-      ...shape.roads.filter((r) => FOOT.has(r.kind) && !r.level && Math.hypot(...r.pts[r.pts.length >> 1]) < 900 && !r.pts.some(([x, y]) => taught(x, y))).map(({ pts, width }) => ({ pts, width })),
-      ...strolls.map((pts) => ({ pts, width: 2.2 })),
-    ];
-    const way = ({ pts, width, cross = null }) => { const at = length(pts); return { pts, at, long: at[at.length - 1], width, cross, ends: [null, null], doors: [], busy: 0 }; };
-    const along = lines.map(way).filter((w) => w.long > 20);
-    this.zebras = walks.filter(({ a, b }) => !taught(...a) && !taught(...b)).map(({ a, b, half, light }) => { // 횡단보도. 양 끝은 보도 안쪽까지다
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], post = posts.filter((p) => p.light === light).sort((p, q) => Math.min(Math.hypot(p.x - a[0], p.y - a[1]), Math.hypot(p.x - b[0], p.y - b[1])) - Math.min(Math.hypot(q.x - a[0], q.y - a[1]), Math.hypot(q.x - b[0], q.y - b[1])))[0];
-      return way({ pts: [[a[0] - u[0] * 1.3, a[1] - u[1] * 1.3], [b[0] + u[0] * 1.3, b[1] + u[1] * 1.3]], width: half * 2 - 1.4, cross: { light: post ? light : -1, group: post?.group } });
-    });
-    this.ways = [...along, ...this.zebras];
-    for (const zebra of this.zebras) for (const end of [0, 1]) for (const [other, s] of this.joints(zebra, end)) if (!other.cross) other.doors.push({ s, zebra, end }); // 지나가다 건널 수 있는 곳
-    this.spots = along.flatMap((way) => Array.from({ length: Math.ceil(way.long / 9) }, (_, i) => { const s = Math.min(way.long, i * 9 + 4); return [way, s, ...this.on(way, s)]; }));
+  // schools: 학교 터의 고리들, net: 미리 엮은 길
+  constructor(shape, footing, count, schools, net = tread(shape, schools)) {
+    const luck = this.luck = dice(91);
+    Object.assign(this, net);
     this.footing = footing;
     this.turn = 0; // 다음에 옮길 사람
     this.list = Array.from({ length: this.ways.length ? count : 0 }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
     this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
   }
 
-  on(way, s) { // 길의 s(m)에 있는 자리와 그곳의 방향
-    let i = 0;
-    while (i < way.at.length - 2 && way.at[i + 1] < s) i++;
-    const a = way.pts[i], b = way.pts[i + 1], l = way.at[i + 1] - way.at[i] || 1, t = (s - way.at[i]) / l;
-    return [mix(a[0], b[0], t), mix(a[1], b[1], t), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
-  }
+  on(way, s) { return onWay(way, s); }
 
-  // 길의 끝에서 이어지는 다른 길. 처음 닿을 때 찾아 둔다
-  joints(way, end) {
-    return way.ends[end] ||= (() => {
-      const [x, y] = way.pts[end ? way.pts.length - 1 : 0], out = [];
-      for (const other of this.ways) {
-        if (other === way) continue;
-        let best = 3.4, at = -1;
-        for (let i = 0; i < other.pts.length - 1; i++) {
-          const [ax, ay] = other.pts[i], [bx, by] = other.pts[i + 1], ex = bx - ax, ey = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
-          if (d < best) { best = d; at = other.at[i] + (other.at[i + 1] - other.at[i]) * t; }
-        }
-        if (at >= 0) out.push([other, at]);
-      }
-      return out;
-    })();
-  }
+  joints(way, end) { return jointsOf(this.ways, way, end); }
 
   place(p, way, s) { // 그 길 위에 새로 세운다
     const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
