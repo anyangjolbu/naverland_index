@@ -2,7 +2,7 @@
 // 일정 수준 이상 총이나 큰 충격을 맞은 사람은 다시 일어나지 않는다. 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
 import { dice, ease, mix } from "./tour-mold.js?v=20261225yard";
 import { stride } from "./tour-gait.js?v=20261225yard";
-import { inside } from "./tour-world.js?v=20261225yard";
+import { inside } from "./tour-world.js?v=20261225stream";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
@@ -69,7 +69,7 @@ export class Folk {
     Object.assign(this, net);
     this.footing = footing;
     this.turn = 0; // 다음에 옮길 사람
-    this.list = Array.from({ length: this.ways.length ? count : 0 }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
+    this.list = Array.from({ length: count }, () => ({ pace: 1.05 + luck() * 0.5, step: luck() * 6, still: luck() * 50, speed: 0, x: 0, y: 1e5, h: 0, turn: 0, size: 0.94 + luck() * 0.1, luck: [luck(), luck(), luck(), 0], mood: "walk", clock: 0, off: [0, 0], push: [0, 0], side: 0, lane: 0 }));
     this.event = () => {}; // 무슨 일이 났는지 알린다: (일, 사람)
   }
 
@@ -92,6 +92,7 @@ export class Folk {
 
   // 멀어진 사람을 at 둘레의 길로 옮긴다. seen(x, y)이면 눈앞이라 세우지 않는다. all이면 한꺼번에 모두
   gather([x, y], seen, all = false) {
+    if (!this.list.length || !this.spots.length) return;
     for (let k = all ? this.list.length : 2; k > 0; k--) {
       const p = this.list[this.turn = (this.turn + 1) % this.list.length];
       if (Math.hypot(p.x - x, p.y - y) < FAR + 25) continue;

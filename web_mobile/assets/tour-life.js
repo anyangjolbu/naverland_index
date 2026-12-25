@@ -3,8 +3,8 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter,
   MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261225yard";
-import { easel, soon, tier } from "./tour-tier.js?v=20261225yard";
+import { AIR, air, dress } from "./tour-air.js?v=20261225stream";
+import { behind, easel, soon, tier } from "./tour-tier.js?v=20261225stream";
 
 const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.95, 0.42], left: [0.03, 0.95, 0.42] };
 
@@ -12,7 +12,7 @@ const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.
 export function drawLight(shape, lamps, glows, box = [-960, -960, 1920]) {
   const canvas = easel(), size = tier.glow, px = size / box[2];
   canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: behind });
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, size, size);
   ctx.globalCompositeOperation = "lighter";

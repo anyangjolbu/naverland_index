@@ -48,9 +48,15 @@ def height(model, k, x, y) -> float:
 
 def test_the_list_names_the_files():
     assert LIST["step"] == 800 and LIST["home"] == "107613" and "0_0" not in LIST["tiles"]
-    assert {p.name.removesuffix(".json.br") for p in TILES.glob("*.br")} == set(LIST["tiles"])
+    assert {p.name.removesuffix(".json.br") for p in TILES.glob("*.br")} - {"pieces"} == set(LIST["tiles"])
     for name, row in LIST["tiles"].items():
         assert name == "{}_{}".format(*row["at"]) and row["dong"].split()[0].endswith("구") and row["name"]
+    if LIST.get("pieces"):
+        pieces = json.loads(brotli.decompress((TILES / "pieces.json.br").read_bytes()))
+        assert {p.name.removesuffix(".json.br") for p in (TILES / "n").glob("*.br")} == set(pieces["near"])
+        assert {p.name.removesuffix(".json.br") for p in (TILES / "m").glob("*.br")} == set(pieces["mid"])
+        assert {p.name.removesuffix(".json.br") for p in (TILES / "f").glob("*.br")} == set(pieces["far"])
+        assert set(pieces["starts"]) == set(LIST["tiles"])
 
 
 @pytest.mark.parametrize("name", LIST["tiles"])

@@ -1,7 +1,7 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
-import { easel } from "./tour-tier.js?v=20261225yard";
+import { behind, easel } from "./tour-tier.js?v=20261225stream";
 
 // 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
 export function unpack(flat, unit = 10) {
@@ -102,7 +102,7 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const color = easel(), kind = easel();
   color.width = color.height = size;
   kind.width = kind.height = kindSize;
-  const c = color.getContext("2d", { alpha: false }), k = kind.getContext("2d", { alpha: false });
+  const c = color.getContext("2d", { alpha: false, willReadFrequently: behind }), k = kind.getContext("2d", { alpha: false, willReadFrequently: behind });
   const [x0, y0, span] = box;
   const px = size / span; // 1m가 몇 화소인지
   c.setTransform(px, 0, 0, -px, -x0 * px, size + y0 * px);
@@ -172,7 +172,7 @@ export function paintGround(shape, box, size, kindSize, ramps) {
 
 // 길 찾기 지도: 어두운 바탕에 길과 물, 우리 단지만 또렷하게. 왼쪽 위 레이더와 이동 화면이 같이 쓴다
 export function paintPlan(shape, [x0, y0, span], size) {
-  const canvas = easel(), px = size / span, c = canvas.getContext("2d", { alpha: false });
+  const canvas = easel(), px = size / span, c = canvas.getContext("2d", { alpha: false, willReadFrequently: behind });
   canvas.width = canvas.height = size;
   c.setTransform(px, 0, 0, -px, -x0 * px, size + y0 * px);
   c.lineJoin = c.lineCap = "round";

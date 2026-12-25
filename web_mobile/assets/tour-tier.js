@@ -53,7 +53,8 @@ export const opening = (step) => write(OPEN, { level: tier.level, step }); // �
 export const opened = () => write(OPEN, null);
 
 // 그림을 그릴 화폭. 화면 뒤의 일꾼(tour-maker.js)에게는 문서가 없다
-export const easel = () => (typeof document === "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas"));
+export const behind = typeof document === "undefined"; // 화면 뒤의 일꾼인지. 일꾼이 그래픽 카드로 그리면 화면이 멈칫하므로 셈으로만 그린다
+export const easel = () => (behind ? new OffscreenCanvas(1, 1) : document.createElement("canvas"));
 
 // 넷씩 묶인 숫자를 반으로 줄여 담는다(16비트 소수). 벗어나는 값이 near보다 크면 그대로 둔다
 const Half = typeof Float16Array === "undefined" ? null : Float16Array;

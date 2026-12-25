@@ -495,7 +495,8 @@ export class Hud {
 
 // ── 창의 내용 ───────────────────────────────────────────────
 
-const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${long === undefined ? "" : `${metres(long)} · ${minutes(long)}분`}</span></button>`;
+const spanText = (long) => (long === undefined || !Number.isFinite(long) ? "" : `${metres(long)} · ${minutes(long)}분`);
+const row = ({ id, name, note, long }, picked) => `<button class="tour-place${id === picked ? " on" : ""}" data-place="${id}"><b>${safe(name)}</b>${note ? `<small>${safe(note)}</small>` : ""}<span class="num">${spanText(long)}</span></button>`;
 
 export function placesHtml(groups, picked, more) { // more: 다른 동네도 있는지
   const all = groups.flatMap((g) => g.list), now = all.find((p) => p.id === picked);
@@ -504,7 +505,7 @@ export function placesHtml(groups, picked, more) { // more: 다른 동네도 있
   <div class="tour-scroll">${more ? `<button class="tour-place" data-do="towns"><b>다른 동네로</b><small>서울의 다른 역이나 동을 골라 걸어요</small></button>` : ""}${groups.map(({ title, hint, list, chips }) => `<h3>${safe(title)}${hint ? `<small>${safe(hint)}</small>` : ""}</h3>${chips
     ? `<div class="tour-chips num">${list.map((p) => `<button data-place="${p.id}" class="${p.id === picked ? "on" : ""}">${safe(p.short || p.name)}</button>`).join("")}</div>`
     : list.map((p) => row(p, picked)).join("")}`).join("")}</div>
-  <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${metres(now.long)} · 걸어서 ${minutes(now.long)}분</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
+  <footer>${now ? `<p><b>${safe(now.name)}</b><span class="num">${Number.isFinite(now.long) ? `${metres(now.long)} · 걸어서 ${minutes(now.long)}분` : "걸어서 이동 가능"}</span></p><button data-do="guide">길 안내</button><button data-do="jumpto" class="pri">바로 가기</button>` : "<p>갈 곳을 고르면 여기서 걷는 거리와 시간을 보여줍니다.</p>"}</footer>`;
 }
 
 // 다른 동네로: 구를 고르면 그 안의 역과 동이 나온다

@@ -5,24 +5,24 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { tread } from "./tour-folk.js?v=20261225exo";
-import { Glow } from "./tour-glow.js?v=20261225yard";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225yard";
+import { tread } from "./tour-folk.js?v=20261225stream";
+import { Glow } from "./tour-glow.js?v=20261225stream";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261225stream";
 import { weave } from "./tour-lane.js?v=20261225yard";
-import { drawLight } from "./tour-life.js?v=20261225yard";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225yard";
-import { furnish, Kits } from "./tour-props.js?v=20261225yard";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225yard";
-import { boardsOf } from "./tour-sight.js?v=20261225yard";
-import { hangSigns } from "./tour-signs.js?v=20261225yard";
-import { buildSpans, Spans } from "./tour-span.js?v=20261225yard";
-import { bare, steps } from "./tour-tiles.js?v=20261225yard";
-import { forget, tier, use } from "./tour-tier.js?v=20261225yard";
-import { raiseFar, raiseTown } from "./tour-town.js?v=20261225yard";
-import { Trees } from "./tour-tree.js?v=20261225yard";
-import { Footing } from "./tour-walk.js?v=20261225yard";
-import { Words } from "./tour-word.js?v=20261225yard";
-import { buildRails, Pile } from "./tour-world.js?v=20261225yard";
+import { drawLight } from "./tour-life.js?v=20261225stream";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261225stream";
+import { furnish, Kits } from "./tour-props.js?v=20261225stream";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261225stream";
+import { boardsOf } from "./tour-sight.js?v=20261225stream";
+import { hangSigns } from "./tour-signs.js?v=20261225stream";
+import { buildSpans, Spans } from "./tour-span.js?v=20261225stream";
+import { bare, steps } from "./tour-tiles.js?v=20261225stream";
+import { forget, tier, use } from "./tour-tier.js?v=20261225stream";
+import { raiseFar, raiseTown } from "./tour-town.js?v=20261225stream";
+import { Trees } from "./tour-tree.js?v=20261225stream";
+import { Footing } from "./tour-walk.js?v=20261225stream";
+import { Words } from "./tour-word.js?v=20261225stream";
+import { buildRails, Pile } from "./tour-world.js?v=20261225stream";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
@@ -125,11 +125,18 @@ function near(name, model, ox, oy) {
   Object.assign(nets.get(name), { lamps: [...props.lamps, ...glow.pools].map(({ x, y, reach, power }) => ({ x: x + ox, y: y + oy, reach, power })), glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]) });
   const plan = paintPlan(shape, [-HALF, -HALF, HALF * 2], 512).transferToImageBitmap();
   out.given.push(plan);
-  const word = (map) => map && { array: out.give(map.image.data), wide: map.image.width, high: map.image.height };
+  const word = (map, small = false) => { // small: 가로세로를 반으로 줄인다. 길바닥의 글자는 2cm 눈금이면 넉넉하다
+    if (!map) return null;
+    const { data, width, height } = map.image;
+    if (!small) return { array: out.give(data), wide: width, high: height };
+    const w = width >> 1, h = height >> 1, less = new Uint8Array(w * h);
+    for (let j = 0, o = 0; j < h; j++) for (let i = 0; i < w; i++, o++) { const p = j * 2 * width + i * 2; less[o] = (data[p] + data[p + 1] + data[p + width] + data[p + width + 1] + 2) >> 2; }
+    return { array: out.give(less), wide: w, high: h };
+  };
   return [{
     name, at: [ox, oy], parts: out.parts, plan,
-    land: { color: out.give(land.color), kind: out.give(land.kind), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
-    words: word(words.map), marks: word(land.marks.userData.words), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
+    land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
+    words: word(words.map), marks: word(land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
     walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)),
@@ -239,13 +246,31 @@ function light({ box }) {
   return [{ box, color, size: tier.glow }, [color.buffer]];
 }
 
+// 반씩 줄인 그림들. 그래픽 카드에게 시키면 화면이 멈칫하므로 여기서 셈해 준다. short면 화소마다 두 바이트(5551)다
+function shrink(whole, n, short = false) {
+  const out = [whole];
+  for (let from = whole, m = n / 2; m >= 1; m /= 2) {
+    const w = m * 2, to = short ? new Uint16Array(m * m) : new Uint8Array(m * m * 4);
+    if (short) for (let j = 0, o = 0; j < m; j++) for (let i = 0; i < m; i++, o++) {
+      const p = (j * w + i) * 2, a = from[p], b = from[p + 1], c = from[p + w], d = from[p + w + 1];
+      to[o] = ((((a >> 11) + (b >> 11) + (c >> 11) + (d >> 11) + 2) >> 2) << 11) | ((((a >> 6 & 31) + (b >> 6 & 31) + (c >> 6 & 31) + (d >> 6 & 31) + 2) >> 2) << 6) | ((((a >> 1 & 31) + (b >> 1 & 31) + (c >> 1 & 31) + (d >> 1 & 31) + 2) >> 2) << 1);
+    }
+    else for (let j = 0, o = 0; j < m; j++) for (let i = 0; i < m; i++) { const p = (j * w + i) * 8; for (let k = 0; k < 4; k++, o++) to[o] = (from[p + k] + from[p + 4 + k] + from[p + w * 4 + k] + from[p + w * 4 + 4 + k] + 2) >> 2; }
+    out.push(from = to);
+  }
+  return out;
+}
+
+// 네 바이트 화소를 두 바이트로
+const pack = (d) => { const out = new Uint16Array(d.length / 4); for (let o = 0; o < out.length; o++) out[o] = (((d[o * 4] * 31 + 127) / 255) << 11) | (((d[o * 4 + 1] * 31 + 127) / 255) << 6) | (((d[o * 4 + 2] * 31 + 127) / 255) << 1); return out; };
+
 // 멀리까지의 땅 그림 한 장
 function sheet({ from, box, size, kinds }) {
   const [x0, y0, span] = box, seen = [...(from === "mid" ? mids : fars).values()].filter(({ x, y }) => x + 440 > x0 && x - 440 < x0 + span && y + 440 > y0 && y - 440 < y0 + span), all = (key) => seen.flatMap((o) => o[key]);
   const order = ["works", "city"], areas = all("areas").sort((a, b) => order.indexOf(b[0]) - order.indexOf(a[0]));
   const { color, kind } = paintGround({ rough: true, areas, water: all("water"), pools: all("pools"), around: all("around"), roads: all("roads"), blocks: [], trees: [], street: { tar: [], pave: [] } }, box, size, kinds, []);
-  const pixels = { from, box, size, kinds, color: read(color), kind: read(kind) };
-  return [pixels, [pixels.color.buffer, pixels.kind.buffer]];
+  const pixels = { from, box, size, kinds, color: shrink(read(color), size), kind: shrink(pack(read(kind)), kinds, true) };
+  return [pixels, [...pixels.color, ...pixels.kind].map((a) => a.buffer)];
 }
 
 // ── 다니는 길 ───────────────────────────────────────────────

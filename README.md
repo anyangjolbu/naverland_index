@@ -148,8 +148,9 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 #### 자료만으로 만든 동네
 
 서울을 800m 네모(구역)로 나눠, 단지를 따로 짓지 않은 곳도 자료만으로 만든다. 구역은 아크로리버파크를 `0_0`으로 하여 동쪽과 북쪽으로 센다. `0_0`은 위의
-`107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다. 화면은 한 번에 한 구역만 세우고,
-가장자리에 다가가면 옆 구역을 미리 받아 이어서 연다(`tour-tiles.js`).
+`107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다.
+
+- **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 `0_0`(아크로리버파크)을 오갈 때만 전용 모델로 전환된다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
 땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 화면 아래에 두 출처를 함께 적는다.
@@ -160,7 +161,8 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 4. `python scripts\build_region.py cut south-korea.osm.pbf <구> <작업 폴더>`: 지도에서 구와 그 둘레를 잘라 낸다.
 5. `python scripts\build_region.py <구> <작업 폴더> <상가 자료.zip> --jobs 4`: 구역을 만든다. 한 구역에 30초쯤, 작업 하나에 메모리 2GB쯤 든다.
    `--only=1,-3`처럼 적으면 그 구역만 만든다. 이미 만든 구역은 건너뛴다.
-6. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지를 본다.
+6. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
+7. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 
 자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.
 

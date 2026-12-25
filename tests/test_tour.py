@@ -572,7 +572,7 @@ def test_every_picture_goes_to_the_graphics_card_at_once():
     small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
-        handed = len(re.findall(r"\b(?:soon|still|finish)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
+        handed = len(re.findall(r"\b(?:soon|still|finish|initTexture)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
         assert made <= handed + small.get(name, 0), name
 
 
@@ -624,11 +624,31 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
     assert "load-1-bg.webp" in app and "load-1-fg.webp" in app
 
 
+def test_seamless_streaming_integrates_exotics_and_crossing():
+    """Streaming mode loads exotic cars, prefetches flow tiles, handles 0_0 crossing, drone rush, empty footpath tiles, and wheel bounds."""
+    tour, stream, wheel, folk = CODE["tour.js"], CODE["tour-stream.js"], CODE["tour-wheel.js"], CODE["tour-folk.js"]
+    assert "new Garage(tier.cars, this.exotics)" in tour[tour.index("  flow("):]
+    assert "tiles.flow(soon)" in tour
+    assert "this.verge()" in tour and "this.stream.rush(" in tour
+    assert "this.stream?.dispose();" in tour
+    assert "footing.beyond(x, y)" in wheel and "EDGE" not in wheel
+    assert "cancelRush()" in stream and "this.mind({ x, y })" in stream
+    assert "if (!this.list.length || !this.spots.length) return;" in folk
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     slides = tuple(f"tour/load-{i}-{layer}.webp" for i in (1, 2, 3) for layer in ("bg", "fg"))
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
+    tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
+    assert tiles_meta.status_code == 200 and tiles_meta.json().get("pieces") == 1
+    pieces_res = client.get("/mobile/assets/tour/t/pieces.json.br")
+    assert pieces_res.status_code == 200 and pieces_res.headers.get("content-encoding") == "br"
+    for kind in ("n", "m", "f"):
+        sample = next((ASSETS / "tour" / "t" / kind).glob("*.br"))
+        res = client.get(f"/mobile/assets/tour/t/{kind}/{sample.name}")
+        assert res.status_code == 200 and res.headers.get("content-encoding") == "br", (kind, sample.name)
     for name in ("107613", *re.search(r'Promise\.all\(\[([^\]]*)\]', CODE["tour-matter.js"])[1].replace('"', "").split(", ")):
         assert client.get(f"/mobile/assets/tour/{name}.webp").headers["content-type"] == "image/webp", name
     app = client.get("/mobile/assets/app.js").text
