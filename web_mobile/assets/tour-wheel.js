@@ -1,8 +1,8 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261225yard";
-import { DOORS } from "./tour-car.js?v=20261225yard";
-import { SHAPE } from "./tour-drive.js?v=20261225yard";
+import { Cabin } from "./tour-cabin.js?v=20261225wedge";
+import { DOORS } from "./tour-car.js?v=20261225wedge";
+import { SHAPE } from "./tour-drive.js?v=20261225wedge";
 import { brush, BODY, EDGE, reach } from "./tour-walk.js?v=20261225yard";
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
@@ -17,6 +17,7 @@ export const RIDES = [
   { name: "트럭", top: 48, back: 14, pull: 2.9, stop: 7.4, lock: 0.6, grip: 4.8, mass: 3, far: 8.2, high: 2.3, eye: [0.38, 1.7, 1.55], hum: 34 },
   { name: "버스", top: 45, back: 12, pull: 2.2, stop: 6.6, lock: 0.7, grip: 4, mass: 11, far: 12.5, high: 3.2, eye: [0.72, 2.25, 4.75], hum: 28 },
   { name: "오토바이", top: 60, back: 6, pull: 5.2, stop: 8.6, lock: 0.62, grip: 7.6, mass: 0.3, far: 4.4, high: 1.6, eye: [0, 1.6, -0.24], hum: 62 },
+  { name: "스포츠카", top: 72, back: 18, pull: 6.6, stop: 11, lock: 0.56, grip: 8.6, mass: 1.6, far: 6.2, high: 1.2, eye: [0.36, 0.95, -0.02], hum: 58 },
 ];
 const BIKE = 7, BUS = 6;
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
@@ -217,7 +218,7 @@ export class Wheel {
     if (kind === BIKE) this.saddle(up, side, Math.sin(Math.PI * hold(k, 0, 1)) * 0.42);
     else if (kind !== BUS) me.sit = { k: up, hip: [0, 0.62, -0.05], feet: [1, -1].map((s) => ({ x: s * 0.12, y: 0.22, z: 0.42, yaw: 0, pitch: 0, toe: 0 })), tilt: [0.12, 0] };
     const { h } = me, floor = tour.footing.floor(x, y, me.h).h;
-    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + (kind === BUS ? 0.35 : 0), up));
+    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + (kind === BUS ? 0.35 : Math.min(0, SHAPE[kind].tall - 1.45)), up)); // 낮은 차에는 낮게 앉는다
     me.speed = Math.min(me.speed, 1.6);
     if (this.phase === "in" && k >= 1) this.start();
     if (this.phase === "out") {
