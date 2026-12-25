@@ -318,9 +318,14 @@ else {
 }
 diffuseColor.rgb = c;`;
 
-// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다
-export function flatShadow(name, uniforms = {}, head = "", move = "") {
+// 움직이는 것의 그림자: 같은 몸을 해의 반대쪽 땅바닥에 납작하게 눕힌다. 건물 그늘 안에서는 저절로 사라진다. sloped이면 차처럼 기울어진 바닥 면에 눕힌다
+export function flatShadow(name, uniforms = {}, head = "", move = "", sloped = false) {
   const flat = new ShadowMaterial({ transparent: true, depthWrite: false, stencilWrite: true, stencilFunc: EqualStencilFunc, stencilRef: 0, stencilZPass: IncrementStencilOp, stencilFail: KeepStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const project = sloped
+    ? `vec3 stood = (put * vec4(transformed, 1.)).xyz, sn = normalize(put[1].xyz);
+        stood -= uSun * (dot(stood - put[3].xyz, sn) - .02) / max(dot(uSun, sn), .09);`
+    : `vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
+        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`;
   flat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air, uniforms);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun;\n${head}`)
@@ -329,8 +334,7 @@ export function flatShadow(name, uniforms = {}, head = "", move = "") {
         #ifdef USE_INSTANCING
           put = put * instanceMatrix;
         #endif
-        vec3 stood = (put * vec4(transformed, 1.)).xyz; float foot = put[3].y + .02;
-        stood -= uSun * (stood.y - foot) / max(uSun.y, .09);`)
+        ${project}`)
       .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
       .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")

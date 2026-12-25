@@ -2,7 +2,7 @@
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
 import { Cabin } from "./tour-cabin.js?v=20261225exo";
 import { DOORS } from "./tour-car.js?v=20261225exo";
-import { SHAPE } from "./tour-drive.js?v=20261225exo";
+import { SHAPE } from "./tour-drive.js?v=20261225hill";
 import { brush, BODY, EDGE, reach } from "./tour-walk.js?v=20261225yard";
 
 // 차종마다의 성능. 빠르기를 바꾸려면 top만 고치면 된다. 동네를 이어 그리느라 도심의 빠르기를 넘기지 않는다
@@ -219,8 +219,8 @@ export class Wheel {
     me.face = look + gap(look, face) * turn;
     if (kind === BIKE) this.saddle(up, side, Math.sin(Math.PI * hold(k, 0, 1)) * 0.42);
     else if (kind !== BUS) me.sit = { k: up, hip: [0, 0.62, -0.05], feet: [1, -1].map((s) => ({ x: s * 0.12, y: 0.22, z: 0.42, yaw: 0, pitch: 0, toe: 0 })), tilt: [0.12, 0] };
-    const { h } = me, floor = tour.footing.floor(x, y, me.h).h;
-    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + (kind === BUS ? 0.35 : Math.min(0, SHAPE[kind].tall - 1.45)), up)); // 낮은 차에는 낮게 앉는다
+    const { h } = me, floor = tour.footing.floor(x, y, me.h).h, seatLift = Math.sin(car.nose || 0) * sa + Math.sin(car.tilt || 0) * sb;
+    this.step(dt, x, y, me.face, mix(this.phase === "in" ? h : floor, car.h + seatLift + (kind === BUS ? 0.35 : Math.min(0, SHAPE[kind].tall - 1.45)), up)); // 낮은 차에는 낮게 앉는다
     me.speed = Math.min(me.speed, 1.6);
     if (this.phase === "in" && k >= 1) this.start();
     if (this.phase === "out") {
@@ -355,7 +355,7 @@ export class Wheel {
     setTimeout(() => {
       if (!tour.scene || this.car !== car) return;
       const [x, y, ux, uy, lane] = spot, h = tour.onBridge(x, y, ux, uy, lane) ?? footing.floor(x, y, tour.carHigh(x, y, ux, uy, lane)).h, body = SHAPE[car.kind];
-      Object.assign(car, { x: x - ux * body.nose, y: y - uy * body.nose, ux, uy, h, go: 0, slip: 0, spin: 0, fall: 0, nose: 0, lean: 0 });
+      Object.assign(car, { x: x - ux * body.nose, y: y - uy * body.nose, ux, uy, h, go: 0, slip: 0, spin: 0, fall: 0, nose: 0, lean: 0, tilt: 0, sway: 0, fixed: 0, axle: null });
       Object.assign(me, { x: car.x, y: car.y, h, speed: 0 });
       Object.assign(pivot, { x: car.x, y: car.y, h });
       Object.assign(view, { heading: Math.atan2(ux, uy), pitch: -0.05, back: 1 });
@@ -390,16 +390,26 @@ export class Wheel {
     if (!dt) return;
     for (const d of car.dents) d.deep = Math.min(d.goal, d.deep + 9 * dt);
     if (!mine) for (const i of [0, 1]) car.open[i] = Math.max(0, car.open[i] - 3 * dt); // 두고 내린 차의 문이 닫힌다
-    if (!mine && Math.abs(car.go) + Math.abs(car.slip) + Math.abs(car.spin) < 0.03 && car.fixed && !car.fall) { car.go = car.slip = car.spin = 0; car.brake = 0; if (car.kind === BIKE) car.lean = drift(car.lean, -0.17, 4, dt); return; } // 세워 둔 오토바이는 받침대에 기댄다
-    // 앞뒤: 밟고, 멈추고, 저절로 느려진다
+    const slopePull = !car.fall && Math.abs(car.nose || 0) > 0.015 ? -9.8 * Math.sin(car.nose) : 0; // 언덕 중력 (오르막은 -, 내리막은 +)
+    const parkHold = r.stop * Math.max(brake, 0.55);
+    if (!mine && car.axle && !car.fall && Math.abs(car.go) + Math.abs(car.slip) + Math.abs(car.spin) < 0.03 && Math.abs(slopePull) < parkHold * 0.9 && Math.abs(car.tilt || 0) < 0.4) {
+      car.go = car.slip = car.spin = 0; car.brake = 0;
+      if (car.kind === BIKE) car.lean = drift(car.lean, -0.17, 4, dt);
+      return;
+    } // 평지·완만한 경사에 세워 둔 차는 주차 브레이크로 멈춰 있는다. 오토바이는 받침대에 기댄다
+    // 앞뒤: 밟고, 멈추고, 언덕 중력을 받아 굴러간다
     let push = 0;
     if (gas && !dead) push = car.go < -0.3 ? r.stop * gas : r.pull * gas * (1 - (0.5 * car.go) / top) * hold((1 - car.go / (top * (0.35 + 0.65 * gas))) * 9, -0.4, 1);
     if (brake) push = car.go > 0.3 ? -r.stop * brake : act.park || dead ? 0 : -r.pull * 0.6 * brake * hold((1 + car.go / (r.back / 3.6)) * 6, 0, 1);
-    if (Math.abs(car.nose) > 0.03 && Math.abs(car.go) > 0.4) push -= (Math.abs(car.nose) > 0.35 ? 9.8 : 4.9) * Math.sin(car.nose); // 둑처럼 가파른 곳은 오르지 못하고 미끄러진다
-    const rub = (gas && !dead) || (brake && !act.park) ? 0 : act.park ? r.stop * Math.max(brake, 0.3) : 1.3 + Math.abs(car.go) * 0.05, was = car.go;
-    car.go += push * dt;
+    const drag = 0.008 * car.go * Math.abs(car.go); // 내리막 과속을 자연스럽게 억제하는 공기 저항
+    const rub = (gas && !dead) || (brake && !act.park) ? 0 : act.park ? parkHold : 0.42 + Math.abs(car.go) * 0.045, was = car.go;
+    car.go += (push + slopePull - drag) * dt;
     car.go = Math.sign(car.go) * Math.max(0, Math.abs(car.go) - rub * dt);
     if (brake && was > 0 && car.go < 0) car.go = 0;
+    if (!car.fall && car.kind !== BIKE && Math.abs(car.tilt || 0) > 0.24) { // 아주 가파른 옆경사(제방 등)에서는 중력으로 옆으로 미끄러진다
+      const sideG = 9.8 * Math.sin(Math.abs(car.tilt)) - (act.park ? 3.8 : 2.3);
+      if (sideG > 0) car.slip -= Math.sign(car.tilt) * sideG * dt;
+    }
     car.brake = drift(car.brake, brake && was > -0.3 ? 1 : 0, 14, dt);
     // 옆: 빠를수록 핸들이 덜 꺾인다
     const lock = Math.min(r.lock, Math.atan((body.base * r.grip) / Math.max(1, car.go * car.go))), goal = act.steer * lock;
@@ -425,33 +435,62 @@ export class Wheel {
       }
     }
     car.rolled = (car.rolled + car.go * dt + 1e3) % 1e3;
-    const lean = Math.atan((car.go * car.go * Math.tan(car.bend)) / body.base / 9.8);
-    car.lean = drift(car.lean, car.kind === BIKE ? hold(lean, -0.62, 0.62) : -lean * 0.07, 7, dt); // 오토바이는 도는 쪽으로 눕고, 차는 바깥으로 조금 쏠린다
+    const corner = Math.atan((car.go * car.go * Math.tan(car.bend)) / body.base / 9.8);
+    car.sway = drift(car.sway || 0, car.kind === BIKE ? hold(corner, -0.62, 0.62) : -corner * 0.07, 7, dt); // 오토바이는 도는 쪽으로 눕고, 차는 바깥으로 조금 쏠린다
+    car.lean = (car.kind === BIKE ? 0 : car.tilt || 0) + car.sway;
     if (mine && this.phase !== "sink" && footing.floor(car.x, car.y, car.h).h < SHORE && car.h < DEEP) this.splash();
   }
 
-  // 앞바퀴와 뒷바퀴가 디딜 높이에 차를 맞춘다. 디딜 수 없으면 false
+  // 네 바퀴가 디딜 높이에 차를 맞춘다(오토바이는 앞뒤 두 바퀴). 디딜 수 없으면 false
   ride(car, dt) {
-    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose), was = car.fixed ? car.axle : null, ends = [];
+    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [];
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
       const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
       if (Math.hypot(x, y) > EDGE) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
-      if (f.place === "high" || footing.blocked(x, y) || (car.fixed && f.h - high > KERB)) return false;
+      if (f.place === "high" || footing.blocked(x, y) || (was && f.h - high > KERB)) return false;
       ends.push(f);
     }
     car.axle = ends.map((f) => f.h);
-    const [f, b] = ends, goal = b.h + ((f.h - b.h) * -body.rear) / body.base;
+    const [f, b] = ends;
+    let hFront = f.h, hRear = b.h, wantTilt = 0;
+    if (car.kind !== BIKE) { // 네 바퀴의 좌우 높이를 함께 읽어 옆경사에서도 바퀴가 뜨거나 차체가 땅에 박히지 않게 한다
+      const side = body.wide * 0.42;
+      const sample = (along, s, baseH) => {
+        const [wx, wy] = this.at(s * side, along, car), g = footing.floor(wx, wy, Math.max(baseH, car.h + slope * along));
+        return g.place !== "high" && !footing.blocked(wx, wy) && Math.abs(g.h - baseH) < 0.55 ? g.h : baseH;
+      };
+      const fl = sample(body.front, 1, f.h), fr = sample(body.front, -1, f.h), rl = sample(body.rear, 1, b.h), rr = sample(body.rear, -1, b.h);
+      hFront = (fl + fr) * 0.5;
+      hRear = (rl + rr) * 0.5;
+      wantTilt = hold(Math.atan2((fl + rl) * 0.5 - (fr + rr) * 0.5, side * 2), -0.48, 0.48);
+    }
+    const wantNose = hold(Math.atan2(hFront - hRear, body.base), -0.68, 0.68);
+    let goal = hRear + ((hFront - hRear) * -body.rear) / body.base;
+    const mid = footing.floor(car.x, car.y, Math.max(car.h, goal));
+    if (mid.place !== "high" && mid.h > goal && mid.h - goal < 0.45) goal = Math.max(goal, mid.h - 0.02); // 볼록한 언덕 마루에서 차 바닥 파고듦 방지
     if (car === this.car) { this.tour.me.roof = f.roof; this.tour.place = f.place; }
-    if (!car.fixed) { car.fixed = 1; car.h = goal; car.nose = Math.atan2(f.h - b.h, body.base); return true; }
+    if (!car.fixed || !was) {
+      car.fixed = 1;
+      car.h = goal;
+      car.nose = wantNose;
+      car.tilt = wantTilt;
+      car.lean = (car.kind === BIKE ? 0 : wantTilt) + (car.sway || 0);
+      return true;
+    }
     if (car.fall || goal < car.h - 0.3) { // 떨어진다
-      car.fall = (car.fall || 0) + 11 * dt;
+      if (!car.fall) car.fall = Math.max(0, -car.go * Math.sin(car.nose) * 0.5);
+      car.fall += 11 * dt;
       car.h -= car.fall * dt;
-      if (car.h > goal) { car.nose = drift(car.nose, -0.12, 2, dt); return true; }
+      if (car.h > goal) { car.nose = drift(car.nose, hold(car.nose - 0.18, -0.45, 0.35), 2, dt); return true; }
       if (car.fall > 4.5 && goal > SHORE) { this.tour.fight.sound.play("crash", [car.x, car.y], 0.9); if (car === this.car) this.tour.fight.shake = 0.8; this.tour.cars.hurt(car, car.fall / 60); car.rock = { t: 0, dive: 0.05, roll: 0.02 }; }
       car.fall = 0;
       car.h = goal;
-    } else car.h = drift(car.h, goal, 18 + Math.abs(car.go), dt);
-    car.nose = drift(car.nose, Math.atan2(f.h - b.h, body.base), 12, dt);
+    } else {
+      car.h = drift(car.h, goal, 22 + Math.abs(car.go), dt);
+      if (goal > car.h) car.h = Math.max(car.h, goal - 0.025); // 오르막에서 바퀴가 노면 아래로 잠기지 않게
+    }
+    car.nose = drift(car.nose, wantNose, 20, dt);
+    car.tilt = drift(car.tilt || 0, wantTilt, 18, dt);
     return true;
   }
 
@@ -580,12 +619,13 @@ export class Wheel {
     pivot.y = drift(pivot.y, cy, 22 + 26 * fast, dt);
     pivot.h = drift(pivot.h, ch, 10, dt);
     if (first) {
-      const [side, high, along] = r.eye, [x, y] = this.at(side - Math.sin(car.lean) * (car.kind === BIKE ? 1 : 0), along);
+      const [side, high, along] = r.eye, cn = Math.cos(car.nose || 0), sn = Math.sin(car.nose || 0), cl = Math.cos(car.lean || 0), sl = Math.sin(car.lean || 0);
+      const outSide = side * cl - high * sl, outUp = side * sl + high * cl, [x, y] = this.at(outSide, along * cn - outUp * sn);
       view.heading += this.turned || 0; // 차가 도는 만큼 눈도 같이 돈다
       if (idle > 1100) { view.heading += gap(view.heading, face) * (1 - Math.exp(-2.6 * dt)); view.pitch = drift(view.pitch, car.kind === BIKE ? -0.2 : -0.1, 1.6, dt); }
       this.turned = 0;
       tour.hidden = true;
-      return { x, y, h: car.h + high + Math.sin(car.nose) * along, heading: view.heading, pitch: view.pitch + car.nose * 0.7, fov: (360 / Math.PI) * Math.atan(Math.tan(((wide ? 58 : 74) + 10 * fast) * (Math.PI / 360)) / (view.zoom * view.near)) };
+      return { x, y, h: car.h + along * sn + outUp * cn, heading: view.heading, pitch: view.pitch + car.nose * 0.7, fov: (360 / Math.PI) * Math.atan(Math.tan(((wide ? 58 : 74) + 10 * fast) * (Math.PI / 360)) / (view.zoom * view.near)) };
     }
     this.swing = idle < 700 && this.driving ? 0 : Math.max(0, this.swing - dt);
     if (this.swing) view.heading += gap(view.heading, face) * (1 - Math.exp(-3.4 * dt));

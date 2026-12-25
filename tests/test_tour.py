@@ -604,6 +604,17 @@ def test_exotic_car_credits_are_shown():
     assert "Karol Miklas" in hud and "CC BY-SA 4.0" in hud
 
 
+def test_cars_follow_hill_slope_and_gravity():
+    """Traffic and driven cars tilt in pitch & roll to hug hills, cast sloped shadows, and feel gravity on slopes."""
+    drive, wheel, body = CODE["tour-drive.js"], CODE["tour-wheel.js"], CODE["tour-body.js"]
+    assert "wantNose = hold(Math.atan2(hf - hr, body.base)" in drive
+    assert "tipHerd(under, -car.nose, roadTilt)" in drive
+    assert "flatShadow(\"car-shadow\", {}, \"\", \"\", true)" in drive
+    assert "dot(stood - put[3].xyz, sn)" in body
+    assert "-9.8 * Math.sin(car.nose)" in wheel
+    assert "wantTilt = hold(Math.atan2((fl + rl) * 0.5 - (fr + rr) * 0.5" in wheel
+
+
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/exotics.bin", "tour/aventador.webp", "vendor/three.js"):

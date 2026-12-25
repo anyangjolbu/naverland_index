@@ -3,7 +3,7 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
 import { air, dress } from "./tour-air.js?v=20261225yard";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225yard";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261225hill";
 import { ease, Herd, mix } from "./tour-mold.js?v=20261225yard";
 import { soon } from "./tour-tier.js?v=20261225yard";
 import { rgb } from "./tour-world.js?v=20261225yard";

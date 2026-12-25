@@ -1833,7 +1833,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
   wait.innerHTML = `<small>3D 임장</small><b>${esc(name)}</b><i></i>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261225exo");
+    const { openTour } = await import("./tour.js?v=20261225hill");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
