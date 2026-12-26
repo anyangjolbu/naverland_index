@@ -2,9 +2,9 @@
 // 자료에는 전봇대가 없다. 작은 건물이 늘어선 좁은 길을 찾아 그 가장자리에 세운다. 단지 안이나 큰길은 전선이 땅에 묻혀 있어 세우지 않는다.
 // 조각(400m)마다 따로 짓지만, 조각의 금을 넘는 길에는 양쪽이 같은 셈으로 같은 자리에 전봇대를 두어 줄이 끊기지 않는다.
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226span3";
-import { utilityPole } from "./tour-gear.js?v=20261226span3";
-import { inside } from "./tour-world.js?v=20261226span3";
+import { dress } from "./tour-air.js?v=20261226span4";
+import { utilityPole } from "./tour-gear.js?v=20261226span4";
+import { inside } from "./tour-world.js?v=20261226span4";
 
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)

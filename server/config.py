@@ -25,6 +25,10 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "").split(",
 RAILWAY_PUBLIC_DOMAIN = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
 IS_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT") or RAILWAY_PUBLIC_DOMAIN or os.environ.get("RAILWAY_PROJECT_ID"))
 
+# Since 25 Dec 2026 Richgo answers every automated request with 403 and "자동 수집은 허용되지 않습니다", and names an
+# address for permission. No request is sent until this is set to 1, which is for after they have agreed.
+COLLECT = os.environ.get("NAVERLAND_COLLECT", "").strip() == "1"
+
 # 전용 59㎡ / 84㎡ 로 보는 범위
 AREA_MIN = 56.0
 AREA_MAX = 62.0

@@ -1,8 +1,8 @@
 // 3D 임장의 다리와 고가: 서울 어디에나 있는 다리, 고가도로, 육교, 땅 위의 철길. 자료만으로 짓는다(scripts/tour_decks.py).
 // 한강과 하천 가의 자전거길과 산책로도 같은 꼴의 띠로 땅 위에 깐다(scripts/tour_paths.py). 8m 눈금의 땅은 물가에서 들쭉날쭉해 그대로 달릴 수 없다.
 // 반포대교처럼 따로 지은 다리는 tour-river.js에, 강남터미널고가도로는 tour-fly.js에 있다
-import { tier } from "./tour-tier.js?v=20261226span3";
-import { MADE, paint } from "./tour-world.js?v=20261226span3";
+import { tier } from "./tour-tier.js?v=20261226span4";
+import { MADE, paint } from "./tour-world.js?v=20261226span4";
 
 const [ROAD, FOOT, RAIL, STAIRS, CYCLE] = [0, 1, 2, 3, 4], CELL = 40, NEAR = 950;
 const THICK = [1.1, 0.5, 1.4, 0.35], RAILING = [0.95, 1.1, 0.9, 1], LEVEL = 1.6; // 판의 두께, 난간의 높이, 이보다 높이가 다르면 다른 층이다(m)

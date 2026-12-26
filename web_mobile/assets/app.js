@@ -219,7 +219,9 @@ function fmtRelativeTime(iso) {
 
 function fmtClock(iso) {
   if (!iso) return "대기";
-  return iso.slice(11, 16);
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+  const [, month, day] = iso.slice(0, 10).split("-").map(Number);
+  return iso.slice(0, 10) === today ? iso.slice(11, 16) : `${month}월 ${day}일 호가`; // 지난 값이 오늘 것으로 보이지 않게
 }
 
 function peakTroughChipHTML(l) {
@@ -1623,6 +1625,7 @@ function renderStatus() {
     : fmtClock(sum.checked_at || sum.updated_at);
 
   const sweepBtn = document.getElementById("btn-sweep");
+  sweepBtn.classList.toggle("hidden", Boolean(sw.paused));
   sweepBtn.disabled = busy;
   sweepBtn.textContent = busy ? "수집 중..." : "수집 ↻";
 
@@ -1815,7 +1818,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261226span3").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261226span4").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1834,7 +1837,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261226span3");
+    const { openTour } = await import("./tour.js?v=20261226span4");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
