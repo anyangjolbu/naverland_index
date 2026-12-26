@@ -421,7 +421,7 @@ export class Cars {
   // ── 한 걸음 ───────────────────────────────────────────────
 
   // people: 길에 있을 수 있는 사람들(나는 맨 앞), center: 둘레의 가운데, seen: 눈앞인지, height(x, y, 나아가는 쪽, 몇째 고가도로 위인지): 길바닥의 높이, roll(차, dt): 차로를 벗어난 차를 굴린다
-  move(dt, { me, people, center, seen, height, eye, roll, lots = [] }) {
+  move(dt, { me, people, center, seen, height, eye, roll, lots = [], extra = null }) {
     this.time += dt;
     if (this.time > (this.counted || 0)) { this.counted = this.time + 0.4; this.rest(lots, eye.x, eye.y, height); }
     this.gather(center, seen, !this.home || Math.hypot(this.home[0] - center[0], this.home[1] - center[1]) > 220);
@@ -437,7 +437,7 @@ export class Cars {
       if (car.lane.loose) continue;
       if (far < 420 || !car.fixed || this.time - car.fixed > 1) this.seat(car, far, dt, height);
     }
-    this.paint(eye, dt);
+    this.paint(eye, dt, extra);
   }
 
   // 바퀴 자리의 높이를 읽어 차를 길바닥에 앉힌다
@@ -693,10 +693,10 @@ export class Cars {
 
   // ── 그리기 ────────────────────────────────────────────────
 
-  paint(eye, dt) {
+  paint(eye, dt, extra = null) {
     const { all, herds, shades, under, beams } = this.garage, ahead = [Math.sin(eye.heading), Math.cos(eye.heading)], night = air.uNight.value, blink = this.time % 0.72 < 0.4;
     for (const h of all) h.clear();
-    for (const car of [...this.cars, ...this.still]) {
+    for (const car of extra?.length ? [...extra, ...this.cars, ...this.still] : [...this.cars, ...this.still]) {
       if (!car.lane || !car.seen) continue;
       const { x, y, h, kind, far } = car, on = (x - eye.x) * ahead[0] + (y - eye.y) * ahead[1];
       if (on < -14 && eye.h < 40) continue; // 등 뒤의 차는 그리지 않는다

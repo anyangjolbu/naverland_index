@@ -1,20 +1,31 @@
-// 3D 임장 멀티플레이 1단계: 초대 링크 방 입장, 근접(AOI) 동기화, 부드러운 보간, 자동 재연결, 카카오톡 경량 렌더링.
-// 멀티플레이를 켜지 않으면 소켓·타이머·3D 메시를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshLambertMaterial } from "./vendor/three.js?v=188c";
+// 3D 임장 멀티플레이 (1단계 + 2단계 가):
+// - 초대 링크 방 입장, 근접(AOI) 동기화, 묶음(0.1s) 수신 및 부드러운 보간, 자동 재연결
+// - 운전 중인 친구의 실제 차종·도장·바퀴 회전·언덕 기울기를 기존 Garage로 추가 텍스처 0개로 렌더링
+// - 서버 권위 옆자리 "같이 타기", 안전 하차, 초대 입장 시 2~3m 비켜 서기
+// 멀티플레이를 켜지 않으면 소켓·타이머를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
+import { Color } from "./vendor/three.js?v=188c";
+import { SHAPE } from "./tour-drive.js?v=20261226mark9";
 import { dressed } from "./tour-look.js?v=20261226mark9";
 import { tier } from "./tour-tier.js?v=20261226mark9";
 import { HOME } from "./tour-tiles.js?v=20261226mark9";
+import { brush } from "./tour-walk.js?v=20261226mark9";
+import { RIDES } from "./tour-wheel.js?v=20261226mark9";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
 const LOOK_KEY = "tour-mp-look";
 const SEND_FAST = 0.1; // 이동·동작 중 10Hz
 const SEND_IDLE = 1.0; // 정지 시 1Hz 하트비트
-const INTERP_DELAY = 0.11; // 패킷 지터 흡수 버퍼(초)
+const BEAT = 0.12; // 보내는 간격. 가장 늦은 소식보다 이만큼 뒤를 그리면 늘 앞뒤 두 소식 사이에 있다(초)
+const SWAY = 0.35; // 소식이 늦고 빠른 차이를 이만큼까지만 기다려 준다(초)
 const EXTRAP_MAX = 0.15; // 최대 외삽 시간(초)
 const SNAP_DIST = 25; // 이보다 멀리 튀면 보간 대신 즉시 이동(m)
 const STALE_CLEAR = 2.0; // 연결 끊김 뒤 유령 아바타 정리 유예(초)
 const SILENT = 45; // 서버는 20초마다 말을 건다. 이만큼 조용하면 와이파이가 바뀌어 죽은 줄로 보고 다시 잇는다(초)
+const BIKE = 7;
+const BUS = 6;
+const GRAB_PEER = 2.8; // 친구 차 옆에서 "같이 타기"가 뜨는 거리(m)
+const PEER_LANE = { loose: true, link: null };
 
 // 기기 단계별 동시 렌더링 상한(0: 최저, 1: 카카오톡 인앱, 2: 모바일 브라우저, 3: PC)
 const PEER_CAP = [4, 6, 10, 16];
@@ -30,15 +41,12 @@ const ACCENTS = [
 ];
 const ACT_LABEL = {
   drive: "운전 중",
+  ride: "동승",
   board: "퀵보드",
   drone: "드론",
   home: "집 구경",
 };
-const CAR_DIM = [
-  [1.82, 1.44, 4.55], [1.94, 1.68, 4.72], [1.96, 1.92, 5.05], [1.62, 1.56, 3.62],
-  [1.82, 1.46, 4.62], [2.05, 2.35, 5.35], [2.48, 3.05, 10.6], [0.76, 1.12, 2.05],
-  [1.94, 1.24, 4.52], [2.04, 1.14, 4.78], [1.86, 1.28, 4.52], [1.92, 1.26, 4.62],
-];
+const SADDLE = { hip: [0, 0.87, -0.14], feet: [0.195, 0.37, 0.24], hands: [0.32, 1.02, 0.26] };
 
 const mix = (a, b, t) => a + (b - a) * t;
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -79,39 +87,30 @@ function makeLook(slot, lookIdx) {
   return { ...base, parts, key: parts.join(" "), hold: "", hues };
 }
 
-// 운전 중인 친구를 가볍게 표시할 공유 저폴리곤 차체(박스 2개 = 24삼각형, 텍스처 0)
-function boxVerts(cx, cy, cz, sx, sy, sz) {
-  const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
-  const faces = [
-    [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]],
-    [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]],
-    [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]],
-    [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]],
-    [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]],
-    [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]],
-  ];
-  const pos = [], norm = [];
-  for (const [a, b, c, d, n] of faces) {
-    for (const v of [a, b, c, a, c, d]) { pos.push(...v); norm.push(...n); }
-  }
-  return { pos, norm };
-}
-
-function peerCarGeometry() {
-  const low = boxVerts(0, 0.36, 0, 1, 0.44, 1);
-  const top = boxVerts(0, 0.72, 0.06, 0.82, 0.36, 0.54);
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array([...low.pos, ...top.pos]), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array([...low.norm, ...top.norm]), 3));
-  return g;
-}
-
 function makeCid() {
   const bytes = new Uint8Array(12);
   if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
   else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   return [...bytes].map((b) => chars[b & 63]).join("");
+}
+
+function hashAngle(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 360) * (Math.PI / 180);
+}
+
+// 오토바이 탑승 자세 계산 (tour-wheel.js와 같은 뼈대 기준)
+function bikePose(nose, lean, speed, back = 0) {
+  const cn = Math.cos(nose), sn = Math.sin(nose), cl = Math.cos(lean), sl = Math.sin(lean);
+  const put = ([x, y, z]) => { const h = y * cn + z * sn, along = z * cn - y * sn; return [x * cl - h * sl, x * sl + h * cl, along]; };
+  const [fx, fy, fz] = SADDLE.feet, [hx, hy, hz] = SADDLE.hands;
+  const hip = put([SADDLE.hip[0], SADDLE.hip[1] + (back ? 0.04 : 0), SADDLE.hip[2] - back]);
+  const foot = (s) => { const [x, y, z] = put([s * fx, fy, fz - back * 0.85]); return { x, y, z, yaw: s * 0.12, pitch: 0, toe: 0 }; };
+  const sit = { k: 1, hip, feet: [foot(1), foot(-1)], tilt: [-nose + 0.14 + 0.08 * Math.min(1, speed / 12), lean] };
+  const hands = back ? null : [1, -1].map((s) => ({ at: put([s * hx, hy, hz]), want: 1, pole: [0.9, -0.8, -0.3] }));
+  return { sit, hands };
 }
 
 export class Multi {
@@ -125,18 +124,23 @@ export class Multi {
     this.roomCount = 0;
     this.peers = new Map();
     this.rendered = [];
+    this.carList = [];
     this.slotSeq = 0;
     this.lastSend = 0;
     this.lastSentKey = "";
+    this.ackSeq = 0;
+    this.lastAcked = 0;
     this.retryTimer = 0;
     this.retryStep = 0;
     this.dropAt = 0;
     this.heardAt = 0;
     this.disposed = false;
-    this.carMesh = null;
-    this.carMat = null;
-    this.mat4 = new Matrix4();
-    this.tmpColor = new Color();
+    // 동승(같이 타기) 상태
+    this.nearRide = null;
+    this.riding = null; // { driverId, name, carKind, carLuck, turned, prevFace }
+    this.passenger = null; // 내가 운전 중일 때 옆자리에 탄 친구 { id, name }
+    this.boardWait = 0;
+    this.spawnOffset = 0;
 
     const savedName = readStore(NAME_KEY);
     this.name = cleanName(savedName, `임장러${Math.floor(10 + Math.random() * 90)}`);
@@ -167,8 +171,42 @@ export class Multi {
 
   get cap() { return PEER_CAP[tier.level] ?? 6; }
 
+  get inside() { return !!this.riding && this.riding.carKind !== BIKE; }
+
+  get icon() {
+    if (this.riding) return "door";
+    return this.nearRide?.car === BIKE ? "bike" : "car";
+  }
+
   start() {
     if (this.room) this.connect(false);
+  }
+
+  // 초대 링크로 입장했을 때 초대한 사람과 겹치지 않게 2~3m 옆의 설 수 있는 자리로 비켜 세운다
+  offsetSpawn() {
+    const { tour } = this, { me, footing, ground } = tour;
+    if (!me || !footing) return;
+    const bx = me.x, by = me.y, bh = me.h, baseAng = hashAngle(this.cid);
+    const ok = (cx, cy, allowRoad) => {
+      if (footing.beyond(cx, cy) || footing.blocked(cx, cy, 0.55)) return false;
+      const kind = ground.kindAt(cx, cy);
+      if (kind === 3 || (!allowRoad && kind === 0)) return false;
+      const f = footing.floor(cx, cy, bh + 0.3);
+      if (f.place === "high" || f.h < -8 || Math.abs(f.h - bh) > 1.2) return false;
+      return footing.clear(bx, by, bh + 0.9, cx, cy, f.h + 0.9) === 1;
+    };
+    for (const allowRoad of [false, true]) {
+      for (const r of [2.5, 3.0, 2.2]) {
+        for (let k = 0; k < 8; k++) {
+          const ang = baseAng + (k * Math.PI) / 4;
+          const cx = bx + Math.sin(ang) * r, cy = by + Math.cos(ang) * r;
+          if (!ok(cx, cy, allowRoad)) continue;
+          tour.stand(cx, cy, Math.atan2(bx - cx, by - cy));
+          this.spawnOffset = Math.hypot(me.x - bx, me.y - by);
+          return;
+        }
+      }
+    }
   }
 
   // ── 좌표 변환 (서울 전역 0_0 기준 ↔ 로컬 씬) ──────────────
@@ -237,7 +275,7 @@ export class Multi {
       </label>
       ${room ? `
         <div class="tour-mp-card">
-          <p class="tour-mp-hint">초대 링크를 받은 친구만 이 방에 들어올 수 있어요. 가까이(320m) 있는 친구가 보입니다.</p>
+          <p class="tour-mp-hint">초대 링크를 받은 친구만 이 방에 들어올 수 있어요. 가까이(320m) 있는 친구와 차가 보이며, 친구 차 옆에서 같이 탈 수 있어요.</p>
           <div class="tour-mp-url">${safe(url)}</div>
           <div class="tour-mp-actions">
             <button type="button" class="tour-mp-btn pri" data-mp="copy">초대 링크 복사</button>
@@ -247,11 +285,14 @@ export class Multi {
         </div>
         <h3>근처 친구 (${list.length} / 최대 표시 ${this.cap}명)</h3>
         ${list.length
-          ? `<ul class="tour-mp-list">${list.map(({ p, d }) => `<li><i style="background:${p.color}"></i><b>${safe(p.name)}</b><span>${safe(ACT_LABEL[p.act] || "")}</span><em class="num">${metres(d)}</em></li>`).join("")}</ul>`
+          ? `<ul class="tour-mp-list">${list.map(({ p, d }) => {
+              const carName = p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
+              return `<li><i style="background:${p.color}"></i><b>${safe(p.name)}</b><span>${safe(carName)}</span><em class="num">${metres(d)}</em></li>`;
+            }).join("")}</ul>`
           : `<p class="tour-mp-empty">아직 320m 안에 있는 친구가 없어요. 링크를 공유해 불러 보세요.</p>`}
       ` : `
         <div class="tour-mp-card">
-          <p class="tour-mp-hint">초대 링크를 만들어 친구에게 보내면 같은 서울 지도에서 서로의 위치와 동작을 보며 걸을 수 있어요.</p>
+          <p class="tour-mp-hint">초대 링크를 만들어 친구에게 보내면 같은 서울 지도에서 서로의 위치와 차를 보고 함께 탈 수 있어요.</p>
           <button type="button" class="tour-mp-btn pri wide" data-mp="create">초대 링크 만들기</button>
         </div>
       `}
@@ -353,14 +394,17 @@ export class Multi {
       this.retryStep = 0;
       this.dropAt = 0;
       this.heardAt = performance.now() * 0.001;
+      this.ackSeq = 0;
+      this.lastAcked = 0;
       this.peers.clear();
       this.rendered = [];
-      if (this.carMesh) this.carMesh.visible = false;
+      this.carList = [];
+      this.passenger = null;
       this.status = "on";
       this.lastSend = 0;
       this.lastSentKey = "";
       this.syncBadge();
-      ws.send(JSON.stringify({ t: "hello", name: this.name, look: this.look, cap: this.cap }));
+      ws.send(JSON.stringify({ t: "hello", name: this.name, look: this.look, cap: this.cap, k: 0 })); // k: 묶음을 읽을 줄 안다는 표시
       this.sendState(true);
       if (wasRetry) this.tour.hud.say("다시 연결됐어요", 2200);
       this.refreshSheet();
@@ -378,6 +422,8 @@ export class Multi {
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
       this.ws = null;
+      if (this.riding) this.exitRide("disconnect");
+      this.passenger = null;
       if (this.disposed || !this.room) return;
       // 방 만료(4404), 정원 초과(4409), 권한 거절(4403)은 무한 재시도 없이 종료
       if (e.code === 4404 || e.code === 4409 || e.code === 4403) {
@@ -406,6 +452,7 @@ export class Multi {
   }
 
   leave(clearUrl = true) {
+    if (this.riding) this.exitRide("left", true);
     clearTimeout(this.retryTimer);
     this.retryTimer = 0;
     this.retryStep = 0;
@@ -413,12 +460,14 @@ export class Multi {
     this.selfId = null;
     this.roomCount = 0;
     this.status = "off";
+    this.nearRide = null;
+    this.passenger = null;
     const ws = this.ws;
     this.ws = null;
     if (ws) { try { ws.close(1000, "leave"); } catch { /* noop */ } }
     this.peers.clear();
     this.rendered = [];
-    if (this.carMesh) this.carMesh.visible = false;
+    this.carList = [];
     if (clearUrl && new URLSearchParams(location.search).has("room")) {
       const u = new URL(location.href);
       for (const k of ["room", "t", "x", "y"]) u.searchParams.delete(k);
@@ -431,6 +480,7 @@ export class Multi {
   syncBadge() {
     const { root } = this.tour;
     root.dataset.mp = this.status;
+    root.dataset.mpRide = this.riding ? "1" : "0";
     const btn = root.querySelector('[data-do="multi"]');
     if (!btn) return;
     btn.classList.toggle("mp-on", this.status === "on");
@@ -440,13 +490,31 @@ export class Multi {
     if (label) label.textContent = this.status === "on" ? `같이 ${Math.max(1, this.roomCount)}` : this.status === "reconnecting" ? "재연결" : "같이";
   }
 
-  // ── 수신 처리 ─────────────────────────────────────────────
+  // ── 수신 처리 (묶음 프레임 'b' 및 단건 모두 지원) ──────────
 
   onMessage(msg) {
     const now = this.heardAt = performance.now() * 0.001;
+    if (msg.t === "b") {
+      if (Number.isInteger(msg.s) && msg.s > this.ackSeq) this.ackSeq = msg.s;
+      if (Array.isArray(msg.e)) for (const ev of msg.e) this.handleEvent(ev, now);
+      if (Array.isArray(msg.u)) for (const u of msg.u) this.upsertPeer(u, now, false);
+      // 정지 중에도 ack가 밀리지 않게 2배치마다 가벼운 pong으로 수신 확인
+      if (this.ackSeq - this.lastAcked >= 2 && now - this.lastSend > 0.25 && this.ws?.readyState === 1) {
+        this.lastAcked = this.ackSeq;
+        this.ws.send(JSON.stringify({ t: "pong", k: this.ackSeq }));
+      }
+      return;
+    }
+    this.handleEvent(msg, now);
+  }
+
+  handleEvent(msg, now) {
     switch (msg.t) {
       case "ping":
-        if (this.ws?.readyState === 1) this.ws.send('{"t":"pong"}');
+        if (this.ws?.readyState === 1) {
+          this.lastAcked = this.ackSeq;
+          this.ws.send(JSON.stringify({ t: "pong", k: this.ackSeq }));
+        }
         break;
       case "welcome":
         this.selfId = msg.id;
@@ -481,9 +549,26 @@ export class Multi {
         break;
       }
       case "gone":
+        if (this.riding?.driverId === msg.id) this.exitRide("driver_gone");
         if (this.peers.delete(msg.id)) {
           this.syncBadge();
           this.refreshSheet();
+        }
+        break;
+      case "ride":
+        this.onRideReply(msg);
+        break;
+      case "unride":
+        if (this.riding) this.exitRide(msg.reason || "driver_left");
+        break;
+      case "rider":
+        if (msg.id) {
+          this.passenger = { id: msg.id, name: msg.name || "친구" };
+          this.tour.hud.say(`${this.passenger.name}님이 ${this.tour.wheel.car?.kind === BIKE ? "뒷자리" : "옆자리"}에 탔어요!`, 2600);
+        } else if (this.passenger) {
+          const leftName = this.passenger.name;
+          this.passenger = null;
+          this.tour.hud.say(`${leftName}님이 차에서 내렸어요`, 2200);
         }
         break;
       default:
@@ -497,7 +582,17 @@ export class Multi {
     if (!Number.isFinite(gx) || !Number.isFinite(gy) || !Number.isFinite(h) || !Number.isFinite(f)) return;
     const act = typeof msg.a === "string" ? msg.a : "idle";
     const car = Number.isInteger(msg.c) ? msg.c : -1;
+    const cl = Number.isFinite(Number(msg.cl)) ? hold(Number(msg.cl), 0, 0.9999) : 0;
+    const no = Number.isFinite(Number(msg.no)) ? hold(Number(msg.no), -0.8, 0.8) : 0;
+    const ti = Number.isFinite(Number(msg.ti)) ? hold(Number(msg.ti), -0.8, 0.8) : 0;
+    const st = Number.isFinite(Number(msg.st)) ? hold(Number(msg.st), -0.6, 0.6) : 0;
+    const br = msg.br ? 1 : 0;
+    const rv = msg.rv ? 1 : 0;
+    const ps = !!msg.ps;
+    const rd = typeof msg.rd === "string" ? msg.rd : null;
     const [lx, ly] = this.toLocal(gx, gy);
+    const sent = Number.isInteger(msg.ts) && msg.ts > 0 ? msg.ts * 0.001 : now; // 보낸 쪽 시계로 잰 때
+    const snap = { t: sent, gx, gy, h, f, v, act, car, cl, no, ti, st, br, rv };
 
     let p = this.peers.get(msg.id);
     if (!p) {
@@ -514,13 +609,17 @@ export class Multi {
         size: look.size,
         luck: [0.5, 0.5, 0.5, 0],
         // 보간 상태 (로컬 씬 좌표)
-        x: lx, y: ly, h, face: f, turn: Math.PI - f, speed: v,
+        x: lx, y: ly, h, face: f, turn: Math.PI - f, speed: act === "drive" ? 0 : v,
+        carSpeed: v, carLuck: cl, nose: no, lean: ti, tilt: ti, steer: st, brake: br, carRev: rv,
+        rolled: (slot * 2.3) % 100, hasPassenger: ps, ridingDriver: rd,
         step: (slot * 1.7) % 6.28, still: slot * 3,
-        air: 0, vh: 0, ride: 0, bank: 0, aim: 0, brace: 0, kick: 0, side: 0, sit: null,
+        air: 0, vh: 0, ride: 0, bank: 0, aim: 0, brace: 0, kick: 0, side: 0, sit: null, hands: null,
         act, car,
         gx, gy,
-        snaps: [{ t: now, gx, gy, h, f, v, act, car }],
+        snaps: [snap],
+        late: now - sent, soon: now - sent, behind: now - sent + BEAT, fresh: true, // 두 시계의 차이와 지연: 가장 늦은 것, 가장 빠른 것, 지금 그리는 때
         seenAt: now,
+        carProxy: null,
       };
       this.peers.set(msg.id, p);
       return;
@@ -535,24 +634,245 @@ export class Multi {
       }
     }
     const prev = p.snaps[p.snaps.length - 1];
-    const jumped = prev && Math.hypot(gx - prev.gx, gy - prev.gy) > SNAP_DIST;
+    const off = now - sent, step = sent - prev.t, again = step <= 0 && step > -5; // again: 자리는 그대로고 옆자리 같은 것만 바뀐 소식
+    if (step <= -5) p.fresh = true; // 상대의 시계가 처음부터 다시 간다
+    if (!again) {
+      if (p.fresh) { p.fresh = false; p.late = p.soon = off; p.behind = off + BEAT; } // 첫 소식(join)은 한참 전에 잰 것일 수 있다
+      p.soon = off < p.soon ? off : p.soon + (off - p.soon) * 0.03;
+      p.late = off > p.late ? off : p.late + (off - p.late) * 0.03;
+    }
+    const jumped = Math.hypot(gx - prev.gx, gy - prev.gy) > SNAP_DIST + Math.max(v, prev.v) * hold(step, 0, 1.5);
     p.gx = gx;
     p.gy = gy;
     p.act = act;
     p.car = car;
+    if (car >= 0) p.carLuck = cl;
+    p.brake = br;
+    p.carRev = rv;
+    p.hasPassenger = ps;
+    p.ridingDriver = rd;
     p.seenAt = now;
-    if (jumped) {
-      p.snaps = [{ t: now, gx, gy, h, f, v, act, car }];
-      p.x = lx;
-      p.y = ly;
-      p.h = h;
-      p.face = f;
-      p.turn = Math.PI - f;
-      p.speed = v;
-    } else {
-      p.snaps.push({ t: now, gx, gy, h, f, v, act, car });
-      if (p.snaps.length > 5) p.snaps.shift();
+    if (jumped || step <= -5) {
+      p.snaps = [snap];
+      p.x = lx; p.y = ly; p.h = h;
+      p.face = f; p.turn = Math.PI - f;
+      p.speed = act === "drive" ? 0 : v;
+      p.carSpeed = v; p.nose = no; p.lean = ti; p.tilt = ti; p.steer = st;
+    } else if (!again) {
+      p.snaps.push(snap);
+      if (p.snaps.length > 8) p.snaps.shift();
     }
+    if (this.riding?.driverId === p.id && (act !== "drive" || car < 0)) {
+      this.exitRide("driver_left");
+    }
+  }
+
+  // ── 같이 타기 (서버 권위 동승 · 안전 하차) ────────────────
+
+  offer() {
+    if (this.riding) return "내리기";
+    const { tour } = this, { me, wheel } = tour;
+    if (!this.active || !me || wheel.car || tour.inside?.now || tour.mode !== "walk") { this.nearRide = null; return null; }
+    let best = GRAB_PEER, found = null;
+    for (const p of this.peers.values()) {
+      if (p.act !== "drive" || p.car < 0 || p.car >= SHAPE.length || p.hasPassenger || p.carSpeed > 11.5) continue;
+      if (Math.abs(p.h - me.h) > 2.2) continue;
+      const body = SHAPE[p.car], ux = Math.sin(p.face), uy = Math.cos(p.face);
+      const { d } = brush({ x: p.x, y: p.y, ux, uy, long: body.long / 2, wide: body.wide / 2 }, me.x, me.y);
+      if (d - (p === this.nearRide ? 0.35 : 0) < best) { best = d; found = p; }
+    }
+    this.nearRide = found;
+    return found ? "같이 타기" : null;
+  }
+
+  board() {
+    const p = this.nearRide;
+    if (!p || this.riding || this.ws?.readyState !== 1) return false;
+    const now = performance.now();
+    if (now - this.boardWait < 450) return false;
+    this.boardWait = now;
+    this.sendState(true);
+    this.ws.send(JSON.stringify({ t: "ride", driver: p.id }));
+    return true;
+  }
+
+  onRideReply(msg) {
+    const { tour } = this, { hud } = tour;
+    if (!msg.ok) {
+      const say = {
+        full: "옆자리가 이미 찼어요",
+        too_far: "차에 더 가까이 다가가 주세요",
+        too_fast: "차가 천천히 갈 때 같이 탈 수 있어요",
+      }[msg.reason] || "지금은 같이 탈 수 없어요";
+      hud.say(say, 2400);
+      return;
+    }
+    const driver = this.peers.get(msg.driver);
+    if (!driver) { this.ws?.send('{"t":"unride"}'); return; } // 태워 줄 차를 아직 모르면 자리를 돌려준다
+    if (tour.riding) { tour.riding = false; hud.pressed("board", false); }
+    tour.auto = false;
+    tour.dodge = null;
+    tour.fight?.rest();
+    this.nearRide = null;
+    this.riding = {
+      driverId: msg.driver,
+      name: msg.name || driver.name,
+      carKind: Number.isInteger(msg.c) && msg.c >= 0 ? msg.c : driver.car,
+      carLuck: Number.isFinite(Number(msg.cl)) ? Number(msg.cl) : driver.carLuck,
+      prevFace: driver.face,
+      swing: 1.2,
+    };
+    tour.blend = { from: { ...tour.eye }, t: 0, time: 0.55 };
+    this.syncBadge();
+    this.sendState(true);
+    const seat = this.riding.carKind === BIKE ? "오토바이 뒷자리" : "차 옆자리";
+    hud.say(`${this.riding.name} ${seat}에 탔어요${tour.gaze.desk ? " · E로 내리기" : ""}`, 2800);
+  }
+
+  unride(silent = false) {
+    if (!this.riding) return;
+    if (this.ws?.readyState === 1) this.ws.send('{"t":"unride"}');
+    this.exitRide("left", silent);
+  }
+
+  exitRide(reason = "left", silent = false) {
+    const ride = this.riding;
+    if (!ride) return;
+    const { tour } = this, { me, footing, ground, hud, pivot, hero } = tour;
+    const driver = this.peers.get(ride.driverId);
+    const cx = driver ? driver.x : me.x, cy = driver ? driver.y : me.y, ch = driver ? driver.h : me.h;
+    const face = driver ? driver.face : me.face, ux = Math.sin(face), uy = Math.cos(face);
+    const body = SHAPE[ride.carKind] || SHAPE[0];
+    const at = (side, along) => [cx + ux * along - uy * side, cy + uy * along + ux * side];
+    const safeSpot = (x, y) => {
+      if (footing.beyond(x, y) || footing.blocked(x, y, 0.45) || ground.kindAt(x, y) === 3) return null;
+      const f = footing.floor(x, y, ch + 0.5);
+      if (f.place === "high" || f.h < -8 || Math.abs(f.h - ch) > 2.2) return null;
+      return [x, y, f.h];
+    };
+    const candidates = [
+      at(-(body.wide / 2 + 0.75), 0),
+      at(body.wide / 2 + 0.75, 0),
+      at(0, -(body.long / 2 + 0.9)),
+      at(0, body.long / 2 + 0.9),
+      at(-(body.wide / 2 + 1.4), -0.8),
+      at(body.wide / 2 + 1.4, -0.8),
+    ];
+    let spot = null;
+    for (const [tx, ty] of candidates) { spot = safeSpot(tx, ty); if (spot) break; }
+    if (!spot && tour.paths?.at?.length) {
+      const [px, py] = tour.paths.at[tour.paths.nearest(cx, cy)];
+      spot = [px, py, tour.standHigh(px, py)];
+    }
+    this.riding = null;
+    this.nearRide = null;
+    if (spot) {
+      Object.assign(me, { x: spot[0], y: spot[1], h: spot[2], vx: 0, vy: 0, vh: 0, speed: 0, up: false, on: null, sit: null, hands: null });
+      Object.assign(pivot, { x: spot[0], y: spot[1], h: spot[2] });
+      hero?.reset();
+    }
+    tour.wheel?.cabin?.show(null);
+    tour.blend = { from: { ...tour.eye }, t: 0, time: 0.55 };
+    this.syncBadge();
+    this.sendState(true);
+    if (!silent) {
+      const text = {
+        driver_left: "운전자가 차에서 내려 함께 내렸어요",
+        driver_gone: "운전자 연결이 끊겨 안전하게 내렸어요",
+        disconnect: "연결이 끊겨 안전하게 차에서 내렸어요",
+      }[reason] || "차에서 내렸어요";
+      hud.say(text, 2800);
+    }
+  }
+
+  // 옆자리에 앉아 친구 차와 함께 움직이며 카메라(1인칭 조수석 / 3인칭)를 계산한다
+  rideMove(dt) {
+    const ride = this.riding, { tour } = this, { me, view, pad, footing, pivot, first, wide } = tour;
+    const driver = this.peers.get(ride.driverId);
+    if (!driver || driver.act !== "drive" || driver.car < 0) {
+      this.exitRide("driver_left");
+      return tour.lens(dt, 0);
+    }
+    tour.fight?.sheathe(dt);
+    pad.take("pulled");
+    const kind = ride.carKind = driver.car;
+    const r = RIDES[kind] || RIDES[0];
+    const ux = Math.sin(driver.face), uy = Math.cos(driver.face);
+    const nose = driver.nose || 0, lean = driver.lean || 0;
+    const sideSeat = kind === BIKE ? 0 : kind === BUS ? -r.eye[0] : -r.eye[0];
+    const alongSeat = kind === BIKE ? -0.46 : kind === BUS ? r.eye[2] - 0.5 : r.eye[2];
+    const seatX = driver.x + ux * alongSeat - uy * sideSeat;
+    const seatY = driver.y + uy * alongSeat + ux * sideSeat;
+    const turned = gap(ride.prevFace ?? driver.face, driver.face);
+    ride.prevFace = driver.face;
+
+    Object.assign(me, {
+      x: seatX, y: seatY, h: driver.h,
+      vx: ux * driver.carSpeed, vy: uy * driver.carSpeed, vh: 0,
+      face: driver.face, turn: Math.PI - driver.face,
+      speed: driver.carSpeed, up: false, on: null,
+    });
+    me.still += dt;
+    if (kind === BIKE) {
+      const pose = bikePose(nose, lean, driver.carSpeed, 0.46);
+      me.sit = pose.sit;
+      tour.hero.move(me, dt);
+    } else {
+      me.sit = null;
+    }
+
+    const fast = hold(driver.carSpeed / (r.top / 3.6), 0, 1);
+    const idle = performance.now() - pad.looking;
+    if (Math.hypot(pivot.x - driver.x, pivot.y - driver.y) > 9) Object.assign(pivot, { x: driver.x, y: driver.y, h: driver.h });
+    pivot.x = drift(pivot.x, driver.x, 22 + 24 * fast, dt);
+    pivot.y = drift(pivot.y, driver.y, 22 + 24 * fast, dt);
+    pivot.h = drift(pivot.h, driver.h, 12, dt);
+
+    if (first) {
+      const eyeSide = kind === BIKE ? 0 : -r.eye[0];
+      const eyeHigh = kind === BIKE ? 1.66 : r.eye[1];
+      const eyeAlong = kind === BIKE ? -0.62 : kind === BUS ? r.eye[2] - 0.5 : r.eye[2];
+      const cn = Math.cos(nose), sn = Math.sin(nose), cl = Math.cos(lean), sl = Math.sin(lean);
+      const outSide = eyeSide * cl - eyeHigh * sl, outUp = eyeSide * sl + eyeHigh * cl;
+      const ex = driver.x + ux * (eyeAlong * cn - outUp * sn) - uy * outSide;
+      const ey = driver.y + uy * (eyeAlong * cn - outUp * sn) + ux * outSide;
+      view.heading += turned;
+      if (idle > 1400) {
+        view.heading += gap(view.heading, driver.face) * (1 - Math.exp(-2.2 * dt));
+        view.pitch = drift(view.pitch, -0.08, 1.5, dt);
+      }
+      tour.hidden = true;
+      return {
+        x: ex, y: ey, h: driver.h + eyeAlong * sn + outUp * cn,
+        heading: view.heading, pitch: view.pitch + nose * 0.7,
+        fov: (360 / Math.PI) * Math.atan(Math.tan(((wide ? 58 : 74) + 14 * fast) * (Math.PI / 360)) / (view.zoom * view.near)),
+      };
+    }
+
+    ride.swing = idle < 700 ? 0 : Math.max(0, (ride.swing || 0) - dt);
+    if (ride.swing) view.heading += gap(view.heading, driver.face) * (1 - Math.exp(-3.4 * dt));
+    else if (idle > 900) {
+      view.heading += Math.sin(gap(view.heading, driver.face)) * 2.4 * Math.min(1, driver.carSpeed / 3) * dt;
+      view.pitch = drift(view.pitch, -0.1, 0.9 * Math.min(1, driver.carSpeed / 3), dt);
+    }
+    const H = view.heading, P = view.pitch, flat = Math.cos(P);
+    const far = r.far * (view.far / 3.9) * (1 + 0.16 * fast), up = pivot.h + r.high;
+    const tx = pivot.x - Math.sin(H) * flat * far, ty = pivot.y - Math.cos(H) * flat * far, th = up - Math.sin(P) * far;
+    footing.movers = [];
+    const free = footing.clear(pivot.x, pivot.y, up, tx, ty, th);
+    const near = free < 1 ? Math.max(0.12, free - 0.3 / far) : 1;
+    const b = view.back = free < view.back ? near : drift(view.back, near, 4, dt);
+    const x = mix(pivot.x, tx, b), y = mix(pivot.y, ty, b), low = footing.floor(x, y, driver.h);
+    tour.hidden = false;
+    view.gap = far * b;
+    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.35), low.roof - 0.22), heading: H, pitch: P, fov: (wide ? 54 : 70) + 16 * fast };
+  }
+
+  paintCabin() {
+    if (!this.riding || this.tour.mode !== "walk" || !this.tour.first || this.riding.carKind === BIKE) return;
+    const driver = this.peers.get(this.riding.driverId);
+    if (!driver?.carProxy) return;
+    this.tour.wheel.cabin.show(driver.carProxy, -(driver.steer || 0) * 3.2, true);
   }
 
   // ── 송신 · 매 프레임 보간 ─────────────────────────────────
@@ -561,6 +881,7 @@ export class Multi {
     const { tour } = this;
     if (tour.mode === "drone") return "drone";
     if (tour.mode === "home") return "home";
+    if (this.riding) return "ride";
     if (tour.wheel?.driving) return "drive";
     if (tour.me?.up) return "jump";
     if (tour.riding) return "board";
@@ -578,19 +899,32 @@ export class Multi {
     const { me, wheel } = this.tour;
     const [gx, gy] = this.toGlobal(me.x, me.y);
     const a = this.currentAction();
-    const c = wheel?.driving && wheel.car ? wheel.car.kind : -1;
+    const driving = a === "drive" && wheel?.car;
+    const c = driving ? wheel.car.kind : this.riding ? this.riding.carKind : -1;
     const x = Math.round(gx * 100) / 100;
     const y = Math.round(gy * 100) / 100;
     const h = Math.round(me.h * 100) / 100;
     const f = Math.round(Math.atan2(Math.sin(me.face), Math.cos(me.face)) * 1000) / 1000;
     const v = Math.round(hold(me.speed || 0, 0, 85) * 100) / 100;
-    const key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c}`;
+    const payload = { t: "u", x, y, h, f, v, a, c, k: this.ackSeq, ts: Math.round(performance.now()) % 2147483647 };
+    let key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c}`;
+    if (driving) {
+      const car = wheel.car;
+      payload.cl = Math.round(hold(car.luck ?? 0, 0, 0.999) * 1000) / 1000;
+      payload.no = Math.round(hold(car.nose || 0, -0.8, 0.8) * 1000) / 1000;
+      payload.ti = Math.round(hold(car.lean || 0, -0.8, 0.8) * 1000) / 1000;
+      payload.st = Math.round(hold(car.steer || 0, -0.6, 0.6) * 100) / 100;
+      payload.br = car.brake > 0.45 ? 1 : 0;
+      payload.rv = car.go < -0.25 ? 1 : 0;
+      key += `,${Math.round(payload.no * 30)},${Math.round(payload.ti * 30)},${payload.br}`;
+    }
     const moved = key !== this.lastSentKey;
     const wait = moved ? SEND_FAST : SEND_IDLE;
     if (!force && now - this.lastSend < wait) return;
     this.lastSend = now;
     this.lastSentKey = key;
-    this.ws.send(JSON.stringify({ t: "u", x, y, h, f, v, a, c }));
+    this.lastAcked = this.ackSeq;
+    this.ws.send(JSON.stringify(payload));
   }
 
   tick(dt) {
@@ -606,20 +940,23 @@ export class Multi {
     else if (this.status === "reconnecting" && this.dropAt && now - this.dropAt > STALE_CLEAR && this.peers.size) {
       this.peers.clear();
       this.rendered = [];
-      if (this.carMesh) this.carMesh.visible = false;
+      this.carList = [];
       this.syncBadge();
     }
 
-    const renderAt = now - INTERP_DELAY;
     for (const p of this.peers.values()) {
       const snaps = p.snaps;
       if (!snaps.length) continue;
+      // 묶음과 통신망 때문에 소식이 들쭉날쭉 와도 보낸 쪽 시계의 간격 그대로 되살린다. 그리는 때는 조금씩만 당기거나 늦춘다
+      const miss = Math.min(p.late, p.soon + SWAY) + BEAT - p.behind;
+      p.behind += Math.abs(miss) > 0.8 ? miss : hold(miss, -0.08 * dt, 0.15 * dt); // 크게 어긋나면(폰이 잠들었다 깸) 바로 맞춘다
+      const renderAt = now - p.behind;
 
-      let tx, ty, th, tf, tv;
+      let tx, ty, th, tf, tv, tno, tti, tst;
       if (snaps.length === 1 || renderAt <= snaps[0].t) {
         const s = snaps[0];
         [tx, ty] = this.toLocal(s.gx, s.gy);
-        th = s.h; tf = s.f; tv = s.v;
+        th = s.h; tf = s.f; tv = s.v; tno = s.no; tti = s.ti; tst = s.st;
       } else {
         let b = snaps.length - 1;
         while (b > 1 && snaps[b - 1].t > renderAt) b--;
@@ -634,6 +971,9 @@ export class Multi {
           th = mix(s0.h, s1.h, k);
           tf = s0.f + gap(s0.f, s1.f) * k;
           tv = mix(s0.v, s1.v, k);
+          tno = mix(s0.no, s1.no, k);
+          tti = mix(s0.ti, s1.ti, k);
+          tst = mix(s0.st, s1.st, k);
         } else {
           // 패킷이 살짝 늦을 때 최대 150ms까지만 속도로 외삽
           const extra = Math.min(EXTRAP_MAX, renderAt - s1.t);
@@ -646,96 +986,126 @@ export class Multi {
           th = s1.h;
           tf = s1.f;
           tv = s1.v * Math.max(0, 1 - extra / EXTRAP_MAX);
+          tno = s1.no; tti = s1.ti; tst = s1.st;
         }
       }
 
       const prevH = p.h;
-      const rate = p.act === "drive" ? 18 : 14;
+      const isCar = p.act === "drive" && p.car >= 0;
+      const rate = isCar ? 20 : 14;
       p.x = drift(p.x, tx, rate, dt);
       p.y = drift(p.y, ty, rate, dt);
       p.h = drift(p.h, th, 16, dt);
-      p.face += gap(p.face, tf) * (1 - Math.exp(-15 * dt));
+      p.face += gap(p.face, tf) * (1 - Math.exp(-(isCar ? 18 : 15) * dt));
       p.turn = Math.PI - p.face;
-      p.speed = drift(p.speed, p.act === "drive" ? 0 : tv, 10, dt);
+      p.carSpeed = drift(p.carSpeed, tv, 12, dt);
+      p.speed = drift(p.speed, isCar || p.act === "ride" ? 0 : tv, 10, dt);
+
+      if (isCar) {
+        // 바퀴 구름 & 언덕 기울기 보간 (상대가 기울기를 안 보냈으면 바닥 높이로 보조 추정)
+        p.rolled = (p.rolled + (p.carRev ? -1 : 1) * p.carSpeed * dt + 1000) % 1000;
+        let goalNo = tno, goalTi = tti;
+        if (!goalNo && !goalTi && p.car < SHAPE.length && this.tour.footing) {
+          const body = SHAPE[p.car], ux = Math.sin(p.face), uy = Math.cos(p.face);
+          const hf = this.tour.footing.floor(p.x + ux * body.front, p.y + uy * body.front, p.h + 0.5).h;
+          const hr = this.tour.footing.floor(p.x + ux * body.rear, p.y + uy * body.rear, p.h + 0.5).h;
+          if (Math.abs(hf - hr) < body.base * 0.55) goalNo = hold(Math.atan2(hf - hr, body.base), -0.6, 0.6);
+        }
+        p.nose = drift(p.nose, goalNo, 18, dt);
+        p.lean = drift(p.lean, goalTi, 16, dt);
+        p.tilt = p.car === BIKE ? 0 : p.lean;
+        p.steer = drift(p.steer, tst, 14, dt);
+      }
 
       // 동작 애니메이션 블렌드
       p.still += dt;
-      if (p.act !== "drive" && p.act !== "board") p.step += Math.min(18, p.speed * 3.1) * dt;
+      if (!isCar && p.act !== "ride" && p.act !== "board") p.step += Math.min(18, p.speed * 3.1) * dt;
       p.air = drift(p.air, p.act === "jump" ? 1 : 0, 14, dt);
       p.vh = (p.h - prevH) / Math.max(dt, 0.01);
       p.ride = drift(p.ride, p.act === "board" ? 1 : 0, 12, dt);
       p.aim = drift(p.aim, p.act === "aim" ? 0.9 : 0, 12, dt);
       p.brace = p.aim;
       p.kick = drift(p.kick, p.act === "hit" ? 0.85 : 0, 16, dt);
-      p.sit = p.act === "drive" ? { k: 1, hip: [0, 0.72, 0], tilt: [0.05, 0], feet: [] } : null;
+      if (isCar && p.car === BIKE) {
+        const pose = bikePose(p.nose, p.lean, p.carSpeed, 0);
+        p.sit = pose.sit;
+        p.hands = pose.hands;
+      } else if (p.act === "ride" && p.car === BIKE) {
+        const drv = p.ridingDriver ? this.peers.get(p.ridingDriver) : null;
+        const pose = bikePose(drv?.nose || 0, drv?.lean || 0, drv?.carSpeed || 0, 0.46);
+        p.sit = pose.sit;
+        p.hands = null;
+      } else {
+        p.sit = null;
+        p.hands = null;
+      }
     }
   }
 
-  // ── 경량 렌더링 (People 공유 + 운전 차체 지연 생성) ─────────
+  // ── 경량 렌더링 (실제 차는 Garage, 사람은 People 공유 · 텍스처 0) ──
 
-  ensureCarMesh() {
-    if (this.carMesh) return this.carMesh;
-    const mat = this.carMat = new MeshLambertMaterial({ color: 0xffffff });
-    const mesh = this.carMesh = new InstancedMesh(peerCarGeometry(), mat, PEER_CAP[3]);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    mesh.visible = false;
-    this.tour.scene.add(mesh);
-    return mesh;
+  // tour-drive.js의 Cars.paint(eye, dt, extra)에 넘길 친구 차 목록
+  cars(eye) {
+    this.carList.length = 0;
+    if (!this.peers.size) return null;
+    const cap = this.cap;
+    const ranked = [...this.peers.values()]
+      .filter((p) => p.act === "drive" && p.car >= 0 && p.car < SHAPE.length)
+      .map((p) => [Math.hypot(p.x - eye.x, p.y - eye.y), p])
+      .sort((a, b) => a[0] - b[0]);
+
+    for (const [far, p] of ranked) {
+      if (this.carList.length >= cap) break;
+      if (far > 360) continue;
+      const ux = Math.sin(p.face), uy = Math.cos(p.face);
+      const car = (p.carProxy ||= {
+        lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: [], harm: 0, dwell: 0, rock: null, empty: false,
+      });
+      car.kind = p.car;
+      car.x = p.x;
+      car.y = p.y;
+      car.h = p.h;
+      car.ux = ux;
+      car.uy = uy;
+      car.far = far;
+      car.luck = p.carLuck;
+      car.rolled = p.rolled;
+      car.steer = p.steer;
+      car.brake = p.brake;
+      car.nose = p.nose;
+      car.lean = p.lean;
+      car.tilt = p.tilt;
+      car.bare = p.car === BIKE;
+      car.seen = true;
+      this.carList.push(car);
+    }
+    return this.carList.length ? this.carList : null;
   }
 
   // tour.js의 paint()에서 People.draw(rows) 앞에 호출: 가까운 친구부터 최대 cap명만 넣는다
   collect(rows, eye, ahead, zoom) {
     this.rendered = [];
-    if (!this.peers.size) {
-      if (this.carMesh) this.carMesh.visible = false;
-      return;
-    }
+    if (!this.peers.size) return;
     const lowMem = tier.level <= 1; // tier 0 또는 카카오톡 인앱(tier 1)
     const cap = this.cap;
     const ranked = [...this.peers.values()]
       .map((p) => [Math.hypot(p.x - eye.x, p.y - eye.y), p])
       .sort((a, b) => a[0] - b[0]);
 
-    let cars = 0;
     for (const [far, p] of ranked) {
       if (this.rendered.length >= cap) break;
       if (far > 360 || p.act === "home") continue;
       const inFront = (p.x - eye.x) * ahead[0] + (p.y - eye.y) * ahead[1] >= -5;
       this.rendered.push([far, p]);
       if (!inFront) continue;
-
-      if (p.act === "drive") {
-        const mesh = this.ensureCarMesh();
-        const [w, h, l] = CAR_DIM[p.car >= 0 && p.car < CAR_DIM.length ? p.car : 0];
-        const cos = Math.cos(p.face), sin = Math.sin(p.face);
-        this.mat4.set(
-          cos * w, 0, -sin * l, p.x,
-          0, h, 0, p.h,
-          sin * w, 0, cos * l, -p.y,
-          0, 0, 0, 1,
-        );
-        mesh.setMatrixAt(cars, this.mat4);
-        this.tmpColor.set(p.color);
-        mesh.setColorAt(cars, this.tmpColor);
-        cars++;
-        if (p.car !== 7) continue; // 오토바이(7)가 아니면 차체만 그려 경량 유지
-      }
+      // 닫힌 차 안에 앉아 있는 운전자·동승자는 차체(Garage)만 그려 경량·깔끔하게 유지
+      if ((p.act === "drive" || p.act === "ride") && p.car >= 0 && p.car !== BIKE) continue;
+      if (far < 0.8 && !this.tour.first && Math.abs(eye.h - p.h - 1.2) < 1.2) continue; // 벽에 밀린 카메라가 친구 머리 속에 들어가면 그리지 않는다
 
       const near = far * zoom;
       const level = tier.level === 0 ? 2 : lowMem ? (near < 20 ? 1 : 2) : (near < 14 ? 0 : near < 45 ? 1 : 2);
       const shade = tier.level > 0 && far < (lowMem ? 25 : 70);
       rows.push([p, level, shade]);
-    }
-
-    if (this.carMesh) {
-      this.carMesh.count = cars;
-      this.carMesh.visible = cars > 0;
-      if (cars > 0) {
-        this.carMesh.instanceMatrix.needsUpdate = true;
-        if (this.carMesh.instanceColor) this.carMesh.instanceColor.needsUpdate = true;
-      }
     }
   }
 
@@ -744,8 +1114,10 @@ export class Multi {
     if (!this.rendered.length || mode === "home") return;
     for (const [far, p] of this.rendered) {
       if (far > 260) continue;
-      const note = ACT_LABEL[p.act] ? `${ACT_LABEL[p.act]} · ${metres(far)}` : far > 18 ? metres(far) : "";
-      const high = p.h + (p.act === "drive" ? 2.15 : 2.12);
+      if (this.riding?.driverId === p.id && this.tour.first) continue; // 1인칭 동승 중 운전자 이름표가 시야를 가리지 않게
+      const label = p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
+      const note = label ? (far > 8 ? `${label} · ${metres(far)}` : label) : far > 18 ? metres(far) : "";
+      const high = p.h + (p.act === "ride" ? 2.55 : p.act === "drive" && p.car >= 0 && SHAPE[p.car] ? SHAPE[p.car].tall + 0.65 : 2.12);
       put(`mp_${p.id}`, p.x, p.y, high, p.name, note, "peer", -0.8 + far / 1e4);
     }
   }
@@ -762,16 +1134,14 @@ export class Multi {
     this.disposed = true;
     clearTimeout(this.retryTimer);
     this.stop.abort();
+    this.riding = null;
+    this.nearRide = null;
+    this.passenger = null;
     const ws = this.ws;
     this.ws = null;
     if (ws) { try { ws.close(1000, "dispose"); } catch { /* noop */ } }
     this.peers.clear();
     this.rendered = [];
-    if (this.carMesh) {
-      this.tour.scene?.remove(this.carMesh);
-      this.carMesh.geometry.dispose();
-      this.carMat?.dispose();
-      this.carMesh = this.carMat = null;
-    }
+    this.carList = [];
   }
 }

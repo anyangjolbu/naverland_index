@@ -421,3 +421,6 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-mp-list span { font-size: 12px; color: #7DD3FC; font-weight: 700; }
 .tour-mp-list em { font-style: normal; font-size: 13px; color: rgba(255, 255, 255, 0.78); font-weight: 700; }
 .tour-mp-empty { font-size: 13px; color: rgba(255, 255, 255, 0.66); padding: 4px 2px; }
+/* 동승 중에는 걷기 전용 스틱·단추를 숨겨 1인칭·내리기 화면을 깔끔하게 유지 */
+.tour[data-mp-ride="1"] .tour-stick,
+.tour[data-mp-ride="1"] .tour-pad:not(.tour-wheel) :is([data-do="jump"], [data-do="gun"], [data-do="hit"], [data-do="board"]) { display: none; }

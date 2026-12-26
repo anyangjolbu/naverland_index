@@ -1,4 +1,4 @@
-"""Invite-only WebSocket multiplayer hub for 3D Seoul tour (Phase 1).
+"""Invite-only WebSocket multiplayer hub for 3D Seoul tour (Phase 1 + 2A).
 
 Features:
 - Invite-link-only rooms created via POST /api/multi/room (no public lobby listing).
@@ -7,6 +7,9 @@ Features:
 - Strict frame size, rate limit, schema, type, and Seoul coordinate range validation.
 - Spatial grid AOI (320m enter / 360m leave hysteresis) with per-client peer cap
   so whole-Seoul streaming only exchanges nearby players and KakaoTalk WebViews stay light.
+- Per-recipient 0.1s batched flushing with latest-only state coalescing so slow clients
+  drop stale positions and never stall healthy peers.
+- Server-authoritative single-owner vehicle passenger seat (co-riding & safe auto-dismount).
 """
 
 from __future__ import annotations
@@ -50,6 +53,12 @@ RATE_PER_SEC = 20.0
 RATE_BURST = 30.0
 MAX_RATE_STRIKES = 40
 
+FLUSH_INTERVAL = 0.1  # per-recipient batch flush period (10 Hz)
+SLOW_SEND_TIMEOUT = 5.0  # only applies inside that slow peer's own writer task
+MAX_PENDING_EVENTS = 64
+IN_FLIGHT_MAX = 6  # max unacked batches (0.6 s) before coalescing for a lagging reader; 2 would thin out every line over 100 ms
+IN_FLIGHT_GRACE = 0.75  # max hold (s) before sending a fresh snapshot even without ack
+
 PING_INTERVAL = 20.0
 SILENT_TIMEOUT = 45.0
 
@@ -57,12 +66,18 @@ AOI_ENTER = 320.0
 AOI_LEAVE = 360.0
 CELL_SIZE = 200.0
 
+RIDE_BOARD_DIST = 12.0  # max distance (m) to board a friend's car
+RIDE_MAX_SPEED = 12.0  # max car speed (m/s, ~43 km/h) to allow boarding
+
 # Covers all 1,020 Seoul tiles in tiles.json (x: -20400..17200, y: -9200..22000) with margin
 X_RANGE = (-30_000.0, 30_000.0)
 Y_RANGE = (-20_000.0, 30_000.0)
 H_RANGE = (-60.0, 1_200.0)
 SPEED_RANGE = (0.0, 85.0)
 YAW_ABS_MAX = 100.0
+SLOPE_RANGE = (-0.8, 0.8)
+STEER_RANGE = (-0.6, 0.6)
+CLOCK_MAX = 2**31 - 1  # the sender's own clock in ms, only handed on
 CAR_RANGE = (-1, 11)
 LOOK_RANGE = (0, 15)
 CAP_RANGE = (1, MAX_ROOM_PLAYERS)
@@ -75,6 +90,7 @@ ALLOWED_ACTIONS = frozenset({
     "jump",
     "board",
     "drive",
+    "ride",
     "aim",
     "hit",
     "drone",
@@ -145,14 +161,50 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
     v = _finite_float(msg.get("v", 0.0), SPEED_RANGE[0], SPEED_RANGE[1], 2)
     a = msg.get("a", "idle")
     c = _bounded_int(msg.get("c", -1), CAR_RANGE[0], CAR_RANGE[1])
+    cl = _finite_float(msg.get("cl", 0.0), 0.0, 0.9999, 3)
+    no = _finite_float(msg.get("no", 0.0), SLOPE_RANGE[0], SLOPE_RANGE[1], 3)
+    ti = _finite_float(msg.get("ti", 0.0), SLOPE_RANGE[0], SLOPE_RANGE[1], 3)
+    st = _finite_float(msg.get("st", 0.0), STEER_RANGE[0], STEER_RANGE[1], 2)
+    br = _bounded_int(msg.get("br", 0), 0, 1)
+    rv = _bounded_int(msg.get("rv", 0), 0, 1)
+    ts = _bounded_int(msg.get("ts", 0), 0, CLOCK_MAX)
 
-    if x is None or y is None or h is None or f_raw is None or v is None or c is None:
+    if (
+        x is None
+        or y is None
+        or h is None
+        or f_raw is None
+        or v is None
+        or c is None
+        or cl is None
+        or no is None
+        or ti is None
+        or st is None
+        or br is None
+        or rv is None
+        or ts is None
+    ):
         return None
     if not isinstance(a, str) or a not in ALLOWED_ACTIONS:
         return None
 
     f = round(math.atan2(math.sin(f_raw), math.cos(f_raw)), 3)
-    return {"x": x, "y": y, "h": h, "f": f, "v": v, "a": a, "c": c}
+    return {
+        "x": x,
+        "y": y,
+        "h": h,
+        "f": f,
+        "v": v,
+        "a": a,
+        "c": c,
+        "cl": cl,
+        "no": no,
+        "ti": ti,
+        "st": st,
+        "br": br,
+        "rv": rv,
+        "ts": ts,
+    }
 
 
 def _cell_of(x: float, y: float) -> tuple[int, int]:
@@ -224,6 +276,15 @@ class Peer:
     v: float = 0.0
     a: str = "idle"
     c: int = -1
+    cl: float = 0.0
+    no: float = 0.0
+    ti: float = 0.0
+    st: float = 0.0
+    br: int = 0
+    rv: int = 0
+    ts: int = 0
+    passenger_id: str | None = None
+    riding_driver_id: str | None = None
     cell: tuple[int, int] | None = None
     visible: set[str] = field(default_factory=set)
     observers: set[str] = field(default_factory=set)
@@ -232,10 +293,36 @@ class Peer:
     last_tok: float = field(default_factory=time.monotonic)
     bad_frames: int = 0
     rate_strikes: int = 0
+    alive: bool = True
+    pending_u: dict[str, dict[str, Any]] = field(default_factory=dict)
+    pending_e: list[dict[str, Any]] = field(default_factory=list)
+    urgent_ev: asyncio.Event = field(default_factory=asyncio.Event)
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    sent_seq: int = 0
+    acked_seq: int = 0
+    uses_ack: bool = False
+    last_flush: float = field(default_factory=time.monotonic)
+
+    def _car_fields(self) -> dict[str, Any]:
+        if self.c < 0:
+            return {}
+        out: dict[str, Any] = {"cl": self.cl}
+        if self.no:
+            out["no"] = self.no
+        if self.ti:
+            out["ti"] = self.ti
+        if self.st:
+            out["st"] = self.st
+        if self.br:
+            out["br"] = self.br
+        if self.rv:
+            out["rv"] = self.rv
+        if self.passenger_id is not None:
+            out["ps"] = 1
+        return out
 
     def join_payload(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "t": "join",
             "id": self.id,
             "name": self.name,
@@ -248,10 +335,16 @@ class Peer:
             "a": self.a,
             "c": self.c,
         }
+        if self.ts:
+            payload["ts"] = self.ts
+        if self.riding_driver_id is not None:
+            payload["rd"] = self.riding_driver_id
+        payload.update(self._car_fields())
+        return payload
 
-    def state_payload(self) -> dict[str, Any]:
-        return {
-            "t": "u",
+    def state_entry(self) -> dict[str, Any]:
+        """Compact per-peer state entry placed inside batched 'b' frames."""
+        entry: dict[str, Any] = {
             "id": self.id,
             "x": self.x,
             "y": self.y,
@@ -261,9 +354,102 @@ class Peer:
             "a": self.a,
             "c": self.c,
         }
+        if self.ts:
+            entry["ts"] = self.ts
+        if self.riding_driver_id is not None:
+            entry["rd"] = self.riding_driver_id
+        entry.update(self._car_fields())
+        return entry
 
     def meta_payload(self) -> dict[str, Any]:
         return {"t": "meta", "id": self.id, "name": self.name, "look": self.look}
+
+    def enqueue_u(self, sender_id: str, entry: dict[str, Any]) -> None:
+        """Overwrite pending update for sender_id so lagging recipients only get latest state."""
+        if not self.alive:
+            return
+        self.pending_u[sender_id] = entry
+
+    def enqueue_event(self, ev: dict[str, Any], urgent: bool = False) -> None:
+        if not self.alive:
+            return
+        t = ev.get("t")
+        if t == "count":
+            for i in range(len(self.pending_e) - 1, -1, -1):
+                if self.pending_e[i].get("t") == "count":
+                    self.pending_e[i] = ev
+                    if urgent:
+                        self.urgent_ev.set()
+                    return
+        elif t == "gone":
+            gid = ev.get("id")
+            if isinstance(gid, str):
+                self.pending_u.pop(gid, None)
+        elif t == "join":
+            jid = ev.get("id")
+            if isinstance(jid, str):
+                self.pending_u.pop(jid, None)
+        if len(self.pending_e) >= MAX_PENDING_EVENTS:
+            self.alive = False
+            self.urgent_ev.set()
+            return
+        self.pending_e.append(ev)
+        if urgent:
+            self.urgent_ev.set()
+
+    def drain_batch(self, now: float | None = None) -> str | None:
+        if not self.pending_e and not self.pending_u:
+            return None
+        # Backpressure guard: if an ack-capable client has >= IN_FLIGHT_MAX unread batches
+        # queued in TCP/browser buffers, hold pure position updates and keep coalescing latest state
+        if (
+            self.uses_ack
+            and not self.pending_e
+            and self.sent_seq - self.acked_seq >= IN_FLIGHT_MAX
+            and (time.monotonic() if now is None else now) - self.last_flush < IN_FLIGHT_GRACE
+        ):
+            return None
+        events = self.pending_e
+        updates = self.pending_u
+        self.pending_e = []
+        self.pending_u = {}
+
+        # Fold fresher position updates into any pending join for the same peer in this tick
+        if events and updates:
+            for ev in events:
+                if ev.get("t") == "join":
+                    jid = ev.get("id")
+                    if isinstance(jid, str) and jid in updates:
+                        latest = updates.pop(jid)
+                        ev.update(latest)
+                        ev["t"] = "join"
+
+        self.sent_seq += 1
+        self.last_flush = time.monotonic() if now is None else now
+        batch: dict[str, Any] = {"t": "b", "s": self.sent_seq}
+        if events:
+            batch["e"] = events
+        if updates:
+            batch["u"] = list(updates.values())
+        return json.dumps(batch, ensure_ascii=False, separators=(",", ":"))
+
+    def frames(self, now: float | None = None) -> list[str]:
+        """What to send now. A page opened before batches existed never sends `k` and gets one message at a time."""
+        raw = self.drain_batch(now)
+        if raw is None:
+            return []
+        if self.uses_ack:
+            return [raw]
+        batch = json.loads(raw)
+        singles = [*batch.get("e", []), *({"t": "u", **u} for u in batch.get("u", []))]
+        return [json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in singles]
+
+    def note_ack(self, raw_k: Any) -> None:
+        k = _bounded_int(raw_k, 0, 10_000_000)
+        if k is not None and k <= self.sent_seq:
+            self.uses_ack = True
+            if k > self.acked_seq:
+                self.acked_seq = k
 
     def consume_rate(self, now: float) -> bool:
         elapsed = max(0.0, now - self.last_tok)
@@ -275,12 +461,13 @@ class Peer:
         self.tokens -= 1.0
         return True
 
-    async def send(self, text: str) -> bool:
+    async def send_direct(self, text: str, timeout: float = SLOW_SEND_TIMEOUT) -> bool:
         try:
             async with self.send_lock:
-                await asyncio.wait_for(self.ws.send_text(text), timeout=2.0)
+                await asyncio.wait_for(self.ws.send_text(text), timeout=timeout)
             return True
         except Exception:
+            self.alive = False
             return False
 
 
@@ -316,15 +503,92 @@ class Room:
                     out.update(bucket)
         return out
 
-    def evict_cid(self, cid: str, now: float) -> tuple[list[WebSocket], list[tuple[Peer, str]]]:
+    def _ensure_link(self, viewer: Peer, target: Peer) -> None:
+        if target.id == viewer.id or not target.has_pos:
+            return
+        if target.id not in viewer.visible:
+            viewer.visible.add(target.id)
+            target.observers.add(viewer.id)
+            viewer.enqueue_event(target.join_payload(), urgent=True)
+
+    def _push_driver_seat_state(self, driver: Peer) -> None:
+        if not driver.has_pos:
+            return
+        entry = driver.state_entry()
+        for oid in list(driver.observers):
+            other = self.peers.get(oid)
+            if other is not None:
+                other.enqueue_u(driver.id, entry)
+
+    def detach_ride(self, peer: Peer, reason: str = "left", *, notify_self: bool = True) -> None:
+        """Clear any driver<->passenger link involving `peer` and notify the counterpart urgently."""
+        if peer.riding_driver_id is not None:
+            driver = self.peers.get(peer.riding_driver_id)
+            peer.riding_driver_id = None
+            if driver is not None and driver.passenger_id == peer.id:
+                driver.passenger_id = None
+                driver.enqueue_event({"t": "rider", "id": None}, urgent=True)
+                self._push_driver_seat_state(driver)
+            if notify_self:
+                peer.enqueue_event({"t": "unride", "reason": reason}, urgent=True)
+
+        if peer.passenger_id is not None:
+            passenger = self.peers.get(peer.passenger_id)
+            peer.passenger_id = None
+            if passenger is not None and passenger.riding_driver_id == peer.id:
+                passenger.riding_driver_id = None
+                passenger.enqueue_event({"t": "unride", "reason": reason}, urgent=True)
+            if notify_self:
+                peer.enqueue_event({"t": "rider", "id": None}, urgent=True)
+            self._push_driver_seat_state(peer)
+
+    def request_ride(self, passenger: Peer, driver_id: Any) -> None:
+        """Server-authoritative passenger seat assignment (1 passenger seat per driver car)."""
+        if not isinstance(driver_id, str) or not driver_id:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "bad_driver"}, urgent=True)
+            return
+        if passenger.a == "drive" or passenger.passenger_id is not None:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "driving", "driver": driver_id}, urgent=True)
+            return
+        if passenger.riding_driver_id is not None:
+            if passenger.riding_driver_id == driver_id:
+                return
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "already_riding", "driver": driver_id}, urgent=True)
+            return
+
+        driver = self.peers.get(driver_id)
+        if driver is None or driver is passenger or not driver.has_pos or driver.a != "drive" or driver.c < 0:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "unavailable", "driver": driver_id}, urgent=True)
+            return
+        if not passenger.has_pos or math.hypot(passenger.x - driver.x, passenger.y - driver.y) > RIDE_BOARD_DIST:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "too_far", "driver": driver.id}, urgent=True)
+            return
+        if driver.v > RIDE_MAX_SPEED:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "too_fast", "driver": driver.id}, urgent=True)
+            return
+        if driver.passenger_id is not None:
+            passenger.enqueue_event({"t": "ride", "ok": False, "reason": "full", "driver": driver.id}, urgent=True)
+            return
+
+        driver.passenger_id = passenger.id
+        passenger.riding_driver_id = driver.id
+        self._ensure_link(passenger, driver)
+        self._ensure_link(driver, passenger)
+        passenger.enqueue_event(
+            {"t": "ride", "ok": True, "driver": driver.id, "name": driver.name, "c": driver.c, "cl": driver.cl},
+            urgent=True,
+        )
+        driver.enqueue_event({"t": "rider", "id": passenger.id, "name": passenger.name}, urgent=True)
+        self._push_driver_seat_state(driver)
+
+    def evict_cid(self, cid: str, now: float) -> list[WebSocket]:
         """Remove any stale half-open socket belonging to the same reconnecting tab."""
         stale = [p for p in self.peers.values() if p.cid == cid]
         sockets: list[WebSocket] = []
-        deliveries: list[tuple[Peer, str]] = []
         for old in stale:
             sockets.append(old.ws)
-            deliveries.extend(self.remove_peer(old.id, now))
-        return sockets, deliveries
+            self.remove_peer(old.id, now)
+        return sockets
 
     def add_peer(self, peer: Peer) -> bool:
         if len(self.peers) >= self.max_players:
@@ -333,46 +597,48 @@ class Room:
         self.empty_since = None
         return True
 
-    def remove_peer(self, peer_id: str, now: float) -> list[tuple[Peer, str]]:
-        peer = self.peers.pop(peer_id, None)
+    def remove_peer(self, peer_id: str, now: float) -> None:
+        peer = self.peers.get(peer_id)
         if peer is None:
-            return []
+            return
+        peer.alive = False
+        self.detach_ride(peer, reason="driver_gone", notify_self=False)
+        self.peers.pop(peer_id, None)
         self._set_cell(peer, None)
-        deliveries: list[tuple[Peer, str]] = []
-        gone_msg = json.dumps({"t": "gone", "id": peer.id}, separators=(",", ":"))
+        gone_ev = {"t": "gone", "id": peer.id}
         for oid in list(peer.observers):
             other = self.peers.get(oid)
             if other is not None:
                 other.visible.discard(peer.id)
-                deliveries.append((other, gone_msg))
+                other.enqueue_event(gone_ev)
         for oid in list(peer.visible):
             other = self.peers.get(oid)
             if other is not None:
                 other.observers.discard(peer.id)
         peer.visible.clear()
         peer.observers.clear()
+        peer.urgent_ev.set()
         if not self.peers:
             self.empty_since = now
         else:
-            count_msg = json.dumps({"t": "count", "n": len(self.peers)}, separators=(",", ":"))
+            count_ev = {"t": "count", "n": len(self.peers)}
             for other in self.peers.values():
-                deliveries.append((other, count_msg))
-        return deliveries
+                other.enqueue_event(count_ev)
 
-    def broadcast_count(self, exclude_id: str | None = None) -> list[tuple[Peer, str]]:
-        msg = json.dumps({"t": "count", "n": len(self.peers)}, separators=(",", ":"))
-        return [(p, msg) for pid, p in self.peers.items() if pid != exclude_id]
+    def broadcast_count(self, exclude_id: str | None = None) -> None:
+        ev = {"t": "count", "n": len(self.peers)}
+        for pid, p in self.peers.items():
+            if pid != exclude_id:
+                p.enqueue_event(ev)
 
-    def update_meta(self, peer: Peer) -> list[tuple[Peer, str]]:
-        msg = json.dumps(peer.meta_payload(), ensure_ascii=False, separators=(",", ":"))
-        out: list[tuple[Peer, str]] = []
+    def update_meta(self, peer: Peer) -> None:
+        ev = peer.meta_payload()
         for oid in list(peer.observers):
             other = self.peers.get(oid)
             if other is not None:
-                out.append((other, msg))
-        return out
+                other.enqueue_event(ev)
 
-    def update_state(self, peer: Peer, state: dict[str, Any]) -> list[tuple[Peer, str]]:
+    def update_state(self, peer: Peer, state: dict[str, Any]) -> None:
         peer.x = state["x"]
         peer.y = state["y"]
         peer.h = state["h"]
@@ -380,7 +646,20 @@ class Room:
         peer.v = state["v"]
         peer.a = state["a"]
         peer.c = state["c"]
+        peer.cl = state["cl"]
+        peer.no = state["no"]
+        peer.ti = state["ti"]
+        peer.st = state["st"]
+        peer.br = state["br"]
+        peer.rv = state["rv"]
+        peer.ts = state["ts"]
         peer.has_pos = True
+
+        # Auto-dismount passenger if driver exits car, or clear stale ride if passenger starts driving
+        if peer.passenger_id is not None and (peer.a != "drive" or peer.c < 0):
+            self.detach_ride(peer, reason="driver_left")
+        if peer.riding_driver_id is not None and peer.a == "drive":
+            self.detach_ride(peer, reason="left")
 
         cell = _cell_of(peer.x, peer.y)
         self._set_cell(peer, cell)
@@ -388,69 +667,74 @@ class Room:
         candidates = self._nearby_candidates(cell)
         candidates.discard(peer.id)
 
-        deliveries: list[tuple[Peer, str]] = []
+        pinned_self = {pid for pid in (peer.riding_driver_id, peer.passenger_id) if pid and pid in self.peers}
 
-        # 1) Recompute who `peer` sees (with enter/leave hysteresis + closest-cap)
+        # 1) Recompute who `peer` sees (with enter/leave hysteresis + closest-cap + pinned ride partner)
         scored: list[tuple[float, str]] = []
-        for oid in candidates | peer.visible:
+        for oid in candidates | peer.visible | pinned_self:
             other = self.peers.get(oid)
             if other is None or not other.has_pos:
+                continue
+            if oid in pinned_self:
+                scored.append((-1.0, oid))
                 continue
             dist = math.hypot(other.x - peer.x, other.y - peer.y)
             limit = AOI_LEAVE if oid in peer.visible else AOI_ENTER
             if dist <= limit:
                 scored.append((dist, oid))
         scored.sort(key=lambda item: item[0])
-        want_visible = {oid for _, oid in scored[: peer.cap]}
+        want_visible = {oid for _, oid in scored[: peer.cap]} | pinned_self
 
         for oid in peer.visible - want_visible:
             other = self.peers.get(oid)
             if other is not None:
                 other.observers.discard(peer.id)
-            deliveries.append((peer, json.dumps({"t": "gone", "id": oid}, separators=(",", ":"))))
+            peer.enqueue_event({"t": "gone", "id": oid})
 
         for oid in want_visible - peer.visible:
             other = self.peers.get(oid)
             if other is not None:
                 other.observers.add(peer.id)
-                deliveries.append((peer, json.dumps(other.join_payload(), ensure_ascii=False, separators=(",", ":"))))
+                peer.enqueue_event(other.join_payload())
 
         peer.visible = want_visible
 
-        # 2) Update everyone who observes (or should start/stop observing) `peer`
-        peer_join_txt: str | None = None
-        peer_state_txt: str | None = None
-        peer_gone_txt: str | None = None
+        # 2) Queue updates for everyone who observes (or should start/stop observing) `peer`
+        peer_join_ev: dict[str, Any] | None = None
+        peer_state_entry: dict[str, Any] | None = None
+        peer_gone_ev: dict[str, Any] | None = None
 
-        for oid in candidates | set(peer.observers):
+        for oid in candidates | set(peer.observers) | pinned_self:
             other = self.peers.get(oid)
             if other is None or not other.has_pos:
                 continue
+            pinned_for_other = peer.id in (other.riding_driver_id, other.passenger_id)
             dist = math.hypot(other.x - peer.x, other.y - peer.y)
             seeing = peer.id in other.visible
             if seeing:
-                if dist > AOI_LEAVE:
+                if not pinned_for_other and dist > AOI_LEAVE:
                     other.visible.discard(peer.id)
                     peer.observers.discard(oid)
-                    if peer_gone_txt is None:
-                        peer_gone_txt = json.dumps({"t": "gone", "id": peer.id}, separators=(",", ":"))
-                    deliveries.append((other, peer_gone_txt))
+                    if peer_gone_ev is None:
+                        peer_gone_ev = {"t": "gone", "id": peer.id}
+                    other.enqueue_event(peer_gone_ev)
                 else:
-                    if peer_state_txt is None:
-                        peer_state_txt = json.dumps(peer.state_payload(), separators=(",", ":"))
-                    deliveries.append((other, peer_state_txt))
-            elif dist <= AOI_ENTER:
-                if len(other.visible) < other.cap:
+                    if peer_state_entry is None:
+                        peer_state_entry = peer.state_entry()
+                    other.enqueue_u(peer.id, peer_state_entry)
+            elif pinned_for_other or dist <= AOI_ENTER:
+                if pinned_for_other or len(other.visible) < other.cap:
                     other.visible.add(peer.id)
                     peer.observers.add(oid)
-                    if peer_join_txt is None:
-                        peer_join_txt = json.dumps(peer.join_payload(), ensure_ascii=False, separators=(",", ":"))
-                    deliveries.append((other, peer_join_txt))
+                    if peer_join_ev is None:
+                        peer_join_ev = peer.join_payload()
+                    other.enqueue_event(peer_join_ev)
                 else:
-                    # Replace the farthest peer in other.visible if `peer` is closer
                     farthest_id: str | None = None
                     farthest_dist = dist
                     for vid in other.visible:
+                        if vid in (other.riding_driver_id, other.passenger_id):
+                            continue
                         vp = self.peers.get(vid)
                         if vp is None:
                             continue
@@ -463,23 +747,28 @@ class Room:
                         vp = self.peers.get(farthest_id)
                         if vp is not None:
                             vp.observers.discard(oid)
-                        deliveries.append((other, json.dumps({"t": "gone", "id": farthest_id}, separators=(",", ":"))))
+                        other.enqueue_event({"t": "gone", "id": farthest_id})
                         other.visible.add(peer.id)
                         peer.observers.add(oid)
-                        if peer_join_txt is None:
-                            peer_join_txt = json.dumps(peer.join_payload(), ensure_ascii=False, separators=(",", ":"))
-                        deliveries.append((other, peer_join_txt))
-
-        return deliveries
+                        if peer_join_ev is None:
+                            peer_join_ev = peer.join_payload()
+                        other.enqueue_event(peer_join_ev)
 
 
 class RoomHub:
     """In-memory hub for invite-only rooms inside the single uvicorn process."""
 
-    def __init__(self, max_players: int = MAX_ROOM_PLAYERS, max_rooms: int = MAX_ROOMS, key: bytes | None = None) -> None:
+    def __init__(
+        self,
+        max_players: int = MAX_ROOM_PLAYERS,
+        max_rooms: int = MAX_ROOMS,
+        key: bytes | None = None,
+        flush_interval: float = FLUSH_INTERVAL,
+    ) -> None:
         self.key = key or secrets.token_bytes(32)
         self.max_players = max_players
         self.max_rooms = max_rooms
+        self.flush_interval = flush_interval
         self.rooms: dict[str, Room] = {}
         self._create_hits: dict[str, deque[float]] = {}
 
@@ -532,32 +821,6 @@ class RoomHub:
 
 
 # ── FastAPI mounting ────────────────────────────────────────────────────────
-
-
-async def _deliver(items: list[tuple[Peer, str]]) -> None:
-    if not items:
-        return
-    if len(items) == 1:
-        await items[0][0].send(items[0][1])
-        return
-    grouped: dict[str, tuple[Peer, list[str]]] = {}
-    for peer, text in items:
-        entry = grouped.get(peer.id)
-        if entry is None:
-            grouped[peer.id] = (peer, [text])
-        else:
-            entry[1].append(text)
-
-    async def flush(peer: Peer, texts: list[str]) -> None:
-        for text in texts:
-            if not await peer.send(text):
-                break
-
-    if len(grouped) == 1:
-        peer, texts = next(iter(grouped.values()))
-        await flush(peer, texts)
-        return
-    await asyncio.gather(*(flush(peer, texts) for peer, texts in grouped.values()), return_exceptions=True)
 
 
 def _check_ws_security(
@@ -613,9 +876,7 @@ def mount(
         raw_cid = ws.query_params.get("cid", "")
         cid = raw_cid if CID_RE.fullmatch(raw_cid) else None
         if cid is not None:
-            stale_sockets, stale_deliveries = room.evict_cid(cid, time.monotonic())
-            if stale_deliveries:
-                await _deliver(stale_deliveries)
+            stale_sockets = room.evict_cid(cid, time.monotonic())
             for old_ws in stale_sockets:
                 try:
                     await old_ws.close(code=1000, reason="replaced by reconnect")
@@ -654,23 +915,57 @@ def mount(
             ensure_ascii=False,
             separators=(",", ":"),
         )
-        await peer.send(welcome)
-        await _deliver(room.broadcast_count(exclude_id=peer.id))
+        if not await peer.send_direct(welcome):
+            room.remove_peer(peer.id, time.monotonic())
+            return
+        room.broadcast_count(exclude_id=peer.id)
+
+        async def writer() -> None:
+            """Flush coalesced events and latest peer positions every flush_interval (0.1s)."""
+            next_due = time.monotonic() + room_hub.flush_interval
+            while peer.alive:
+                interval = room_hub.flush_interval
+                wait = max(0.0, next_due - time.monotonic())
+                try:
+                    await asyncio.wait_for(peer.urgent_ev.wait(), timeout=wait)
+                    peer.urgent_ev.clear()
+                except asyncio.TimeoutError:
+                    pass
+                now_t = time.monotonic()
+                if now_t >= next_due:
+                    next_due = now_t + interval
+                if not peer.alive:
+                    break
+                for frame in peer.frames(now_t):
+                    if await peer.send_direct(frame, timeout=SLOW_SEND_TIMEOUT):
+                        continue
+                    try:
+                        await ws.close(code=1001, reason="slow consumer")
+                    except Exception:
+                        pass
+                    return
 
         async def pinger() -> None:
             ping_txt = '{"t":"ping"}'
-            while True:
+            while peer.alive:
                 await asyncio.sleep(PING_INTERVAL)
-                if time.monotonic() - peer.last_seen > SILENT_TIMEOUT:
-                    await ws.close(code=1001, reason="idle timeout")
+                if not peer.alive:
                     return
-                ok = await peer.send(ping_txt)
+                if time.monotonic() - peer.last_seen > SILENT_TIMEOUT:
+                    peer.alive = False
+                    try:
+                        await ws.close(code=1001, reason="idle timeout")
+                    except Exception:
+                        pass
+                    return
+                ok = await peer.send_direct(ping_txt, timeout=2.0)
                 if not ok:
                     return
 
+        writer_task = asyncio.create_task(writer())
         ping_task = asyncio.create_task(pinger())
         try:
-            while True:
+            while peer.alive:
                 raw = await ws.receive_text()
                 now = time.monotonic()
                 peer.last_seen = now
@@ -705,6 +1000,8 @@ def mount(
                     continue
 
                 kind = msg.get("t")
+                if "k" in msg:
+                    peer.note_ack(msg.get("k"))
                 if kind == "u":
                     state = validate_update(msg)
                     if state is None:
@@ -713,8 +1010,7 @@ def mount(
                             await ws.close(code=CLOSE_BAD_FRAME, reason="invalid state")
                             break
                         continue
-                    deliveries = room.update_state(peer, state)
-                    await _deliver(deliveries)
+                    room.update_state(peer, state)
 
                 elif kind == "hello":
                     parsed = validate_hello(msg, peer.name, peer.look)
@@ -729,7 +1025,7 @@ def mount(
                     peer.look = parsed["look"]
                     peer.cap = min(parsed["cap"], room.max_players)
                     if changed and peer.has_pos:
-                        await _deliver(room.update_meta(peer))
+                        room.update_meta(peer)
 
                 elif kind == "name":
                     raw_name = msg.get("name")
@@ -740,7 +1036,14 @@ def mount(
                     if new_name != peer.name:
                         peer.name = new_name
                         if peer.has_pos:
-                            await _deliver(room.update_meta(peer))
+                            room.update_meta(peer)
+
+                elif kind == "ride":
+                    room.request_ride(peer, msg.get("driver"))
+
+                elif kind == "unride":
+                    if peer.riding_driver_id is not None:
+                        room.detach_ride(peer, reason="left")
 
                 elif kind == "pong":
                     continue
@@ -756,14 +1059,17 @@ def mount(
         except Exception:
             log.debug("multiplayer socket closed for peer=%s room=%s", peer.id, room.id, exc_info=True)
         finally:
+            peer.alive = False
+            peer.urgent_ev.set()
+            writer_task.cancel()
             ping_task.cancel()
-            try:
-                await ping_task
-            except asyncio.CancelledError:
-                pass
-            except Exception:
-                pass
-            cleanup = room.remove_peer(peer.id, time.monotonic())
-            await _deliver(cleanup)
+            for task in (writer_task, ping_task):
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    pass
+            room.remove_peer(peer.id, time.monotonic())
 
     return room_hub

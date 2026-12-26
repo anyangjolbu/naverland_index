@@ -241,7 +241,7 @@ export class Inside {
     const [x, y] = s.to(me.x, me.y), g = s.gate;
     if (g) { // 공동현관을 드나든다
       const porch = s.door.porch || 0, on = Math.abs(x) < g.wide / 2 - 0.05, low = Math.abs(me.h - s.put.h) < 1.6;
-      if (!this.now && y > -1.05 - porch && y < 3 && on && low && !tour.wheel.car) this.enter(s); else if (this.now === s && y < 0 && (y < -1.15 - porch || Math.abs(x) > g.wide / 2 + 0.25)) this.leave();
+      if (!this.now && y > -1.05 - porch && y < 3 && on && low && !tour.wheel.car && !tour.multi?.riding) this.enter(s); else if (this.now === s && y < 0 && (y < -1.15 - porch || Math.abs(x) > g.wide / 2 + 0.25)) this.leave();
       s.open("gateL", y > -3.4 && y < 3.4 && Math.abs(x) < g.wide / 2 + 1.5 ? 1 : 0); s.open("gateR", s.leaves.find((l) => l.name === "gateL")?.to ?? 0);
     }
     if (this.now !== s) return;
