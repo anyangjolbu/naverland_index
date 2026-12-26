@@ -1,13 +1,13 @@
 // 서초동 법조타운과 반포대로의 큰 건물: 대법원, 법원종합청사, 검찰 청사, 서울성모병원, 국립중앙도서관, 사랑의교회.
 // 윤곽은 건축물대장의 도형이고, 층과 처마의 자리는 거리와 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, rect } from "./tour-mason.js?v=20261226mp4";
-import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { arc, rect } from "./tour-mason.js?v=20261226inside3";
+import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside3";
+import { MADE, paint } from "./tour-world.js?v=20261226inside3";
 
 const GOLD = paint("#B99A55", MADE.metal), BRONZE = paint("#4B4038", MADE.metal), SKY = paint("#6E97A8", MADE.glass), STONE = paint("#CFC9BC", MADE.stone);
 const mirror = (ring) => ring.map(([a, b]) => [-a, b]).reverse();
 // 넓은 돌계단: 벽 p-q 앞으로 n칸을 내려간다
-const stairs = (m, p, q, n, low, high, skin) => { if (m.lod) return; const h = (high - low) / n; for (let i = 0; i < n; i++) { const d = out(p, q, 0.36 * (i + 1)), e = out(p, q, 0.36 * i), top = high - h * i, a = shift(p, d), b = shift(q, d); m.wall(a, b, low, top, skin); m.cap([a, b, shift(q, e), shift(p, e)], top, skin); } };
+const stairs = (m, p, q, n, low, high, skin) => { if (m.lod) return; const h = (high - low) / n; for (let i = 0; i < n; i++) { const d = out(p, q, 0.36 * (i + 1)), e = out(p, q, 0.36 * i), top = high - h * i, a = shift(p, d), b = shift(q, d); m.wall(a, b, low, top, skin); const r = [a, b, shift(q, e), shift(p, e)]; m.cap(r, top, skin); m.deck(r, top); } }; // 단마다 딛고 오른다
 // 돌기둥처럼 벽에 반쯤 박힌 둥근 기둥
 const half = (m, a, b, r, low, high, skin) => m.lathe(a, b, [[r, low], [r, high], [0, high]], skin, { n: m.lod ? 8 : 20 });
 
@@ -195,7 +195,7 @@ export function library(m) {
   m.frame(787.2, -964.2, 0.9359, 0.3523, 23.4, 0.66);
   const A = 31.4, B = 44.8, body = rect(-A + 3, -B + 3, A - 3, B - 3), stone = "libStone", H = 36;
   m.plinth(rect(-A, -B, A, B), stone, 9);
-  m.cap(rect(-A, -B, A + 4, B), 1.2, "paving"); m.ring(rect(-A, -B, A + 4, B), -5, 1.2, stone);
+  m.cap(rect(-A, -B, A + 4, B), 1.2, "paving"); m.ring(rect(-A, -B, A + 4, B), -5, 1.2, stone); m.deck(rect(-A, -B, A + 4, B), 1.2);
   body.forEach((a, i) => { const b = body[(i + 1) % 4]; layers(m, a, b, [[1.2, 7, i === 1 ? "artGlass" : "libSide"], [7, 17.4, "libGlass", { v: 0.2 }], [17.4, 19.2, stone], [19.2, 21.8, "libRibbon"], [21.8, 24, stone]]); });
   // 위로 갈수록 내민 두 겹의 돌 띠
   const over = (d) => rect(-A - d, -B - d, A + d, B + d), one = over(0.4), two = over(2.2);

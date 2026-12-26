@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226mp4";
-import { Indoor, within } from "./tour-indoor.js?v=20261226mp4";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226mp4";
-import { bookOf } from "./tour-plans.js?v=20261226mp4";
-import { SITES_IN } from "./tour-in.js?v=20261226mp4";
-import { tier } from "./tour-tier.js?v=20261226mp4";
+import { air, AIR } from "./tour-air.js?v=20261226inside3";
+import { Indoor, within } from "./tour-indoor.js?v=20261226inside3";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226inside3";
+import { bookOf } from "./tour-plans.js?v=20261226inside3";
+import { SITES_IN } from "./tour-in.js?v=20261226inside3";
+import { tier } from "./tour-tier.js?v=20261226inside3";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -209,7 +209,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226mp4", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226inside3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -256,7 +256,7 @@ export class Inside {
     if (on) { this.was = b.innerHTML; b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H6v16h8M11 12h10M17 8l4 4-4 4"/></svg>밖으로`; } else b.innerHTML = this.was;
   }
   out() { // 어느 층에 있든 공동현관 앞으로 바로 나간다
-    if (!this.now || this.going) return; this.going = true; const { tour, now: s } = this, { door } = s, { me } = tour, [nx, ny] = door.n, x = door.at[0] + nx * 1.9, y = door.at[1] + ny * 1.9; tour.hud.fade(true);
+    if (!this.now || this.going) return; this.going = true; const { tour, now: s } = this, { door } = s, { me } = tour, [nx, ny] = door.n, away = 1.9 + (door.porch || 0), x = door.at[0] + nx * away, y = door.at[1] + ny * away; tour.hud.fade(true);
     setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, tour.ground.at(x, y) + 0.4).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
   }
 
@@ -273,7 +273,7 @@ export class Inside {
       if (this.want !== door.id || !tour.scene) return;
       const gate = out.spots.find((s) => s.name === "gate");
       this.space?.dispose(); this.space = new Space(out, put, { ...more, id: door.id, door, block, gate }); this.ready(this.space);
-    } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; if (this.bad > 2) this.looked = Infinity; } finally { if (this.want === door.id) this.want = null; }
+    } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; this.looked = this.clock + 4 * 2 ** this.bad; } finally { if (this.want === door.id) this.want = null; }
   }
 
   // ── 엘리베이터 ──────────────────────────────────────────
