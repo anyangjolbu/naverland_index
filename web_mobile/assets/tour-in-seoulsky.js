@@ -1,9 +1,9 @@
 // 롯데월드타워의 전망대 서울스카이: 매표소에서 엘리베이터를 타고 118층 스카이데크로 올라간다.
 // 빛나는 젖빛 벽과 화면을 두른 기둥, 볼록한 매표창구, 모서리의 유리 바닥과 검은 틀은 2017년에 공개된 사진의 모습을 따랐다.
 // 118층의 둘레는 겉모습(tour-site-jamsil.js의 tower)이 그 높이에서 갖는 윤곽 그대로다.
-import { skin, tint } from "./tour-nook.js?v=20261226mark11";
-import * as D from "./tour-decor.js?v=20261226mark11";
-import { CAR, lift } from "./tour-home.js?v=20261226mark11";
+import { skin, tint } from "./tour-nook.js?v=20261226inside17";
+import * as D from "./tour-decor.js?v=20261226inside17";
+import { CAR, lift } from "./tour-home.js?v=20261226inside17";
 
 // 문은 탑의 남쪽 얼굴, 기둥 사이의 유리 [a 5, b -33.08]. 서쪽은 에비뉴엘이 맞붙어 있다
 export const SITE = {
