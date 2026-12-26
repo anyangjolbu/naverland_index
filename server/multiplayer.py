@@ -2,6 +2,7 @@
 
 Features:
 - Invite-link-only rooms created via POST /api/multi/room (no public lobby listing).
+- Room tokens are signed, so an invite link still opens its room after a redeploy.
 - Strict Host/Origin validation on WebSocket handshake (CSWSH defense).
 - Strict frame size, rate limit, schema, type, and Seoul coordinate range validation.
 - Spatial grid AOI (320m enter / 360m leave hysteresis) with per-client peer cap
@@ -11,6 +12,9 @@ Features:
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import math
@@ -20,6 +24,7 @@ import secrets
 import time
 from collections import deque
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -34,7 +39,8 @@ _SPACE_RE = re.compile(r"\s+")
 
 MAX_ROOM_PLAYERS = max(2, min(32, int(os.environ.get("NAVERLAND_MP_MAX_ROOM", "16"))))
 MAX_ROOMS = 200
-EMPTY_ROOM_TTL = 1800.0  # 30 minutes before an empty room token expires
+EMPTY_ROOM_TTL = 1800.0  # an empty room leaves memory after 30 minutes; its link can open it again
+INVITE_HOURS = 7 * 24  # how long an invite link works
 ROOM_CREATE_WINDOW = 60.0
 ROOM_CREATE_LIMIT = 20
 
@@ -151,6 +157,52 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
 
 def _cell_of(x: float, y: float) -> tuple[int, int]:
     return (math.floor(x / CELL_SIZE), math.floor(y / CELL_SIZE))
+
+
+# ── Signed room tokens ──────────────────────────────────────────────────────
+
+
+def load_key(path: Path | None) -> bytes:
+    """The signing key, kept next to the database so that invite links outlive a restart."""
+    if path is None:
+        return secrets.token_bytes(32)
+    try:
+        key = path.read_bytes()
+        if len(key) == 32:
+            return key
+    except OSError:
+        pass
+    key = secrets.token_bytes(32)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(key)
+        os.chmod(path, 0o600)
+    except OSError:
+        log.warning("multiplayer key could not be saved; invite links end with this process")
+    return key
+
+
+def _sign(key: bytes, body: bytes) -> bytes:
+    return hmac.new(key, body, hashlib.sha256).digest()[:9]
+
+
+def make_token(key: bytes, wall: float) -> str:
+    """28 characters: 9 random bytes, 3 bytes of the hour it was made, 9 bytes of signature."""
+    body = secrets.token_bytes(9) + int(wall // 3600).to_bytes(3, "big")
+    return base64.urlsafe_b64encode(body + _sign(key, body)).decode("ascii")
+
+
+def token_ok(key: bytes, token: str, wall: float) -> bool:
+    if len(token) != 28:
+        return False
+    try:
+        raw = base64.urlsafe_b64decode(token)
+    except ValueError:
+        return False
+    if len(raw) != 21 or not hmac.compare_digest(_sign(key, raw[:12]), raw[12:]):
+        return False
+    age = int(wall // 3600) - int.from_bytes(raw[9:12], "big")
+    return -1 <= age <= INVITE_HOURS
 
 
 # ── Room & Peer State ───────────────────────────────────────────────────────
@@ -424,7 +476,8 @@ class Room:
 class RoomHub:
     """In-memory hub for invite-only rooms inside the single uvicorn process."""
 
-    def __init__(self, max_players: int = MAX_ROOM_PLAYERS, max_rooms: int = MAX_ROOMS) -> None:
+    def __init__(self, max_players: int = MAX_ROOM_PLAYERS, max_rooms: int = MAX_ROOMS, key: bytes | None = None) -> None:
+        self.key = key or secrets.token_bytes(32)
         self.max_players = max_players
         self.max_rooms = max_rooms
         self.rooms: dict[str, Room] = {}
@@ -451,32 +504,31 @@ class RoomHub:
         if len(hits) >= ROOM_CREATE_LIMIT:
             raise HTTPException(status_code=429, detail="방 생성 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.")
 
-        if len(self.rooms) >= self.max_rooms:
-            # Evict the oldest empty room if possible before rejecting
-            empties = sorted(
-                (r for r in self.rooms.values() if not r.peers and r.empty_since is not None),
-                key=lambda r: r.empty_since or 0.0,
-            )
-            if empties:
-                del self.rooms[empties[0].id]
-            else:
-                raise HTTPException(status_code=503, detail="현재 열린 방이 가득 찼습니다. 잠시 후 다시 시도해 주세요.")
-
+        room = self._open(make_token(self.key, time.time()), now)
+        if room is None:
+            raise HTTPException(status_code=503, detail="현재 열린 방이 가득 찼습니다. 잠시 후 다시 시도해 주세요.")
         hits.append(now)
-        for _ in range(8):
-            token = secrets.token_urlsafe(12)
-            if token not in self.rooms:
-                room = Room(token, now, max_players=self.max_players)
-                self.rooms[token] = room
-                return room
-        raise HTTPException(status_code=503, detail="방 코드를 만들지 못했습니다")
+        return room
+
+    def _open(self, token: str, now: float) -> Room | None:
+        """Hold a room in memory. The oldest empty one makes way when there are too many."""
+        if len(self.rooms) >= self.max_rooms:
+            empties = [r for r in self.rooms.values() if not r.peers and r.empty_since is not None]
+            if not empties:
+                return None
+            del self.rooms[min(empties, key=lambda r: r.empty_since or 0.0).id]
+        room = self.rooms[token] = Room(token, now, max_players=self.max_players)
+        return room
 
     def get_room(self, room_id: str, now: float | None = None) -> Room | None:
         if not ROOM_RE.fullmatch(room_id):
             return None
         now = time.monotonic() if now is None else now
         self.prune(now)
-        return self.rooms.get(room_id)
+        room = self.rooms.get(room_id)
+        if room is None and token_ok(self.key, room_id, time.time()):
+            room = self._open(room_id, now)  # a redeploy or a quiet half hour dropped it, but the link is ours
+        return room
 
 
 # ── FastAPI mounting ────────────────────────────────────────────────────────
@@ -530,13 +582,14 @@ def mount(
     allowed_host: Callable[[str], bool],
     norm_netloc: Callable[[str], str],
     hub: RoomHub | None = None,
+    key_path: Path | None = None,
 ) -> RoomHub:
     """Attach invite-only room creation and WebSocket relay routes to FastAPI app."""
-    room_hub = hub or RoomHub()
+    room_hub = hub or RoomHub(key=load_key(key_path))
     app.state.multi_hub = room_hub
 
     @app.post("/api/multi/room")
-    def api_multi_create_room(request: Request, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def api_multi_create_room(request: Request, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         ip = request.client.host if request.client else "unknown"
         room = room_hub.create_room(client_ip=ip)
         return {

@@ -297,4 +297,45 @@ def test_client_multiplayer_invariants():
     assert 'startsWith("m.")' not in multi and "HELD_PARTS" in multi
     assert "this.multi?.tick(dt)" in tour and "if (this.multi?.active) this.multi.collect(" in tour
     assert 'data-do="multi"' in hud
-    assert "connect-src 'self' ws: wss:" in (WEB_MOBILE_DIR.parent / "server" / "main.py").read_text(encoding="utf-8")
+    assert "now - this.heardAt > SILENT" in multi  # a socket that died silently is noticed
+
+
+def test_invite_link_outlives_a_redeploy_but_not_its_week(tmp_path):
+    def boot():
+        return create_app(db_path=tmp_path / "keep.db", start_scheduler=False)
+
+    with TestClient(boot()) as client:
+        room = _create_room(client)
+    app = boot()  # a new process: memory is empty, the key file stayed
+    assert app.state.multi_hub.rooms == {}
+    with TestClient(app) as client:
+        with client.websocket_connect(f"/ws/tour/{room}") as ws:
+            assert json.loads(ws.receive_text())["t"] == "welcome"
+
+    key = mp.load_key(tmp_path / "multi.key")
+    made = 1_798_254_000.0
+    token = mp.make_token(key, made)
+    assert mp.ROOM_RE.fullmatch(token)
+    assert mp.token_ok(key, token, made + 6 * 86400)
+    assert not mp.token_ok(key, token, made + 8 * 86400)
+    assert not mp.token_ok(b"x" * 32, token, made)
+    for i in (0, 13, 27):  # any changed character breaks it
+        assert not mp.token_ok(key, token[:i] + ("A" if token[i] != "A" else "B") + token[i + 1:], made)
+
+
+def test_reopened_rooms_stay_under_the_room_limit():
+    hub = mp.RoomHub(max_rooms=2)
+    links = [mp.make_token(hub.key, mp.time.time()) for _ in range(3)]
+    for n, link in enumerate(links):
+        assert hub.get_room(link, now=float(n)) is not None
+    assert len(hub.rooms) == 2 and links[0] not in hub.rooms
+    for room in hub.rooms.values():
+        room.peers["x"] = object()
+    assert hub.get_room(links[0], now=5.0) is None
+
+
+def test_csp_names_only_its_own_sockets(client):
+    policy = client.get("/api/health").headers["content-security-policy"]
+    assert "connect-src 'self' ws://testserver wss://testserver;" in policy
+    odd = client.get("/api/health", headers={"host": "localhost:1; script-src *"}).headers.get("content-security-policy", "")
+    assert "script-src *" not in odd

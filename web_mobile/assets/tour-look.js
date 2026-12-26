@@ -1,7 +1,7 @@
 // 3D 임장 시민의 옷장: 누가 어떤 몸에 무엇을 입고 무엇을 들었는지. 부위의 모양은 scripts/build_folk.py 로 묶은 tour/folk.bin.br 에서 읽는다(CC0, Quaternius).
 // 거리의 사람, 차에서 내리는 사람을 여기서 고른다. 모두 어른이다.
 import { Color } from "./vendor/three.js?v=188c";
-import { dice, mix } from "./tour-mold.js?v=20261226cards16";
+import { dice, mix } from "./tour-mold.js?v=20261226mp2";
 
 // ── 자료 ────────────────────────────────────────────────────
 

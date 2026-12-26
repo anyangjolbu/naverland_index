@@ -1,8 +1,8 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226cards16";
-import { ISLET } from "./tour-sight.js?v=20261226cards16";
-import { postsOf } from "./tour-town.js?v=20261226cards16";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226mp2";
+import { ISLET } from "./tour-sight.js?v=20261226mp2";
+import { postsOf } from "./tour-town.js?v=20261226mp2";
 
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 export const CELL = 8;
@@ -214,7 +214,7 @@ export class Footing {
       const ex = w.bx - w.ax, ey = w.by - w.ay, cross = dx * ey - dy * ex;
       if (Math.abs(cross) < 1e-9) continue;
       const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / cross, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / cross, h = h0 + (h1 - h0) * t;
-      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < w.high) best = t;
+      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < Math.max(w.high, w.top)) best = t; // 뛰어넘을 수 있는 담도 눈은 막는다
     }
     if (!all) for (const m of this.movers) { // 지나가는 버스가 눈을 가리면 그 앞으로 다가선다
       const ox = x0 - m.x, oy = y0 - m.y, from = [ox * m.ux + oy * m.uy, oy * m.ux - ox * m.uy, h0 - m.h], to = [dx * m.ux + dy * m.uy, dy * m.ux - dx * m.uy, h1 - h0], low = [-m.long, -m.wide, 0], high = [m.long, m.wide, m.tall];

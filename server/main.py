@@ -7,6 +7,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,9 +34,16 @@ CSP_HEADER = (
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
     "font-src 'self' data:; "
-    "connect-src 'self' ws: wss:; "
+    "connect-src 'self'{sockets}; "
     "frame-ancestors 'none'"
 )
+_HOST_RE = re.compile(r"(?:[a-z0-9.-]+|\[::1\])(?::\d{1,5})?")
+
+
+def _csp(host_header: str) -> str:
+    """Older iOS WebViews do not count wss: as 'self', so this host's own sockets are named, and no others."""
+    host = host_header.strip().lower()
+    return CSP_HEADER.replace("{sockets}", f" ws://{host} wss://{host}" if _HOST_RE.fullmatch(host) else "")
 
 
 def _allowed_host(host_header: str) -> bool:
@@ -79,7 +87,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     return JSONResponse({"detail": "Origin 이 Host 와 일치하지 않습니다"}, status_code=403)
 
         response = await call_next(request)
-        response.headers["Content-Security-Policy"] = CSP_HEADER
+        response.headers["Content-Security-Policy"] = _csp(host_header)
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
@@ -326,7 +334,7 @@ def create_app(
 
     # ── 3D walk ─────────────────────────────────────────────────────────────
 
-    multiplayer.mount(app, allowed_host=_allowed_host, norm_netloc=_norm_netloc)
+    multiplayer.mount(app, allowed_host=_allowed_host, norm_netloc=_norm_netloc, key_path=Path(db_path or config.DB_PATH).parent / "multi.key")
 
     traces = TourTrace(Path(db_path or config.DB_PATH).parent / "tour_trace.json")
 
@@ -409,7 +417,7 @@ def run_server() -> None:
     host = os.environ.get("HOST", "0.0.0.0" if config.IS_RAILWAY else config.HOST)
     port = int(os.environ.get("PORT", str(config.PORT)))
     log.info("서울 59㎡ 최저매물 모니터 시작: http://%s:%d (railway=%s)", host, port, config.IS_RAILWAY)
-    uvicorn.run(create_app(), host=host, port=port, access_log=False)
+    uvicorn.run(create_app(), host=host, port=port, access_log=False, ws_max_size=4096)
 
 
 if __name__ == "__main__":

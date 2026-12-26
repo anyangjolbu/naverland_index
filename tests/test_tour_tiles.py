@@ -237,8 +237,9 @@ def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_
     for site in listed:
         assert site["gu"] in gus, site["name"]
         code = (APP.parent / f"tour-site-{site['book']}.js").read_text(encoding="utf-8")
-        for shape, *_ in site["parts"]:
+        for shape, _, _, *more in site["parts"]:
             assert f"export function {shape}(m)" in code, shape
+            assert [type(v) for v in more] in ([], [bool], [bool, int]), shape  # seen from afar, and how many metres it reaches into the pieces around
         for x, y, r in site["drops"]:
             hit = sum(math.hypot(mx - x, my - y) < r for mx, my in map(centroid, rings_near(x, y, r)))
             assert hit, f"{site['name']}: nothing stands at {x}, {y}"

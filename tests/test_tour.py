@@ -758,6 +758,27 @@ def test_things_of_daily_life_stand_in_the_alleys():
     assert "new Clutter()" in tour and "this.clutter?.move(" in tour
 
 
+def test_old_houses_stand_behind_garden_walls():
+    """Walls go up before the cars are parked, off the lanes and paths, and nobody gets locked into a yard: a jump clears them."""
+    maker, park, fence, walk, world, town = (CODE[f"tour-{name}.js"] for name in ("maker", "park", "fence", "walk", "world", "town"))
+    assert "stuff, age: (x, y) => ageOf(" in maker and "export const ageOf" in town
+    assert park.index("keep(d.pts, LANE)") < park.index("raiseFences({") < park.index("── 골목 가장자리 ──") < park.index("── 건물 앞 ──") < park.index("strew(shape.around")
+    assert "Math.random" not in fence  # a piece built again must hold the same walls
+    assert 'plan.kit === "villa"' in fence and 'w.foot === "garage"' in fence  # houses only, and never across a ground floor car park
+    blocks = re.findall(r"base \+ (\d[\d.]*)", "".join(line for line in fence.splitlines() if "props.walls.push" in line or "const ledge" in line))
+    jump = 4.3 ** 2 / (2 * 12)  # tour.js: the speed of a jump, and how fast it is lost
+    assert blocks and all(float(high) < jump + 0.4 for high in blocks)  # tour-walk.js: a wall lower than the feet + 0.4 m is passed over
+    assert "Math.max(w.high, w.top)" in walk  # but the camera does not look through
+    assert "tile: -6" in world and "made == 6" in world
+
+
+def test_round_things_share_their_points():
+    """A pole or a water tank of n sides needs 4n + 2 points, not 10n: there are hundreds of them in every piece."""
+    rod = CODE["tour-world.js"].split("  rod(a, b, ra, rb", 1)[1].split("\n  }\n", 1)[0]
+    assert "this.quad(low[k], low[k + 1], high[k + 1], high[k])" in rod
+    assert not re.search(r"this\.(quad|face)\(put\(", rod)
+
+
 def test_low_houses_are_not_all_alike():
     """The walls of the alleys: enough kinds, every one of them known to the code, and the same from near and from afar."""
     town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]

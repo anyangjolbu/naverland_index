@@ -1,9 +1,9 @@
 // 3D 임장 멀티플레이 1단계: 초대 링크 방 입장, 근접(AOI) 동기화, 부드러운 보간, 자동 재연결, 카카오톡 경량 렌더링.
 // 멀티플레이를 켜지 않으면 소켓·타이머·3D 메시를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dressed } from "./tour-look.js?v=20261226cards16";
-import { tier } from "./tour-tier.js?v=20261226cards16";
-import { HOME } from "./tour-tiles.js?v=20261226cards16";
+import { dressed } from "./tour-look.js?v=20261226mp2";
+import { tier } from "./tour-tier.js?v=20261226mp2";
+import { HOME } from "./tour-tiles.js?v=20261226mp2";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
@@ -14,6 +14,7 @@ const INTERP_DELAY = 0.11; // 패킷 지터 흡수 버퍼(초)
 const EXTRAP_MAX = 0.15; // 최대 외삽 시간(초)
 const SNAP_DIST = 25; // 이보다 멀리 튀면 보간 대신 즉시 이동(m)
 const STALE_CLEAR = 2.0; // 연결 끊김 뒤 유령 아바타 정리 유예(초)
+const SILENT = 45; // 서버는 20초마다 말을 건다. 이만큼 조용하면 와이파이가 바뀌어 죽은 줄로 보고 다시 잇는다(초)
 
 // 기기 단계별 동시 렌더링 상한(0: 최저, 1: 카카오톡 인앱, 2: 모바일 브라우저, 3: PC)
 const PEER_CAP = [4, 6, 10, 16];
@@ -130,6 +131,7 @@ export class Multi {
     this.retryTimer = 0;
     this.retryStep = 0;
     this.dropAt = 0;
+    this.heardAt = 0;
     this.disposed = false;
     this.carMesh = null;
     this.carMat = null;
@@ -350,6 +352,7 @@ export class Multi {
       const wasRetry = this.retryStep > 0;
       this.retryStep = 0;
       this.dropAt = 0;
+      this.heardAt = performance.now() * 0.001;
       this.peers.clear();
       this.rendered = [];
       if (this.carMesh) this.carMesh.visible = false;
@@ -440,7 +443,7 @@ export class Multi {
   // ── 수신 처리 ─────────────────────────────────────────────
 
   onMessage(msg) {
-    const now = performance.now() * 0.001;
+    const now = this.heardAt = performance.now() * 0.001;
     switch (msg.t) {
       case "ping":
         if (this.ws?.readyState === 1) this.ws.send('{"t":"pong"}');
@@ -594,6 +597,11 @@ export class Multi {
     if (!this.active) return;
     const now = performance.now() * 0.001;
 
+    if (this.status === "on" && now - this.heardAt > SILENT) {
+      this.dropAt = now;
+      this.retryStep = 1;
+      this.connect(true);
+    }
     if (this.status === "on") this.sendState(false);
     else if (this.status === "reconnecting" && this.dropAt && now - this.dropAt > STALE_CLEAR && this.peers.size) {
       this.peers.clear();
