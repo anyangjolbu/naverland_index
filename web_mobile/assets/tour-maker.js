@@ -9,7 +9,7 @@ import { crossless } from "./tour-faith.js?v=20261227afar3";
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
 import { elbow, stringAlleys } from "./tour-alley.js?v=20261227afar3";
 import { paintBeds } from "./tour-bed.js?v=20261227afar3";
-import { STYLES } from "./tour-core.js?v=20261227afar3";
+import { PLOTS, STYLES } from "./tour-core.js?v=20261227afar3";
 import { tread } from "./tour-folk.js?v=20261227afar3";
 import { Glow } from "./tour-glow.js?v=20261227afar3";
 import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261227afar3";
@@ -31,7 +31,8 @@ import { forget, tier, use } from "./tour-tier.js?v=20261227afar3";
 import { slim } from "./tour-afar.js?v=20261227afar3";
 import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261227afar3";
 import { rowsOf } from "./tour-shrub.js?v=20261227afar3";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261227afar3";
+import { Sheet } from "./tour-cell.js?v=20261227afar3";
+import { buildEstates, buildTowers, ESTATE } from "./tour-tower.js?v=20261227afar3";
 import { Trees } from "./tour-tree.js?v=20261227afar3";
 import { Footing } from "./tour-walk.js?v=20261227afar3";
 import { hangWalls } from "./tour-wall.js?v=20261227afar3";
@@ -140,23 +141,47 @@ function heart(id) {
   return hearts.get(id);
 }
 
-// 단지의 집과 마당. 단지의 한가운데에서 잰 자리로 짓고, 내보낼 때 세상의 자리로 옮긴다
+const hulls = new Map(); // 탑을 세우며 잰 것들. 마당을 놓을 때 쓴다
+const shift = (o, dx, dy, ...keys) => ({ ...o, ...Object.fromEntries(keys.map((k) => { const [x, y, ...more] = o[k]; return [k, [x + dx, y + dy, ...more]]; })) });
+
+// 겹겹이 쌓인 그림을 가로세로 반으로 줄인다
+function halved([data, wide, high, many]) {
+  const w = wide >> 1, h = high >> 1, out = new Uint8Array(w * h * many * 4), line = wide * 4;
+  for (let k = 0, o = 0; k < many; k++) for (let j = 0; j < h; j++) for (let i = 0, p = (k * high + j * 2) * line; i < w; i++, p += 8) for (let c = 0; c < 4; c++, o++) out[o] = (data[p + c] + data[p + c + 4] + data[p + c + line] + data[p + c + line + 4] + 2) >> 2;
+  return [out, w, h, many];
+}
+
+// 단지의 탑들. 단지의 한가운데에서 잰 자리로 짓고, 내보낼 때 세상의 자리로 옮긴다. 벽의 그림은 멀리서 볼 만큼만 곱다
+async function hull(id) {
+  const { model, at: [dx, dy] } = await heart(id), styles = model.styles.map((name) => STYLES[name]), out = new Crate(dx, dy), shape = shapes({ ...NONE, ...EMPTY, ...model, trees: "" }), stuff = new Pile(60000), glow = new Glow();
+  const towers = buildTowers(model, shape, PAPER, styles[0], glow), estates = buildEstates(model, shape, PAPER, styles.slice(1), stuff, glow), boards = [...towers.boards, ...estates.boards], words = new Words(boards);
+  const sheets = [towers.group.children, ...styles.slice(1).map((_, i) => estates.meshes.slice(i * 2, i * 2 + 2))].map(([body, rails], i) => {
+    out.add(`tower${i}`, body.geometry);
+    out.add("rails", rails.geometry);
+    let [walls, ...rest] = body.userData.textures.map(({ image: { data, width, height, depth } }) => [data, width, height, depth]);
+    for (let n = tier.wall; n < (tier.level < 2 ? 8 : 4); n *= 2) walls = halved(walls);
+    return { images: [walls, ...rest].map(([data, ...size]) => [out.give(data), ...size]), floor: i ? [styles[i].plinth, styles[i].story] : model.floor };
+  });
+  out.pile("stuff", stuff);
+  out.pile("glow", glow);
+  out.add("word", words.mesh(boards).geometry);
+  const { gates, porches, bars, lights } = estates;
+  hulls.set(id, { gates, porches: [...towers.porches, ...porches], bars, lights, pools: glow.pools, walls: estates.walls.map(({ glassAt, of, ...w }) => ({ ...shift(w, dx, dy, "a", "c"), style: styles.findIndex((s) => s.of === of) })) });
+  return [{ name: id, parts: out.parts, sheets, words: wordsOf(out, words.map), towers: towers.walls.map((w) => shift(w, dx, dy, "a", "c")), high: towers.floors, bays: towers.bays, cells: towers.values }, out.given];
+}
+
+// 단지의 마당과 발판. 탑이 선 다음에 놓는다
 async function core(id) {
-  const { model, ground, spots, at: [dx, dy] } = await heart(id), styles = model.styles.map((name) => STYLES[name]), out = new Crate(dx, dy), shape = shapes({ ...NONE, ...EMPTY, ...model, trees: "" }), stuff = new Pile(60000), glow = new Glow();
-  const yard = layYard(styles.flatMap((style) => style.yard || []), shape, ground, stuff, glow), towers = buildTowers(model, shape, PAPER, styles[0], glow), estates = buildEstates(model, shape, PAPER, styles.slice(1), stuff, glow);
-  const boards = [...boardsOf({ ...model, names: [] }, shape, ground, stuff), ...towers.boards, ...estates.boards, ...yard.boards], words = new Words(boards);
+  const { model, ground, spots, at: [dx, dy] } = await heart(id), styles = model.styles.map((name) => STYLES[name]), out = new Crate(dx, dy), shape = shapes({ ...NONE, ...EMPTY, ...model, trees: "" }), stuff = new Pile(60000), glow = new Glow(), made = hulls.get(id);
+  const yard = layYard(styles.flatMap((style) => style.yard || []), shape, ground, stuff, glow), boards = [...boardsOf({ ...model, names: [] }, shape, ground, stuff), ...yard.boards], words = new Words(boards);
   buildTunnels(stuff, shape, ground);
-  const footing = new Ledger({ ...shape, blocks: [], around: [], water: [], bridges: [], trees: [], flyovers: [], spans: null }, ground, [...towers.porches, ...estates.porches]);
-  for (const [a, b] of estates.bars) footing.wall(a, b, -99, 8);
+  const footing = new Ledger({ ...shape, blocks: [], around: [], water: [], bridges: [], trees: [], flyovers: [], spans: null }, ground, made.porches);
+  for (const [a, b] of made.bars) footing.wall(a, b, -99, 8);
   for (const w of yard.walls) footing.wall(...w);
   for (const p of yard.posts) footing.post(...p);
   for (const [ring, top] of yard.decks) footing.deck(ring, top);
 
-  const sheets = [towers.group.children, ...styles.slice(1).map((_, i) => estates.meshes.slice(i * 2, i * 2 + 2))].map(([body, rails], i) => {
-    out.add(`tower${i}`, body.geometry);
-    out.add("rails", rails.geometry);
-    return { images: body.userData.textures.map(({ image: { data, width, height, depth } }) => [out.give(data), width, height, depth]), floor: i ? [styles[i].plinth, styles[i].story] : model.floor };
-  });
+  const sheets = styles.map((style, i) => { const { data, width, height, depth } = new Sheet(style, PAPER, i ? ESTATE : undefined).uniforms.uSheet.value.image; return [out.give(data), width, height, depth]; });
   for (const mesh of yard.meshes) out.add(mesh.userData.skin, mesh.geometry);
   out.pile("stuff", stuff);
   out.pile("glow", glow);
@@ -165,16 +190,15 @@ async function core(id) {
   const map = (fill) => { const bits = new Uint8Array((wide * high >> 3) + 1); fill((i, j) => { if (i >= 0 && j >= 0 && i < wide && j < high) { const o = j * wide + i; bits[o >> 3] |= 1 << (o & 7); } }); return { box: [x0 + dx, y0 + dy, wide, high], bits: out.give(bits) }; };
   const beds = map((put) => { for (const { x, y, wide: w } of spots) for (let i = Math.floor((x - w / 2 - x0) * 2); i <= (x + w / 2 - x0) * 2; i++) for (let j = Math.floor((y - w / 2 - y0) * 2); j <= (y + w / 2 - y0) * 2; j++) put(i, j); });
   const bareOf = map((put) => { for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) if (yard.bare(x0 + i / 2 + 0.25, y0 + j / 2 + 0.25)) put(i, j); });
-  const shrubs = rowsOf(spots.map((s) => out.spot(s))), move = ([x, y, ...more]) => [x + dx, y + dy, ...more], shift = (o, ...keys) => ({ ...o, ...Object.fromEntries(keys.map((k) => [k, move(o[k])])) }), flat = ([x, y, ...more]) => [x + dx * 10, y + dy * 10, ...more];
+  const shrubs = rowsOf(spots.map((s) => out.spot(s))), move = ([x, y, ...more]) => [x + dx, y + dy, ...more], flat = ([x, y, ...more]) => [x + dx * 10, y + dy * 10, ...more];
   for (const t of shrubs.tiles) out.give(t.rows);
   const rows = Float32Array.from(footing.rows);
   for (let i = 0; i < rows.length; i += 9) for (const k of [0, 2]) { rows[i + k] += dx; rows[i + k + 1] += dy; }
   const doors = shape.blocks.map(({ door: [x, y, nx, ny] }) => ({ x: x + nx * 5.2, y: y + ny * 5.2, reach: 12, power: 0.95 }));
-  nets.set(id, { lamps: [...yard.lights, ...estates.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power })), ...glow.pools, ...doors].map((l) => out.spot(l)), glows: [] });
+  nets.set(id, { lamps: [...yard.lights, ...made.lights.map(([x, y, , power]) => ({ x, y, reach: 7, power })), ...made.pools, ...glow.pools, ...doors].map((l) => out.spot(l)), glows: [] });
   return [{
-    name: id, styles: model.styles, parts: out.parts, sheets, words: wordsOf(out, words.map), walls: out.give(rows), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), tunnels: footing.tunnels.map((t) => shift(t, "a", "b")), cuts: footing.cuts.map((c) => shift(c, "a")),
-    towers: towers.walls.map((w) => shift(w, "a", "c")), high: towers.floors, bays: towers.bays, cells: towers.values, estates: estates.walls.map(({ glassAt, of, ...w }) => ({ ...shift(w, "a", "c"), style: styles.findIndex((s) => s.of === of) })),
-    gates: estates.gates.map(({ ring, ...g }) => ({ ...g, ring: out.ring(ring), doors: g.doors.map((d) => shift(d, "at")) })),
+    name: id, styles: model.styles, parts: out.parts, sheets, words: wordsOf(out, words.map), walls: out.give(rows), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), tunnels: footing.tunnels.map((t) => shift(t, dx, dy, "a", "b")), cuts: footing.cuts.map((c) => shift(c, dx, dy, "a")),
+    estates: made.walls, gates: made.gates.map(({ ring, ...g }) => ({ ...g, ring: out.ring(ring), doors: g.doors.map((d) => shift(d, dx, dy, "at")) })),
     beds, bare: bareOf, shrubs, blocks: shape.blocks.map((b) => ({ ...b, door: move(b.door), ...Object.fromEntries(["wings", "crown"].map((k) => [k, b[k].map((w) => ({ ...w, ring: out.ring(w.ring) }))])) })),
     fountain: shape.fountain.map(move), bridges: shape.bridges.map((b) => ({ ...b, ring: out.ring(b.ring) })),
     model: {
@@ -435,13 +459,16 @@ async function mid(name, model, ox, oy) {
   return [{ name, at: [ox, oy], parts: out.parts, woods, ground: { grid: out.give(ground.grids[0]), side, size } }, out.given];
 }
 
+const held = (x, y) => Object.keys(PLOTS).find((id) => PLOTS[id].some((ring) => inside(x, y, ring))); // 그 자리가 든 단지의 번호
+
 async function far(name, block, i0, j0) {
   const parts = [], given = [], grounds = {};
   for (const [tile, model] of Object.entries(block)) {
     const [i, j] = tile.split("_").map(Number), ox = i * TILE - origin[0], oy = j * TILE - origin[1], out = new Crate(ox, oy), pile = new Pile(400), side = TILE / 80, grid = Float32Array.from(model.ground), ground = firmGround(grid, side, 80), decks = decksOf(model.decks), [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, TILE / 2), houses = housesOf(model.houses, model.homes).filter(({ ring }) => !sites.gone(ring, px, py)), spot = { tile }, tall = sites.parts.filter((p) => p.far);
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
     for (const b of houses) b.ring = slim(b.ring, 1.2);
-    out.pile("town", raiseFar(houses, base.looks, [px, py], false), spot);
+    const whose = houses.map(({ ring }) => { const n = ring.length; return held(ring.reduce((s, p) => s + p[0], 0) / n + px, ring.reduce((s, p) => s + p[1], 0) / n + py); });
+    for (const core of new Set(whose)) out.pile("town", raiseFar(houses.filter((_, k) => whose[k] === core), base.looks, [px, py], false), { ...spot, core }); // 손으로 다듬은 단지의 탑이 서면 감출 집은 따로 둔다
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
     out.pile("stuff", pile, spot);
@@ -574,8 +601,9 @@ const JOBS = {
   async near({ name }) { const [i, j] = name.split("_").map(Number); return near(name, await text(JOBS.url("n", name)), i * SIDE - SIDE / 2 - origin[0], j * SIDE - SIDE / 2 - origin[1]); },
   async mid({ name }) { const [i, j] = name.split("_").map(Number); return mid(name, await text(JOBS.url("m", name)), i * TILE - origin[0], j * TILE - origin[1]); },
   async far({ name }) { const [i, j] = name.split("_").map(Number); return far(name, await text(JOBS.url("f", name)), i, j); },
-  async core({ name }) { return core(name); },
-  async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
+  async core({ name }) { if (!hulls.has(name)) await hull(name); return core(name); },
+  async hull({ name }) { return hull(name); },
+  async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids, hull: hulls }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
   // 가까운 가게의 안(tour-shop.js)과 거기 붙는 인쇄물. 거리에 선 뒤에야 쓰므로 그때 받는다
   async shop({ one }) { return (await import("./tour-shop.js?v=20261227afar3")).buildShop(one); },
   async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261227afar3"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },

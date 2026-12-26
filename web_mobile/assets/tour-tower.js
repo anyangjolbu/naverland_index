@@ -604,6 +604,8 @@ export function buildTowers(data, shape, renderer, style, glow) {
   return { group, walls, uniforms, marks, floors, bays: bay, boards, porches, glassAt: glassOf(kit), values: { river, sun, run } };
 }
 
+export const ESTATE = [192, 320]; // 둘레 단지의 칸 그림 하나의 화소
+
 // 둘레의 이름난 단지들. 멀찍이서 보는 일이 많아 칸 그림은 작게 굳힌다. stuff는 무늬 없는 것을 모으는 더미, bars는 사람이 지나가지 못하는 벽이다
 export function buildEstates(data, shape, renderer, styles, stuff, glow) {
   const names = new Map(data.labels), empty = blank(1, 1), meshes = [], boards = [], porches = [], walls = [], bars = [], lights = [], gates = []; // gates: 걸어 들어갈 공동현관(tour-inside.js)
@@ -613,7 +615,7 @@ export function buildEstates(data, shape, renderer, styles, stuff, glow) {
       const name = names.get(i), levels = floors[name];
       return own === look && levels ? [{ name, base, plinth: base + plinth, story, doors: data.entries.filter(([n]) => n === i).map(([, wall, s]) => [wall, s / 100]), wings: [{ ring, levels, top: base + plinth + levels * story + lift }] }] : [];
     });
-    const made = raise(style, blocks, renderer, [192, 320], glow), glassAt = glassOf(made.kit), more = style.marks?.({ solid: stuff, glass: made.rails, boards: made.boards, glow }, blocks);
+    const made = raise(style, blocks, renderer, ESTATE, glow), glassAt = glassOf(made.kit), more = style.marks?.({ solid: stuff, glass: made.rails, boards: made.boards, glow }, blocks);
     bars.push(...made.bars, ...(more?.walls || []));
     lights.push(...made.lamps, ...(more?.lights || []));
     for (const b of blocks) {

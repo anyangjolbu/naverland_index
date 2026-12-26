@@ -12,7 +12,7 @@ import { grandMaterial } from "./tour-grand.js?v=20261227afar3";
 import { slices } from "./tour-feed.js?v=20261227afar3";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261227afar3";
 import { ready, Veil } from "./tour-veil.js?v=20261227afar3";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261227afar3";
+import { Core, coreSkins, CUTS, dig, homesSkin, Hull } from "./tour-core.js?v=20261227afar3";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261227afar3";
 import { paveAt } from "./tour-pave.js?v=20261227afar3";
 import { Lane } from "./tour-lane.js?v=20261227afar3";
@@ -132,7 +132,9 @@ export class Stream {
     this.hearts = new Map(); // 손으로 다듬은 단지의 땅이 든 조각과 그 단지들
     for (const [id, { near }] of Object.entries(pieces.cores || {})) for (const name of near) this.hearts.set(name, [...(this.hearts.get(name) || []), id]);
     this.veil = new Veil(); // 먼 모습과 가까운 모습을 서서히 갈아 끼운다
-    this.cores = new Map(); // 서 있는 단지. own이 tour-core.js의 Core다
+    this.cores = new Map(); // 마당까지 서 있는 단지. own이 tour-core.js의 Core다
+    this.hulls = new Map(); // 탑이 서 있는 단지. own이 tour-core.js의 Hull이다. 도시가 보이는 데까지 서 있어서 드론으로 멀어져도 겉모습이 같다
+    this.seats = Object.entries(pieces.cores || {}).map(([id, { near }]) => { const list = near.map(at), [xs, ys] = [0, 1].map((k) => list.map((v) => v[k])); return [id, [Math.min(...xs) * SIDE - SIDE, Math.min(...ys) * SIDE - SIDE, Math.max(...xs) * SIDE, Math.max(...ys) * SIDE]]; });
     this.ground = { at: this.high, foot: (x, y, most) => { const p = this.under(x, y); return this.paved(x, y, p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y), most); }, sink: (x, y) => { const p = this.under(x, y); return p ? p.ground.sink(x - p.x, y - p.y) : 0; }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, wildAt: (x, y) => !!this.under(x, y)?.ground.wildAt(x - this.under(x, y).x, y - this.under(x, y).y), farKind: () => 0 };
     this.footing = new Floor(this);
     const stream = this;
@@ -207,15 +209,17 @@ export class Stream {
     mesh.frustumCulled = false;
     this.primer.add(mesh);
     this.once = Object.values(this.skins).flatMap((base) => this.veil.warm(base)).map((m) => { const one = new Mesh(dot, m); one.receiveShadow = true; one.frustumCulled = false; one.onAfterRender = () => { one.userData.seen = true; }; this.primer.add(one); return one; }); // 막(tour-veil.js)의 재료는 한 번만 그려 보면 된다
-    const first = this.wants(this.spot, 0).filter(({ kind, d }) => kind !== "near" || d < 180);
+    const first = this.wants(this.spot, 0).filter(({ kind, d }) => kind !== "hull" && (kind !== "near" || d < 180));
     let n = 0;
     for (const want of first) {
       if (gone()) return;
       for (const core of this.due(this.spot[0] + this.origin[0], this.spot[1] + this.origin[1], first).filter((id) => !this.cores.has(id))) {
-        const out = await this.call("core", { name: core });
-        if (gone()) return;
-        this.receive({ kind: "core", name: core, i: 0, j: 0 }, out);
-        await this.empty();
+        for (const kind of ["hull", "core"]) {
+          const out = await this.call(kind, { name: core });
+          if (gone()) return;
+          this.receive({ kind, name: core, i: 0, j: 0 }, out);
+          await this.empty();
+        }
       }
       const out = await this.call(want.kind, { name: want.name });
       if (gone()) return;
@@ -283,6 +287,7 @@ export class Stream {
     const farLead = pts[pts.length - 1];
     look("mid", TILE, -TILE / 2, MID, this.mids, (d) => 120 + d * 0.25, [[gx, gy, MID], [farLead[0], farLead[1], MID]]);
     look("far", BLOCK, -TILE / 2, FAR[tier.level], this.fars, (d) => (speed > SWIFT ? d * 0.07 : 260 + d * 0.05), [[gx, gy, FAR[tier.level]]]); // 빨리 나는 드론은 멀리까지의 땅부터
+    for (const [name, box] of this.seats) { const d = gap(gx, gy, box); if (!this.hulls.has(name) && d <= FAR[tier.level]) out.push({ kind: "hull", name, i: 0, j: 0, d, rank: 130 + d * 0.1 }); }
     return out.sort((a, b) => a.rank - b.rank);
   }
 
@@ -300,19 +305,20 @@ export class Stream {
     for (const p of [...this.near.values()]) if (!keepNear(p)) this.drop(p);
     for (const p of [...this.mids.values()]) if (far(p, TILE / 2) > MID + 320) this.lose(p);
     for (const p of [...this.fars.values()]) if (far(p, BLOCK / 2) > FAR[tier.level] + 1500) this.fade(p);
+    for (const [id, box] of this.seats) if (this.hulls.has(id) && !this.cores.has(id) && gap(gx, gy, box) > FAR[tier.level] + 900) this.strip(id);
     if (this.making || this.tray.length) return;
     const now = performance.now(), all = this.wants([x, y], speed, probes);
     const due = this.due(gx, gy, all);
     for (const id of [...this.cores.keys()]) if (!due.includes(id)) this.raze(id);
     const list = all.filter(({ kind, name }) => (this.late.get(kind + name) || 0) < now), close = ({ gx: a, gy: b }) => gap(gx + vx * 1.5, gy + vy * 1.5, [a - SIDE / 2, b - SIDE / 2, a + SIDE / 2, b + SIDE / 2]) < Math.max(110, speed * 3), full = list[0]?.kind === "near" && this.full((p) => close(p) || gap(gx, gy, [p.gx - SIDE / 2, p.gy - SIDE / 2, p.gx + SIDE / 2, p.gy + SIDE / 2]) < list[0].d + 20, gx, gy); // 지으려는 것만큼 가까운 것은 치우지 않는다. 치우면 서로 번갈아 짓고 치우기를 되풀이한다
     const [first, ...after] = full ? list.filter(({ kind, i, j }) => kind !== "near" || close({ gx: i * SIDE - SIDE / 2, gy: j * SIDE - SIDE / 2 })) : list;
-    const core = due.find((id) => !this.cores.has(id) && (this.near.size || first) && (first?.kind !== "near" || first.d > 60 || this.hearts.get(first.name)?.includes(id))), next = core ? { kind: "core", name: core, i: 0, j: 0, d: 0 } : first; // 단지의 땅보다 집을 먼저 세운다
-    if (core) { if ((this.late.get(`core${core}`) || 0) > now) return; if (first) after.unshift(first); }
+    const core = due.find((id) => !this.cores.has(id) && (this.near.size || first) && (first?.kind !== "near" || first.d > 60 || this.hearts.get(first.name)?.includes(id))), next = core ? { kind: this.hulls.has(core) ? "core" : "hull", name: core, i: 0, j: 0, d: 0 } : first; // 단지의 땅보다 집을 먼저 세운다
+    if (core) { if ((this.late.get(next.kind + core) || 0) > now) return; if (first) after.unshift(first); }
     // 급한 조각이 없으면 땅 그림과 길을 고친다
     const chore = this.chore(x, y, next);
     if (chore) { this.making = chore.catch((e) => console.error(e)).finally(() => { this.making = null; }); return; }
     if (!next) return;
-    for (const { kind, name } of after.slice(0, 3)) if (!this.sent?.has(kind + name)) { (this.sent ||= new Set()).add(kind + name); this.worker.postMessage({ job: "ahead", kind: kind[0], name }); }
+    for (const { kind, name } of after.slice(0, 3)) if (!this.sent?.has(kind + name)) { (this.sent ||= new Set()).add(kind + name); this.worker.postMessage({ job: "ahead", kind: kind === "hull" ? "c" : kind[0], name }); }
     this.sent?.delete(next.kind + next.name);
     this.making = this.call(next.kind, { name: next.name }).then((out) => this.receive(next, out), (error) => { // 받지 못했으면 잠시 뒤에 다시 해 본다
       console.error(error);
@@ -332,7 +338,7 @@ export class Stream {
 
   // 하나를 더 지으면 HEAVY를 넘는지. 넘으면 곧 디딜 곳이 아닌 것부터 먼 차례로 치워 본다
   full(needed, gx, gy) {
-    const list = [...this.near.values()], own = [...this.cores.values()].reduce((s, p) => s + p.weight, 0), sum = () => list.reduce((s, p) => s + p.weight, 0), total = () => own + sum();
+    const list = [...this.near.values()], own = [...this.cores.values(), ...this.hulls.values()].reduce((s, p) => s + p.weight, 0), sum = () => list.reduce((s, p) => s + p.weight, 0), total = () => own + sum();
     if (!list.length) return false;
     const one = sum() / list.length, over = () => total() + one > HEAVY[tier.level];
     list.sort((a, b) => Math.hypot(a.gx - gx, a.gy - gy) - Math.hypot(b.gx - gx, b.gy - gy));
@@ -341,7 +347,7 @@ export class Stream {
   }
 
   chore(x, y, next) {
-    const { sheets, dirty, swift } = this, off = (o, most) => !o || Math.hypot(x - o.x, y - o.y) > most, near = next?.kind === "near" || next?.kind === "core" ? next.d : 1e9;
+    const { sheets, dirty, swift } = this, off = (o, most) => !o || Math.hypot(x - o.x, y - o.y) > most, near = ["near", "core", "hull"].includes(next?.kind) ? next.d : 1e9;
     if (dirty.has("net") && near > 60) { dirty.delete("net"); return this.call("net", { names: this.names() }).then((net) => this.tray.push(() => this.rewire(net))); }
     if (off(sheets.far, swift && next ? 3500 : 1800)) return this.repaint("far", [x, y]);
     if (swift && next) return null; // 빨리 나는 드론에는 땅과 집이 먼저다. 땅 그림은 틈이 날 때 고친다
@@ -406,9 +412,10 @@ export class Stream {
     p.x = p.gx - this.origin[0];
     p.y = p.gy - this.origin[1];
     if (kind === "near") this.unpack(p);
-    if (kind === "core") { Object.assign(p, { x: 0, y: 0, textures: [], solids: [], floors: [], walls: new Map(), own: new Core(out, this.renderer) }); p.skins = p.own.skins; this.letter(p, [["word", words, wordMaterial]]); this.fence(p, out); }
+    if (kind === "core") { Object.assign(p, { x: 0, y: 0, textures: [], solids: [], floors: [], walls: new Map(), own: new Core(out, this.renderer, this.hulls.get(p.name).own) }); p.skins = p.own.skins; this.letter(p, [["word", words, wordMaterial]]); this.fence(p, out); }
+    if (kind === "hull") { Object.assign(p, { x: 0, y: 0, textures: [], own: new Hull(out, this.renderer) }); p.skins = p.own.skins; this.letter(p, [["word", words, wordMaterial]]); }
     const size = (o) => (ArrayBuffer.isView(o) ? o.byteLength : Array.isArray(o) ? o.reduce((s, v) => s + size(v), 0) : 0);
-    p.weight = out.parts.reduce((s, { attributes, index }) => s + size(index) + Object.values(attributes).reduce((t, a) => t + size(a.array), 0), kind === "near" ? size(land?.color) + size(land?.kind) + size(land?.lay) + (size(words?.array) + size(marks?.array)) * 1.33 + Math.min(8e6, (letters?.rows || 0) * 262144) : kind === "core" ? out.sheets.reduce((s, { images }) => s + images.reduce((t, i) => t + size(i[0]) * 1.33, 0), 4e6) : 0) / 1e6; // 그래픽 카드에 올릴 MB
+    p.weight = out.parts.reduce((s, { attributes, index }) => s + size(index) + Object.values(attributes).reduce((t, a) => t + size(a.array), 0), kind === "near" ? size(land?.color) + size(land?.kind) + size(land?.lay) + (size(words?.array) + size(marks?.array)) * 1.33 + Math.min(8e6, (letters?.rows || 0) * 262144) : out.sheets ? out.sheets.reduce((s, sheet) => s + (sheet.images || [sheet]).reduce((t, i) => t + size(i[0]) * 1.33, 0), kind === "core" ? 4e6 : 0) : 0) / 1e6; // 그래픽 카드에 올릴 MB
     const { parts } = out, skins = { ...this.skins, ...p.skins };
     out.parts = null;
     for (const m of Object.values(p.skins || {})) ready(m).userData.own = true;
@@ -417,7 +424,7 @@ export class Stream {
       if (kind !== "near") mesh.castShadow = false;
       p.group.add(mesh);
     });
-    this.tray.push(() => this[{ near: "stand", mid: "rise", far: "loom", core: "found" }[kind]](p));
+    this.tray.push(() => this[{ near: "stand", mid: "rise", far: "loom", core: "found", hull: "crest" }[kind]](p));
   }
 
   // 숫자를 꼴로 바꿔 바로 그래픽 카드로 넘긴다
@@ -544,6 +551,21 @@ export class Stream {
     this.changed();
   }
 
+  // 탑이 서면 그 자리의 흔한 집들을 감춘다
+  crest(p) {
+    this.hulls.set(p.name, p);
+    this.enter(p);
+    this.hush();
+  }
+
+  strip(id) {
+    const p = this.hulls.get(id);
+    this.hulls.delete(id);
+    this.veil.leave(p.group.children, () => { this.clear(p); p.own.dispose(); });
+    this.worker.postMessage({ id: 0, job: "drop", kind: "hull", name: id });
+    this.hush();
+  }
+
   raze(id) {
     const p = this.cores.get(id);
     this.cores.delete(id);
@@ -661,7 +683,7 @@ export class Stream {
 
   enter(p) { for (const mesh of p.group.children) mesh.visible = false; this.group.add(p.group); } // 막(tour-veil.js)이 올릴 때까지 감춰 둔다
 
-  *faces() { for (const set of [this.fars, this.mids, this.cores, this.near]) for (const p of set.values()) yield* p.group.children; }
+  *faces() { for (const set of [this.fars, this.mids, this.hulls, this.cores, this.near]) for (const p of set.values()) yield* p.group.children; }
 
   // 여는 동안과 다른 데로 건너뛰는 동안에는 곧바로, 아니면 서서히 갈아 끼운다
   swap() {
@@ -671,8 +693,8 @@ export class Stream {
 
   // 더 자세한 것이 선 자리는 감춘다
   hush() {
-    for (const m of this.mids.values()) for (const mesh of m.group.children) { const q = mesh.userData.square; mesh.userData.on = mesh.userData.core ? !this.cores.has(mesh.userData.core) : !this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1))); }
-    for (const f of this.fars.values()) for (const mesh of f.group.children) mesh.userData.on = !this.mids.has(key(...at(mesh.userData.tile)));
+    for (const m of this.mids.values()) for (const mesh of m.group.children) { const q = mesh.userData.square; mesh.userData.on = mesh.userData.core ? !this.hulls.has(mesh.userData.core) : !this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1))); }
+    for (const f of this.fars.values()) for (const mesh of f.group.children) mesh.userData.on = !this.mids.has(key(...at(mesh.userData.tile))) && !this.hulls.has(mesh.userData.core);
     this.veil.stale = true;
     if (!this.lamps || this.goal) this.swap();
   }
@@ -822,7 +844,7 @@ export class Stream {
     this.veil.dispose();
     for (const t of this.used) t.dispose();
     for (const p of this.near.values()) { this.clear(p); p.out.plan.close(); }
-    for (const p of this.cores.values()) { this.clear(p); p.own.dispose(); }
+    for (const p of [...this.cores.values(), ...this.hulls.values()]) { this.clear(p); p.own.dispose(); }
     for (const p of [...this.mids.values(), ...this.fars.values()]) this.clear(p);
     if (this.primer) { for (const m of this.primer.children) { m.geometry.dispose(); m.material.dispose(); } this.primer = null; }
     this.dot?.dispose();
