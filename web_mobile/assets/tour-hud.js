@@ -584,7 +584,7 @@ export function creditsHtml() {
 // 표지 뒤로 게임 안에서 찍은 컷이 이어진다. img는 폰, wide는 가로 화면, v는 그림을 바꿀 때 올린다(표지의 v는 index.html, app.js와 같아야 두 번 받지 않는다)
 const POSTER = { img: "load-1-m.webp", wide: "load-1-w.webp", v: "20261225art", cls: "poster", tag: "GRAND TREND APARTMENT" };
 const CUTS = [
-  { img: "load-lotte-m.webp", wide: "load-lotte-w.webp", v: "20261226cuts", cls: "cut", tag: "롯데월드타워 · 석촌호수" },
+  { img: "load-lotte-m.webp", wide: "load-lotte-w.webp", v: "20261226cuts", cls: "cut tall", tag: "롯데월드타워 · 석촌호수" },
   { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
   { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261226cuts", cls: "cut", tag: "아크로리버파크 · 반포동" },
   { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },

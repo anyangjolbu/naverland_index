@@ -879,7 +879,7 @@ def test_low_houses_are_not_all_alike():
     assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
 
 
-SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)", tag: "([^"]+)" \}', CODE["tour-hud.js"])
+SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)[ \w]*", tag: "([^"]+)" \}', CODE["tour-hud.js"])
 
 
 def test_loading_screen_has_gta_slides_and_seamless_entry():
