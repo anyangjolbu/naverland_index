@@ -4,12 +4,13 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226shops1";
-import { Indoor, within } from "./tour-indoor.js?v=20261226shops1";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226shops1";
-import { bookOf } from "./tour-plans.js?v=20261226shops1";
-import { SITES_IN } from "./tour-in.js?v=20261226shops1";
-import { tier } from "./tour-tier.js?v=20261226shops1";
+import { air, AIR } from "./tour-air.js?v=20261226pave1";
+import { Indoor, within } from "./tour-indoor.js?v=20261226pave1";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226pave1";
+import { bookOf } from "./tour-plans.js?v=20261226pave1";
+import { SKINS } from "./tour-skins.js?v=20261226pave1";
+import { SITES_IN } from "./tour-in.js?v=20261226pave1";
+import { tier } from "./tour-tier.js?v=20261226pave1";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -45,36 +46,11 @@ vec3 outside(vec3 r) { vec3 w = turned(r); return mix(uHorizon * (.34 + .1 * uNi
 
 const SOLID = /* glsl */ `
 ${COMMON}
-float n2(vec2 p) { return texture2D(uNoise, p).r; }
+${SKINS}
 void main() {
   vec3 N = normalize(vN), V = normalize(uEye - vPos), albedo = vSkin, bump = vec3(0.); int kind = int(vKind + .5); float gloss = vMat.x, size = max(vMat.z * 255. / 20., .05), seed = vMat.w, metal = 0., rough = 1. - gloss, emit = vMat.y;
   vec2 q = vUv2, px = max(fwidth(q), vec2(1e-5));
-  if (kind == 1) { // 마루: 널마다 빛깔이 조금씩 다르고 이음매가 가늘다
-    float row = floor(q.x / size), at = q.y / 1.2 + hash(vec2(row, 3.)), piece = floor(at), h = hash(vec2(row, piece)); vec2 g = vec2(q.x * 1.7 + h * 7., q.y * .11 + h * 3.);
-    float grain = n2(g) * .6 + n2(g * vec2(3.1, 1.7)) * .4; albedo *= mix(.84, 1.13, h) * mix(.86, 1.12, grain);
-    float gap = min(band(q.x / size, .012, .988, px.x / size), band(at, .0016, .9984, px.y / 1.2)); albedo *= mix(.5, 1., gap); gloss *= mix(.55, 1., gap) * mix(.8, 1.1, grain);
-  } else if (kind == 2 || kind == 3) { // 타일과 대리석
-    vec2 t = q / size, w = px / size, id = floor(t); float h = hash(id), g = kind == 2 ? .0022 / size : .0011 / size, line = band(t.x, g, 1. - g, w.x) * band(t.y, g, 1. - g, w.y);
-    if (kind == 3) { vec2 m = q * .31 + h * 5.; float a = n2(m * .7), b = n2(m * 1.9 + .3), vein = abs(sin(dot(m, vec2(5.1, 3.3)) + a * 9. + b * 2.5)), fine = abs(sin(dot(m, vec2(-4.2, 7.9)) + a * 6. + b * 5.)); albedo *= 1. - .2 * smoothstep(.09, 0., vein) * smoothstep(.3, .7, b) - .1 * smoothstep(.06, 0., fine) * smoothstep(.45, .8, a); albedo *= mix(.94, 1.05, a); }
-    else albedo *= mix(.95, 1.05, h) * mix(.96, 1.03, n2(q * 1.1));
-    albedo = mix(albedo * .62, albedo, line); gloss *= mix(.2, 1., line);
-  } else if (kind == 4) { float fade = 1. - smoothstep(.0008, .004, max(px.x, px.y)); vec2 w = q * 900.; albedo *= mix(1., .82 + .3 * (.5 + .5 * sin(w.x) * sin(w.y)), fade * .7) * mix(.9, 1.07, n2(q * .9)) * mix(.94, 1.05, texture2D(uNoise, q * 9.).a); } // 천
-  else if (kind == 5) { vec2 g = q.x > 1e4 ? q : vec2(q.x * 1.3 + seed, q.y * .12); albedo *= mix(.8, 1.14, n2(g) * .6 + n2(g * vec2(4., 2.)) * .4); }
-  else if (kind == 6) albedo *= mix(.985, 1.012, texture2D(uNoise, q * 5.).a) * mix(.985, 1.01, n2(q * .3)); // 벽지
-  else if (kind == 7) { metal = 1.; albedo *= mix(.93, 1.05, texture2D(uNoise, vec2(q.x * .4, q.y * 14.)).a); }
-  else if (kind == 9) albedo *= mix(.78, 1.12, texture2D(uNoise, q * 13.).a) * mix(.92, 1.06, n2(q * 1.7)); // 양탄자
-  else if (kind == 11) albedo *= mix(.8, 1.12, n2(q * 2.3)) * mix(.9, 1.06, texture2D(uNoise, q * 6.).a);
-  else if (kind == 12) { // 벽에 건 그림: 씨앗마다 다른 추상화
-    vec2 p = q * (1.2 + seed) + seed * 9.; float a = n2(p * .22), b = n2(p * .13 + .4), h = seed * 6.28; vec3 one = .5 + .3 * cos(h + vec3(0., 2.1, 4.2)), two = .55 + .25 * cos(h * 2.3 + 1.8 + vec3(0., 1.6, 3.5)); one = mix(vec3(dot(one, vec3(.33))), one, .5); two = mix(vec3(dot(two, vec3(.33))), two, .55);
-    albedo = mix(vec3(.82, .79, .72), one * one, smoothstep(.5, .54, a)); albedo = mix(albedo, two * two, smoothstep(.6, .63, b)); albedo = mix(albedo, vec3(.05), smoothstep(.012, .006, abs(a - .47)) * .7); albedo *= mix(.9, 1.05, texture2D(uNoise, q * 7.).a);
-  } else if (kind == 13) { albedo = mix(vec3(.006), vSkin, .4); }
-  else if (kind == 14) { // 책등
-    float col = floor(q.x * 34. + seed * 20.), h = hash(vec2(col, floor(seed * 40.))), k = hash(vec2(col, 7.)); vec3 c = .48 + .3 * cos(h * 6.28 + vec3(0., 2., 4.)); c = mix(vec3(dot(c, vec3(.33))) * mix(.5, 1.5, hash(vec2(col, 11.))), c, .42); albedo = mix(vec3(.72, .68, .6), c * c, step(.35, k)) * mix(.55, 1., band(q.x * 34. + seed * 20., .08, .92, px.x * 34.)); if (abs(N.y) > .5) albedo = vec3(.75, .72, .66);
-  } else if (kind == 15) albedo *= mix(.7, 1.3, n2(q * 1.9));
-  else if (kind == 16) { if (hash(floor(gl_FragCoord.xy)) > .8) discard; albedo *= .92; }
-  else if (kind == 18) { float a = texture2D(uNoise, q * 2.6).a, b = texture2D(uNoise, q * 3.7 + .3).a; albedo = mix(albedo, vec3(.16, .15, .14), smoothstep(.72, .8, a) * .7); albedo = mix(albedo, vec3(.8, .77, .7), smoothstep(.72, .8, b) * .7); vec2 t = q / size, w = px / size; albedo *= mix(.7, 1., band(t.x, .004, .996, w.x) * band(t.y, .004, .996, w.y)); }
-  else if (kind == 20) { float s = q.x / size, w = px.x / size; albedo *= mix(.3, 1., band(s, .05, .95, w)) * mix(.88, 1.06, n2(q * 1.3)); } // 나란한 객석: 한 자리마다 틈이 있다
-  else if (kind == 19) { float s = q.x * 26., w = px.x * 26.; albedo *= mix(.36, 1.04, band(s, .22, 1., w)); }
+  skinned(kind, q, px, size, seed, N, albedo, gloss, metal);
 
   // 빛: 창으로 든 하늘빛, 등, 그 시각의 햇빛
   float sky = vBake.x * vBake.x * ${SKY.toFixed(2)}, lamp = vBake.y * vBake.y * ${LAMP.toFixed(2)}, ao = vBake.z, on = max(uLamp, vDark), far;
@@ -212,7 +188,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226shops1", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226pave1", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }

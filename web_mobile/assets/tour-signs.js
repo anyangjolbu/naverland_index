@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261226shops1";
-import { dress } from "./tour-air.js?v=20261226shops1";
-import { fit, paintColor } from "./tour-facade.js?v=20261226shops1";
-import { cover, hex } from "./tour-matter.js?v=20261226shops1";
-import { gateOf, Stores } from "./tour-stores.js?v=20261226shops1";
-import { dice } from "./tour-town.js?v=20261226shops1";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226shops1";
+import { easel, tier } from "./tour-tier.js?v=20261226pave1";
+import { dress } from "./tour-air.js?v=20261226pave1";
+import { fit, paintColor } from "./tour-facade.js?v=20261226pave1";
+import { cover, hex } from "./tour-matter.js?v=20261226pave1";
+import { gateOf, Stores } from "./tour-stores.js?v=20261226pave1";
+import { dice } from "./tour-town.js?v=20261226pave1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226pave1";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -278,7 +278,7 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
     const m = best.long / 2, [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
     return { name: (named || (label?.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
   }).filter((s) => s.name !== "상가").sort((p, q) => p.far - q.far);
-  if (!renderer) return { stores: stores.pile, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
+  if (!renderer) return { stores: stores.pile, rooms: stores.rooms, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
   const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } }, skins = signMaterials(uniforms);
   const make = (pile, name) => {
     const mesh = new Mesh(pile.geometry(), skins[name]);
@@ -322,8 +322,8 @@ function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan
     const [side, s, t] = slots[k], look = book.look(shop), tall = high - low, wide = t - s - (mall ? 0.9 : 0.14), a = at(side, s + (t - s - wide) / 2, 0.2), b = at(side, s + (t - s + wide) / 2, 0.2);
     if (mall) { look.type = LETTERS; look.paper = paintColor(plan.paint, 1); look.ink = ["#FFFFFF", "#F6EFE0", "#FFFFFF"][k % 3]; look.pattern = 0; look.icon = null; }
     panel(boards, book.wide(look, wide, tall), a, b, plan.base + low, plan.base + high, mall ? 0.06 : 0.2);
-    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = luck(), [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문
-    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall);
+    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = Math.floor(luck() * 1022) / 1024, [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문. 씨앗은 16비트로 줄여도 그대로 남는 수라, 앞면과 그 안(tour-shops.js)이 같은 주사위를 굴린다
+    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall, { label: shop[2] === undefined ? "" : book.trades[shop[2]][0], paper: look.paper, ink: look.ink });
     porches.push([at(side, d0, 0.95), at(side, d1, 0.95)]);
     glows.push([...m, side.ux, side.uy, t - s, look.type === LETTERS ? look.ink : look.paper]);
     if (!mall && [4, 5, 9, 12].includes(look.kind) && luck() < 0.5) awning(stuff, side, s + 0.1, t - 0.1, plan.base + low - 0.04, paint(luck() < 0.5 ? look.paper : ["#2F6B4F", "#8C2F2A", "#D9D2C2", "#2F4C78"][Math.floor(luck() * 4)]));

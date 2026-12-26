@@ -1,10 +1,10 @@
 // 여의도와 목동의 큰 건물: 앵커원, 브라이튼 여의도, KB국민은행 신관, 포스트타워, 금융감독원, 산업은행, 파크센터, 현대41타워, SBS, CBS,
 // 이대목동병원, 목동운동장(주경기장, 야구장, 아이스링크)
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226shops1";
-import { awning, DARK, facade, helipad, inset, long, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226shops1";
-import { put } from "./tour-site-hanok.js?v=20261226shops1";
-import { MADE, paint } from "./tour-world.js?v=20261226shops1";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226pave1";
+import { awning, DARK, facade, helipad, inset, long, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226pave1";
+import { put } from "./tour-site-hanok.js?v=20261226pave1";
+import { MADE, paint } from "./tour-world.js?v=20261226pave1";
 
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }, INK = "#F4F6F6", IVORY = paint("#E3E1DB", MADE.stone), GOLD = paint("#D9A13B", 0.35);
 const under = (m, ring, skin) => m.ring(ring, -5, 0, skin, { blank: true });

@@ -1,16 +1,20 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226shops1";
-import { PANE } from "./tour-facade.js?v=20261226shops1";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226shops1";
+import { dress } from "./tour-air.js?v=20261226pave1";
+import { PANE } from "./tour-facade.js?v=20261226pave1";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226pave1";
+
+// 가까이 가면 안을 진짜로 지어 소품과 사람을 두는 업종(tour-shop.js의 PLANS)
+export const FITTED = new Set(["부동산", "헤어", "편의점"]);
 
 export class Stores {
-  constructor() { this.pile = new Pile(4000); }
+  constructor() { this.pile = new Pile(4000); this.rooms = []; }
 
   // side의 s~t(m)에 kind 업종의 앞면을 끼운다. mall이면 새 상가의 통유리다
-  add(side, s, t, base, high, kind, seed, mall) {
+  add(side, s, t, base, high, kind, seed, mall, { label, paper, ink } = {}) {
     const at = (x) => [side.a[0] + side.ux * x + side.nx * 0.03, side.a[1] + side.uy * x + side.ny * 0.03];
+    if (FITTED.has(label) && t - s > 2.2) this.rooms.push({ at: at(s), way: [side.ux, side.uy], base, wide: t - s, high, kind, label, seed: Math.min(0.999, seed), mall: !!mall, hues: [paper, ink] });
     this.pile.wall(at(s), at(t), base, base + high, [kind, Math.min(0.999, seed) + (mall ? 1 : 0), 0, 0]);
   }
 
@@ -22,16 +26,52 @@ export class Stores {
   }
 }
 
-// 앞면의 폭이 size(m)일 때 유리문의 왼쪽 끝과 오른쪽 끝. 아래 STORE_COLOR의 wide, side, from과 같은 셈이다
+// 앞면의 폭이 size(m)일 때 유리문의 왼쪽 끝과 오른쪽 끝. 아래 STORE_FRONT의 doorWide, doorFrom과 같은 셈이다
 export const gateOf = (size, seed) => { const wide = size > 4.1 ? 1.8 : 0.95, side = Math.floor(((Math.min(0.999, seed) * 13.7) % 1) * 3), from = side < 0.5 ? 0.1 : side < 1.5 ? size - 0.1 - wide : (size - wide) * 0.5; return [from, from + wide]; };
 
-export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
+export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_FRONT + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
 
 const list = (type, rows) => `${type}[](${rows.map((r) => `${type}(${r.map((v) => v.toFixed(3)).join(", ")})`).join(", ")})`;
 // 업종 차례: 부동산, 병원, 약국, 학원, 식당, 카페, 미용, 옷, 세탁, 식품, 편의점, 운동, 기타, 주점
 const WALL = [[0.58, 0.57, 0.53], [0.66, 0.68, 0.68], [0.66, 0.68, 0.66], [0.60, 0.59, 0.54], [0.30, 0.19, 0.11], [0.36, 0.29, 0.22], [0.52, 0.47, 0.46], [0.56, 0.53, 0.48], [0.56, 0.58, 0.60], [0.54, 0.52, 0.46], [0.68, 0.69, 0.69], [0.26, 0.27, 0.29], [0.52, 0.49, 0.43], [0.15, 0.09, 0.06]];
 const FLOOR = [[0.30, 0.29, 0.27], [0.42, 0.38, 0.32], [0.46, 0.46, 0.44], [0.32, 0.26, 0.20], [0.24, 0.15, 0.09], [0.26, 0.17, 0.10], [0.44, 0.41, 0.38], [0.36, 0.26, 0.17], [0.40, 0.40, 0.39], [0.38, 0.37, 0.34], [0.52, 0.52, 0.51], [0.10, 0.10, 0.11], [0.32, 0.29, 0.25], [0.12, 0.08, 0.06]];
 const FRAME = [[0.035, 0.036, 0.038], [0.12, 0.10, 0.085], [0.44, 0.45, 0.46], [0.62, 0.62, 0.60], [0.20, 0.11, 0.055], [0.05, 0.075, 0.07]];
+
+// 앞면의 짜임: 창틀과 유리문, 유리에 붙은 종이. 안쪽을 진짜로 그리는 tour-shops.js도 같은 셈으로 유리가 트인 자리를 안다
+export const STORE_FRONT = /* glsl */ `
+bool doorway; float doorWide, doorFrom, sill, framed, below, handle;
+// 앞면의 자리 p(m)에 창틀(framed), 유리 밑의 벽(below), 손잡이(handle)가 얼마나 있는지
+void frontAt(int kind, vec2 p, vec2 size, float seed, float mall, float foot, float fine) {
+  float side = floor(fract(seed * 13.7) * 3.), beam = mall > .5 ? .035 : .045;
+  doorWide = size.x > 4.1 ? 1.8 : .95; doorFrom = side < .5 ? .1 : side < 1.5 ? size.x - .1 - doorWide : (size.x - doorWide) * .5;
+  sill = mall > .5 ? .06 : kind == 0 || kind == 3 || kind == 1 ? .46 : kind == 5 || kind == 10 ? .14 : .3 * step(.45, fract(seed * 5.1)) + .12;
+  doorway = p.x > doorFrom && p.x < doorFrom + doorWide;
+  float a = p.x < doorFrom ? 0. : doorFrom + doorWide, b = p.x < doorFrom ? doorFrom : size.x, n = max(1., floor((b - a) / 1.35 + .5));
+  float off = doorway ? min(min(p.x - doorFrom, doorFrom + doorWide - p.x), doorWide > 1.5 ? abs(p.x - doorFrom - doorWide * .5) + .015 : 9.) : abs(fract((p.x - a) / (b - a) * n + .5) - .5) * (b - a) / n;
+  float bars = min(off, min(min(p.x, size.x - p.x) - .035, size.y - p.y - .05));
+  if (doorway) bars = min(bars, min(p.y - .06, abs(p.y - 2.16)));
+  else if (fract(seed * 3.9) < .55) bars = min(bars, abs(p.y - 2.16));
+  framed = 1. - smoothstep(beam - foot * .5, beam + foot * .5, bars); below = doorway ? 0. : 1. - smoothstep(sill - foot * .5, sill + foot * .5, p.y);
+  handle = doorway ? step(abs(p.y - 1.05), .22) * step(abs(abs(p.x - doorFrom - doorWide * .5) - (doorWide > 1.5 ? .11 : .34)), .016) * fine : 0.;
+}
+// 부동산 매물 전단: 한 칸에만 높이 붙이고 나머지는 두 줄이라 그 위로 안이 들여다보인다. q는 칸, r은 전단마다의 주사위
+float flyerAt(vec2 at, float seed, out vec2 q, out float r) {
+  q = vec2(at.x, at.y - .56) / vec2(.245, .335);
+  vec2 id = floor(q), f = fract(q); r = hash(id + seed * 91.);
+  return step(0., id.y) * step(id.y, hash(vec2(floor(id.x / 5.), seed * 17.)) > .66 ? 3.5 + step(.5, seed) : 1.5) * step(.14, r) * step(.05, f.x) * step(f.x, .95) * step(.04, f.y) * step(f.y, .96);
+}
+float posterAt(int kind, vec2 at, float seed, out vec2 f, out float r) { // 포스터 한두 장. 안을 지어 보여 주는 가게(미용실, 편의점)에는 붙이지 않는다
+  float slot = floor(at.x / 1.35), x = at.x - slot * 1.35 - .3;
+  r = hash(vec2(slot, seed * 67.)); f = vec2(x / .62, (at.y - .98) / .86);
+  return step(0., x) * step(x, .62) * step(.98, at.y) * step(at.y, 1.84) * step(doorway || kind == 6 || kind == 10 ? 1.1 : .45, r);
+}
+float noteAt(int kind, vec2 at) { return doorway && kind != 0 && kind != 6 && kind != 10 && at.y > 1.3 && at.y < 1.48 && abs(at.x - doorFrom - doorWide * (doorWide > 1.5 ? .25 : .5)) < .16 ? .9 : 0.; } // 문에 붙은 안내. 안을 짓는 가게는 tour-shop.js가 붙인다
+float paperAt(int kind, vec2 at, float seed) { // 유리에 붙은 것이 안을 가린 정도
+  vec2 q; float r;
+  return max(noteAt(kind, at), kind == 0 && !doorway ? flyerAt(at, seed, q, r) : (kind == 1 || kind == 3 || kind == 11) && !doorway ? step(at.y, 1.62) * .86 : posterAt(kind, at, seed, q, r));
+}
+float shutAt(int kind, float seed) { return kind == 10 ? 1. : step(hash(vec2(seed, 5.)), mix(1., .2 + uLit * 1.15, uNight)); } // 문을 열었으면 1
+`;
 
 const STORE_HEAD = /* glsl */ `
 const vec3 ROOM_WALL[14] = ${list("vec3", WALL)};
@@ -101,22 +141,10 @@ vec3 face = normalize(vFace), along = vec3(face.z, 0., -face.x), toward = normal
 vec3 ray = vec3(dot(toward, along), toward.y, max(-dot(toward, face), .07));
 vec2 p = vWall.xy, size = vWall.zw, px = fwidth(p);
 float foot = max(max(px.x, px.y), 1e-4), fine = 1. - smoothstep(.02, .075, foot);
-float lateOpen = kind == 10 ? 1. : step(hash(vec2(seed, 5.)), mix(1., .2 + uLit * 1.15, uNight));
+float lateOpen = shutAt(kind, seed);
 pane = face; shine = .075; glassTint = vec3(.80, .92, .92);
-
-// 문과 창틀
-float wide = size.x > 4.1 ? 1.8 : .95, side = floor(fract(seed * 13.7) * 3.), from = side < .5 ? .1 : side < 1.5 ? size.x - .1 - wide : (size.x - wide) * .5;
-float kick = mall > .5 ? .06 : kind == 0 || kind == 3 || kind == 1 ? .46 : kind == 5 || kind == 10 ? .14 : .3 * step(.45, fract(seed * 5.1)) + .12;
-float beam = mall > .5 ? .035 : .045;
-bool gate = p.x > from && p.x < from + wide;
-float a0 = p.x < from ? 0. : from + wide, b0 = p.x < from ? from : size.x, n = max(1., floor((b0 - a0) / 1.35 + .5));
-float off = gate ? min(min(p.x - from, from + wide - p.x), wide > 1.5 ? abs(p.x - from - wide * .5) + .015 : 9.) : abs(fract((p.x - a0) / (b0 - a0) * n + .5) - .5) * (b0 - a0) / n;
-float edge = min(min(p.x, size.x - p.x) - .035, size.y - p.y - .05);
-float bars = min(off, edge);
-if (gate) bars = min(bars, min(p.y - .06, abs(p.y - 2.16)));
-else if (fract(seed * 3.9) < .55) bars = min(bars, abs(p.y - 2.16));
-float frame = 1. - smoothstep(beam - foot * .5, beam + foot * .5, bars), low = gate ? 0. : 1. - smoothstep(kick - foot * .5, kick + foot * .5, p.y);
-float hold = gate ? step(abs(p.y - 1.05), .22) * step(abs(abs(p.x - from - wide * .5) - (wide > 1.5 ? .11 : .34)), .016) * fine : 0.;
+frontAt(kind, p, size, seed, mall, foot, fine);
+bool gate = doorway; float wide = doorWide, from = doorFrom, frame = framed, low = below, hold = handle;
 vec3 metal = mall > .5 ? FRAMES[0] : FRAMES[int(fract(seed * 23.1) * 5.99)];
 vec3 base = metal;
 base = mix(base, kind == 4 || kind == 5 || kind == 13 ? vec3(.16, .085, .045) : mix(vec3(.36, .34, .31), vec3(.12, .12, .125), step(.5, fract(seed * 9.7))), low * (1. - frame));
@@ -135,9 +163,8 @@ if (lateOpen < .5 && mall < .5) { // 문을 닫은 가게는 셔터를 내렸다
   float cover = 0.;
   vec3 paper = vec3(.7);
   if (kind == 0 && !gate) { // 부동산 매물 전단
-    vec2 q = vec2(at.x, at.y - .56) / vec2(.245, .335), id = floor(q), f = fract(q);
-    float r = hash(id + seed * 91.);
-    cover = step(0., id.y) * step(id.y, 3.5 + step(.5, seed)) * step(.14, r) * step(.05, f.x) * step(f.x, .95) * step(.04, f.y) * step(f.y, .96);
+    vec2 q; float r; cover = flyerAt(at, seed, q, r);
+    vec2 id = floor(q), f = fract(q);
     vec3 sheet = r < .62 ? vec3(.72, .71, .67) : r < .82 ? vec3(.74, .60, .18) : r < .92 ? vec3(.66, .42, .40) : vec3(.42, .56, .66);
     float say = step(.70, f.y) * step(f.y, .88) * step(.16, f.x) * step(f.x, .55 + .35 * r) * step(.25, hash(vec2(floor(f.x * 12.), id.x + id.y * 7.))), text = step(f.y, .62) * step(.12, f.y) * step(.45, fract(f.y * 11.)) * step(.13, f.x) * step(f.x, .5 + .4 * hash(vec2(floor(f.y * 11.), r * 50.)));
     sheet = mix(sheet, r < .5 ? vec3(.50, .03, .02) : vec3(.03, .08, .34), say * fine);
@@ -147,16 +174,13 @@ if (lateOpen < .5 && mall < .5) { // 문을 닫은 가게는 셔터를 내렸다
     cover = step(at.y, 1.62) * .86;
     paper = mix(vec3(.58, .60, .60), pack(fract(seed * 11.3)), band * .9);
   } else { // 포스터 한두 장
-    float w = .62, slot = floor(at.x / 1.35), x = at.x - slot * 1.35 - .3, r = hash(vec2(slot, seed * 67.));
-    float hit = step(.0, x) * step(x, w) * step(.98, at.y) * step(at.y, 1.84) * step(gate ? 1.1 : .45, r);
-    vec2 f = vec2(x / w, (at.y - .98) / .86);
+    vec2 f; float r; cover = posterAt(kind, at, seed, f, r);
     vec3 tone = pack(fract(r * 9.1));
     float block = step(.45, f.y) * step(f.y, .92) * step(.1, f.x) * step(f.x, .9), lines = step(f.y, .36) * step(.08, f.y) * step(.5, fract(f.y * 13.)) * step(.12, f.x) * step(f.x, .4 + .5 * hash(vec2(floor(f.y * 13.), r)));
-    cover = hit;
     paper = mix(mix(tone, vec3(.62), .25), mix(tone * .5, pack(fract(r * 31.)), step(.5, hash(floor(f * vec2(3., 6.)) + r))), block * .8 * fine);
     paper = mix(paper, vec3(.7), lines * fine);
   }
-  if (gate && at.y > 1.3 && at.y < 1.48 && abs(at.x - from - wide * (wide > 1.5 ? .25 : .5)) < .16) { cover = .9; paper = mix(vec3(.60, .06, .05), vec3(.7), step(.5, fract(at.y * 14.)) * fine); } // 문에 붙은 안내
+  if (noteAt(kind, at) > 0.) { cover = .9; paper = mix(vec3(.60, .06, .05), vec3(.7), step(.5, fract(at.y * 14.)) * fine); }
   cover *= glass;
   base = mix(base, paper, cover);
   glowing = paper * cover * lamp * .30 * lateOpen;
