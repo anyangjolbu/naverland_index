@@ -1,9 +1,9 @@
 // 강남과 서초 남쪽, 송파의 큰 건물: 메리츠타워, 포스코타워 역삼, 강남N타워, 센터필드, 강남세브란스병원, 삼성전자 서울R&D캠퍼스, 하이브랜드, 소피텔 앰배서더 서울과 KT송파빌딩, 타워730, 서울동부지방법원과 서울동부지방공소청, 스타필드시티 위례
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mark11";
-import { awning, helipad, inset, long, mass, mix, out, plant, rounded, shift } from "./tour-site-kit.js?v=20261226mark11";
-import { put } from "./tour-site-hanok.js?v=20261226mark11";
-import { MADE, paint } from "./tour-world.js?v=20261226mark11";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226inside17";
+import { awning, helipad, inset, long, mass, mix, out, plant, rounded, shift } from "./tour-site-kit.js?v=20261226inside17";
+import { put } from "./tour-site-hanok.js?v=20261226inside17";
+import { MADE, paint } from "./tour-world.js?v=20261226inside17";
 
 const SILVER = paint("#BCC3C4", MADE.metal), PALE = paint("#DDDFDC", MADE.metal), COAL = paint("#34393D", MADE.metal), INK = paint("#1F2326", MADE.metal), FLINT = paint("#6B777E", MADE.metal), IVORY = paint("#D9D6CE", MADE.stone);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
