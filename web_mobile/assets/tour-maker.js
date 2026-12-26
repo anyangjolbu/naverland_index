@@ -27,6 +27,7 @@ import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226wood2";
 import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226wood2";
 import { bare, steps } from "./tour-tiles.js?v=20261226wood2";
 import { forget, tier, use } from "./tour-tier.js?v=20261226wood2";
+import { slim } from "./tour-afar.js?v=20261226wood2";
 import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226wood2";
 import { rowsOf } from "./tour-shrub.js?v=20261226wood2";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226wood2";
@@ -420,7 +421,8 @@ async function far(name, block, i0, j0) {
   for (const [tile, model] of Object.entries(block)) {
     const [i, j] = tile.split("_").map(Number), ox = i * TILE - origin[0], oy = j * TILE - origin[1], out = new Crate(ox, oy), pile = new Pile(400), side = TILE / 80, grid = Float32Array.from(model.ground), ground = firmGround(grid, side, 80), decks = decksOf(model.decks), [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, TILE / 2), houses = housesOf(model.houses, model.homes).filter(({ ring }) => !sites.gone(ring, px, py)), spot = { tile }, tall = sites.parts.filter((p) => p.far);
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
-    out.pile("town", raiseFar(houses, base.looks, [px, py]), spot);
+    for (const b of houses) b.ring = slim(b.ring, 1.2);
+    out.pile("town", raiseFar(houses, base.looks, [px, py], false), spot);
     if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
     if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
     out.pile("stuff", pile, spot);
@@ -436,7 +438,7 @@ async function far(name, block, i0, j0) {
 function keep(model, houses, out) {
   const move = (polygons) => metres(polygons).map((p) => p.map((ring) => out.ring(ring)));
   return {
-    x: out.ox, y: out.oy, areas: model.areas.map(([kind, p]) => [kind, move(p)]), water: move(model.water), pools: move(model.pools || []), around: houses.map(({ ring }) => ({ ring: out.ring(ring) })),
+    x: out.ox, y: out.oy, areas: model.areas.map(([kind, p]) => [kind, move(p)]), water: move(model.water), pools: move(model.pools || []), around: houses.map(({ ring, hue }) => ({ ring: out.ring(ring), hue })),
     roads: model.roads.map(([kind, wide, pts, level = 0]) => ({ kind, width: wide / 10, pts: out.ring(unring(pts)), level })),
   };
 }
@@ -474,13 +476,21 @@ function shrink(whole, n, short = false) {
 }
 
 // 네 바이트 화소를 두 바이트로
-const pack = (d) => { const out = new Uint16Array(d.length / 4); for (let o = 0; o < out.length; o++) out[o] = (((d[o * 4] * 31 + 127) / 255) << 11) | (((d[o * 4 + 1] * 31 + 127) / 255) << 6) | (((d[o * 4 + 2] * 31 + 127) / 255) << 1); return out; };
+const pack = (d) => { // 마지막 비트에는 숲 바닥(WILD)과 지붕(ROOFED)을 적는다
+  const out = new Uint16Array(d.length / 4), five = (v) => ((v * 31 + 127) / 255) | 0;
+  for (let o = 0, i = 0; o < out.length; o++, i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], told = r > 10 && r < 30 && (g > 240 || b > 240); out[o] = ((told ? 0 : five(r)) << 11) | (five(g) << 6) | (five(b) << 1) | told; }
+  return out;
+};
 
 // 멀리까지의 땅 그림 한 장
 function sheet({ from, box, size, kinds }) {
-  const [x0, y0, span] = box, seen = [...(from === "mid" ? mids : fars).values()].filter(({ x, y }) => x + 440 > x0 && x - 440 < x0 + span && y + 440 > y0 && y - 440 < y0 + span), all = (key) => seen.flatMap((o) => o[key]);
+  const [x0, y0, span] = box, here = ({ x, y }) => x + 440 > x0 && x - 440 < x0 + span && y + 440 > y0 && y - 440 < y0 + span, seen = [...(from === "mid" ? mids : fars).values()].filter(here);
+  const rough = from === "mid" ? [...fars].filter(([tile, o]) => !mids.has(tile) && here(o)).map(([, o]) => o) : []; // 아직 mid가 없는 구역은 far로 칠한다. 비워 두면 산도 강도 맨 포장으로 보인다
+  const hues = seen.flatMap((o) => o.around.filter((_, i) => i % 9 === 0).map(({ hue }) => hue)).filter(Boolean), guess = { spots: rough.map(({ x, y }) => [x, y]), hues: hues.length ? hues : ["#9A9893"] };
+  seen.push(...rough);
+  const all = (key) => seen.flatMap((o) => o[key]);
   const order = ["works", "city"], areas = all("areas").sort((a, b) => order.indexOf(b[0]) - order.indexOf(a[0]));
-  const { color, kind } = paintGround({ rough: true, areas, water: all("water"), pools: all("pools"), around: all("around"), roads: all("roads"), blocks: [], trees: [], street: { tar: [], pave: [] } }, box, size, kinds, []);
+  const { color, kind } = paintGround({ rough: true, guess, areas, water: all("water"), pools: all("pools"), around: all("around"), roads: all("roads"), blocks: [], trees: [], street: { tar: [], pave: [] } }, box, size, kinds, []);
   const pixels = { from, box, size, kinds, color: shrink(read(color), size), kind: shrink(pack(read(kind)), kinds, true) };
   return [pixels, [...pixels.color, ...pixels.kind].map((a) => a.buffer)];
 }

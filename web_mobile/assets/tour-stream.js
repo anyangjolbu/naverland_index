@@ -10,6 +10,7 @@ import { glowMaterial } from "./tour-glow.js?v=20261226wood2";
 import { SITES, VISITS } from "./tour-sites.js?v=20261226wood2";
 import { grandMaterial } from "./tour-grand.js?v=20261226wood2";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226wood2";
+import { ready, Veil } from "./tour-veil.js?v=20261226wood2";
 import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226wood2";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226wood2";
 import { Lane } from "./tour-lane.js?v=20261226wood2";
@@ -127,6 +128,7 @@ export class Stream {
     this.lists = { near: new Set(pieces.near), mid: new Set(pieces.mid), far: new Set(pieces.far) };
     this.hearts = new Map(); // 손으로 다듬은 단지의 땅이 든 조각과 그 단지들
     for (const [id, { near }] of Object.entries(pieces.cores || {})) for (const name of near) this.hearts.set(name, [...(this.hearts.get(name) || []), id]);
+    this.veil = new Veil(); // 먼 모습과 가까운 모습을 서서히 갈아 끼운다
     this.cores = new Map(); // 서 있는 단지. own이 tour-core.js의 Core다
     this.ground = { at: this.high, foot: (x, y) => { const p = this.under(x, y); return p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y); }, sink: (x, y) => { const p = this.under(x, y); return p ? p.ground.sink(x - p.x, y - p.y) : 0; }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, wildAt: (x, y) => !!this.under(x, y)?.ground.wildAt(x - this.under(x, y).x, y - this.under(x, y).y), farKind: () => 0 };
     this.footing = new Floor(this);
@@ -197,7 +199,7 @@ export class Stream {
     this.dye();
     const { homes } = await this.hire(), skin = homesSkin(homes), dot = this.primer.children[0].geometry, mesh = new Mesh(dot, skin.material);
     for (const t of skin.textures) { this.used.add(t); this.load(t); }
-    this.skins.homes = skin.material;
+    this.skins.homes = ready(skin.material);
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     this.primer.add(mesh);
@@ -239,7 +241,7 @@ export class Stream {
     const dot = new BufferGeometry(), own = signMaterials({ uText: slot(null), uSigns: slot(null) });
     dot.setAttribute("position", new BufferAttribute(new Float32Array(9), 3));
     dot.setAttribute("normal", new BufferAttribute(new Float32Array(9), 3));
-    for (const [skin, material] of Object.entries({ ...this.skins, road: landMaterial(bare, 1), word: wordMaterial(null), boards: own.boards, prints: own.prints })) { const mesh = new Mesh(dot, material); mesh.receiveShadow = !DEAF.has(skin); mesh.frustumCulled = false; this.primer.add(mesh); }
+    for (const [skin, material] of Object.entries({ ...this.skins, road: landMaterial(bare, 1), word: wordMaterial(null), boards: own.boards, prints: own.prints })) { const mesh = new Mesh(dot, ready(material)); mesh.receiveShadow = !DEAF.has(skin); mesh.frustumCulled = false; this.primer.add(mesh); }
     this.group.add(this.primer);
   }
 
@@ -348,6 +350,7 @@ export class Stream {
   tick() {
     const until = performance.now() + (this.fast ? 5.5 : BUDGET);
     while (this.tray.length && performance.now() < until) this.tray.shift()();
+    this.swap();
     if (this.goal && this.under(...this.goal) && !this.tray.length && !this.short()) { const { done } = this; this.goal = this.done = null; done?.(); }
   }
 
@@ -400,6 +403,7 @@ export class Stream {
     p.weight = out.parts.reduce((s, { attributes, index }) => s + size(index) + Object.values(attributes).reduce((t, a) => t + size(a.array), 0), kind === "near" ? size(land?.color) + size(land?.kind) + size(land?.lay) + (size(words?.array) + size(marks?.array)) * 1.33 + Math.min(8e6, (letters?.rows || 0) * 262144) : kind === "core" ? out.sheets.reduce((s, { images }) => s + images.reduce((t, i) => t + size(i[0]) * 1.33, 0), 4e6) : 0) / 1e6; // 그래픽 카드에 올릴 MB
     const { parts } = out, skins = { ...this.skins, ...p.skins };
     out.parts = null;
+    for (const m of Object.values(p.skins || {})) ready(m);
     for (const part of parts) this.tray.push(() => {
       const mesh = this.mesh(part, p.skins?.[part.skin] || skins[part.skin]);
       if (kind !== "near") mesh.castShadow = false;
@@ -501,7 +505,7 @@ export class Stream {
   // 손으로 다듬은 단지를 세우고 걷는다
   found(p) {
     this.cores.set(p.name, p);
-    this.group.add(p.group);
+    this.enter(p);
     this.dig();
     this.tour.dwell();
     this.hush();
@@ -513,8 +517,7 @@ export class Stream {
     this.cores.delete(id);
     this.dig();
     this.tour.dwell();
-    this.clear(p);
-    p.own.dispose();
+    this.veil.leave(p.group.children, () => { this.clear(p); p.own.dispose(); });
     this.worker.postMessage({ id: 0, job: "drop", kind: "core", name: id });
     this.hush();
     this.changed();
@@ -529,7 +532,8 @@ export class Stream {
   // 다 올렸으니 세상에 끼운다
   stand(p) {
     this.near.set(key(p.i, p.j), p);
-    this.group.add(p.group);
+    this.enter(p);
+    if (this.mids.has(key(Math.floor(p.i / 2), Math.floor(p.j / 2)))) for (const t of p.out.trees) if (t.level < 0) Object.assign(t, { level: 2, since: -9 }); // 먼 나무가 서 있던 자리다. 없던 데서 돋지 않고 그 모습에서 이어진다
     if (p.out.cuts.length) this.dig();
     this.hush();
     this.changed();
@@ -539,7 +543,7 @@ export class Stream {
     this.near.delete(key(p.i, p.j));
     if (p.out.cuts.length) this.dig();
     if (this.last === p) this.last = null;
-    this.clear(p);
+    this.veil.leave(p.group.children, () => this.clear(p));
     p.out.plan.close();
     this.worker.postMessage({ id: 0, job: "drop", kind: "near", name: p.name });
     this.hush();
@@ -585,9 +589,8 @@ export class Stream {
   rise(p) {
     const { grid, side, size } = p.out.ground;
     p.ground = firmGround(grid, side, size);
-    for (const list of p.out.woods) for (const t of list) Object.assign(t, { level: 2, old: -1, since: -9 });
     this.mids.set(key(p.i, p.j), p);
-    this.group.add(p.group);
+    this.enter(p);
     this.dirty.add("mid");
     this.hush();
     if (this.lamps && !this.tray.some((t) => t.run === "plant")) this.tray.push(Object.assign(() => this.plant(), { run: "plant" }));
@@ -595,7 +598,7 @@ export class Stream {
 
   lose(p) {
     this.mids.delete(key(p.i, p.j));
-    this.clear(p);
+    this.veil.leave(p.group.children, () => this.clear(p));
     this.worker.postMessage({ id: 0, job: "drop", kind: "mid", name: p.name });
     this.hush();
   }
@@ -603,8 +606,10 @@ export class Stream {
   loom(p) {
     for (const [name, grid] of Object.entries(p.out.grounds)) this.grounds.set(key(...at(name)), firmGround(grid, TILE / 80, 80));
     this.fars.set(key(p.i, p.j), p);
-    this.group.add(p.group);
+    this.enter(p);
     this.dirty.add("far");
+    const [x, y] = this.eye || this.spot;
+    if (Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) < BLOCK / 2 + 1230) this.dirty.add("mid"); // mid 그림의 빈 구역은 far로 칠한다
     this.hush();
   }
 
@@ -619,13 +624,22 @@ export class Stream {
     this.group.remove(p.group);
     for (const mesh of p.group.children) mesh.geometry.dispose();
     for (const t of p.textures || []) t.dispose();
-    for (const m of Object.values(p.skins || {})) m.dispose();
+    for (const m of Object.values(p.skins || {})) { this.veil.forget(m); m.dispose(); }
   }
+
+  enter(p) { for (const mesh of p.group.children) mesh.visible = false; this.group.add(p.group); } // 막(tour-veil.js)이 올릴 때까지 감춰 둔다
+
+  *faces() { for (const set of [this.fars, this.mids, this.cores, this.near]) for (const p of set.values()) yield* p.group.children; }
+
+  // 여는 동안과 다른 데로 건너뛰는 동안에는 곧바로, 아니면 서서히 갈아 끼운다
+  swap() { this.veil.tick(() => this.faces(), !this.lamps || !!this.goal); }
 
   // 더 자세한 것이 선 자리는 감춘다
   hush() {
-    for (const m of this.mids.values()) for (const mesh of m.group.children) { const q = mesh.userData.square; mesh.visible = mesh.userData.core ? !this.cores.has(mesh.userData.core) : !this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1))); }
-    for (const f of this.fars.values()) for (const mesh of f.group.children) mesh.visible = !this.mids.has(key(...at(mesh.userData.tile)));
+    for (const m of this.mids.values()) for (const mesh of m.group.children) { const q = mesh.userData.square; mesh.userData.on = mesh.userData.core ? !this.cores.has(mesh.userData.core) : !this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1))); }
+    for (const f of this.fars.values()) for (const mesh of f.group.children) mesh.userData.on = !this.mids.has(key(...at(mesh.userData.tile)));
+    this.veil.stale = true;
+    if (!this.lamps || this.goal) this.swap();
   }
 
   // 멀리까지의 땅 그림을 [x, y]를 가운데로 새로 그려 갈아 끼운다
@@ -756,7 +770,7 @@ export class Stream {
 
   // 먼 경계석과 차선은 그리지 않는다. tour-land.js의 follow와 같다
   follow(x, y, high) {
-    for (const p of this.near.values()) for (const mesh of p.group.children) { const { skin, at: spot } = mesh.userData; if (spot) mesh.visible = high || Math.hypot(spot[0] - x, spot[1] - y) < (skin === "curb" ? 280 : 420); }
+    for (const p of this.near.values()) for (const mesh of p.group.children) { const { skin, at: spot } = mesh.userData; if (spot && mesh.userData.up) mesh.visible = high || Math.hypot(spot[0] - x, spot[1] - y) < (skin === "curb" ? 280 : 420); }
     if (this.tour.mode !== "drone" && (!this.drawn || Math.hypot(this.drawn[0] - x, this.drawn[1] - y) > 90)) this.chart([x, y]); // 드론에는 작은 지도가 없다
     const [, wide] = this.tour.sky.sun.shadow.boxes;
     if (Math.hypot(wide.x - x, wide.z + y) > 200) { Object.assign(wide, { x, z: -y }); this.tour.sky.shadows(); }
@@ -767,6 +781,7 @@ export class Stream {
     this.waits.clear();
     this.tray.length = 0;
     this.cancelRush();
+    this.veil.dispose();
     for (const t of this.used) t.dispose();
     for (const p of this.near.values()) { this.clear(p); p.out.plan.close(); }
     for (const p of this.cores.values()) { this.clear(p); p.own.dispose(); }

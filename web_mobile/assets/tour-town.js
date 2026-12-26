@@ -3,9 +3,9 @@
 import { tier } from "./tour-tier.js?v=20261226wood2";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261226wood2";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226wood2";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, paintColor, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226wood2";
+import { raiseAfar } from "./tour-afar.js?v=20261226wood2";
 import { annex, classes, deckOf, furnish, plant, slopes, snap } from "./tour-roof.js?v=20261226wood2";
-import { cardOf } from "./tour-cards.js?v=20261226wood2";
 import { light, schemeOf } from "./tour-glow.js?v=20261226wood2";
 import { matter } from "./tour-matter.js?v=20261226wood2";
 import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226wood2";
@@ -113,9 +113,7 @@ function lowly(list, { ring, height }, [ox, oy], r) {
 }
 
 // 이 건물에 어떤 외벽을 입힐지: [무늬 묶음, 색]. at: 집의 자리가 재어진 원점이 세상의 어디인지
-const AFAR = { old: "slab", mid: "painted", new: "modern", lux: "modern" };
-function costume({ ring, height, style, look, home }, looks, luck, at) {
-  if (home && estate({ ring, height })) { const card = cardOf(...home, Math.round(height / 3), Math.round(ring[0][0] / 200) * 31 + Math.round(ring[0][1] / 200)); return [card.front === "curtain" ? "curtain" : AFAR[card.set], `card${card.id}`]; }
+function costume({ ring, height, style, look }, looks, luck, at) {
   if (look) { const [, kit, color] = looks[look - 1]; return [kit === "old" ? "arcade" : kit, color]; } // 오래된 상가도 멀리서는 여느 상가처럼 짓는다
   const pick = luck(), area = areaOf(ring);
   if (style === 1) return ["modern", pickOf(NEW, pick)];
@@ -308,11 +306,13 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
 }
 
 // 먼 집들: 벽 하나를 한 장으로 붙이고, 높은 건물에만 지붕의 기계실을 얹는다
-export function raiseFar(list, looks, at, pile = new Walls(20000)) {
+export function raiseFar(list, looks, at, whole = true, pile = new Walls(20000)) {
   list.forEach((b, i) => {
     if (b.style === 7) return;
     if (b.height > 500) { spire(pile, b); return; }
+    if (b.home && estate(b)) { b.hue = "#A9A9A4"; raiseAfar(pile, b, whole); return; }
     const plan = raise(pile, b, i, looks, at, false, true);
+    b.hue = plan.deck ? paintColor(plan.deck.skin) : "#9A9893"; // 더 멀리에서는 땅 그림에 지붕만 칠한다(tour-paint.js)
     if (b.height > 24) {
       const { points, dir } = spine(b.ring, 40);
       for (const [x, y, wide] of points) if (wide > 7) pile.block(x, y, dir, 9, wide * 0.55, plan.roof, b.base + b.height + 3.4, plan.look(PLAIN));

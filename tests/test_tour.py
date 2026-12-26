@@ -816,6 +816,20 @@ def test_hills_have_a_forest_floor_bushes_and_rocks():
     assert "if (!AROUND.some(([u, v]) => ground.wildAt(" in wild and "if (!on) {" in wild
 
 
+def test_far_and_near_look_alike_and_change_softly():
+    afar, veil, stream, maker, paint, facade, land = (CODE[f"tour-{n}.js"] for n in ("afar", "veil", "stream", "maker", "paint", "facade", "land"))
+    # 먼 아파트는 가까이에서와 같은 색 카드와 벽의 구실을 쓴다
+    assert "import { homeOf, roles }" in afar and "raiseAfar(pile, b, whole)" in CODE["tour-town.js"]
+    assert "b.ring = slim(b.ring" in maker  # 먼 건물의 안 보이는 꺾임을 펴서 메모리를 되돌린다
+    # 새 모습을 겹쳐 올린 뒤에 있던 모습을 걷는다. 베낀 재료는 있던 재료와 셰이더가 같아야 해서 섞는 법을 미리 적어 둔다
+    assert "customProgramCacheKey: base.customProgramCacheKey" in veil and "export const ready" in veil
+    assert "ready(skin.material)" in stream and "ready(material)" in stream and "ready(m)" in stream
+    assert "this.veil.leave(p.group.children, () => this.clear(p))" in stream and "this.veil.dispose()" in stream
+    # 아직 다 짓지 않은 구역을 맨 포장으로 비워 두지 않는다
+    assert "!mids.has(tile) && here(o)" in maker and "shape.guess" in paint and "ROOFED" in paint
+    assert "homely" in facade and "HATS" in facade and "float brush" in land
+
+
 def test_a_lamp_stands_once_and_its_glow_keeps_its_size():
     props, maker, life = CODE["tour-props.js"], CODE["tour-maker.js"], CODE["tour-life.js"]
     # two neighbouring pieces both know the path that crosses their border; only one of them owns the lamp
