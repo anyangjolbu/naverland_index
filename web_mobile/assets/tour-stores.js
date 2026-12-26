@@ -1,9 +1,9 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227shops4";
-import { PANE } from "./tour-facade.js?v=20261227shops4";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261227shops4";
+import { dress } from "./tour-air.js?v=20261227afar3";
+import { PANE } from "./tour-facade.js?v=20261227afar3";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261227afar3";
 
 // 가까이 가면 안을 진짜로 지어 소품과 사람을 두는 업종: [방(tour-shop.js의 PLANS), 깊이(m), 식당의 갈래(tour-shop-food.js의 DINERS)]
 export const FITTED = {
@@ -16,9 +16,9 @@ export class Stores {
   constructor() { this.pile = new Pile(4000); this.rooms = []; }
 
   // side의 s~t(m)에 kind 업종의 앞면을 끼운다. mall이면 새 상가의 통유리다
-  add(side, s, t, base, high, kind, seed, mall, { label, paper, ink } = {}) {
+  add(side, s, t, base, high, kind, seed, mall, { label, name, paper, ink } = {}) {
     const at = (x) => [side.a[0] + side.ux * x + side.nx * 0.03, side.a[1] + side.uy * x + side.ny * 0.03];
-    if (FITTED[label] && t - s > 2.2) this.rooms.push({ at: at(s), way: [side.ux, side.uy], base, wide: t - s, high, kind, label, seed: Math.min(0.999, seed), mall: !!mall, hues: [paper, ink] });
+    if (FITTED[label] && t - s > 2.2) this.rooms.push({ at: at(s), way: [side.ux, side.uy], base, wide: t - s, high, kind, label, name, seed: Math.min(0.999, seed), mall: !!mall, hues: [paper, ink] });
     this.pile.wall(at(s), at(t), base, base + high, [kind, Math.min(0.999, seed) + (mall ? 1 : 0), 0, 0]);
   }
 
@@ -32,6 +32,17 @@ export class Stores {
 
 // 앞면의 폭이 size(m)일 때 유리문의 왼쪽 끝과 오른쪽 끝. 아래 STORE_FRONT의 doorWide, doorFrom과 같은 셈이다
 export const gateOf = (size, seed) => { const wide = size > 4.1 ? 1.8 : 0.95, side = Math.floor(((Math.min(0.999, seed) * 13.7) % 1) * 3), from = side < 0.5 ? 0.1 : side < 1.5 ? size - 0.1 - wide : (size - wide) * 0.5; return [from, from + wide]; };
+
+// 앞면의 치수 전부. 아래 STORE_FRONT와 STORE_COLOR의 셈을 그대로 옮긴 것이고, 안에서 본 앞면(tour-shop.js)을 짓는 데 쓴다
+export function frontOf({ wide, high, kind, seed, mall }) {
+  const own = Math.min(0.999, seed), part = (v) => v - Math.floor(v), [d0, d1] = gateOf(wide, own), glass = [[0, d0], [d1, wide]], hex = (rgb) => `#${rgb.map((v) => Math.round(Math.pow(v, 1 / 2.2) * 255).toString(16).padStart(2, "0")).join("")}`;
+  const posts = glass.flatMap(([a, b]) => { const n = Math.max(1, Math.floor((b - a) / 1.35 + 0.5)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) / n) * i); });
+  return {
+    d0, d1, glass, posts, high, beam: mall ? 0.035 : 0.045, bar: part(own * 3.9) < 0.55, // bar: 유리를 가로지르는 살
+    sill: mall ? 0.06 : [0, 1, 3].includes(kind) ? 0.46 : kind === 5 || kind === 10 ? 0.14 : (part(own * 5.1) >= 0.45 ? 0.3 : 0) + 0.12,
+    metal: hex(FRAME[mall ? 0 : Math.floor(part(own * 23.1) * 5.99)]), low: hex([4, 5, 13].includes(kind) ? [0.16, 0.085, 0.045] : part(own * 9.7) >= 0.5 ? [0.12, 0.12, 0.125] : [0.36, 0.34, 0.31]),
+  };
+}
 
 export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_FRONT + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
 

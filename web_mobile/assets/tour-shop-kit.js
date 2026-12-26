@@ -1,7 +1,7 @@
 // 3D 임장의 1층 가게를 짓는 연장: 사람의 자리, 인쇄물, 선반과 물건, 등, 바닥과 벽. tour-shop.js와 tour-shop-food.js가 같이 쓴다.
-import * as D from "./tour-decor.js?v=20261227shops4";
-import { box4, skin, tint } from "./tour-nook.js?v=20261227shops4";
-import { PRINTS, SHEET } from "./tour-shop-prints.js?v=20261227shops4";
+import * as D from "./tour-decor.js?v=20261227afar3";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227afar3";
+import { PRINTS, SHEET } from "./tour-shop-prints.js?v=20261227afar3";
 
 export const steel = D.METAL.steel, dark = D.METAL.dark, black = D.METAL.black, white = D.METAL.white, ceramic = D.METAL.ceramic, chrome = D.METAL.chrome;
 export const plain = (hex, gloss = 0.25) => skin(hex, "plain", { gloss }), glow = (hex, emit = 1) => skin(hex, "plain", { emit }), wood = (hex, gloss = 0.3) => skin(hex, "grain", { gloss });
@@ -91,7 +91,7 @@ export function trailing(n, x, y, h, seed) { // 선반에 얹은 작은 화분
 // 바닥과 벽과 천장. 유리가 난 쪽은 비워 둔다
 export function shell(n, { W, D: deep, C }, { floor, wall, back = wall, left = wall, right = wall, roof = "#EFEEEA", skirt = "" }) {
   const ring = [[-0.1, 0.02], [W + 0.1, 0.02], [W + 0.1, deep], [-0.1, deep]];
-  n.room("가게", ring, { high: C, use: "shop" });
+  n.room("가게", ring, { high: C, use: "shop" }); n.wall_ = wall; // 앞벽의 안쪽도 같은 빛깔로 칠한다
   n.flat(ring, 0, floor, { step: 0.5 }); n.flat(ring, C, plain(roof, 0.05), { down: true, step: 0.9 });
   n.round(ring, 0, C, (i) => [null, right, back, left][i], () => [], { step: 0.6 });
   if (skirt) { const s = plain(skirt, 0.3); n.box(-0.1, 0.02, 0, -0.085, deep, 0.09, s, { faces: "ET" }); n.box(W + 0.085, 0.02, 0, W + 0.1, deep, 0.09, s, { faces: "WT" }); n.box(-0.1, deep - 0.015, 0, W + 0.1, deep, 0.09, s, { faces: "ST" }); }

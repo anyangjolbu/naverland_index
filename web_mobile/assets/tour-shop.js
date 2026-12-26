@@ -1,11 +1,11 @@
 // 3D 임장의 1층 가게 안: 업종마다 방과 소품, 직원과 손님이 설 자리를 짓는다. 화면 뒤의 일꾼(tour-maker.js)에서 돌고, 그리는 일은 tour-shops.js가 한다.
 // 유리가 y=0이고 y가 커질수록 안쪽이다. 밖에서 볼 때 왼쪽 끝이 x=0, 바닥이 높이 0. 단위는 m.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안의 모습과 사람은 그 업종에 있을 법하게 지어낸 것이다. 값이나 매물처럼 진짜로 읽힐 것은 적지 않는다.
-import * as D from "./tour-decor.js?v=20261227shops4";
-import { box4, dice, Nook, skin, tint } from "./tour-nook.js?v=20261227shops4";
-import { black, bottles, ceramic, chrome, cooler, dark, globe, glow, officeChair, panelLights, pcDesk, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227shops4";
-import { bakery, cafe, diner, pharmacy } from "./tour-shop-food.js?v=20261227shops4";
-import { FITTED, gateOf } from "./tour-stores.js?v=20261227shops4";
+import * as D from "./tour-decor.js?v=20261227afar3";
+import { box4, dice, Nook, skin, tint } from "./tour-nook.js?v=20261227afar3";
+import { black, bottles, ceramic, chrome, cooler, dark, globe, glow, officeChair, panelLights, pcDesk, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227afar3";
+import { bakery, cafe, diner, pharmacy } from "./tour-shop-food.js?v=20261227afar3";
+import { FITTED, frontOf } from "./tour-stores.js?v=20261227afar3";
 
 // ── 헤어 ────────────────────────────────────────────────────
 
@@ -229,13 +229,69 @@ function agency(n, room) {
 const PLANS = { salon, mart, agency, cafe, bakery, diner, pharmacy };
 
 // shop: Stores가 적어 둔 앞면 하나 { label, wide, high, seed, hues }
-export function buildShop({ label, wide, high, seed, hues: [paper, ink] = [] }) {
-  const [name, deep, style] = FITTED[label], n = new Nook({ step: 0.55 }), luck = dice(Math.floor(seed * 1e6) + 17), door = gateOf(wide, seed), near = (door[0] + door[1]) / 2 > wide / 2;
+// 안에서 본 앞면: 창틀, 유리 밑의 벽, 유리, 안으로 여닫는 문. 밖에서는 앞면(tour-stores.js)이 그려져 있으므로 안으로 들어설 때만 보인다(tour-shops.js의 uInner)
+// 방의 바닥이 y=.02에서 시작하므로 여기 것은 모두 y<.0195에 둔다
+function front(n, { d0, d1, glass, posts, high: H, beam, bar, sill, metal, low }, W, C) {
+  const s = skin(metal, "plain", { gloss: 0.45 }), wall = n.wall_, b = plain(low, 0.2), top = H - 0.095, hi = 2.16 - beam, in_ = 0.014;
+  n.box(-0.1, -0.06, H - 0.02, W + 0.1, 0.018, C, wall, { faces: "NB", step: 0.6 }); n.box(-0.1, -0.06, 0, 0, 0.018, H, wall, { faces: "NE", step: 0.6 }); n.box(W, -0.06, 0, W + 0.1, 0.018, H, wall, { faces: "NW", step: 0.6 });
+  n.box(0, -0.05, top, W, in_, H, s, { faces: "NBS" });
+  for (const x of posts) n.box(Math.max(0, x === 0 ? 0 : x - beam), -0.05, 0, Math.min(W, x === 0 ? beam + 0.035 : x === W ? W : x + beam), in_, top, s, { faces: "NEWS" });
+  n.box(W - beam - 0.035, -0.05, 0, W, in_, top, s, { faces: "NWS" });
+  for (const [a, e] of glass) {
+    if (e - a < 0.12) continue;
+    n.box(a, -0.06, 0, e, 0.016, sill, b, { faces: "NT" }); if (bar) n.box(a, -0.045, 2.16 - beam, e, in_ - 0.004, 2.16 + beam, s, { faces: "NTBS" });
+    n.clear([a, -0.02], [e, -0.02], sill, top);
+  }
+  n.box(d0, -0.05, hi, d1, in_ - 0.002, 2.16 + beam, s, { faces: "NTBS" }); n.clear([d0, -0.02], [d1, -0.02], 2.16 + beam, top); n.box(d0, -0.08, -0.04, d1, 0.0195, 0.004, plain("#8C8E90", 0.5), { faces: "TS" }); // 문지방
+  // 문짝. 두 짝이면 가운데에서 갈라지고, 한 짝이면 벽에 가까운 쪽에 경첩이 있다
+  const a = d0 + beam, e = d1 - beam, mid = (d0 + d1) / 2, both = d1 - d0 > 1.5, left = mid < W / 2;
+  const leaf = (name, x0, x1, hinge) => n.leaf(name, { hinge: [hinge, 0], swing: hinge === x0 ? 84 : -84, stop: [[x0, 0], [x1, 0]], gate: true }, () => {
+    const p = x0 - hinge, q = x1 - hinge, y = 0.018, hold = both ? (hinge === x0 ? q - 0.095 : p + 0.095) : hinge === x0 ? q - 0.09 : p + 0.09;
+    for (const u of [p, q - 0.03]) n.box(u, -y, 0.012, u + 0.03, y, hi, s, { faces: "NEWS" });
+    n.box(p, -y, 0.012, q, y, 0.105, s, { faces: "NSTB" }); n.box(p, -y, hi - 0.045, q, y, hi - 0.004, s, { faces: "NSB" });
+    for (const w of [-0.05, 0.05]) { n.rod([hold, w, 0.83], [hold, w, 1.27], 0.014, steel, { n: 7 }); for (const h of [0.87, 1.23]) n.rod([hold, 0, h], [hold, w, h], 0.007, steel, { n: 5 }); }
+    n.clear([p, 0], [q, 0], 0.1, hi - 0.04);
+    if (hinge === d0 + beam || !both) n.put((p + q) / 2, -0.012, 1.34, 180, () => print(n, "door", 0, 0, 0, 0.3)); // 유리문에 붙인 안내
+  });
+  if (both) { leaf("gateL", a, mid, a); leaf("gateR", mid, e, e); } else leaf("gateL", a, e, left ? a : e);
+  n.spot("gate", mid, 0, 0, { wide: e - a, face: [e - a, hi] });
+}
+
+// 걸어 들어갔을 때 몸을 막을 것: 지어 놓은 가구를 바둑판에 눌러 찍어, 무릎에서 가슴까지의 높이에 무엇이 있는 칸을 네모로 묶는다
+// 가구마다 따로 적지 않으므로 빠지는 것이 없다. 눈높이까지 차 있으면(tall) 카메라도 막는다
+const CELL = 0.1;
+function standing({ heap: { spots: P, index: I, used } }, wide, deep) {
+  const nx = Math.ceil(wide / CELL), ny = Math.ceil(deep / CELL), g = new Uint8Array(nx * ny), mark = (x, h, z) => { if (h < 0.3 || h > 1.9) return; const i = Math.floor(x / CELL), j = Math.floor(-z / CELL); if (i >= 0 && j > 0 && i < nx && j < ny) g[j * nx + i] |= h < 1.5 ? 1 : 2; };
+  for (let i = 0; i < used; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ha = P[a + 1], hb = P[b + 1], hc = P[c + 1]; if ((ha < 0.3 && hb < 0.3 && hc < 0.3) || (ha > 1.9 && hb > 1.9 && hc > 1.9)) continue;
+    const ux = P[b] - P[a], uh = hb - ha, uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vh = hc - ha, vz = P[c + 2] - P[a + 2], m = Math.ceil(Math.max(Math.abs(ux), Math.abs(uh), Math.abs(uz), Math.abs(vx), Math.abs(vh), Math.abs(vz)) / (CELL * 0.8)) || 1;
+    for (let u = 0; u <= m; u++) for (let v = 0; u + v <= m; v++) mark(P[a] + (ux * u + vx * v) / m, ha + (uh * u + vh * v) / m, P[a + 2] + (uz * u + vz * v) / m);
+  }
+  for (let k = 0; k < g.length; k++) if (g[k] === 2) g[k] = 0; // 머리 위에만 있는 것(걸린 등)은 막지 않는다
+  const free = (x, y) => { const i = Math.floor(x / CELL), j = Math.floor(y / CELL); return i >= 0 && j >= 0 && i < nx && j < ny && !g[j * nx + i]; }, boxes = [], done = g.slice();
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const v = done[j * nx + i]; if (!v) continue; let w = 1, h = 1; while (i + w < nx && done[j * nx + i + w] === v) w++;
+    grow: while (j + h < ny) { for (let k = 0; k < w; k++) if (done[(j + h) * nx + i + k] !== v) break grow; h++; }
+    for (let b = 0; b < h; b++) done.fill(0, (j + b) * nx + i, (j + b) * nx + i + w);
+    boxes.push([i * CELL, j * CELL, (i + w) * CELL, (j + h) * CELL, v === 3 ? 1 : 0]);
+  }
+  return { boxes, free };
+}
+
+export function buildShop({ label, wide, high, kind, seed, mall, hues: [paper, ink] = [] }) {
+  const [name, deep, style] = FITTED[label], n = new Nook({ step: 0.55 }), luck = dice(Math.floor(seed * 1e6) + 17), face = frontOf({ wide, high, kind, seed, mall }), door = [face.d0, face.d1], near = (door[0] + door[1]) / 2 > wide / 2;
   for (let i = 0; i < 4; i++) luck();
   n.folk = [];
   const bright = (hex) => (hex ? Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) - Math.min(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) : 0), hue = [paper, ink].sort((a, b) => bright(b) - bright(a))[0];
   const dim = PLANS[name](n, { style, W: wide, D: deep, C: Math.max(2.72, high + 0.12), luck, door, near, far: !near, hue: bright(hue) > 40 ? hue : "#2C7A5B" }); // near: 문에 가까운 벽이 오른쪽이면 true
   n.put((door[0] + door[1]) / 2 + (door[1] - door[0] > 1.5 ? -0.45 : 0), 0.03, 1.34, 180, () => print(n, "door", 0, 0, 0, 0.3)); // 유리문 안쪽에 붙인 안내
-  const [out, given] = n.bake({ grain: 9 }).give();
-  return [{ solid: out.solid, folk: n.folk, dim: dim || 1, deep, high: Math.max(2.72, high + 0.12), door, light: out.rooms[0].light, lamps: n.lamps.filter((l) => l.seen && l.wide * l.deep > 0.05 && l.h > 2.4).slice(0, 8).map(({ x, y, h, wide: w, deep: d }) => [x, y, h, w, d]) }, given];
+  front(n, face, wide, Math.max(2.72, high + 0.12));
+  const { boxes, free } = standing(n, wide, deep);
+  for (const l of n.leaves) { // 문은 안쪽에 걸리는 것이 없는 데까지만 열린다
+    const [hx] = l.hinge, long = Math.abs(l.stop[1][0] - l.stop[0][0]), side = l.stop[0][0] + l.stop[1][0] > hx * 2 ? 1 : -1; let k = 0;
+    while (k < 14 && [0.35, 0.6, 0.8, 1].every((r) => { const a = ((k + 1) * 6 * Math.PI) / 180, x = hx + side * long * r * Math.cos(a), y = long * r * Math.sin(a); return y < CELL || free(x, y); })) k++;
+    l.swing = Math.sign(l.swing) * k * 6;
+  }
+  const [{ solid, count, ...walk }, given] = n.bake({ grain: 9 }).give(), lamps = n.lamps.filter((l) => l.seen && l.wide * l.deep > 0.05 && l.h > 2.4).slice(0, 8).map(({ x, y, h, wide: w, deep: d }) => [x, y, h, w, d]);
+  return [{ solid, folk: n.folk, dim: dim || 1, deep, high: Math.max(2.72, high + 0.12), door, lamps, walk: { leaves: walk.leaves, rooms: walk.rooms, boxes, mirrors: walk.mirrors, spots: walk.spots } }, given]; // walk: 걸어 들어갈 때 쓰는 것(tour-inside.js)
 }

@@ -1,7 +1,7 @@
 // 반포의 큰 건물: 신세계백화점 강남점, JW 메리어트, 센트럴시티, 서울고속버스터미널.
 // 윤곽은 건축물대장의 도형이고, 층과 창의 자리는 거리와 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227shops4";
-import { MADE, paint } from "./tour-world.js?v=20261227shops4";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227afar3";
+import { MADE, paint } from "./tour-world.js?v=20261227afar3";
 
 const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
