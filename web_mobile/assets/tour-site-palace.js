@@ -1,8 +1,8 @@
 // 경복궁: 광화문과 흥례문, 근정전과 경회루, 침전과 동궁, 향원정과 건청궁, 동십자각, 국립민속박물관과 국립고궁박물관
-import { circle, rect } from "./tour-mason.js?v=20261226mark10";
-import { mix, sheet } from "./tour-site-kit.js?v=20261226mark10";
-import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226mark10";
-import { MADE, paint } from "./tour-world.js?v=20261226mark10";
+import { circle, rect } from "./tour-mason.js?v=20261226inside8";
+import { mix, sheet } from "./tour-site-kit.js?v=20261226inside8";
+import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226inside8";
+import { MADE, paint } from "./tour-world.js?v=20261226inside8";
 
 const BARK = paint("#6E4836"), AX = -2.7, UP = 87.3, POND = paint("#2F4A40", MADE.stone), DUST = "courtSand"; // 궁의 축: 동쪽에서 2.7도 기울었다
 const land = (m) => m.frame(0, 0, 1, 0, 0, 0.5);
@@ -63,14 +63,15 @@ export function geunjeongjeon(m) {
   put(m, -1504.2, 8017.5, AX, 40, 30); const low = rect(-26.7, -34.7, 26.7, 21.6), high = rect(-21.8, -28.6, 21.8, 18.6), gate = [[0, 23, 30.4], [2, 24, 29.4], [1, 25, 31], [3, 25, 31]], gate2 = [[0, 18.6, 25], [2, 18.6, 25], [1, 20, 26], [3, 20, 26]];
   if (m.lod < 2) {
     m.ring(low, -1.5, 1.35, "gidan"); m.cap(low, 1.35, "paving"); m.ring(high, 1.35, 2.7, "gidan"); m.cap(high, 2.7, "paving");
-    for (const [r, h] of [[low, 1.35], [high, 2.7]]) { m.solid(r, h); m.deck(r, h); if (!m.lod) m.ring(r.map(([a, b]) => [a + Math.sign(a) * 0.16, b + Math.sign(b) * 0.16]), h - 0.22, h, GRANITE); }
+    for (const [r, h] of [[low, 1.35], [high, 2.7]]) { r.forEach((a, i) => m.fence(a, r[(i + 1) % r.length], -99, h)); m.deck(r, h); // 계단으로 올라서는 단이라 윗면까지만 막는다
+      if (!m.lod) m.ring(r.map(([a, b]) => [a + Math.sign(a) * 0.16, b + Math.sign(b) * 0.16]), h - 0.22, h, GRANITE); }
     balustrade(m, low, 1.35, { gaps: gate }); balustrade(m, high, 2.7, { gaps: gate2 });
     if (!m.lod) for (const [b, dir, h, wide] of [[-34.7, -1, 1.35, 7.4], [-28.6, -1, 2.7, 6.4], [21.6, 1, 1.35, 5.4]]) for (let i = 1; i < 5; i++) { const step = rect(-wide / 2, Math.min(b, b + dir * 0.36 * i) , wide / 2, Math.max(b, b + dir * 0.36 * i)); m.prism(step, h - 1.6, h - i * 0.27, "gidan"); m.deck(step, h - i * 0.27); }
     if (!m.lod) for (const s of [1, -1]) for (const [a, h, b] of [[26.7, 1.35, -6.6], [21.8, 2.7, -5.6]]) for (let i = 1; i < 5; i++) { const x0 = s * a, x1 = s * (a + 0.36 * i), step = rect(Math.min(x0, x1), b - 3, Math.max(x0, x1), b + 3); m.prism(step, h - 1.6, h - i * 0.27, "gidan"); m.deck(step, h - i * 0.27); }
     if (!m.lod) for (const s of [1, -1]) { m.lathe(s * 17, -20.5, [[0.5, 2.7], [0.62, 3.2], [0.95, 3.7], [0.85, 4.3], [1.02, 4.45], [0.2, 4.5]], SOOT, { n: 12, smooth: true }); } // 정
   }
   const at = m.base; m.base = at + 2.7;
-  hall(m, { w: 30.1, d: 21, nx: 5, ny: 5, foot: 0.75, apron: 1.6, tall: 5.7, bracket: 1.75, eave: 4.7, rise: 7.2, G: 11.6, f: 0.4, lift: 1.5, white: true, beasts: 7, big: 1.5, r: 0.34, upper: { w: 24.6, d: 15.4, tall: 2.3, nx: 5, ny: 5, bracket: 1.6, eave: 4.7 }, title: "勤 政 殿", titleWide: 4.6, ink: "#D9B65A", board: "#121212", wash: true });
+  hall(m, { w: 30.1, d: 21, nx: 5, ny: 5, foot: 0.75, apron: 1.6, climb: true, tall: 5.7, bracket: 1.75, eave: 4.7, rise: 7.2, G: 11.6, f: 0.4, lift: 1.5, white: true, beasts: 7, big: 1.5, r: 0.34, upper: { w: 24.6, d: 15.4, tall: 2.3, nx: 5, ny: 5, bracket: 1.6, eave: 4.7 }, title: "勤 政 殿", titleWide: 4.6, ink: "#D9B65A", board: "#121212", wash: true });
   m.base = at; if (!m.lod) m.wash([-27, -34.9], [27, -34.9], 0, 1.3, "warm", { power: 0.7 });
   // 조정: 박석 깐 마당과 어도, 품계석
   court(m, -49, -84, 49, 36, "paving"); court(m, -4.2, -84, 4.2, -36, "gidan", { lift: 0.18 }); if (!m.lod) for (const s of [1, -1]) for (let k = 0; k < 12; k++) { const p = [s * 6.4, -38.5 - k * 3.1], h = m.foot(...p); m.box(...p, 0.42, 0.24, h, h + 0.85, GRANITE); }

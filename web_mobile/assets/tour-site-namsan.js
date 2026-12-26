@@ -1,9 +1,9 @@
 // 명동성당과 N서울타워
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mark10";
-import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark10";
-import { put } from "./tour-site-hanok.js?v=20261226mark10";
-import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226mark10";
-import { MADE, paint } from "./tour-world.js?v=20261226mark10";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226inside8";
+import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside8";
+import { put } from "./tour-site-hanok.js?v=20261226inside8";
+import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226inside8";
+import { MADE, paint } from "./tour-world.js?v=20261226inside8";
 
 const PANE = paint("#3A4650", MADE.glass), CON = paint("#D9D8D2", MADE.concrete), RED = paint("#B5473A", 0.05);
 
@@ -32,7 +32,7 @@ export function myeongdong(m) {
   if (m.lod < 2) {
     const at = (k, h, x) => [41.4 + x, k, h], door = (w, low, t, x, skin) => m.plate([at(-w, low, x), at(w, low, x), at(w, t, x), at(w * 0.6, t + w * 0.8, x), at(0, t + w * 1.35, x), at(-w * 0.6, t + w * 0.8, x), at(-w, t, x)], skin); door(2.5, 0.4, 4, 0.06, G); door(2, 0.4, 3.9, 0.12, STONE); door(1.6, 0.4, 3.8, 0.18, IRON); door(1.7, 13, 17, 0.06, G); door(1.3, 13.2, 16.8, 0.12, PANE); door(1.2, 24.4, 26, 0.06, G);
     for (const [x, y] of [[1, 0], [0, 1], [0, -1]]) { const p = (r, d) => arc(0, 0, r, 0, 336, 15).map(([u, v]) => (x ? [41.4 + d, u, 23 + v] : [37.4 - u * y, y * (4.1 + d), 23 + v])); m.plate(p(1.6, 0.08), STONE); m.plate(p(1.35, 0.14), paint("#EDE9DA", 0.7)); if (!m.lod && x) { m.box(41.58, 0, 0.05, 0.1, 23, 24.1, IRON); m.box(41.58, 0.35, 0.05, 0.75, 22.95, 23.05, IRON); } } for (const s of [1, -1]) lancet(37.4, s * 4.1, 1.7, 14, 19.4, s);
-    for (let i = 0; i < 3; i++) m.box(42.6 - i * 0.15, 0, 2.4 - i * 0.6, 8 - i * 1, i * 0.14 - 0.6, 0.14 + i * 0.14, STONE);
+    for (let i = m.lod ? 6 : 0; i < 9; i++) { const far = 42.7 + i * 0.32, r = rect(41.3, -3 - i * 0.12, far, 3 + i * 0.12), top = 0.4 - i * 0.17; m.prism(r, -2.5, top, STONE, STONE); m.deck(r, top); } // 문 앞의 돌계단
   }
   if (!m.lod) { m.pool(46, 0, 12, 0.9); for (const s of [1, -1]) for (const a of [-14, 4, 22]) m.pool(a, s * 15, 9, 0.5); }
 }

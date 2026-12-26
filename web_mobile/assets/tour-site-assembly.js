@@ -1,15 +1,15 @@
 // 국회: 스물네 기둥이 받친 넓은 지붕과 푸른 돔, 앞뜰의 분수, 국회도서관. 그리고 여의도순복음교회
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mark10";
-import { DARK, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark10";
-import { put } from "./tour-site-hanok.js?v=20261226mark10";
-import { stairs, STONE } from "./tour-site-stone.js?v=20261226mark10";
-import { MADE, paint } from "./tour-world.js?v=20261226mark10";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226inside8";
+import { DARK, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside8";
+import { put } from "./tour-site-hanok.js?v=20261226inside8";
+import { stairs, STONE } from "./tour-site-stone.js?v=20261226inside8";
+import { MADE, paint } from "./tour-world.js?v=20261226inside8";
 
 const BRONZE = paint("#59685C", 0.1), CROSS = paint("#F1F1EC", 0.9);
 
 export function assembly(m) {
   put(m, -7053.8, 2838.3, 37.95, 156, 116); const F = 4.6, A = 63, B = 43, top = 31.5, body = rect(-A, -B, A, B), base = rect(-75, -55, 75, 55); // F 기단, 앞은 -b
-  mass(m, base, -5, F, "asmBase", { roof: "paving", lip: 0 }); m.deck(base, F); m.solid(base, F); mass(m, body, F, top, "asmWall", { roof: null, inside: "asmDark", floor: "paving", holes: { 0: [[A - 13, A + 13, F, top - 1.5, 7, "asmScreen"]], 2: [[A - 13, A + 13, F, top - 1.5, 7, "asmScreen"]] } }); m.solid(body, top + 6);
+  mass(m, base, -5, F, "asmBase", { roof: "paving", lip: 0 }); m.deck(base, F); base.forEach((p, i) => m.fence(p, base[(i + 1) % 4], -99, F)); mass(m, body, F, top, "asmWall", { roof: null, inside: "asmDark", floor: "paving", holes: { 0: [[A - 13, A + 13, F, top - 1.5, 7, "asmScreen"]], 2: [[A - 13, A + 13, F, top - 1.5, 7, "asmScreen"]] } }); m.solid(body, top + 6);
   // 지붕: 처마 밑의 테두리와 두꺼운 판, 그 위의 낮은 난간
   const R = rect(-77, -57, 77, 57); m.prism(inset(R, 2.2), top, top + 1.6, STONE, STONE, { under: "asmSoffit" }); m.prism(R, top + 1.6, top + 4.2, "asmEave", STONE, { under: STONE }); m.prism(inset(R, 1.6), top + 4.2, top + 6, "asmEave", "deckRoof"); const T = top + 6;
   // 여덟 모 기둥: 앞뒤로 여덟, 옆으로 넷씩
