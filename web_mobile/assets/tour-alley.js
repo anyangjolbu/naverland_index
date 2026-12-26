@@ -2,9 +2,9 @@
 // 자료에는 전봇대가 없다. 작은 건물이 늘어선 좁은 길을 찾아 그 가장자리에 세운다. 단지 안이나 큰길은 전선이 땅에 묻혀 있어 세우지 않는다.
 // 조각(400m)마다 따로 짓지만, 조각의 금을 넘는 길에는 양쪽이 같은 셈으로 같은 자리에 전봇대를 두어 줄이 끊기지 않는다.
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mp4";
-import { utilityPole } from "./tour-gear.js?v=20261226mp4";
-import { inside } from "./tour-world.js?v=20261226mp4";
+import { dress } from "./tour-air.js?v=20261226mark9";
+import { utilityPole } from "./tour-gear.js?v=20261226mark9";
+import { inside } from "./tour-world.js?v=20261226mark9";
 
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)
@@ -98,8 +98,8 @@ function walk(pts) {
 const NOTHING = { solid: { point: () => 0, quad() {}, face() {}, mark() {} }, boards: [] };
 
 // beside: 옆 조각의 건물. props: tour-props.js의 furnish가 놓은 것으로, 여기서 세운 전봇대의 불빛과 기둥도 거기에 보탠다.
-// spot: 조각의 한가운데가 있는 자리(주사위를 자리마다 다르게 굴린다)
-export function stringAlleys(shape, beside, ground, props, kits, spot) {
+// spot: 조각의 한가운데가 있는 자리(주사위를 자리마다 다르게 굴린다). calm: 전봇대를 세우지 않을 자리인지
+export function stringAlleys(shape, beside, ground, props, kits, spot, calm = () => false) {
   const wires = new Wires(), alleys = shape.roads.filter((r) => r.level === 0 && ALLEY.has(r.kind) && r.width <= WIDEST);
   if (!alleys.length) return wires;
 
@@ -136,6 +136,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot) {
     }
     if (best < Math.max(1.35, road.width / 2 - 1.1)) return null;
     const px = x + nx * best, py = y + ny * best, by = homes.at(px, py);
+    if (calm(px, py)) return null; // 큰 건물의 앞뜰
     if (shape.room?.(px, py, 1) < 12) return null; // 다리 밑
     if (Math.max(Math.abs(px), Math.abs(py)) > (blind ? 204 : HALF - 0.5) || !by.some((h) => h.small && about(h, px, py, 8) && (blind || h.high < 26))) return null;
     if (streets.at(px, py).some((s) => s.road !== road && apart(s.a, s.b, px, py)[0] < s.road.width / 2 - 0.1)) return null; // 길과 길이 만나는 한가운데

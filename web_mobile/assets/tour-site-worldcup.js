@@ -1,10 +1,10 @@
 // 상암: 방패연을 닮은 흰 지붕의 서울월드컵경기장과 디지털미디어시티의 방송국들
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리에서 찍은 사진에서 재었다.
-import { area, circle, rect } from "./tour-mason.js?v=20261226mp4";
-import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp4";
-import { put } from "./tour-site-hanok.js?v=20261226mp4";
-import { stairs } from "./tour-site-stone.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { area, circle, rect } from "./tour-mason.js?v=20261226mark9";
+import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark9";
+import { put } from "./tour-site-hanok.js?v=20261226mark9";
+import { stairs } from "./tour-site-stone.js?v=20261226mark9";
+import { MADE, paint } from "./tour-world.js?v=20261226mark9";
 
 const LIME = paint("#EDEEEA", 0.1), MAST = paint("#E4E6E4", 0.06), CAST = paint("#B4B0A6", MADE.concrete), TRUSS = paint("#4A4F52", MADE.metal), RED = paint("#A6262B", 0.12), RIM = paint("#A9B1B4", MADE.metal);
 const oval = (ra, rb, p = 2, x = 0, y = 0) => (t) => { const c = Math.cos(t), s = Math.sin(t), k = (Math.abs(c / ra) ** p + Math.abs(s / rb) ** p) ** (-1 / p); return [x + c * k, y + s * k]; };
@@ -80,7 +80,7 @@ export function nuri(m) {
 export function sbs(m) {
   put(m, -8934.7, 8143.7, -38.97, 55, 50); const R = [[-26.5, 24.5], [-26.6, -24.9], [28.6, -24.9], [28.2, 8.7], [22.5, 8.6], [22.6, 24.6]], H = 74; mass(m, R, -3, 6, "domeHall", { roof: null }); mass(m, R, 6, H, "dmcGlass"); m.solid(R, H + 7); const T = rect(-26.5, -24.9, 26.5, 24.5); // 꼭대기의 빈 틀
   for (const [a, b] of T) m.box(a - Math.sign(a) * 1, b - Math.sign(b) * 1, 2, 2, H, H + 8, WHITE); m.ring(T, H + 5.8, H + 8, WHITE); m.ring([...inset(T, 1.6)].reverse(), H + 5.8, H + 8, WHITE); m.cap(T, H + 8, WHITE, { holes: [[...inset(T, 1.6)].reverse()] }); m.cap(T, H + 5.8, WHITE, { down: true, holes: [[...inset(T, 1.6)].reverse()] });
-  if (near(m)) { for (const [p, q] of [[[-26.6, -24.9], [28.6, -24.9]], [[-26.5, 24.5], [-26.6, -24.9]]]) { const n = 3, d = [(q[1] - p[1]) / 55, -(q[0] - p[0]) / 55]; for (let k = 0; k < n; k++) { const a = mix(p, q, k / n), b = mix(p, q, (k + 1) / n), c = mix(a, b, 0.5), o = [c[0] + d[0] * 5.4, c[1] + d[1] * 5.4]; m.plate([[...a, H], [...a, 8], [...o, 8]], "dmcPrism"); m.plate([[...a, H], [...o, 8], [...b, H]], "dmcPrism"); m.plate([[...b, H], [...o, 8], [...b, 8]], "dmcPrism"); m.plate([[...a, 8], [...b, 8], [...o, 8]], DARK); if (!m.lod) { m.line([...a, H], [...o, 8], ["cool", "warm", "white"][k], { width: 0.6, power: 1.2 }); m.line([...o, 8], [...b, H], ["cool", "warm", "white"][k], { width: 0.6, power: 1.2 }); } } } m.sign("SBS", 1, -26.2, H + 3, 270, 6, { ink: "#FFFFFF", glow: 3, most: 24 }); m.sign("SBS", 0, 24.8, H - 5, 90, 6, { ink: "#FFFFFF", glow: 3, most: 24 }); dish(m, -14, 12, H, 3); dish(m, -4, 14, H, 2.4); }
+  if (near(m)) { for (const [p, q] of [[[-26.6, -24.9], [28.6, -24.9]], [[-26.5, 24.5], [-26.6, -24.9]]]) { const n = 3, d = [(q[1] - p[1]) / 55, -(q[0] - p[0]) / 55]; for (let k = 0; k < n; k++) { const a = mix(p, q, k / n), b = mix(p, q, (k + 1) / n), c = mix(a, b, 0.5), o = [c[0] + d[0] * 5.4, c[1] + d[1] * 5.4]; m.plate([[...a, H], [...a, 8], [...o, 8]], "dmcPrism"); m.plate([[...a, H], [...o, 8], [...b, H]], "dmcPrism"); m.plate([[...b, H], [...o, 8], [...b, 8]], "dmcPrism"); m.plate([[...a, 8], [...b, 8], [...o, 8]], DARK); if (!m.lod) { m.line([...a, H], [...o, 8], ["cyan", "warm", "white"][k], { width: 0.6, power: 1.2 }); m.line([...o, 8], [...b, H], ["cyan", "warm", "white"][k], { width: 0.6, power: 1.2 }); } } } m.sign("SBS", 1, -26.2, H + 3, 270, 6, { ink: "#FFFFFF", glow: 3, most: 24 }); m.sign("SBS", 0, 24.8, H - 5, 90, 6, { ink: "#FFFFFF", glow: 3, most: 24 }); dish(m, -14, 12, H, 3); dish(m, -4, 14, H, 2.4); }
 }
 export function ytn(m) {
   put(m, -8979, 8079.6, 51.05, 66, 44); const H = 80, body = [[33.2, -22.4], [33.1, 22.1], [-10.5, 25.6], [-12.8, 28.2], [-24.3, 24.2], [-27, 16.8], [-29.2, -22.4]]; mass(m, body, -3, 6.4, "domeHall", { roof: null }); mass(m, body, 6.4, H, "dmcGlass"); m.solid(body, H); const c = [[-24.3, 24.2], [-31, 12], [-35.6, 0], [-37.2, -11], [-35.6, -18], [-29.2, -22.4]]; for (let i = 0; i + 1 < c.length; i++) m.wall(c[i], c[i + 1], 6.4, H + 3, "mbcLouver"); const lid = [...c, [-24, -18], [-20, 20]]; m.cap(lid, H + 0.1, "roof"); m.bend(c, -3, 6.4, "domeHall"); m.solid(c, H);

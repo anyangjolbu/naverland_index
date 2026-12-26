@@ -1,9 +1,9 @@
 // 한강 동쪽의 큰 건물: 강변 테크노마트, 왕십리역 비트플렉스, 삼성동 아이파크타워, 워커힐
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mp4";
-import { awning, BLACK, helipad, inset, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp4";
-import { put } from "./tour-site-hanok.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226mark9";
+import { awning, BLACK, helipad, inset, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark9";
+import { put } from "./tour-site-hanok.js?v=20261226mark9";
+import { MADE, paint } from "./tour-world.js?v=20261226mark9";
 
 const near = (m) => m.lod < 2, CAST = paint("#BDB8AD", MADE.concrete), ALU = paint("#C9CED0", MADE.metal), SCARLET = paint("#9E3A30", 0.25), GLOW = paint("#FFE3B4", 1.4);
 // 벽을 따라 세운 흰 깃: a에서 b까지 every마다
@@ -31,7 +31,7 @@ export function technotower(m) {
     const pad = [[27, -47.6], [42, -47.6], ...arc(42, -39.6, 8, -90, 90, m.lod ? 6 : 14).slice(1, -1), [42, -31.6], [27, -31.6]]; m.prism(pad, 178, 188, "louver", "roofGreen"); helipad(m, 39, -39.6, 188.1, 5.6); m.box(62, -39.6, 16, 9, 176, 181, "louver", { roof: "roof" }); m.rod([30, -45, 188], [30, -45, 204], 0.22, STEEL, { thin: 0.06 });
     m.sign("TECHNO MART", 57, -50.3, 168.4, 270, 5, { ink: "#F2C230", glow: 2.8, most: 40 }); m.sign("TECHNO MART", 57, -28.9, 168.4, 90, 5, { ink: "#F2C230", glow: 2.8, most: 40 }); awning(m, [84, -49.2], [60, -49.2], -4.5, 7.2, { posts: 0 });
   }
-  if (!m.lod) { for (const s of [-49.95, -29.25]) m.line([26, s, 184.4], [87.8, s, 184.4], "cool", { width: 0.7, power: 1 }); for (const [p, q] of [[[18, 64.6], [-74.7, 32.9]], [[-74.7, 32.9], [-44, -53]]]) for (let i = 0; i < 6; i++) { const [a, b] = shift(mix(p, q, (i + 0.5) / 6), out(p, q, 5)); m.pool(a, b, 9, 0.9); } m.pool(94, -40, 9, 1); }
+  if (!m.lod) { for (const s of [-49.95, -29.25]) m.line([26, s, 184.4], [87.8, s, 184.4], "white", { width: 0.7, power: 1 }); for (const [p, q] of [[[18, 64.6], [-74.7, 32.9]], [[-74.7, 32.9], [-44, -53]]]) for (let i = 0; i < 6; i++) { const [a, b] = shift(mix(p, q, (i + 0.5) / 6), out(p, q, 5)); m.pool(a, b, 9, 0.9); } m.pool(94, -40, 9, 1); }
 }
 
 // ── 왕십리역 비트플렉스: 유리와 트러스로 덮은 흰 상자, 그 아래의 긴 역사 ──
@@ -45,7 +45,7 @@ export function bitplex(m) {
   put(m, 3911.3, 6194.1, -79.36, 120, 58); const [a0, a1, b0, b1, r] = [-62.9, 52, -28.8, 29.5, 9], X = 62; m.wall([a0, b0], [a1, b0], -4, 8, "domeHall"); m.wall([a0, b0], [a1, b0], 8, 30, "bitGlass"); m.wall([a0, b0], [a1, b0], 30, X, "bitSkin"); m.wall([a0, b1], [a0, b0], -4, 24, B);
   const row = (b, h) => [[a0, b, h], [a1, b, h]]; sheet(m, [row(b0, X), row(r, X + 3)], "bitRoof", { windows: true }); sheet(m, [row(r, X + 3), row(b1, 33)], "bitSkin"); m.wall([a1, b1], [a0, b1], 0, 33, B); m.plate([[a0, b0, 24], [a0, b0, X], [a0, r, X + 3], [a0, b1, 33], [a0, b1, 24]], "bitSkin", { both: true }); m.plate([[a1, b0, X], [a1, r, X + 3], [62.6, r, 26], [62.6, b0, 26]].reverse(), "bitSkin", { both: true }); m.plate([[a1, r, X + 3], [a1, b1, 33], [62.6, b1, 26], [62.6, r, 26]].reverse(), "bitSkin", { both: true }); m.wall([a1, b0], [62.6, b0], 0, 26, B); m.plate([[a1, b0, 26], [62.6, b0, 26], [a1, b0, X]], "bitSkin"); mass(m, rect(a1 - 0.5, b0, 62.6, b1), 0, 26, B); m.solid(rect(a0, b0, 62.6, b1), X);
   if (near(m)) { const n = m.lod ? 8 : 17; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n, up = (k) => mix([b0, X], [r, X + 3], k), k = m.lod ? 1 : 6; m.rod([a, b0, X + 2.2], [a, r, X + 5.2], 0.3, WHITE, { sides: 4 }); if (!m.lod) for (let j = 0; j < k; j++) { const [p, h] = up(j / k), [q, g] = up((j + 0.5) / k), [t, e] = up((j + 1) / k); m.rod([a, p, h + 2.2], [a, q, g + 0.2], 0.13, WHITE, { sides: 3 }); m.rod([a, q, g + 0.2], [a, t, e + 2.2], 0.13, WHITE, { sides: 3 }); } if (i < n && i % 2 === 0) { const w = 0.5; m.plate([[a, r, X + 4.2], [a, b1 + 1.4, 33.6], [a, b1, 33], [a, r, X + 3]], WHITE, { both: true }); m.plate([[a + w, r, X + 4.2], [a + w, b1 + 1.4, 33.6], [a, b1 + 1.4, 33.6], [a, r, X + 4.2]], WHITE, { both: true }); } } for (const b of [b0, r]) m.rod([a0, b, (b === b0 ? X : X + 3) + 2.2], [a1, b, (b === b0 ? X : X + 3) + 2.2], 0.34, WHITE, { sides: 4 });
-    m.sign("BITPLEX", -16, b0 - 0.4, 48, 270, 8, { ink: "#2E4C8E", glow: 2.6, most: 60 }); if (!m.lod) m.line([a0, b0 - 0.5, X + 0.6], [a1, b0 - 0.5, X + 0.6], "cool", { width: 0.8, power: 1 }); }
+    m.sign("BITPLEX", -16, b0 - 0.4, 48, 270, 8, { ink: "#2E4C8E", glow: 2.6, most: 60 }); if (!m.lod) m.line([a0, b0 - 0.5, X + 0.6], [a1, b0 - 0.5, X + 0.6], "white", { width: 0.8, power: 1 }); }
 }
 
 // ── 아이파크타워: 지름 62m의 큰 원과 건물을 꿰뚫은 긴 막대 ──
@@ -62,7 +62,7 @@ export function iparktower(m) {
     bar([ca - 20, ch - 21], [ca + 13, ch + 26], 0.5, SCARLET, front); bar([ca - 28, ch + 7], [ca + 25, ch + 16], 0.3, BLACK, front + 0.1); bar([ca - 14, ch + 25], [ca + 21, ch - 20], 0.3, BLACK, front + 0.1); bar([ca - 29, ch - 5], [ca + 29, ch - 9], 0.24, ALU, front + 0.1); m.sign("IPARK", 27, F - 0.4, 50.4, 270, 2.8, { ink: "#B9372E", glow: 2.6, most: 12 }); }
   // 땅에서 솟아 건물을 꿰뚫고 하늘로 나가는 막대
   const p = [-24, -27, 0], q = [27, 14, 72]; m.rod(p, q, 0.8, ALU, { sides: m.lod ? 6 : 14 }); if (near(m)) { m.box(-24, -27, 3.4, 3.4, -1, 0.9, "gidan"); m.solid(rect(-25.7, -28.7, -22.3, -25.3), 6); m.box(-2, F - 3, 34, 6, 7.4, 8, WHITE, { under: WHITE }); plant(m, H - 0.6, [[-12, 1, 22, 10, 3.4, "louver"], [18, -1, 14, 8, 3, "louver"]]); m.sign("HDC", -17, F - 0.4, 3.2, 270, 1.6, { ink: "#ECEAE3", glow: 2, most: 7 }); }
-  if (!m.lod) { for (let i = 0; i < 36; i++) { const t = (i / 36) * Math.PI * 2, s = ((i + 1) / 36) * Math.PI * 2; m.line(at(R - 0.7, t, front - 0.15), at(R - 0.7, s, front - 0.15), "cool", { width: 0.5, power: 0.9 }); } for (let i = 0; i < 4; i++) m.pool(-18 + i * 13, -15, 9, 1); }
+  if (!m.lod) { for (let i = 0; i < 36; i++) { const t = (i / 36) * Math.PI * 2, s = ((i + 1) / 36) * Math.PI * 2; m.line(at(R - 0.7, t, front - 0.15), at(R - 0.7, s, front - 0.15), "white", { width: 0.5, power: 0.9 }); } for (let i = 0; i < 4; i++) m.pool(-18 + i * 13, -15, 9, 1); }
 }
 
 // ── 워커힐: 산비탈의 그랜드 워커힐과 아래쪽의 비스타 워커힐 ──

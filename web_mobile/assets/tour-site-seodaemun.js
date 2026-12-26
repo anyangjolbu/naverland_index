@@ -1,10 +1,10 @@
 // 서대문: 독립문, 붉은 벽돌의 서대문형무소, 땅을 가른 유리 골짜기 이화여대 ECC, 흰 격자 벽이 휜 세브란스병원
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리에서 찍은 사진에서 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mp4";
-import { DARK, helipad, inset, mass, mix, plant, plot, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp4";
-import { put } from "./tour-site-hanok.js?v=20261226mp4";
-import { cornice, gable, hip } from "./tour-site-stone.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226mark9";
+import { DARK, helipad, inset, mass, mix, plant, plot, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark9";
+import { put } from "./tour-site-hanok.js?v=20261226mark9";
+import { cornice, gable, hip } from "./tour-site-stone.js?v=20261226mark9";
+import { MADE, paint } from "./tour-world.js?v=20261226mark9";
 
 const COPING = paint("#BDB7AA", MADE.stone), TIMBER = paint("#7C6A55", MADE.wood), DOOR = paint("#7E97A1", MADE.metal), GLAZE = paint("#B9C6C8", MADE.metal);
 

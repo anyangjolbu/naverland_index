@@ -1,9 +1,9 @@
 // 큰 병원: 풍납동의 서울아산병원 세 동과 일원동의 삼성서울병원 본관, 별관, 암센터
 // 자리와 크기는 지도의 도형과 항공사진에서 재었다.
-import { rect } from "./tour-mason.js?v=20261226mp4";
-import { awning, helipad, inset, lobby, mass, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261226mp4";
-import { put } from "./tour-site-hanok.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { rect } from "./tour-mason.js?v=20261226mark9";
+import { awning, helipad, inset, lobby, mass, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261226mark9";
+import { put } from "./tour-site-hanok.js?v=20261226mark9";
+import { MADE, paint } from "./tour-world.js?v=20261226mark9";
 
 const near = (m) => m.lod < 2, STONE = paint("#C6C4BD", MADE.stone), CREST = paint("#D8D7D1", MADE.stone), CROSS = paint("#3C8A5C", 1.1);
 
@@ -36,7 +36,7 @@ export function samsungmain(m) {
   // 현관 쪽의 비스듬한 유리 지붕
   sheet(m, [[[-18, 40, 21.4], [58, 40, 21.4]], [[-18, -9.6, 44], [58, -9.6, 30]]].reverse(), "smcAtrium", { both: true }); m.plate([[-18, 40, 21], [-18, -10, 21], [-18, -10, 44]], "smcAtrium", { both: true });
   if (near(m)) { for (const r of [T, W]) { m.ring(inset(r, -0.9), 85, 88.6, WHITE); m.cap(inset(r, -0.9), 85, WHITE, { down: true, dim: 0.3 }); } plant(m, 85.4, [[-24, -22, 34, 12, 5, "louver"], [22, -22, 38, 12, 5, "louver"]]); m.box(-33, 5, 20, 20, 85.4, 91, WHITE, { roof: WHITE }); helipad(m, -33, 5, 91.6, 7); plant(m, 33.4, [[-24, -46, 26, 8, 3.6, "louver"], [18, -46, 34, 8, 3.6, "louver"]]); m.sign("삼성서울병원", 2, -34, 78.4, 270, 5, { ink: "#1F4FA3", glow: 3, most: 46 }); m.sign("SAMSUNG", -33, 20.5, 78.4, 90, 3.4, { ink: "#1F4FA3", glow: 3, most: 22 }); m.sign("삼성서울병원", 18, 52.8, 14.4, 90, 3.6, { ink: "#1F4FA3", glow: 3, most: 30 }); lobby(m, [32, 52.5], [4, 52.5], 6.4, {}); awning(m, [38, 52.4], [-2, 52.4], 12, 6.8, { posts: 4, thick: 0.9, skin: WHITE }); }
-  if (!m.lod) { for (let i = 0; i < 5; i++) m.pool(-40 + i * 20, 60, 10, 1); m.line([-50, -34, 87], [52, -34, 87], "cool", { width: 0.6, power: 0.7 }); }
+  if (!m.lod) { for (let i = 0; i < 5; i++) m.pool(-40 + i * 20, 60, 10, 1); m.line([-50, -34, 87], [52, -34, 87], "white", { width: 0.6, power: 0.7 }); }
 }
 export function samsungannex(m) {
   put(m, 8182.2, -1975, 20.64, 90, 50); const P = [[-19.1, -26.1], [37.6, -26.1], [47.5, -19.5], [47.5, 0], [37.2, 4], [30.6, 9.6], [34.8, 9.6], [34.8, 18.1], [15.6, 20.9], [12, 27.5], [-8.6, 27.5], [-8.6, 24.1], [-45.1, 24.1], [-55.2, 14.4], [-47.9, 11.5], [-45.4, 0.3], [-38.8, -6.3], [-32.3, -12.9], [-25.7, -16.2], [-19.1, -20]]; mass(m, P, -9, 0, "smcStone", { roof: null }); mass(m, P, 0, 33, "smcBand", { roof: "roof" }); m.solid(P, 34); if (near(m)) { m.box(-8, 2, 20, 18, 32.4, 36.4, "louver", { roof: "roof" }); m.box(20, -6, 18, 16, 32.4, 36, "smcWall", { roof: "roof" }); m.sign("삼성서울병원 별관", 8, -26.5, 27.4, 270, 2.8, { ink: "#1F4FA3", glow: 2.8, most: 28 }); }
