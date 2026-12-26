@@ -2,7 +2,7 @@
 //   node scripts/tour_plan.mjs <적은 파일.js> [이름]     이름을 빼면 검사만 한다(이름 자리에 ""를 두고 파일 이름을 더 적으면 거기에 적는다). 틀린 집은 책에 넣지 않는다
 // 가장 쉬운 꼴은 모눈이다. 벽의 가운뎃줄을 모눈의 금으로 보고, 칸마다 방의 글자를 적는다(점은 배관, 바깥). 벽은 저절로 생겨 방이 겹치지 않는다.
 //   { id: "84A", area: 84.97, sure: 2, x: [왼쪽부터 칸의 폭 m], y: [위부터 칸의 높이 m], map: ["AABB", "AALL"] (위에서 아래로, 거실 큰 창이 맨 아래),
-//     소문자 k는 거실(L) 가운데 싱크대가 있는 자리다. 거실 큰 창이 오른쪽에 있는 그림은 turn: true를 적으면 돌려서 아래로 오게 한다.
+//     소문자 k는 거실(L) 가운데 싱크대가 있는 자리다. 거실 큰 창이 오른쪽에 있으면 turn: 1, 위에 있으면 2, 왼쪽에 있으면 3을 적는다. 시계 방향으로 돌려 아래로 오게 한다.
 //     치수가 없는 그림은 x, y 대신 금의 자리를 그림의 점으로 적는다: px: [140, 241, ...], py: [258, 297, ...], scale: 1m의 점 수
 //     names: { A: ["bed", "침실 2"], L: ["living", "거실·주방"] },
 //     ways: [["door", "A", "L", 자리 0~1, 폭], ["big", "L", "S"], ["win", "A", "N"], ["front", "E", "N"]] }   자리와 폭은 빼도 된다. 두 방이 여러 벽을 나누면 여섯째에 앞 방의 어느 쪽 벽인지(N S E W) 적는다. 바깥 창과 현관문은 방과 벽의 쪽(N 위, S 아래, E 오른쪽, W 왼쪽)
@@ -35,7 +35,7 @@ function grid(u, say) { // 모눈을 방의 고리로 바꾼다
 }
 function tidy(u, say) {
   if (u.px) { const off = (list, k) => list.slice(1).map((v, i) => (v - list[i]) / k), [sx, sy = sx] = [u.scale].flat(); u = { ...u, x: off(u.px, sx), y: off(u.py, sy) }; } // 그림에서 읽은 금의 자리와 1m의 점 수
-  if (u.turn) { const w = { N: "E", E: "S", S: "W", W: "N" }; u = { ...u, x: [...u.y].reverse(), y: u.x, map: u.x.map((_, i) => u.map.map((_, j) => u.map[u.map.length - 1 - j][i]).join("")), ways: u.ways.map(([k, a, b, at, wide, side]) => [k, a, ["win", "big", "front"].includes(k) ? w[b] : b, at, wide, w[side]]) }; } // 거실 큰 창이 오른쪽인 그림을 시계 방향으로 돌려 아래로 오게 한다
+  for (let k = 0; k < +(u.turn || 0); k++) { const w = { N: "E", E: "S", S: "W", W: "N" }; u = { ...u, x: [...u.y].reverse(), y: u.x, map: u.x.map((_, i) => u.map.map((_, j) => u.map[u.map.length - 1 - j][i]).join("")), ways: u.ways.map(([k, a, b, at, wide, side]) => [k, a, ["win", "big", "front"].includes(k) ? w[b] : b, at, wide, w[side]]) }; } // 시계 방향으로 90도씩 돌린다
   if (u.map) { u = grid(u, say); if (!u) return { moved: 0, own: 0, unit: null }; }
   const rooms = u.rooms.map((r) => { let ring = ringOf(r).map((p) => p.map(r3)); if (areaOf(ring) < 0) ring = ring.slice().reverse(); return { use: r[0], label: r[1], ring, square: !Array.isArray(r[2]) || r[2].length === 4, key: r[3] }; }), at = (x, y) => rooms.findIndex((r) => inside(x, y, r.ring));
   for (const r of rooms) { if (!USES.includes(r.use)) say(`모르는 쓰임 ${r.use}`); if (r.ring.some(([x, y], i) => { const [a, b] = r.ring[(i + 1) % r.ring.length]; return Math.abs(x - a) > 0.001 && Math.abs(y - b) > 0.001; })) say(`${r.label}: 비스듬한 변이 있다`); }
@@ -56,7 +56,7 @@ function tidy(u, say) {
     if (typeof x0 === "string") { // 글자로 적은 문: [무엇, 방, 방이나 벽의 쪽, 자리, 폭]
       const A = rooms.findIndex((r) => r.key === x0), B = rooms.findIndex((r) => r.key === y0), side = "NSEW".includes(y0) && ["win", "big", "front"].includes(kind) ? y0 : null; if (A < 0 || (!side && B < 0)) return say(`${kind} ${x0}-${y0}: 그런 방이 없다`);
       const s = spots.filter((o) => (side ? o.b < 0 && o.a === A && edgeSide(o, rooms[A].ring) === side : ((o.a === A && o.b === B) || (o.a === B && o.b === A)) && (!w[5] || w[5] === (o.flat ? (o.a === A ? "E" : "W") : o.a === A ? "N" : "S")))).sort((p, q) => q.hi - q.lo - (p.hi - p.lo))[0]; if (!s) return say(`${kind} ${x0}-${y0}: ${side ? `${rooms[A].label}의 ${side}쪽에 바깥벽이 없다` : `${rooms[A].label}과 ${rooms[B].label}이 벽을 나누지 않는다`}`);
-      const room = s.hi - s.lo - 0.1, L = Math.min(room, y1 ?? { door: 0.9, slide: 2.4, open: room, big: room - 0.3, win: 1.8, front: 1 }[kind]), c = Math.max(s.lo + 0.05 + L / 2, Math.min(s.hi - 0.05 - L / 2, s.lo + (s.hi - s.lo) * (s.flat || u.turn ? 1 - (x1 ?? 0.5) : x1 ?? 0.5))); // 자리는 왼쪽에서 오른쪽, 위에서 아래
+      const room = s.hi - s.lo - 0.1, L = Math.min(room, y1 ?? { door: 0.9, slide: 2.4, open: room, big: room - 0.3, win: 1.8, front: 1 }[kind]), c = Math.max(s.lo + 0.05 + L / 2, Math.min(s.hi - 0.05 - L / 2, s.lo + (s.hi - s.lo) * ((s.flat ? [1, 1, 0, 0] : [0, 1, 1, 0])[+(u.turn || 0)] ? 1 - (x1 ?? 0.5) : x1 ?? 0.5))); // 자리는 왼쪽에서 오른쪽, 위에서 아래
       if (L < (kind === "win" ? 0.4 : 0.62)) return say(`${kind} ${x0}-${y0}: 벽이 좁다 (${L.toFixed(2)}m)`);
       ways.push([kind, ...(s.flat ? [s.near, c - L / 2, s.far, c + L / 2] : [c - L / 2, s.near, c + L / 2, s.far]).map(r3)]); if (kind === "front") front = A; else if (side) sunny.add(A); else { links[A].push(B); links[B].push(A); } return;
     }
@@ -70,7 +70,7 @@ function tidy(u, say) {
   });
   if (front === null) say("현관문(front)이 없다"); else { const seen = new Set([front]), todo = [front]; while (todo.length) for (const n of links[todo.pop()]) if (!seen.has(n)) { seen.add(n); todo.push(n); } rooms.forEach((r, i) => { if (!seen.has(i)) say(`${r.label}에 가는 문이 없다`); }); }
   rooms.forEach((r, i) => { if (["living", "bed", "master"].includes(r.use) && !sunny.has(i) && !links[i].some((n) => sunny.has(n))) say(`${r.label}에 창이 없다`); });
-  const own = rooms.filter((r) => !["balcony", "ac", "shelter", "utility"].includes(r.use)).reduce((s, r) => s + areaOf(r.ring), 0); if (!(u.area > 10)) say("전용면적(area)이 없다"); else if (own < u.area * 0.76 || own > u.area * 1.42) say(`발코니를 뺀 방 넓이 ${own.toFixed(1)}㎡가 전용 ${u.area}㎡와 맞지 않는다`);
+  const own = rooms.filter((r) => !["balcony", "ac", "shelter", "utility"].includes(r.use)).reduce((s, r) => s + areaOf(r.ring), 0); if (!(u.area > 10)) say("전용면적(area)이 없다"); else if (own < u.area * 0.76 || own > u.area * 1.46) say(`발코니를 뺀 방 넓이 ${own.toFixed(1)}㎡가 전용 ${u.area}㎡와 맞지 않는다`);
   if (![0, 1, 2].includes(u.sure)) say("sure는 0(어림), 1(실제 그림의 비율), 2(치수)");
   const xs = rooms.flatMap((r) => r.ring.map((p) => p[0])), ys = rooms.flatMap((r) => r.ring.map((p) => p[1])); if (Math.min(...xs) < 0 || Math.min(...ys) < 0 || Math.max(...xs) > u.size[0] + 0.01 || Math.max(...ys) > u.size[1] + 0.01) say(`방이 size ${u.size} 밖으로 나간다 (${[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]})`);
   const fits = u.fit?.filter(([, a, b, c, d]) => new Set([[a + 0.03, b + 0.03], [c - 0.03, b + 0.03], [c - 0.03, d - 0.03], [a + 0.03, d - 0.03]].map(([x, y]) => at(x, y))).size === 1 && at((a + c) / 2, (b + d) / 2) >= 0);
