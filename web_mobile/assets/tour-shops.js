@@ -3,6 +3,7 @@
 // 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
 import { air, AIR } from "./tour-air.js?v=20261227shops3";
+import { slices } from "./tour-feed.js?v=20261227shops3";
 import { People } from "./tour-body.js?v=20261227shops3";
 import { stride } from "./tour-gait.js?v=20261227shops3";
 import { dressed } from "./tour-look.js?v=20261227shops3";
@@ -137,7 +138,9 @@ const VEST = new Set(["till"]), HELD = { wait: "phone", sip: "cup", serve: "phon
 
 function lookOf(who, seed, hue, month, turn) { // turn: 한 가게에 같은 차림이 거듭되지 않게 차례로 고른다
   const list = STAFF[who.act] || (who.act === "trim" ? LAP : who.seat ? (month > 10 || month < 4 ? [...SEATED, "bundled", "padded"] : SEATED) : month > 10 || month < 4 ? COLD : WARM);
-  return dressed(list[turn % list.length], part(seed * 613.7), { hold: HELD[who.act] || "", stoop: 0, ...(VEST.has(who.act) ? { top: hue } : who.apron ? { extra: who.apron } : {}) });
+  const look = dressed(list[turn % list.length], part(seed * 613.7), { hold: HELD[who.act] || "", stoop: 0, ...(VEST.has(who.act) ? { top: hue } : who.apron ? { extra: who.apron } : {}) });
+  const parts = look.parts.filter((p) => !p.endsWith(".shades")); // 방 안에서는 선글라스를 벗는다
+  return parts.length === look.parts.length ? look : { ...look, parts, key: parts.join(" ") };
 }
 
 // 세상의 한 점을 그 사람이 본 자리 [왼쪽, 위, 앞]으로
@@ -304,7 +307,7 @@ export class Shops {
     const { stream } = this.tour;
     if (!this.shared.uPrint.value) {
       const { data, wide, high } = await stream.call("prints", { part: tier.level > 1 ? 1 : 2 }), t = new DataTexture(data, wide, high);
-      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); this.tour.renderer.initTexture(t); t.image.data = null; // 그래픽 카드로 넘긴 원본은 버린다
+      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); await new Promise((done) => stream.tray.push(...slices(this.tour.renderer, t), done)); // 큰 그림은 여러 화면에 나눠 올린다
       this.shared.uPrint.value = t; if (!this.tour.scene) return;
     }
     const { label, wide, high, seed, hues } = one, out = await stream.call("shop", { one: { label, wide, high, seed, hues } });
