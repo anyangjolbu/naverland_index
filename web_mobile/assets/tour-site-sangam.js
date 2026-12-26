@@ -1,9 +1,9 @@
 // 상암 디지털미디어시티의 남은 사옥들과 합정, 홍대, 홍은동: JTBC, 중앙일보, 에스플렉스센터, DMC타워, 한샘, KGIT, 홍문관, 메세나폴리스, 세아타워, 스위스 그랜드 호텔
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리와 하늘에서 찍은 사진에서 재었다.
-import { area, circle, rect } from "./tour-mason.js?v=20261226pave1";
-import { awning, DARK, helipad, inset, long, mass, mix, out, plant, plot, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226pave1";
-import { put } from "./tour-site-hanok.js?v=20261226pave1";
-import { MADE, paint } from "./tour-world.js?v=20261226pave1";
+import { area, circle, rect } from "./tour-mason.js?v=20261226inside15";
+import { awning, DARK, helipad, inset, long, mass, mix, out, plant, plot, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside15";
+import { put } from "./tour-site-hanok.js?v=20261226inside15";
+import { MADE, paint } from "./tour-world.js?v=20261226inside15";
 
 const COAL = paint("#24282B", MADE.metal), PEARL = paint("#D9DCDA", MADE.metal), ASH = paint("#A9AEAF", MADE.metal), GILT = paint("#6F5B3A", MADE.metal), RUST = paint("#84443A", MADE.metal);
 const near = (m) => m.lod < 2;
