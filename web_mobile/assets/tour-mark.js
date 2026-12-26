@@ -1,8 +1,8 @@
 // 3D 임장의 단지 문주와 스카이브릿지. 첫 인자는 kit = { solid, glass, boards }이고, at = { x, y, h, u, n }에서 u는 단지 안쪽, n은 오른쪽이다.
 import {
   add, block, board, card, chamferRect, cross, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sub, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261226air2";
-import { paint } from "./tour-world.js?v=20261226air2";
+} from "./tour-solid.js?v=20261226inside4";
+import { paint } from "./tour-world.js?v=20261226inside4";
 
 // 경비실과 차단기(공통 부속)
 export function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {

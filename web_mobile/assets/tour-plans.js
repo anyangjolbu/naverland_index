@@ -7,9 +7,9 @@ const found = new Map();
 // 그 동에서 고를 수 있는 집들. 단지의 평면도가 없으면 비슷한 때 지은 흔한 평면(sure 0)을 준다
 export function bookOf(block) {
   if (found.has(block)) return found.get(block);
-  shelf ||= new Map(LIST.filter((r) => !r[3]).map((r) => [plain(r[0]), r]));
-  const name = plain(block.name), own = shelf.get(name) || [...shelf].find(([k]) => k.length > 3 && (name.includes(k) || k.includes(name)) && name.length > 3)?.[1], no = String(block.number || "").replace(/\D/g, ""), year = block.year || 2012;
-  const rows = own ? [own] : LIST.filter((r) => r[3] && year >= r[3][0] && year < r[3][1]), out = [];
+  if (!shelf) { shelf = new Map(); for (const r of LIST) if (!r[3]) (shelf.get(plain(r[0])) || shelf.set(plain(r[0]), []).get(plain(r[0]))).push(r); } // 한 단지의 평면이 여러 책에 나뉘어 있어도 된다
+  const name = plain(block.name) /* 이름이 꼭 같아야 한다: 반포자이와 신반포자이는 다른 곳 */, own = shelf.get(name), no = String(block.number || "").replace(/\D/g, ""), year = block.year || 2012;
+  const rows = own || LIST.filter((r) => r[3] && year >= r[3][0] && year < r[3][1]), out = [];
   for (const [, book, plan, common, units] of rows.length ? rows : LIST.slice(0, 1)) units.forEach(([id, area, sure, wide, front, lines], unit) => {
     const line = lines && Object.entries(lines).find(([k]) => k.split(",").includes(no))?.[1]; // 이 동에 이 타입이 몇 호인지 아는 곳
     out.push({ book, plan, unit, sure: common || !own ? 0 : sure, known: !!line, line: line?.[0], front, unit_: { id: common || !own ? `${Math.round(area)}㎡` : id, area, size: [wide], sure } });
