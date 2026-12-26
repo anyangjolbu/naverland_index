@@ -1,11 +1,11 @@
 // 3D 임장의 1층 가게 안: 업종마다 방과 소품, 직원과 손님이 설 자리를 짓는다. 화면 뒤의 일꾼(tour-maker.js)에서 돌고, 그리는 일은 tour-shops.js가 한다.
 // 유리가 y=0이고 y가 커질수록 안쪽이다. 밖에서 볼 때 왼쪽 끝이 x=0, 바닥이 높이 0. 단위는 m.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안의 모습과 사람은 그 업종에 있을 법하게 지어낸 것이다. 값이나 매물처럼 진짜로 읽힐 것은 적지 않는다.
-import * as D from "./tour-decor.js?v=20261227mark12";
-import { box4, dice, Nook, skin, tint } from "./tour-nook.js?v=20261227mark12";
-import { black, bottles, ceramic, chrome, cooler, dark, globe, glow, officeChair, panelLights, pcDesk, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227mark12";
-import { bakery, cafe, diner, pharmacy } from "./tour-shop-food.js?v=20261227mark12";
-import { FITTED, gateOf } from "./tour-stores.js?v=20261227mark12";
+import * as D from "./tour-decor.js?v=20261227cuts4";
+import { box4, dice, Nook, skin, tint } from "./tour-nook.js?v=20261227cuts4";
+import { black, bottles, ceramic, chrome, cooler, dark, globe, glow, officeChair, panelLights, pcDesk, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227cuts4";
+import { bakery, cafe, diner, pharmacy } from "./tour-shop-food.js?v=20261227cuts4";
+import { FITTED, gateOf } from "./tour-stores.js?v=20261227cuts4";
 
 // ── 헤어 ────────────────────────────────────────────────────
 
