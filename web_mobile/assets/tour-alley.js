@@ -107,8 +107,8 @@ function walk(pts) {
 const NOTHING = { solid: { point: () => 0, quad() {}, face() {}, mark() {} }, boards: [] };
 
 // beside: 옆 조각의 건물. props: tour-props.js의 furnish가 놓은 것으로, 여기서 세운 전봇대의 불빛과 기둥도 거기에 보탠다.
-// spot: 조각의 한가운데가 있는 자리(주사위를 자리마다 다르게 굴린다)
-export function stringAlleys(shape, beside, ground, props, kits, spot) {
+// spot: 조각의 한가운데가 있는 자리(주사위를 자리마다 다르게 굴린다). calm: 전봇대를 세우지 않을 자리인지
+export function stringAlleys(shape, beside, ground, props, kits, spot, calm = () => false) {
   shape.posts = props.posts; // 현관을 낼 때 본다(tour-wall.js)
   const wires = new Wires(), alleys = shape.roads.filter((r) => r.level === 0 && ALLEY.has(r.kind) && r.width <= WIDEST);
   if (!alleys.length) return wires;
@@ -146,6 +146,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot) {
     }
     if (best < Math.max(1.35, road.width / 2 - 1.1)) return null;
     const px = x + nx * best, py = y + ny * best, by = homes.at(px, py);
+    if (calm(px, py)) return null; // 큰 건물의 앞뜰
     if (shape.room?.(px, py, 1) < 12) return null; // 다리 밑
     if (Math.max(Math.abs(px), Math.abs(py)) > (blind ? 204 : HALF - 0.5) || !by.some((h) => h.small && about(h, px, py, 8) && (blind || h.high < 26))) return null;
     if (streets.at(px, py).some((s) => s.road !== road && apart(s.a, s.b, px, py)[0] < s.road.width / 2 - 0.1)) return null; // 길과 길이 만나는 한가운데

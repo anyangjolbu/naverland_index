@@ -18,7 +18,7 @@ export const circle = (a, b, r, n = 32, rb = r) => arc(a, b, r, 0, 360, n, rb).s
 export class Mason {
   // ox, oy: 조각의 한가운데(세상의 자리), lod: 0 걸어가는 곳, 1 수백 m 밖, 2 수 km 밖
   constructor(ox, oy, lod, ground, piles = {}) {
-    Object.assign(this, { ox, oy, lod, ground, grand: piles.grand || new Pile(8000), stuff: piles.stuff || new Pile(400), pane: piles.pane || new Pile(400), glow: piles.glow || new Glow(400), boards: [], solids: [], walls: [], posts: [], decks: [] });
+    Object.assign(this, { ox, oy, lod, ground, grand: piles.grand || new Pile(8000), stuff: piles.stuff || new Pile(400), pane: piles.pane || new Pile(400), glow: piles.glow || new Glow(400), boards: [], trees: [], solids: [], walls: [], posts: [], decks: [] });
     this.frame(ox, oy, 1, 0);
   }
 
@@ -31,6 +31,8 @@ export class Mason {
 
   at([a, b]) { return [this.x + a * this.ux - b * this.uy, this.y + a * this.uy + b * this.ux]; }
   way([a, b]) { return [a * this.ux - b * this.uy, a * this.uy + b * this.ux]; }
+  // 나무 한 그루. kind는 tour-tree.js의 KINDS 차례(0 느티나무, 3 소나무, 4 단풍나무), h는 땅이 아닌 데(섬, 옥상)에 설 때 그 높이
+  tree(a, b, tall, kind = 0, h = this.foot(a, b)) { if (this.lod < 2) this.trees.push([...this.at([a, b]), tall, kind, h + this.base - 0.06]); }
   foot(a, b) { return this.ground.at(...this.at([a, b])) - this.base; } // 그 자리의 땅 높이
 
   pileOf(skin) { return typeof skin === "string" ? this.grand : skin.pane ? this.pane : this.stuff; }

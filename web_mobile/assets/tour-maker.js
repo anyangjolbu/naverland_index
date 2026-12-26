@@ -203,6 +203,13 @@ async function monuments(parts, ox, oy, lod, ground, piles) {
   return mason;
 }
 
+// 큰 건물의 앞뜰(sites.open)을 비운 나무들 [x, y, 높이, x, y, 높이, ...]
+function wooded(flat, sites, px, py) {
+  const kept = [];
+  for (let i = 0; i < flat.length; i += 3) if (!sites.open(flat[i] + px, flat[i + 1] + py)) kept.push(flat[i], flat[i + 1], flat[i + 2]);
+  return kept;
+}
+
 // ── 가까운 조각 ─────────────────────────────────────────────
 
 async function near(name, model, ox, oy) {
@@ -211,6 +218,7 @@ async function near(name, model, ox, oy) {
   const out = new Crate(ox, oy), data = { ...NONE, ...base, ...model, street: { ...BARE, ...model.street }, yard: null };
   const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
   for (const b of shape.around) if (b.style === 5 && crossless(b.ring, px, py)) b.style = 0; // 절과 이슬람 사원에는 교회 종탑을 세우지 않는다
+  shape.trees = wooded(shape.trees, sites, px, py);
   const lost = new Set(shape.around.flatMap(({ ring }, i) => (sites.gone(ring, px, py) ? [i] : []))); // 큰 건물이 대신 서는 집
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   if (own) {
@@ -223,13 +231,16 @@ async function near(name, model, ox, oy) {
   Object.assign(shape, { flyovers: shape.street.flyovers.map((f) => new Flyover(f, ground)), spans: shape.decks.length ? new Spans(shape.decks, ground) : null });
   clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
-  const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
+  // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
+  const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
+  shape.garden = grand.trees;
+  const land = layPiece({ ...shape, around: [...shape.around.filter((_, i) => !lost.has(i)), ...grand.solids, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
   out.add("top", land.top);
   out.add("road", land.road);
   for (const mesh of land.curbs.children) out.add("curb", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
   for (const mesh of land.marks.children) out.add("mark", mesh.geometry, { at: [mesh.userData.at[0] + ox, mesh.userData.at[1] + oy] });
 
-  const stuff = new Pile(20000), glow = new Glow(2000), yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, (x, y) => sites.clear(x + px, y + py), [px, py]);
+  const yard = tier.level && (model.gates || model.spots) ? layYard(corners(model, ground), shape, ground, stuff, glow) : null, town = raiseTown(data, shape, ground, stuff, glow, model.skip, lost, (x, y) => sites.clear(x + px, y + py), [px, py]);
   out.pile("town", town.pile);
   if (town.homes) out.pile("homes", town.homes.shell);
   const [mall] = town.malls;
@@ -238,7 +249,6 @@ async function near(name, model, ox, oy) {
   out.pile("stores", signs.stores);
   out.pile("boards", signs.boards);
   out.pile("prints", signs.prints);
-  const grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
   if (lost.size || grand.solids.length) { // 몸이 막히는 자리도 새 건물의 것으로 바꾼다
     town.plans = new Map(shape.around.flatMap((_, i) => (lost.has(i) ? [] : [town.plans.get(i)])).map((plan, i) => [i, plan])); // 번호를 남은 집에 맞춘다
     data.names = data.names.filter(([, x, y]) => ![...lost].some((i) => inside(x, y, shape.around[i].ring)));
@@ -252,7 +262,7 @@ async function near(name, model, ox, oy) {
   const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
-  const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy]);
+  const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy], calm);
   out.add("wire", wires.geometry());
   const doors = hangWalls(shape, ground, town.plans, stuff, props.lamps);
   const lot = parkCars(shape, beside, ground, props, { paths: model.paths.map((flat) => unring(flat)), doors, plans: town.plans, poles: wires.poles, stuff, age: (x, y) => ageOf(x + px, y + py), plots: shape.plots?.map((p) => p.ring), words: land.marks.userData.book, spot: [ox, oy], calm });
@@ -387,11 +397,12 @@ async function mid(name, model, ox, oy) {
     const spans = decks.length ? new Spans(decks, ground) : null;
     if (spans) buildSpans(spans, pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
-    if (parts.length) out.pile("grand", (await monuments(parts, ox, oy, 1, ground, { stuff: pile })).grand, spot);
+    const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }) : null;
+    if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
-    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: flat, spans };
+    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: sites.any ? wooded(flat, sites, px, py) : flat, spans };
     clearUnder(wood, ground);
-    woods.push(Trees.prototype.plant.call(null, { trees: wood.trees, roads, areas }, ground).map((t) => out.spot(t)));
+    woods.push(Trees.prototype.plant.call(null, { trees: wood.trees, garden: grand?.trees, roads, areas }, ground).map((t) => out.spot(t)));
   }
   const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks, [px, py]), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));

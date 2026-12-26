@@ -111,7 +111,7 @@ export function east(m) {
 }
 
 // 섬에 둥글게 우거진 소나무 몇 그루
-const pines = (m, x, y, h, r) => { for (let k = 0; k < (m.lod ? 3 : 6); k++) { const t = k * 2.4, d = r * (0.35 + 0.6 * ((k * 0.618) % 1)), a = x + Math.cos(t) * d, b = y + Math.sin(t) * d, tall = 7 + ((k * 7) % 5) * 0.8; if (!m.lod) m.rod([a, b, h - 0.3], [a + 0.7, b + 0.3, h + tall * 0.75], 0.24, BARK, { thin: 0.12, sides: 5 }); for (let i = 0; i < (m.lod ? 1 : 5); i++) { const u = i * 1.9 + k, e = i ? 1.5 : 0, f = m.lod ? 0.75 : 0.62 + i * 0.09, w = (m.lod ? 3.4 : 2.1) - i * 0.12, p = a + 0.5 + Math.cos(u) * e, q = b + Math.sin(u) * e, z = h + tall * f; m.lathe(p, q, [[0, z - w * 0.18], [w * 0.8, z - w * 0.1], [w, z + w * 0.08], [w * 0.62, z + w * 0.34], [0, z + w * 0.42]], "pine", { n: m.lod ? 6 : 8, smooth: true }); } } };
+const pines = (m, x, y, h, r) => { for (let k = 0; k < 6; k++) { const t = k * 2.4, d = r * (0.35 + 0.6 * ((k * 0.618) % 1)); m.tree(x + Math.cos(t) * d, y + Math.sin(t) * d, 7.4 + ((k * 7) % 5) * 0.8, 3, h); } };
 
 // ── 경회루와 수정전 ──
 export function gyeonghoeru(m) {
