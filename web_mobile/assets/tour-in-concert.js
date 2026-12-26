@@ -1,8 +1,8 @@
 // 예술의전당 음악당 안: 둥근 유리 로비에서 뒷문으로 들어서면 콘서트홀 1층의 맨 뒷줄이다.
 // 객석의 줄과 구획, 합창석과 박스석, 무대의 꼴은 예술의전당이 공개한 좌석 배치도의 비율을 따르고, 길이는 건물 겉(tour-site-arts.js의 concert)에 맞춰 조금 줄였다.
 // 안의 자리는 홀의 가운뎃줄(x=0)로 적고, 문은 그보다 2.71m 오른쪽이다. 객석은 무대 뒤의 한 점 (0, F)를 가운데로 둥글게 놓인다.
-import { box4, inRing, skin } from "./tour-nook.js?v=20261226inside15";
-import * as D from "./tour-decor.js?v=20261226inside15";
+import { box4, inRing, skin } from "./tour-nook.js?v=20261226inside17";
+import * as D from "./tour-decor.js?v=20261226inside17";
 
 export const SITE = {
   name: "예술의전당 음악당", short: "콘서트홀", at: [1581.93, -3048.79], n: [0.3553, -0.9347], h: 50.9, wide: 6, tall: 2.9, porch: 6,
