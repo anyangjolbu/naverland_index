@@ -15,7 +15,8 @@ export const TIMES = {
 const PART = 1 << 20; // the data lies in pieces of 1 MB
 const DAY = 86_400_000;
 const LARGEST = 4 << 20; // an answer above this is not kept
-const LIVE = /^\/api\/(stream|health|status|tour\/|move\/|multi\/|settings)/; // answers that are never kept
+const LIVE = /^\/api\/(stream|health|status|tour\/|move\/|multi\/)/; // answers that are never kept
+const BRIEF = "/api/ingest/"; // asking prices sent in by a program every few minutes: nobody waits for more afterwards
 
 const tags = new Set(TAGS), bytes = new TextEncoder();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -96,8 +97,8 @@ export class Home extends DurableObject {
     if (key && !this.sure) { const known = this.known(key); if (known) return known; }
     this.asked++;
     try {
-      this.used(url.host);
-      await this.ready();
+      if (!at.startsWith(BRIEF)) this.used(url.host);
+      await this.ready().catch((e) => { console.error("once more", e); return this.ready(); });
       const r = await this.pass(request, url);
       if (socket) return r;
       if (request.method !== "GET" && request.method !== "HEAD" && r.status < 400) this.ctx.waitUntil(this.save().catch((e) => console.error("the data could not be kept", e)));
@@ -105,7 +106,10 @@ export class Home extends DurableObject {
     } catch (e) {
       console.error(request.method, at, e);
       return say("서버를 깨우지 못했습니다. 잠시 뒤에 다시 해 주세요", 503);
-    } finally { this.asked--; }
+    } finally {
+      this.asked--;
+      if (!at.startsWith(BRIEF)) this.used(); // it may have waited long for the start
+    }
   }
 
   async pass(request, url) {
@@ -123,7 +127,7 @@ export class Home extends DurableObject {
   used(host) {
     const now = Date.now();
     if (host && host !== this.host) this.host = this.note("host", host);
-    if (now - (this.last || 0) < 20_000) return;
+    if (now - (this.last || 0) < TIMES.idle / 15) return; // not a write for every request
     this.last = this.note("used", now);
   }
 
@@ -145,7 +149,11 @@ export class Home extends DurableObject {
     const headers = new Headers(r.headers), version = headers.get("x-home-version");
     headers.delete("x-home-version");
     const type = headers.get("Content-Type") || "";
-    if (!key || r.status !== 200 || !version || version !== this.note("kept") || !type.startsWith("application/json")) return new Response(r.body, { status: r.status, headers });
+    if (!key || r.status !== 200 || !type.startsWith("application/json")) return new Response(r.body, { status: r.status, headers });
+    if (!version || version !== this.note("kept")) { // made from data that is just changing: only remember the question, warm() asks it again
+      this.sql.exec("INSERT INTO answer (url, stamp, type, data, used) VALUES (?1, '', '', x'', ?2) ON CONFLICT (url) DO UPDATE SET stamp = '', data = x'', used = ?2", key, used);
+      return new Response(r.body, { headers });
+    }
     const stamp = this.stamp(), data = await r.arrayBuffer();
     if (data.byteLength <= LARGEST && version === this.note("kept")) this.sql.exec("INSERT INTO answer (url, stamp, type, data, used) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (url) DO UPDATE SET stamp = ?2, type = ?3, data = ?4, used = ?5", key, stamp, type, data, used);
     return new Response(data, { headers });
