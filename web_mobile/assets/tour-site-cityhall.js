@@ -1,9 +1,9 @@
 // 서울시청 앞: 물결처럼 굽은 유리 신청사와 옛 청사(서울도서관), 성공회성당, 환구단 황궁우
-import { circle, rect } from "./tour-mason.js?v=20261226mp3";
-import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226mp3";
-import { balustrade, GRANITE, put, RED, TILES } from "./tour-site-hanok.js?v=20261226mp3";
-import { cornice, gable, hip, spire, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261226mp3";
-import { MADE, paint } from "./tour-world.js?v=20261226mp3";
+import { circle, rect } from "./tour-mason.js?v=20261226roof4";
+import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226roof4";
+import { balustrade, GRANITE, put, RED, TILES } from "./tour-site-hanok.js?v=20261226roof4";
+import { cornice, gable, hip, spire, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261226roof4";
+import { MADE, paint } from "./tour-world.js?v=20261226roof4";
 
 const TEAL = paint("#1C6E72"), SILVER = paint("#B9C1C1", MADE.metal), FRAME = paint("#56676A", MADE.metal), INK = paint("#14161A"), OAK = paint("#6B4526", 0.05);
 const soft = (t) => t * t * (3 - 2 * t);

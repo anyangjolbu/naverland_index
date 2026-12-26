@@ -1,10 +1,10 @@
 // 상암: 방패연을 닮은 흰 지붕의 서울월드컵경기장과 디지털미디어시티의 방송국들
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리에서 찍은 사진에서 재었다.
-import { area, circle, rect } from "./tour-mason.js?v=20261226mp3";
-import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp3";
-import { put } from "./tour-site-hanok.js?v=20261226mp3";
-import { stairs } from "./tour-site-stone.js?v=20261226mp3";
-import { MADE, paint } from "./tour-world.js?v=20261226mp3";
+import { area, circle, rect } from "./tour-mason.js?v=20261226roof4";
+import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226roof4";
+import { put } from "./tour-site-hanok.js?v=20261226roof4";
+import { stairs } from "./tour-site-stone.js?v=20261226roof4";
+import { MADE, paint } from "./tour-world.js?v=20261226roof4";
 
 const LIME = paint("#EDEEEA", 0.1), MAST = paint("#E4E6E4", 0.06), CAST = paint("#B4B0A6", MADE.concrete), TRUSS = paint("#4A4F52", MADE.metal), RED = paint("#A6262B", 0.12), RIM = paint("#A9B1B4", MADE.metal);
 const oval = (ra, rb, p = 2, x = 0, y = 0) => (t) => { const c = Math.cos(t), s = Math.sin(t), k = (Math.abs(c / ra) ** p + Math.abs(s / rb) ** p) ** (-1 / p); return [x + c * k, y + s * k]; };
