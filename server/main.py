@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, market, market_data, move, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
+from . import alerts, config, db, gongsi, market, market_data, move, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
 from .alerts import AlertError
 from .models import now_iso
 from .scheduler import EventBus, MonitorScheduler
@@ -146,6 +146,7 @@ def create_app(
             s = queries.summary(conn, sched.sweep_state(), sched.next_check_at())
             statistics_at = market_data.asked_at(conn)
             deals_at, deals_error = seoul_deals.asked_at(conn), seoul_deals.trouble(conn)
+            values = gongsi.state(conn)
             richgo = {"on": richgo_offers.on(conn), "refused": richgo_offers.refused(conn)}
         return {
             "ok": h["ok"],
@@ -156,6 +157,7 @@ def create_app(
             "statistics_at": statistics_at,
             "deals_at": deals_at,
             "deals_error": deals_error,
+            "gongsi": values,
             "richgo": richgo,
             "next_check_at": s["next_check_at"],
             "index": s["index"],

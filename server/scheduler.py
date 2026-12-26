@@ -15,7 +15,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo, richgo_offers, seoul_deals
+from . import alerts, collector, config, db, gongsi, importer, index_calc, market, market_data, queries, repo, richgo_offers, seoul_deals
 from .models import KST, Event, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
@@ -349,6 +349,10 @@ class MonitorScheduler:
         except Exception:
             log.exception("실거래 갱신 중 오류")
         self._prepare_market()
+        try:
+            gongsi.refresh(self.db_path)  # last: once a year it reads a large file for a minute or more
+        except Exception:
+            log.exception("공시가격 갱신 중 오류")
 
     @_work
     def _ask_richgo(self, region: str) -> None:
