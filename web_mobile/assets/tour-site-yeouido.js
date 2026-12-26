@@ -1,8 +1,8 @@
 // 여의도: 파크원의 붉은 기둥, 더현대 서울, 모서리를 깎은 IFC, 콘래드, 금빛 63빌딩, 전경련회관, LG트윈타워
-import { rect } from "./tour-mason.js?v=20261227bangbae1";
-import { DARK, helipad, inset, mass, plant, rounded, STEEL, WHITE } from "./tour-site-kit.js?v=20261227bangbae1";
-import { put } from "./tour-site-hanok.js?v=20261227bangbae1";
-import { MADE, paint } from "./tour-world.js?v=20261227bangbae1";
+import { rect } from "./tour-mason.js?v=20261227shops4";
+import { DARK, helipad, inset, mass, plant, rounded, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops4";
+import { put } from "./tour-site-hanok.js?v=20261227shops4";
+import { MADE, paint } from "./tour-world.js?v=20261227shops4";
 
 const RED = paint("#8E2B2A", MADE.metal), MAST = paint("#A23A32", MADE.metal), PALE = paint("#C9CFD2", MADE.metal);
 const TURN = 38.15; // 여의대로와 나란한 쪽

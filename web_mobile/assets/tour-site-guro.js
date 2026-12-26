@@ -1,10 +1,10 @@
 // 구로와 가산, 영등포, 보라매의 큰 건물: 넷마블 지타워, 롯데시티호텔 구로, 고려대 구로병원, NC 신구로점,
 // 현대아울렛 가산점, 마리오아울렛 1·2·3관, 금천구청, 코레일유통 본사, 전문건설회관, 현대지식산업센터, 대성 D-POLIS
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261227bangbae1";
-import { awning, helipad, inset, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261227bangbae1";
-import { court, put } from "./tour-site-hanok.js?v=20261227bangbae1";
-import { MADE, paint } from "./tour-world.js?v=20261227bangbae1";
+import { rect } from "./tour-mason.js?v=20261227shops4";
+import { awning, helipad, inset, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261227shops4";
+import { court, put } from "./tour-site-hanok.js?v=20261227shops4";
+import { MADE, paint } from "./tour-world.js?v=20261227shops4";
 
 const near = (m) => m.lod < 2, SILVER = paint("#BFC4C5", MADE.metal), FIN = paint("#B4BCBE", MADE.metal), CHALK = paint("#D3D2CE", MADE.metal), CRIMSON = paint("#8E2F35", 0.06), BROWN = paint("#2F2721", MADE.metal), PALE = paint("#A7ADAF", MADE.metal);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
