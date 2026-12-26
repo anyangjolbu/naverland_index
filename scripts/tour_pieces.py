@@ -167,11 +167,16 @@ class Knife:
         return [(round(s, 2), into(np.array(r) - self.at, unit)) for s, r in out if sum(math.dist(p, q) for p, q in zip(r, r[1:])) > 0.3]
 
 
-def heights(ground, cx: float, cy: float, side: float, cell: float, unit: int) -> list[int]:
+def heights(ground, cx: float, cy: float, side: float, cell: float, unit: float) -> list[int]:
     """Rows from the south, one more than there are cells, so two pieces share their edge."""
     v = np.linspace(-side / 2, side / 2, int(side / cell) + 1)
     x, y = np.meshgrid(cx + v, cy + v)
     return np.round(ground.at(x.ravel(), y.ravel()) * 100 / unit).astype(np.int64).tolist()
+
+
+def finest(ground, cx: float, cy: float) -> int:
+    """Steps to a metre in the heights of a piece. With a hundred a road is smooth, but they have to fit into two bytes."""
+    return 100 if max(map(abs, heights(ground, cx, cy, SIDE, CELL, 100))) < 320 else 30
 
 
 def pack(values) -> str:
@@ -205,11 +210,12 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
     square = box(cx - SIDE / 2, cy - SIDE / 2, cx + SIDE / 2, cy + SIDE / 2)
     grafted = {"cores": [key for key, plots in model["plots"].items() if any(square.intersects(p) for p in plots)], "blocks": blocks, "skip": [number[i] for i in model["skip"] if i in number], "pines": [[*cut.spot(x / 10, y / 10), tall / 10] for x, y, tall in model["pines"] if cut.has(x / 10, y / 10)]} if "skip" in model else {}
     decks = []
-    for kind, half, flat, high in model.get("decks", ()):
-        decks += [[kind, half, part, tops] for part, tops in _deck(cut, flat, high)]
+    for kind, half, flat, high, *lanes_ in model.get("decks", ()):
+        decks += [[kind, half, part, tops, *lanes_] for part, tops in _deck(cut, flat, high)]
     tunnels = []  # what goes below others, as far as it runs in the square
     for t in model.get("tunnels", ()):
-        tunnels += [{**t, "line": part, "floor": [h / 100 for h in floor]} for part, floor in _deck(cut, t["line"], [h * 100 for h in t["floor"]])]
+        lids = {"lids": [[half, move(flat, 10), high] for half, flat, high in t["lids"]]} if t.get("lids") else {}
+        tunnels += [{**t, **lids, "line": part, "floor": [h / 100 for h in floor]} for part, floor in _deck(cut, t["line"], [h * 100 for h in t["floor"]])]
     flyovers = []  # whole, in the piece its middle lies in
     for f in street.get("flyovers", ()):
         at = out_of(f["line"], 100)
@@ -223,7 +229,7 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
         **{key: found for key, rows in model.get("yards", {}).items() if (found := at_spot(rows))},
         "around": [[move(model["around"][i][0], 10), *model["around"][i][1:]] for i in mine], "beside": beside,
         "dress": rows("dress"), "labels": rows("labels"), "shops": rows("shops"),
-        "ground": {"side": SIDE // CELL, "size": CELL, "unit": 10, "heights": pack(heights(ground, cx, cy, SIDE, CELL, 10))},
+        "ground": {"side": SIDE // CELL, "size": CELL, "unit": (unit := finest(ground, cx, cy)), "heights": pack(heights(ground, cx, cy, SIDE, CELL, 100 / unit))},
         "pools": cut.rings(model.get("pools", []), 10), "water": cut.rings(model["water"], 10),
         "areas": [[kind, p] for kind, polygons in model["areas"] if (p := cut.rings(polygons, 10))],
         "roads": [[kind, wide, part, *more] for kind, wide, flat, *more in model["roads"] for _, part in cut.lines(flat, 10, True)],
@@ -325,7 +331,7 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: dict
             (own.setdefault(apart[i], []) if i in apart else groups[int((x - cx + step / 2) // SIDE) * n + int((y - cy + step / 2) // SIDE)]).append([flat, height, use or style, base, luck[0] if luck else i, look])
     big = [row for g in (*groups, *own.values()) for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
     roads = [[kind, wide, part, level] for kind, wide, flat, level, *_ in model["roads"] if kind in (*STREETS, "residential", "unclassified") and level == 0 for _, part in cut.lines(flat, 10)]
-    decks = [[kind, half, part, high] for kind, half, flat, heights_ in model.get("decks", ()) if kind in (0, 2) for part, high in _deck(cut, flat, heights_)]
+    decks = [[kind, half, part, high, *lanes_] for kind, half, flat, heights_, *lanes_ in model.get("decks", ()) if kind in (0, 2) and not (lanes_ and lanes_[-1]) for part, high in _deck(cut, flat, heights_)]
     trees = np.frombuffer(base64.b64decode(model["trees"]), dtype="<i2").reshape(-1, 3).astype(np.int64)
     woods = []  # the trees of each near piece, as near() has them
     for _, x, y in cuts(0, 0, step):
@@ -362,7 +368,7 @@ def pared(model: dict) -> dict:
     """Without what stands in the way of the elevated roads: a house that a deck runs through ends below it, loses the part that lies in the way, or goes.
     The numbers of the houses stay, those of the lost ones are in "gone"."""
     slabs, unders = [], []
-    for kind, half, flat, high in model.get("decks", ()):
+    for kind, half, flat, high, *_ in model.get("decks", ()):
         if kind:
             continue
         pts = out_of(flat, 10)
@@ -373,7 +379,7 @@ def pared(model: dict) -> dict:
             for k in range(n := max(1, round(long / 8))):  # short enough for one height
                 p, q = a + (b - a) * k / n, a + (b - a) * (k + 1) / n
                 slabs.append(LineString([p, q]).buffer(half / 10 + 0.3, cap_style="square" if k in (0, n - 1) else "flat"))
-                unders.append((h0 + (h1 - h0) * (k + 0.5) / n) / 10 - THICK)
+                unders.append((h0 + (h1 - h0) * (k + 0.5) / n) / 100 - THICK)
     if not slabs:
         return model
     tree, around, gone = STRtree(slabs), list(model["around"]), set()
@@ -472,7 +478,7 @@ def landing(model: dict) -> list[int]:
     points = np.frombuffer(base64.b64decode(model["paths"][0]), dtype="<i2").reshape(-1, 2) / 10
     pairs = np.frombuffer(base64.b64decode(model["paths"][1]), dtype="<u2").reshape(-1, 2)
     wet = [Polygon(out_of(p[0], 10), [h for r in p[1:] if len(h := out_of(r, 10)) > 2]).buffer(3) for p in (*model["water"], *model.get("pools", ())) if len(p[0]) > 5]
-    over = [LineString(line).buffer(half / 10 + 3) for kind, half, flat, _ in model.get("decks", ()) if kind < 4 and len(line := out_of(flat, 10)) > 1]  # not the paths by the water
+    over = [LineString(line).buffer(half / 10 + 3) for kind, half, flat, *_ in model.get("decks", ()) if kind < 4 and len(line := out_of(flat, 10)) > 1]  # not the paths by the water
     bad = unary_union(wet + over)
     order = np.argsort(np.hypot(*points[pairs[:, 0]].T) + np.hypot(*points[pairs[:, 1]].T)) if len(pairs) else []
     for a, b in pairs[order]:

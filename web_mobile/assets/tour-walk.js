@@ -1,6 +1,6 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226inside10";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, lidOf, openOf, spans } from "./tour-world.js?v=20261226inside10";
 import { ISLET } from "./tour-sight.js?v=20261226inside10";
 import { laid, SKIRT } from "./tour-span.js?v=20261226inside10";
 import { postsOf } from "./tour-town.js?v=20261226inside10";
@@ -32,7 +32,7 @@ export class Footing {
     this.flyovers = shape.flyovers || []; // tour-fly.js의 Flyover
     for (const fly of this.flyovers) for (const w of fly.walls()) this.wall(...w);
     this.spans = shape.spans; // tour-span.js의 Spans
-    if (this.spans) for (const [a, b, low, high, thick, thin, rail] of this.spans.walls(ground)) this.wall(a, b, low, high, thick, thin, high, rail);
+    if (this.spans) for (const [a, b, low, high, thick, thin, rail] of this.spans.walls(openOf(shape, ground))) this.wall(a, b, low, high, thick, thin, high, rail);
     const { blocks, around, areas, water, pools, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
@@ -59,9 +59,9 @@ export class Footing {
       for (const house of houses) this.solid(house);
     }
 
-    this.tunnels = tunnels.flatMap(({ name, pts, floor, half, clear, made }) => pts.slice(1).map((b, i) => {
+    this.tunnels = tunnels.flatMap(({ name, pts, floor, half, clear, made, lids }) => pts.slice(1).map((b, i) => {
       const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear, made };
+      return { name, a, b, l, ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, from: floor[i], to: floor[i + 1], half, clear, made, lids };
     }));
     this.cuts = cutsOf({ tunnels }, ground);
     for (const t of this.tunnels) {
@@ -70,7 +70,9 @@ export class Footing {
       for (let k = 0; k < n; k++) for (const o of [-t.half, t.half]) {
         const at = (s) => [t.a[0] + t.ux * s - t.uy * o, t.a[1] + t.uy * s + t.ux * o], p = at((t.l * k) / n), q = at((t.l * (k + 1)) / n);
         const f = t.from + ((t.to - t.from) * (k + 0.5)) / n, h = ground.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
-        if (Math.abs(h - f) > 0.35) this.wall(p, q, f - 1, this.bare((p[0] + q[0] + t.uy * Math.sign(o)) / 2, (p[1] + q[1] - t.ux * Math.sign(o)) / 2) ? h + 0.95 : f + t.clear);
+        if (Math.abs(h - f) < 0.35) continue;
+        const x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, high = this.bare(x + (t.uy * Math.sign(o)) / 2, y - (t.ux * Math.sign(o)) / 2) ? h + 0.95 : f + t.clear;
+        this.wall(p, q, f - 1, lidOf(t, x, y, f, high));
       }
     }
     // 올림픽대로 난간. 지하보도 안에서는 머리 위로 지나간다
@@ -120,11 +122,11 @@ export class Footing {
     return pad > 0 && this.near(x, y).some((w) => !w.thin && w.high > 900 && reach(w, x, y)[0] < pad);
   }
 
-  // 다리나 고가 위에 서 있는지. 거기서는 땅에 선 나무와 가로등, 건물이 몸을 막지 않는다. 찻길이 아닌 판은 땅에서 떠 있을 때만 다리로 본다
+  // 다리나 고가 위에 서 있는지. 거기서는 땅에 선 나무와 가로등, 건물이 몸을 막지 않는다. 지하차도의 지붕 밑도 그렇다. 찻길이 아닌 판은 땅에서 떠 있을 때만 다리로 본다
   aloft(x, y, h) {
     let on = false;
     this.spans?.over(x, y, (top, d) => { if (!on && !laid(d) && Math.abs(top - h) < 0.9 && (d.kind === ROAD || top - this.ground.at(x, y) > 1.2)) on = true; });
-    return on || this.flyovers.some((fly) => { const top = fly.deck(x, y); return top !== null && Math.abs(top - h) < 0.9; });
+    return on || this.tunnels.some((t) => { if (!(t.clear > 4)) return false; const f = this.under(t, x, y); return f !== null && Math.abs(f - h) < 0.9 && this.ground.at(x, y) > f + t.clear - 0.5; }) || this.flyovers.some((fly) => { const top = fly.deck(x, y); return top !== null && Math.abs(top - h) < 0.9; });
   }
 
   // 다리 위에 선 몸(발의 높이 h)이 지나쳐도 되는 벽인지: 땅에서부터 선 것과, 높이가 다른 옆 다리의 난간

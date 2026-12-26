@@ -7,6 +7,7 @@ bridges: level across, rounded lengthways, on the height the ground would have w
 
 from __future__ import annotations
 
+import heapq
 import math
 from collections import defaultdict
 
@@ -17,9 +18,8 @@ from shapely import STRtree, distance, line_locate_point, points
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
-from tour_decks import spread
 
-CYCLE, WALK = 4, 5  # after the kinds of tour_decks.py
+CYCLE, WALK = 4, 5  # after the kinds of tour_level.py
 PATHS = ("cycleway", "footway", "path", "pedestrian")
 REACH = 540  # metres from the middle of the tile: further than its pieces go, so that two tiles agree on their border
 RIVER, STREAM = 260, 45  # metres from the shore that belong to it
@@ -29,6 +29,24 @@ STEEP = {CYCLE: 0.12, WALK: 0.4}  # and at most, where it has to come down to a 
 PARK = -5.0  # metres: the lawns by the 한강, of build_tour.py, with a little for the roundness of the ground
 OVER = 0.04  # metres that a path lies above the ground at least
 WIDE = 2.0  # half of a cycleway in the parks of the 한강, which has a lane each way
+
+
+def spread(start: dict, links: dict, cost, sign: int) -> dict:
+    """The lowest value each point gets from the others when it grows on the way (sign 1), or the highest when it falls (sign -1)."""
+    best, heap = dict(start), [(sign * v, n, k) for n, (k, v) in enumerate(start.items())]
+    turn = len(heap)
+    heapq.heapify(heap)
+    while heap:
+        v, _, k = heapq.heappop(heap)
+        if v > sign * best[k] + 1e-9:
+            continue
+        for other, long, kind in links[k]:
+            w = v + long * cost(kind)
+            if other not in best or w < sign * best[other] - 1e-9:
+                best[other] = sign * w
+                turn += 1
+                heapq.heappush(heap, (w, turn, other))
+    return best
 
 
 def _line(flat: list[int]) -> np.ndarray:
@@ -125,17 +143,17 @@ def ribbons(roads: list, decks: list, firm, ground, river, pools: list) -> list[
         for a, b in tree.query(spots, predicate="dwithin", distance=14).T:
             if drives[b][0].distance(spots[a]) < drives[b][1] + 1.2:
                 fixed[a] = float(top[a])
-    for kind, half, flat, high in decks:
+    for kind, half, flat, high, *_ in decks:
         p = _line(flat)
         if kind == 2 or len(p) < 2:
             continue
-        for q, h in ((p[0], high[0] / 10), (p[-1], high[-1] / 10)):
+        for q, h in ((p[0], high[0] / 100), (p[-1], high[-1] / 100)):
             near = ends[np.hypot(*(at[ends] - q).T) < 2.5]
             fixed.update({int(k): max(h, float(top[k])) for k in near if abs(h - want[k]) < 3})
         if kind == 0:  # one that crosses the end of a bridge lies on it
             s = LineString(p)
             for k in np.flatnonzero(distance(points(at), s) < half / 10 + halves + 0.3):
-                h = float(np.interp(line_locate_point(s, Point(at[k])), np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))], np.array(high) / 10))
+                h = float(np.interp(line_locate_point(s, Point(at[k])), np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))], np.array(high) / 100))
                 if abs(h - want[k]) < 1.6:
                     fixed[int(k)] = top[k] = max(h + 0.02, float(top[k]))
 

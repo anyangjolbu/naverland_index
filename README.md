@@ -180,7 +180,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 - **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 세 단지(아크로리버파크, 원펜타스, 원베일리)의 집과 정원은 `scripts/tour_core.py`가 단지마다 `tour/t/c/<번호>.json.br`로 뽑고, 그 땅의 조각이 필요해질 때 워커가 함께 지어 얹는다(`tour-core.js`). 다른 단지를 이렇게 다듬을 때는 `tour_core.py`의 `GROUNDS`에 한 줄, `tour-core.js`의 `STYLES`에 생김새를 더하고, 그 땅이 든 구역만 `tour_pieces.py --only`로 다시 자르면 된다. 구를 다시 만들지 않는다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
-땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.
+땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_level.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.
 
 1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
 2. `pip install osmium shapely pillow brotli pyshp pyproj`

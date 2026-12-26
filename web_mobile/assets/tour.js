@@ -40,7 +40,7 @@ import { Words } from "./tour-word.js?v=20261226inside10";
 import { layYard } from "./tour-yard.js?v=20261226inside10";
 import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226inside10";
 import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226inside10";
-import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261226inside10";
+import { buildRails, buildTunnels, inside, Pile, stuffMaterial, openOf } from "./tour-world.js?v=20261226inside10";
 import { acro } from "./tour-acro.js?v=20261226inside10";
 import { bedsOf, paintBeds } from "./tour-bed.js?v=20261226inside10";
 import { one } from "./tour-one.js?v=20261226inside10";
@@ -285,7 +285,7 @@ class Tour {
       this.boards = boardsOf(data, this.shape, this.ground, pile);
       for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
       this.shape.spans = this.shape.decks.length ? new Spans(this.shape.decks, this.ground) : null;
-      if (this.shape.spans) buildSpans(this.shape.spans, pile, this.ground);
+      if (this.shape.spans) buildSpans(this.shape.spans, pile, openOf(this.shape, this.ground));
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
       clearUnder(this.shape, this.ground);
       this.kits = new Kits();
@@ -754,7 +754,7 @@ class Tour {
   // 고가도로나 지하차도로 다니는 길(lane)의 차는 그 높이에서, 다른 차는 땅에서 디딜 곳을 찾는다
   carHigh(x, y, ux, uy, { deck, part }) {
     if (deck) for (const fly of this.footing.flyovers) { const h = fly.deck(x, y); if (h !== null) return h; }
-    if (part && part.way <= 0) { const h = this.shape.spans?.road(x, y, ux, uy) ?? null; if (h !== null) return h; }
+    if (part && part.way <= 0) { const h = this.shape.spans?.road(x, y, ux, uy, part.low) ?? null; if (h !== null) return h; }
     if (part?.way < 0) for (const t of this.footing.tunnels) if (t.clear > 4 && Math.abs(ux * t.ux + uy * t.uy) > 0.8) { const f = this.footing.under(t, x, y); if (f !== null) return f; }
     return this.ground.at(x, y);
   }

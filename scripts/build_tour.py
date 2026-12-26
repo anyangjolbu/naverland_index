@@ -40,7 +40,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from shapely import STRtree, contains_xy, get_coordinates, point_on_surface, prepare
+from shapely import STRtree, contains_xy, get_coordinates, point_on_surface, points, prepare
 from shapely.affinity import rotate
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
@@ -49,7 +49,8 @@ from shapely.ops import nearest_points, unary_union
 import tour_pieces
 import tour_terrain
 from tour_plans import PLANS
-from tour_decks import decks as raised
+from tour_level import driven, shaped
+from tour_level import near as raised
 from tour_paths import ribbons
 from tour_streets import FAST, WIDTH, Avenue, Flyover, SchoolZone, Streets, lanes_of, lines_of
 
@@ -72,6 +73,7 @@ class Dip:
     clear: float = 4.2  # from the floor to the ceiling
     wall: str = ""  # the colour of its bricks, plain concrete without
     sign: str = ""  # over the way in
+    fast: bool = False  # a fast road: in a tile tour_level.py digs it, with those before and behind it
 
     @property
     def way(self) -> LineString:
@@ -174,7 +176,7 @@ PLACES = {
         dips=(
             Dip("잠수교 가는 길", ((469.9, 264.6, None), (463.3, 282.2, 0.6), (447, 323.6, -1.9), (388.8, 465.8, PARK)), 4.3, marks=((0, 1, 0),), clear=5.2, wall="#5C4037", sign="잠수교"),
             Dip("잠수교 보행로", ((469.2, 284.5, None), (452.9, 325.9, 0.2), (396.2, 464.8, PARK)), 1.7, car=0, clear=2.9, wall="#5C4037"),
-            Dip("올림픽대로", ((270, 305, None), (382.7, 370.3, 2), (454.7, 407.7, 2), (575, 473.6, None)), 8.9, marks=((-3.3, 0, 1), (0, 0, 1), (3.3, 0, 1))),
+            Dip("올림픽대로", ((270, 305, None), (382.7, 370.3, 2), (454.7, 407.7, 2), (575, 473.6, None)), 8.9, marks=((-3.3, 0, 1), (0, 0, 1), (3.3, 0, 1)), fast=True),
         ),
         lawns=(("garden", ((454, 268), (441, 301), (439, 313), (425, 365), (418.5, 392), (428, 398), (446, 359), (458, 333), (478, 284), (484, 268))),),
         landings=(("반포대교", (411, 413), (-0.342, 0.94)),),
@@ -1156,6 +1158,8 @@ def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:
         points = [(a[0] - ux * ramp, a[1] - uy * ramp), a, b, (b[0] + ux * ramp, b[1] + uy * ramp)]
         out.append({"name": place.underpass, "line": points, "floor": [0.0, -4.4, -4.4, 0.0], "half": place.underpass_half, "car": 1})
     for dip in place.dips:
+        if place.tile and dip.fast:
+            continue
         points = [p[:2] for p in dip.line]
         floor = [round(float(ground.at(np.array([p[0]]), np.array([p[1]]))[0]), 2) if p[2] is None else p[2] for p in dip.line]
         out.append({"name": dip.name, "line": points, "floor": floor, "half": dip.half, "car": dip.car, "marks": dip.marks, "clear": dip.clear, "wall": dip.wall, "sign": dip.sign})
@@ -1276,44 +1280,96 @@ def feet(ground: Ground, rings: list) -> np.ndarray:
     return ground.at(at[:, 0], at[:, 1])
 
 
-def spans(found: dict[str, list], net: Streets, ground: Ground, heights: dict, river, roads: list, pools: list) -> list[list]:
-    """The bridges, and the paths along the water: rows like those of the bridges but with heights in centimetres. heights: the ground as it is written down."""
+def spans(rows: list, ground: Ground, heights: dict, river, roads: list, pools: list) -> list[list]:
+    """The bridges (rows of tour_level.py), and the paths along the water: kind, half the width in decimetres, the line, the heights in centimetres, and the lanes
+    of a road and whether it lies on the ground. heights: the ground as it is written down."""
     drawn = tour_pieces.Ground({"ground": heights})
-    decks = [[kind, round(half * 10), tenths(p), [round(h * 10) for h in high]] for kind, half, p, high in raised(found, net, ground.firm, river, drawn.at)]
+    decks = [[kind, round(half * 10), tenths(p), [round(float(h) * 100) for h in high], *([lanes, low] if kind == 0 else [])] for kind, half, p, high, lanes, *_, low in rows]
     return decks + [[kind, round(half * 10), tenths(p), [round(float(h) * 100) for h in high]] for kind, half, p, high in ribbons(roads, decks, ground.firm, drawn.at, river, pools)]
 
 
-def grounded(found: dict[str, list], place: Place, folder: Path) -> tuple[dict, Ground, Streets, object, list]:
-    """What the heights of a tile come from: its things, its ground, its streets, the river and the other waters."""
+def bends(p: np.ndarray, slack: float) -> list[int]:
+    """Which points a line needs to stay within this of itself."""
+    out, todo = {0, len(p) - 1}, [(0, len(p) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        far, u = p[a + 1 : b] - p[a], p[b] - p[a]
+        t = np.clip(far @ u / max(u @ u, 1e-9), 0, 1)
+        off = np.linalg.norm(far - t[:, None] * u, axis=1)
+        k = int(np.argmax(off))
+        if off[k] > slack:
+            out.add(a + 1 + k)
+            todo += [(a, a + 1 + k), (a + 1 + k, b)]
+    return sorted(out)
+
+
+def underpasses(rows: list, shapes: list) -> list[dict]:
+    """Those of the fast roads, as tunnels() has the others. With the roads that lie on them, lids: their walls end below those."""
+    out = []
+    for _, half, p, z, lanes, name in (r for r in shapes if r[0] == 2 and min(np.hypot(*r[2].T)) < 1300):
+        n, edge = abs(lanes), half - 0.75
+        marks = [[-edge, 1, 0], [edge, 0, 0], *([-edge + 2 * edge * k / n, 0, 1] for k in range(1, n))] if lanes > 0 else [[-edge, 0, 0], [0, 1, 0], [edge, 0, 0]]
+        keep = bends(np.c_[p, z], 0.04)  # each straight part is one hole for the shader of the ground
+        out.append({"name": f"{name} 지하차도".strip(), "line": [tuple(map(float, q)) for q in p[keep]], "floor": [round(float(h) + tour_pieces.CURB, 2) for h in z[keep]], "half": half, "car": 1, "clear": 4.6, "wall": "#B9B7AF", "marks": [[round(o, 2), *more] for o, *more in marks], "dug": 1})
+        way, lids = LineString(p), []
+        for kind, wide, q, h, *_ in rows:
+            if kind == 0 and way.distance(LineString(q)) < half + wide + 1.5:
+                on = np.flatnonzero(way.distance(points(q)) < half + wide + 14)
+                if len(on):
+                    on = slice(max(0, on[0] - 1), on[-1] + 2)
+                    lids.append([round(wide * 10), tenths(q[on]), [round(float(v) * 100) for v in h[on]]])
+        out[-1]["lids"] = lids
+    return out
+
+
+def cleared(trees: str, below: list[dict], shapes: list) -> str:
+    """The trees that do not stand in the way of an underpass, nor on a road that was moved."""
+    at = np.frombuffer(base64.b64decode(trees), dtype="<i2").reshape(-1, 3)
+    roads = [LineString(r[2]).buffer(r[1] - 0.2) for r in shapes if r[0] == 1 and min(np.hypot(*r[2].T)) < 1300]
+    if below or roads:
+        at = at[~contains_xy(unary_union([*roads, *(LineString(t["line"]).buffer(t["half"] + 1.5) for t in below)]), at[:, 0] / 10, at[:, 1] / 10)]
+    return pack(at)
+
+
+def grounded(found: dict[str, list], place: Place, folder: Path) -> tuple[dict, Ground, object, list]:
+    """What the heights of a tile come from: its things, its ground, the river and the other waters."""
     found = moved(found, place)
     repave(found, plans_at(place))
     river, islands = rivers(found, place)
     river = unary_union([river, *(i["shape"].buffer(1) for i in islands)])
     pools = waters(found, river)
     ground = Ground(found, place, river, tile_heights(place, folder / "terrain"), pools)
-    net = Streets.__new__(Streets)  # the decks ask it for the width of a street, and that of a bridge does not depend on what stands beside it
-    net.place, net.dips = place, []
-    return found, ground, net, river, pools
+    return found, ground, river, pools
 
 
 def relaid(model: dict, found: dict[str, list], place: Place, folder: Path) -> dict:
-    """A tile that is built already, with only its bridges and the paths by its waters worked out again."""
-    found, ground, net, river, pools = grounded(found, place, folder)
-    return {**model, "decks": spans(found, net, ground, model["ground"], river, model["roads"], pools)}
+    """A tile that is built already, with only its bridges, the ground of its fast roads, the lanes on both and the paths by its waters worked out again."""
+    _, ground, river, pools = grounded(found, place, folder)
+    was = model.get("was") or [model["ground"], model["street"]["drives"]]  # how it lay before the roads were cut into it
+    rows, shapes = raised(folder, *place.offset)
+    heights = shaped(was[0], shapes)
+    below = underpasses(rows, shapes)
+    return {**model, "was": was, "ground": heights, "street": {**model["street"], "drives": driven(was[1], rows), "flyovers": []}, "decks": spans(rows, ground, heights, river, model["roads"], pools), "trees": cleared(model["trees"], below, shapes), "tunnels": [t for t in model["tunnels"] if not t.get("dug") and t["name"] not in {dip.name for dip in place.dips if dip.fast}] + [{**t, "line": tenths(t["line"])} for t in below]}
 
 
 def lifted(model: dict, found: dict[str, list], place: Place, folder: Path) -> dict:
     """A tile that is built already, on the ground as it is now. Only what has a height is worked out again, in a seventh of the time."""
-    found, ground, net, river, pools = grounded(found, place, folder)
+    found, ground, river, pools = grounded(found, place, folder)
     base = feet(ground, [np.cumsum(np.array(row[0]).reshape(-1, 2), axis=0) / 10 for row in model["around"]])
     old = {t["name"]: t for t in model["tunnels"]}
-    heights = {"side": SIDE, "sizes": RINGS, "units": [10] + [2] * (len(RINGS) - 1), "heights": squares(ground, 10)}
+    rows, shapes = raised(folder, *place.offset)
+    was = [{"side": SIDE, "sizes": RINGS, "units": [10] + [2] * (len(RINGS) - 1), "heights": squares(ground, 10)}, (model.get("was") or [0, model["street"]["drives"]])[1]]
+    heights = shaped(was[0], shapes)
     return {
         **model,
         "around": [[*row[:3], round(float(h) * 10), *row[4:]] for row, h in zip(model["around"], base)],
         "ground": heights,
-        "decks": spans(found, net, ground, heights, river, model["roads"], pools),
-        "tunnels": [{**old[t["name"]], "floor": t["floor"]} for t in tunnels(found, place, ground)],
+        "was": was,
+        "street": {**model["street"], "drives": driven(was[1], rows), "flyovers": []},
+        "decks": spans(rows, ground, heights, river, model["roads"], pools),
+        "tunnels": [{**old[t["name"]], "floor": t["floor"]} for t in tunnels(found, place, ground)] + [{**t, "line": tenths(t["line"])} for t in underpasses(rows, shapes)],
         "landmarks": landmarks(Frame(place.lat, place.lng), ground),
     }
 
@@ -1357,7 +1413,7 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     doors(own, lines)
     gates = [] if place.tile else entries(around, place)  # the doors were read off outlines as fine as those in the middle
     steps = approaches(own, around, lines, net) + spurs(gates, around, lines, net)
-    under = tunnels(found, place, ground)
+    under = tunnels(found, place, ground) + underpasses(*(raised(folder, *place.offset) if place.tile else ([], [])))
     trees = plant(found, place, shapes, around, lines, areas, unary_union([river, *pools]), ground, under, net)
     lines += steps
     say(f"{len(trees)} trees, {len(lines)} roads and paths, {len(areas)} areas")
@@ -1365,6 +1421,9 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
     free = unary_union([LineString(p).buffer(2.5) for _, _, p, *_ in steps] + [Point(b["door"][:2]).buffer(5) for b in gates])
     trees = trees[[not any(at_door(x / 10, y / 10, b["door"]) for b in own) and not contains_xy(free, x / 10, y / 10) for x, y, _ in trees]]
     heights = {"side": SIDE, "sizes": RINGS, "units": [unit] + [2] * (len(RINGS) - 1), "heights": grids}
+    rows, shapes = raised(folder, *place.offset) if place.tile else ([], [])
+    things = street_things(found, net)
+    was, heights = [heights, things["drives"]], shaped(heights, shapes)
     ways = [[k, round(w * 10), tenths(p), level, int(oneway), *(int(v) for v in more)] for k, w, p, level, oneway, *more in lines]
     schools = {t["name"]: shape(p).centroid for _, t, p in found["areas"] if t.get("amenity") == "school" and t.get("name")}
 
@@ -1388,11 +1447,12 @@ def build(found: dict[str, list], place: Place, folder: Path, trade: Path | None
         "shops": [[i, b["shops"]] for i, b in enumerate(around) if b["shops"]],
         "listed": listed,
         "yard": place.yard,
-        "street": street_things(found, net),
+        "street": {**things, "drives": driven(things["drives"], rows)},
+        **({"was": was} if place.tile else {}),
         "names": [[b["name"], round(b["at"][0]), round(b["at"][1]), round(b["height"])] for b in around if b["name"] and b["far"] < 700 and not b["name"].replace("동", "").isdigit()],
         "ground": heights,
         **({"pools": flat(unary_union(pools))} if pools else {}),
-        **({"decks": spans(found, net, ground, heights, river, ways, pools)} if place.tile else {}),
+        **({"decks": spans(rows, ground, heights, river, ways, pools)} if place.tile else {}),
         "water": flat(river.intersection(box(-8200, -8200, 8200, 8200)).simplify(1.5)),
         "areas": [[k, flat(s)] for k, s in areas],
         "roads": ways,

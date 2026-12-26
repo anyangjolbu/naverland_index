@@ -56,7 +56,7 @@ export function weave(street, paved) {
   for (const { bus, speed, share, pts, gates, deck, part, ends, from } of street.drives) { // ends: 조각을 이은 길. [앞이 트였는지, 뒤가 트였는지]
     const cut = ends ? { pts: fine(pts), shift: 0 } : clip(pts);
     if (cut.pts.length < 2) continue;
-    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, from: part.from - cut.shift, to: part.to - cut.shift, more: part.more?.map((o) => o.map((s) => s - cut.shift)) }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
+    const lane = new Lane(cut.pts, { speed, bus: !!bus, share, deck, part: part && { way: part.way, low: part.low, from: part.from - cut.shift, to: part.to - cut.shift, more: part.more?.map((o) => o.map((s) => s - cut.shift)) }, gates: gates.map((g) => ({ ...g, at: g.at - cut.shift })).filter((g) => g.at > 4) });
     if (lane.long < 30) continue;
     lane.open = ends ? ends[1] : cut.open || Math.hypot(...cut.pts[cut.pts.length - 1]) > 700; // 멀리서 끝나는 길은 거기서 사라져도 보이지 않는다
     lane.fresh = ends ? ends[0] : cut.shift > 0 || Math.hypot(...cut.pts[0]) > EDGE - 40; // 둘레 밖에서 들어오는 길

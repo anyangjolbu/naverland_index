@@ -1,4 +1,4 @@
-// 3D 임장의 다리와 고가: 서울 어디에나 있는 다리, 고가도로, 육교, 땅 위의 철길. 자료만으로 짓는다(scripts/tour_decks.py).
+// 3D 임장의 다리와 고가: 서울 어디에나 있는 다리, 고가도로, 육교, 땅 위의 철길. 자료만으로 짓는다(scripts/tour_level.py).
 // 한강과 하천 가의 자전거길과 산책로도 같은 꼴의 띠로 땅 위에 깐다(scripts/tour_paths.py). 8m 눈금의 땅은 물가에서 들쭉날쭉해 그대로 달릴 수 없다.
 // 반포대교처럼 따로 지은 다리는 tour-river.js에, 강남터미널고가도로는 tour-fly.js에 있다
 import { tier } from "./tour-tier.js?v=20261226inside10";
@@ -12,11 +12,11 @@ export const laid = ({ kind }) => kind >= CYCLE; // 다리가 아니라 땅에 �
 export class Spans {
   constructor(rows, ground, most = 1500) { // most: 이보다 먼 판은 디디지 않는다(m)
     this.cells = new Map();
-    this.list = rows.map(({ kind, half, pts, high }) => {
+    this.list = rows.map(({ kind, half, pts, high, lanes = 0, low = false }) => { // low: 땅 위를 달리는 빠른 길. 땅은 8m 눈금이라 울퉁불퉁해서, 그 위에 매끈한 판을 깐다
       const n = pts.length, way = pts.slice(1).map((b, i) => { const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
       const side = pts.map((_, i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1, k = Math.min(1.5, 2 / l); return [(y / l) * k, (-x / l) * k]; }); // 오른쪽. 꺾인 곳에서는 조금 길다
       const top = high.map((h, i) => { const land = Math.hypot(...pts[i]) < most ? ground.at(...pts[i]) + (kind < CYCLE ? 0.05 : 0.02) : -99; return h > land - 2 ? Math.max(h, land) : h; }); // 땅에 깊이 묻힌 끝은 터널의 어귀다
-      return { kind, half, pts, top, side, way };
+      return { kind, half, pts, top, side, way, lanes, low };
     });
     this.list.forEach((d, n) => {
       for (let i = 0; i < d.pts.length - 1; i++) {
@@ -39,10 +39,10 @@ export class Spans {
     }
   }
 
-  // 그 방향으로 달리는 차가 놓일 찻길의 높이. 없으면 null
-  road(x, y, ux, uy) {
+  // 그 방향으로 달리는 차가 놓일 찻길의 높이. 없으면 null. low면 위에 겹쳐 지나는 다리가 아니라 땅 위의 길만 본다
+  road(x, y, ux, uy, low = false) {
     let best = null, least = 1e9;
-    this.over(x, y, (h, d, [a, b], o) => { if (d.kind === ROAD && Math.abs(a * ux + b * uy) > 0.75 && Math.abs(o) - d.half < least) { least = Math.abs(o) - d.half; best = h; } }, 2.5);
+    this.over(x, y, (h, d, [a, b], o) => { if (d.kind === ROAD && (d.low || !low) && Math.abs(a * ux + b * uy) > 0.75 && Math.abs(o) - d.half < least) { least = Math.abs(o) - d.half; best = h; } }, 2.5);
     return best;
   }
 
@@ -53,9 +53,24 @@ export class Spans {
       if ((m === n && Math.abs(i - own) < 4) || laid(d)) continue; // 한 바퀴 돌아 저를 다시 만나는 고리도 있다
       const [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, to = Math.min(l, Math.max(0, s)), off = Math.abs((x - ax) * uy - (y - ay) * ux), gap = Math.abs(d.top[i] + ((d.top[i + 1] - d.top[i]) * to) / (l || 1) - h);
       if (gap < LEVEL && off < d.half - 0.3 && s > -0.4 && s < l + 0.4) return true;
+      if (n >= 0 && m !== n && d.lanes > 0 && this.list[n].lanes > 0) { const [vx, vy] = this.list[n].way[own]; if (ux * vx + uy * vy < -0.8) continue; } // 마주 오는 찻길과의 사이에는 중앙분리대가 선다
       if (m !== n && d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < d.half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
     }
     return false;
+  }
+
+  // n번 판의 차선이 더 넓은 다른 찻길 판 위에 놓이는지: 진입로가 합쳐지는 자리에는 본선의 차선만 긋는다
+  covered(x, y, h, n) {
+    const { half } = this.list[n];
+    let hid = false;
+    this.over(x, y, (top, d, _, o, m) => { if (m !== n && d.kind === ROAD && d.lanes && Math.abs(top - h) < 0.5 && Math.abs(o) < d.half - 0.4 && (d.half > half + 0.05 || (d.half > half - 0.05 && m < n))) hid = true; });
+    return hid;
+  }
+
+  // i번째 마디의 옆으로 떨어지면 닿는 땅의 높이. 땅 위에 깐 길(low)은 가운데가 아니라 가장자리 바로 밖을 본다: 옆이 지하차도의 어귀일 수 있다
+  drop(d, i, k, ground) {
+    const x = (d.pts[i][0] + d.pts[i + 1][0]) / 2, y = (d.pts[i][1] + d.pts[i + 1][1]) / 2, off = d.low ? (d.half + 0.7) * k : 0;
+    return Math.min(ground.at(x + d.way[i][1] * off, y - d.way[i][0] * off), d.low ? ground.at(x, y) : 1e9);
   }
 
   // i번째 마디의 난간이 서는 토막들 [from, to](0~1). 진입로가 드나드는 자리는 비운다
@@ -73,7 +88,7 @@ export class Spans {
   // (x, y)에 선 것이 판에 닿지 않고 설 수 있는 키(m). land는 그 자리의 땅, slack만큼 비켜난 판까지 본다. 위에 판이 없으면 1e9
   room(x, y, land, slack = 0) {
     let best = 1e9;
-    this.over(x, y, (top, { kind, half }, _, o) => { best = Math.min(best, kind < CYCLE ? top - THICK[kind] - land : Math.abs(o) < half + 0.3 ? 0 : 1e9); }, slack);
+    this.over(x, y, (top, { kind, half, low }, _, o) => { best = Math.min(best, kind < CYCLE && !low ? top - THICK[kind] - land : Math.abs(o) < half + 0.3 ? 0 : 1e9); }, slack);
     return best;
   }
 
@@ -109,9 +124,10 @@ export class Spans {
       if ((d.kind === RAIL && !d.pts.some((p) => Math.hypot(...p) < NEAR))) return;
       for (let i = 0; i < d.pts.length - 1; i++) {
         if (Math.hypot(...d.pts[i]) > NEAR) continue;
-        const h = (d.top[i] + d.top[i + 1]) / 2, under = h - THICK[d.kind], land = ground.at((d.pts[i][0] + d.pts[i + 1][0]) / 2, (d.pts[i][1] + d.pts[i + 1][1]) / 2);
-        if (h - land < 0.5) continue; // 땅에 거의 붙은 곳은 어디로든 드나든다
+        const h = (d.top[i] + d.top[i + 1]) / 2, under = h - THICK[d.kind];
         for (const k of [-1, 1]) {
+          const land = this.drop(d, i, k, ground);
+          if (h - land < (d.low ? 1.2 : 0.5)) continue; // 땅에 거의 붙은 곳은 어디로든 드나든다
           const [a, b] = [i, i + 1].map((j) => [d.pts[j][0] + d.side[j][0] * d.half * k, d.pts[j][1] + d.side[j][1] * d.half * k]), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
           for (const [s, e] of this.rails(n, i, k)) { const top = d.top[i] + ((d.top[i + 1] - d.top[i]) * (s + e)) / 2; out.push([at(s), at(e), under - land < 2.1 ? Math.min(land, under) - 3 : top - THICK[d.kind], top + RAILING[d.kind], 0.12, false, true]); }
         }
@@ -193,6 +209,19 @@ function layPath(spans, n, pile, ground) {
   }
 }
 
+const WHITE = 0, YELLOW = 1;
+// 찻길 판의 차선들 [가운데에서 떨어진 거리, 빛깔, 긋는 길이, 비우는 길이]. lanes가 +면 한 방향이라 왼쪽 가장자리가 노랗고, -면 가운데에 노란 두 줄이 있다
+function lined({ half, lanes }) {
+  const n = Math.abs(lanes), edge = half - 0.75, dash = n > 2 ? [5, 8] : [3, 5], out = [[-edge, lanes > 0 ? YELLOW : WHITE, 1, 0], [edge, WHITE, 1, 0]];
+  if (lanes > 0) for (let k = 1; k < n; k++) out.push([-edge + (2 * edge * k) / n, WHITE, ...dash]);
+  else if (half > 2.6) {
+    const side = Math.max(1, Math.floor(n / 2));
+    out.push([-0.14, YELLOW, 1, 0], [0.14, YELLOW, 1, 0]);
+    for (let k = 1; k < side; k++) for (const s of [-1, 1]) out.push([(s * edge * k) / side, WHITE, ...dash]);
+  }
+  return out;
+}
+
 export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀리서만 볼 다리
   const tar = paint("#4A4B4E"), slab = paint("#A5A196", MADE.stone), low = paint("#827F77"), rail = paint("#B9B7AF", MADE.stone), steel = paint("#8D9499", MADE.metal), stone = paint("#B4AC9F", MADE.stone), gravel = paint("#7B756C"), track = paint("#5A5552", MADE.metal), white = paint("#DADAD4"), yellow = paint("#D8A93A");
   spans.list.forEach((d, n) => {
@@ -209,23 +238,31 @@ export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀�
       const a = at(i, o), b = at(i + 1, o), [s, e] = out > 0 ? part : [part[1], part[0]], mid = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], high = (t) => top[i] + (top[i + 1] - top[i]) * t;
       pile.wall(mid(s), mid(e), high(s) + from, high(s) + to, look, high(e) + from, high(e) + to);
     };
-    let since = 14;
+    let since = 14, run = 0;
     for (let i = 0; i < last; i++) {
       const away = Math.hypot(...pts[i]), long = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), land = away < 1500 ? ground.at(...pts[i]) : 0, tall = top[i] - land, high = RAILING[kind], plain = rough || (away > 900 && tier.level < 3); // 폰에서 먼 다리는 판과 옆면, 기둥만
       strip(i, -half, half, 0, floor);
       if (tall > thick + 0.3 && !plain) strip(i, -half, half, -thick, low, true);
       for (const k of [-1, 1]) {
         wall(i, half * k, -(tall < 3 ? Math.max(thick, tall + 1) : thick), plain && kind !== STAIRS ? high : 0, slab, k); // 낮은 곳은 땅까지 막힌 벽이다
-        if (plain || ((top[i] + top[i + 1]) / 2 - land < 0.5 && kind !== RAIL)) continue;
+        if (plain || ((top[i] + top[i + 1]) / 2 - (d.low ? spans.drop(d, i, k, ground) : land) < (d.low ? 1.2 : 0.5) && kind !== RAIL)) continue;
         for (const part of away < 1500 ? spans.rails(n, i, k) : [WHOLE]) if (kind === ROAD || kind === RAIL) {
           wall(i, half * k, 0, high, rail, k, part);
           if (away < (tier.level < 3 ? 600 : 1500)) { wall(i, (half - 0.25) * k, 0, high, rail, -k, part); strip(i, k > 0 ? half - 0.25 : -half, k > 0 ? half : -half + 0.25, high, rail, false, part); }
         } else for (const up of away < 600 ? [high, high * 0.66, high * 0.33] : [high]) { wall(i, half * k, up - 0.06, up, steel, k, part); wall(i, half * k, up - 0.06, up, steel, -k, part); }
       }
-      if (kind === ROAD && away < 1100) {
-        for (const k of [-1, 1]) strip(i, k * (half - 1.1) - 0.08, k * (half - 1.1) + 0.08, 0.03, white);
-        if (half > 6 && i % 2) strip(i, -0.08, 0.08, 0.03, yellow);
+      if (kind === ROAD && away < 1100 && d.lanes) for (const [o, look, on, off] of lined(d)) { // 차선. on m를 긋고 off m를 비운다. 더 넓은 길에 얹힌 자리에는 긋지 않는다
+        if (rough) { if (!off) strip(i, o - 0.08, o + 0.08, 0.03, look === YELLOW ? yellow : white); continue; }
+        const [a, b] = [at(i, o), at(i + 1, o)], [p, q] = [at(i, o * 1.02 + Math.sign(o) * 1.3), at(i + 1, o * 1.02 + Math.sign(o) * 1.3)], spot = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t], high = (t) => top[i] + (top[i + 1] - top[i]) * t;
+        const draw = (s, e) => { const m = (s + e) / 2; if (!spans.covered(...spot(a, b, m), high(m), n)) strip(i, o - 0.075, o + 0.075, 0.03, look === YELLOW ? yellow : white, false, [s, e]); };
+        const dashes = (from, to, one, none) => { for (let s = Math.floor((run + from) / (one + none)) * (one + none) - run; s < to; s += one + none) { const u = Math.max(from, s), v = Math.min(to, s + one); if (v - u > 0.05) draw(u / long, v / long); } };
+        if (off) { dashes(0, long, on, off); continue; }
+        for (let s = 0, parts = Math.max(1, Math.round(long / 5)); s < parts; s++) { // 진입로가 드나드는 자리의 가장자리는 점선이다
+          const m = (s + 0.5) / parts, [x, y] = spot(p, q, m);
+          if (spans.shared(x, y, high(m), n, i)) dashes((s / parts) * long, ((s + 1) / parts) * long, 1, 1.5); else draw(s / parts, (s + 1) / parts);
+        }
       }
+      run += long;
       if (kind === RAIL && away < 1500) for (const o of [-0.72, 0.72]) strip(i, o - 0.05, o + 0.05, 0.16, track);
       since += long;
       const room = tall - thick; // 기둥: 서른 걸음마다, 다른 판을 뚫지 않게

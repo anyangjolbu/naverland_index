@@ -35,7 +35,7 @@ import { Footing } from "./tour-walk.js?v=20261226inside10";
 import { hangWalls } from "./tour-wall.js?v=20261226inside10";
 import { parkCars, SAID } from "./tour-park.js?v=20261226inside10";
 import { Words } from "./tour-word.js?v=20261226inside10";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226inside10";
+import { buildRails, buildTunnels, cutsOf, inside, Pile, openOf } from "./tour-world.js?v=20261226inside10";
 import { layYard } from "./tour-yard.js?v=20261226inside10";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
@@ -258,8 +258,8 @@ async function near(name, model, ox, oy) {
   }
   const named = [...boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff), ...grand.boards];
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
-  buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
-  if (shape.spans) buildSpans(shape.spans, stuff, ground);
+  buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made), spans: shape.spans }, ground);
+  if (shape.spans) buildSpans(shape.spans, stuff, openOf(shape, ground));
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
   const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
@@ -385,7 +385,7 @@ function quarters(decks) {
   return out.map((list) => list.filter((d) => d.pts.length > 1));
 }
 
-const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 10) }));
+const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high, lanes = 0]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 100), lanes }));
 
 async function mid(name, model, ox, oy) {
   const out = new Crate(ox, oy), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true), groups = model.houses.map((g) => housesOf(g, model.homes));
@@ -497,19 +497,20 @@ function sew(list, stands) {
   for (const start of [...list.filter((d) => !fed.has(d)), ...list]) { // 고리로 이어진 길은 아무 데서나 시작한다
     if (used.has(start)) continue;
     const one = { ...start, pts: [], gates: [], from: [], part: null }, more = [];
-    let way = 0; // 한 토막이라도 땅 밑을 지나면 -1
+    let way = 0, low = true; // 한 토막이라도 땅 밑을 지나면 -1. low: 어느 토막도 다리에 오르지 않는다
     let at = 0, last = start;
     for (let d = start; d && !used.has(d); d = next.get(d)) {
       used.add(d);
       one.from.push([d.id, at]);
       one.gates.push(...d.gates.map((g) => ({ ...g, at: g.at + at })));
       if (d.part?.way < 0) way = -1;
+      if (d.part && !d.part.low) low = false;
       if (d.part) more.push(...(d.part.more || [[d.part.from, d.part.to]]).map(([a, b]) => [a + at, b + at]));
       one.pts.push(...(one.pts.length ? d.pts.slice(1) : d.pts));
       at += long(d.pts);
       last = d;
     }
-    if (more.length) one.part = { way, from: more[0][0], to: more[more.length - 1][1], more };
+    if (more.length) one.part = { way, low, from: more[0][0], to: more[more.length - 1][1], more };
     const n = one.pts.length;
     one.ends = [!!(start.edge & 1) && beyond(one.pts[0], one.pts[1]), !!(last.edge & 2) && beyond(one.pts[n - 1], one.pts[n - 2])];
     out.push(one);

@@ -3,6 +3,7 @@
     pip install osmium shapely pillow brotli pyshp pyproj
     python scripts/build_region.py register work AL_D010_11_*.zip AL_D010_41_*.zip        once: the buildings of the state, see tour_register.py
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
+    python scripts/build_region.py levels work tiles        once, and after a change of the map: the line and height of all bridges and fast roads, about five minutes
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
     python scripts/build_region.py ground work old-tiles [--only 1,-1] [--jobs 4]      after a change of the ground only: all tiles, 8 s each
     python scripts/build_region.py decks work old-tiles [--only 1,-1] [--jobs 4]       after a change of the bridges or the paths by the water only
@@ -276,6 +277,13 @@ def main() -> None:
         edges = np.array([outline(d).bounds for d in CODES])
         reach = (*(edges[:, :2].min(axis=0) - MARGIN - STEP), *(edges[:, 2:].max(axis=0) + MARGIN + STEP))
         print(tour_register.collect([Path(p) for p in sys.argv[3:]], BASE, reach, Path(sys.argv[2]) / "register.pickle"), "buildings")
+        return
+    if sys.argv[1:2] == ["levels"]:
+        import tour_level
+
+        start = time.time()
+        rows, shapes, _ = tour_level.work_out(Path(sys.argv[2]), Path(sys.argv[3]), CODES.values(), lambda text: print(f"{time.time() - start:5.0f} s  {text}", flush=True))
+        (Path(sys.argv[2]) / "levels.pickle").write_bytes(pickle.dumps((rows, shapes)))
         return
     if sys.argv[1:2] in (["ground"], ["decks"]):
         lift_all(*sys.argv[1:2], sys.argv[2:])

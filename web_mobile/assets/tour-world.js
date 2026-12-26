@@ -231,8 +231,23 @@ export function cutsOf({ tunnels }, ground) {
 }
 export const cutAt = (cuts, x, y, pad = 0) => cuts.find((c) => { const s = (x - c.a[0]) * c.ux + (y - c.a[1]) * c.uy; return s >= c.from && s <= c.to && Math.abs((x - c.a[0]) * c.uy - (y - c.a[1]) * c.ux) < c.half + pad; });
 
+// 지하차도의 옆벽을 (x, y)에 h까지 세울 때의 꼭대기. 바닥은 f다. 그 위나 바로 옆에 얹힌 찻길(lids)로 솟지 않게 그보다 낮춘다
+export function lidOf({ lids = [] }, x, y, f, h) {
+  for (const { half, pts, high } of lids) for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], dx = pts[i + 1][0] - ax, dy = pts[i + 1][1] - ay, l = Math.hypot(dx, dy) || 1, s = Math.max(0, Math.min(l, ((x - ax) * dx + (y - ay) * dy) / l)), top = high[i] + ((high[i + 1] - high[i]) * s) / l;
+    if (top > f + 1 && Math.hypot(x - ax - (dx * s) / l, y - ay - (dy * s) / l) < half + 1.3) h = Math.min(h, top - 0.1);
+  }
+  return h;
+}
+
+// 도려낸 자리에서는 지하차도의 바닥이 땅이다. 그 위로 지나는 진입로에 난간이 서게 한다
+export function openOf(shape, ground) {
+  const cuts = shape.tunnels.some((t) => t.dug) ? cutsOf(shape, ground) : [];
+  return cuts.length ? Object.assign(Object.create(ground), { at: (x, y) => { const h = ground.at(x, y), c = cutAt(cuts, x, y); return c ? Math.min(h, c.low + c.fall * ((x - c.a[0]) * c.ux + (y - c.a[1]) * c.uy)) : h; } }) : ground;
+}
+
 export function buildTunnels(pile, shape, ground) {
-  for (const { pts, floor, half, car, clear, wall: tone, marks = [] } of shape.tunnels) {
+  for (const { pts, floor, half, car, clear, wall: tone, marks = [], lids } of shape.tunnels) {
     const turns = pts.map((p, i) => { // 꺾이는 곳에서 옆으로 벌리는 방향. 두 토막의 벽이 한 줄로 만난다
       const way = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(a[1] - b[1]) / l, (b[0] - a[0]) / l]; }, m = way(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), n = way(pts[Math.min(pts.length - 2, i)], pts[Math.min(pts.length - 1, i + 1)]), d = 1 + m[0] * n[0] + m[1] * n[1];
       return [(m[0] + n[0]) / d, (m[1] + n[1]) / d];
@@ -243,7 +258,8 @@ export function buildTunnels(pile, shape, ground) {
       const at = (k) => {
         const s = (l * k) / n, x = a[0] + ux * s, y = a[1] + uy * s, f = floor[i] + ((floor[i + 1] - floor[i]) * k) / n;
         const n0 = k === 0 ? turns[i] : k === n ? turns[i + 1] : [-uy, ux], left = [x + n0[0] * half, y + n0[1] * half], right = [x - n0[0] * half, y - n0[1] * half];
-        return { x, y, f, left, right, hl: ground.at(...left), hr: ground.at(...right), covered: Math.min(ground.at(...left), ground.at(...right), ground.at(x, y)) > f + clear + 0.15 };
+        const hl = ground.at(...left), hr = ground.at(...right), low = (p, h) => lidOf({ lids }, ...p, f, h); // 다리나 진입로가 얹힌 자리에서는 벽이 그 위로 솟지 않는다
+        return { x, y, f, left, right, hl, hr, tl: low(left, Math.max(hl, f) + 0.9), tr: low(right, Math.max(hr, f) + 0.9), covered: Math.min(hl, hr, ground.at(x, y)) > f + clear + 0.15 };
       };
       if (i === 0) { const p = at(0); pile.wall(p.left, p.right, p.f - 0.6, p.f + 0.02, ground0); } // 길과 바닥이 만나는 턱 밑으로 하늘이 비치지 않게 막는다
       if (i === pts.length - 2) { const p = at(n); pile.wall(p.right, p.left, p.f - 0.6, p.f + 0.02, ground0); }
@@ -257,9 +273,9 @@ export function buildTunnels(pile, shape, ground) {
             const look = paint(yellow ? "#C9A227" : "#D9D8D2"), put = (e, o) => pile.point(e.x + uy * o, e.f + 0.045, e.y - ux * o, 0, 1, 0, 0, 0, 0, 0, look);
             pile.quad(put(p, off - 0.07), put(p, off + 0.07), put(q, off + 0.07), put(q, off - 0.07));
           }
-          const high = (s, t) => (roofed ? s.f + clear : Math.max(t, s.f) + 0.9);
-          pile.wall(q.right, p.right, q.f, high(q, q.hr), wall, p.f, high(p, p.hr));
-          pile.wall(p.left, q.left, p.f, high(p, p.hl), wall, q.f, high(q, q.hl));
+          const high = (s, t) => (roofed ? s.f + clear : t);
+          pile.wall(q.right, p.right, q.f, high(q, q.tr), wall, p.f, high(p, p.tr));
+          pile.wall(p.left, q.left, p.f, high(p, p.tl), wall, q.f, high(q, q.tl));
           if (!roofed) return;
           const c = ring.map(([x, y], j) => pile.point(x, (j < 2 ? p.f : q.f) + clear, y, 0, -1, 0, x - x0, y - y0, 0, 0, top));
           pile.quad(c[3], c[2], c[1], c[0]);
@@ -267,11 +283,11 @@ export function buildTunnels(pile, shape, ground) {
         };
         roofed ? dark(pile, build) : build();
         if (!roofed) { // 밖에서 보이는 난간벽
-          pile.wall(p.right, q.right, p.hr - 1, p.hr + 0.9, wall, q.hr - 1, q.hr + 0.9);
-          pile.wall(q.left, p.left, q.hl - 1, q.hl + 0.9, wall, p.hl - 1, p.hl + 0.9);
+          pile.wall(p.right, q.right, p.hr - 1, p.tr, wall, q.hr - 1, q.tr);
+          pile.wall(q.left, p.left, q.hl - 1, q.tl, wall, p.hl - 1, p.tl);
         }
         if (p.covered !== q.covered) { // 입구의 보
-          const e = p.covered ? p : q, high = Math.max(e.hl, e.hr, ground.at(e.x, e.y)) + 0.9;
+          const e = p.covered ? p : q, high = Math.max(e.tl, e.tr);
           pile.box(e.x, e.y, [-uy, ux], half * 2 + 1.4, 0.8, e.f + clear, Math.max(high, e.f + clear + 1), tone ? wall : paint(car ? "#9B988F" : "#CBBFAA"), true);
         }
       }
