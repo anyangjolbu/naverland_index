@@ -45,8 +45,17 @@ export class Spans {
     return best;
   }
 
-  // 난간이 다른 판을 가로막지 않는지: 이 자리에 높이가 비슷한 다른 판이 있는지
-  shared(x, y, h, n) { let found = false; this.over(x, y, (t, d, __, o, m) => { if (m !== n && d.kind < CYCLE && Math.abs(t - h) < LEVEL) found = true; }, -0.3); return found; }
+  // 난간이 다른 판을 가로막지 않는지: 이 자리에 높이가 비슷한 다른 판이 있는지. 찻길은 바깥쪽 차로의 차가 스치지 않게 가장자리 밖 조금까지 본다
+  shared(x, y, h, n) {
+    for (const [m, i] of this.cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || []) {
+      const d = this.list[m];
+      if (m === n || laid(d)) continue;
+      const [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, to = Math.min(l, Math.max(0, s)), off = Math.abs((x - ax) * uy - (y - ay) * ux), gap = Math.abs(d.top[i] + ((d.top[i + 1] - d.top[i]) * to) / (l || 1) - h);
+      if (gap < LEVEL && off < d.half - 0.3 && s > -0.4 && s < l + 0.4) return true;
+      if (d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < d.half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
+    }
+    return false;
+  }
 
   // i번째 마디의 난간이 서는 토막들 [from, to](0~1). 진입로가 드나드는 자리는 비운다
   rails(n, i, k) {

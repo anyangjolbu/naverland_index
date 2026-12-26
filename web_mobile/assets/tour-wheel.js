@@ -466,9 +466,9 @@ export class Wheel {
   ride(car, dt) {
     const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [], step = footing.aloft(car.x, car.y, car.h) ? STEP : KERB; // 다리 위에는 턱이 없다. 진입로가 어긋난 자리는 넘어간다
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
-      const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
+      const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), first = footing.floor(x, y, high), f = footing.leave(first, x, y, high, car.ux, car.uy);
       if (footing.beyond(x, y)) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
-      if (f.place === "high" || footing.blocked(x, y, 0, f.h) || (was && f.h - high > step)) return false;
+      if (f.place === "high" || footing.blocked(x, y, 0, f.h) || (was && f === first && f.h - high > step)) return false;
       ends.push(f);
     }
     car.axle = ends.map((f) => f.h);

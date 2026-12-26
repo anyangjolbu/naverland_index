@@ -124,13 +124,18 @@ class Region:
         size = lambda o: abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(o[2][0][0], o[2][0][0][1:]))) / 2
         self.small = np.array([size(o) if o[1].get("building", "no") != "no" and len(o[2]) == 1 else 1e9 for o in found["areas"]])  # of the buildings
 
-    def around(self, x: float, y: float, reach: float = MARGIN) -> dict[str, list]:
-        """What lies within reach, in metres from x, y."""
+    def around(self, x: float, y: float, reach: float = MARGIN, light: bool = False) -> dict[str, list]:
+        """What lies within reach, in metres from x, y. light: without the houses and the single points further off, which no bridge asks for."""
         move = lambda line: [(a - x, b - y) for a, b in line]
         near = {k: np.flatnonzero((b[:, 0] < x + reach) & (b[:, 2] > x - reach) & (b[:, 1] < y + reach) & (b[:, 3] > y - reach)) for k, b in self.boxes.items()}
         x0, y0, x1, y1 = self.boxes["areas"][near["areas"]].T
         far, size = np.hypot(np.maximum(np.maximum(x0 - x, x - x1), 0), np.maximum(np.maximum(y0 - y, y - y1), 0)), self.small[near["areas"]]
-        near["areas"] = near["areas"][np.all([(far < metres) | (size >= least) for metres, least in SMALL], axis=0)]
+        seen = np.all([(far < metres) | (size >= least) for metres, least in SMALL], axis=0)
+        if light:
+            seen &= (far < 900) | (size == 1e9)
+            spots = self.boxes["points"][near["points"]]
+            near["points"] = near["points"][(abs(spots[:, 0] - x) < 2500) & (abs(spots[:, 1] - y) < 2500)]
+        near["areas"] = near["areas"][seen]
         return {
             "areas": [(i, t, [(move(outer), [move(h) for h in holes]) for outer, holes in p]) for i, t, p in (self.found["areas"][n] for n in near["areas"])],
             "lines": [(t, move(p), nodes) for t, p, nodes in (self.found["lines"][n] for n in near["lines"])],
@@ -246,7 +251,7 @@ def lift_all(what: str, argv: list[str]) -> None:
             while jobs or names:
                 while names and len(jobs) < todo.jobs + 1:
                     i, j = map(int, names.pop().split("_"))
-                    jobs.add(pool.submit(lift, pickle.dumps(region.around(i * STEP, j * STEP)), i, j, district, todo.work, todo.old, one.relaid if what == "decks" else one.lifted))
+                    jobs.add(pool.submit(lift, pickle.dumps(region.around(i * STEP, j * STEP, light=what == "decks")), i, j, district, todo.work, todo.old, one.relaid if what == "decks" else one.lifted))
                 done, jobs = wait(jobs, return_when=FIRST_COMPLETED)
                 for job in done:
                     print(*(f"{v:.0f} s" if isinstance(v, float) else v for v in job.result()), flush=True)

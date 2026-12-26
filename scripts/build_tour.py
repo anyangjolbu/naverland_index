@@ -872,13 +872,14 @@ def waters(found: dict[str, list], river) -> list[Polygon]:
 def floats(found: dict[str, list], river) -> list[dict]:
     """Small islands on the river that are built, like 세빛섬: they float, and are not green."""
     out = []
-    houses = [shape(p) for _, t, p in found["areas"] if "building" in t]
+    houses = None
     bed = unary_union([Polygon(g.exterior) for g in pieces(river)])
     for _, tags, polygons in found["areas"]:
         if tags.get("place") != "islet":
             continue
         s = shape(polygons)
         if s.area < 8000 and s.distance(Point(0, 0)) < 1500 and bed.buffer(5).contains(s.centroid):
+            houses = houses or [shape(p) for _, t, p in found["areas"] if "building" in t]  # thousands, for the few tiles that have such an island
             on = [h for h in houses if s.contains(h.representative_point())]
             out.append({"name": tags.get("name", ""), "shape": s, "houses": [ring_of(piece, 0.5) for h in on for piece in pieces(h)]})
     return out
@@ -1125,7 +1126,9 @@ def moved(found: dict[str, list], place: Place) -> dict[str, list]:
     def to(p):
         return next((b for a, b in place.moves if math.dist(a, p) < 0.3), p)
 
-    return {**found, "lines": [(t, [to(p) for p in line] if place.moves and math.hypot(*line[0]) < 2000 else line, n) for t, line, n in found["lines"]]}
+    if not place.moves:
+        return {**found, "lines": list(found["lines"])}
+    return {**found, "lines": [(t, [to(p) for p in line] if math.hypot(*line[0]) < 2000 else line, n) for t, line, n in found["lines"]]}
 
 
 def tunnels(found: dict[str, list], place: Place, ground: Ground) -> list[dict]:

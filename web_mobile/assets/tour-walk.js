@@ -200,6 +200,13 @@ export class Footing {
     return best > -1e9 ? { h: best, place, roof, on } : { h: lowest, place: "high", roof, on };
   }
 
+  // 언덕에 묻힌 다리의 끝에서는 앞을 막은 비탈로 올라선다: 다리에서 내려서는 자리면 그 땅을, 아니면 받은 것을 그대로 돌려준다
+  leave(f, x, y, h, ux, uy) {
+    if (f.place !== "high") return f;
+    const land = this.ground.foot(x, y);
+    return land - h < 3 && !this.sunk(x, y) && [-1.6, -0.8, 0, 0.8, 1.6].some((s) => this.aloft(x + ux * s, y + uy * s, h)) ? { ...f, h: land, place: "land" } : f;
+  }
+
   // p를 (dx, dy)만큼 옮긴다. 벽에 닿으면 벽을 따라 미끄러진다. 더 갈 수 없는 끝이면 "edge"를 돌려준다
   move(p, dx, dy) {
     const parts = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25)), up = this.aloft(p.x, p.y, p.h);
@@ -226,7 +233,7 @@ export class Footing {
           }
         }
         if (this.beyond(x, y)) { edge = "edge"; return false; }
-        const f = this.floor(x, y, p.h);
+        const l = Math.hypot(ax, ay) || 1, f = this.leave(this.floor(x, y, p.h), x, y, p.h, ax / l, ay / l);
         if (f.place === "high" || this.blocked(x, y, 0, f.h) || (f.h < -8 && p.h > -7.4)) return false;
         p.x = x;
         p.y = y;
