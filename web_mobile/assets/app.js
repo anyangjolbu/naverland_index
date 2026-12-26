@@ -2131,8 +2131,9 @@ connectSSE();
   const q = new URLSearchParams(location.search), room = q.get("room") || "";
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(room)) return;
   const tile = q.get("t") || "", x = Number(q.get("x")), y = Number(q.get("y"));
+  const h = q.has("h") ? Number(q.get("h")) : NaN; // 친구가 선 발의 높이
   const town = /^-?\d{1,2}_-?\d{1,2}$/.test(tile) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1000 && Math.abs(y) <= 1000
-    ? { name: "함께 임장", place: "초대 링크", tile, at: [x, y] }
+    ? { name: "함께 임장", place: "초대 링크", tile, at: Number.isFinite(h) && Math.abs(h) <= 1000 ? [x, y, h] : [x, y] }
     : null;
   openVisit(VISITS[0].no, town);
 })();

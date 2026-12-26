@@ -1052,6 +1052,27 @@ def test_feet_stand_on_the_paving_of_landmarks():
     assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
 
 
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_a_visitor_is_set_down_on_the_steps_and_not_under_them():
+    """The list, the drone and a friend's link put people on the terraces of landmarks; under them there is no way to the door."""
+    body = re.search(r"\n  (standHigh\(x, y, near = null\) \{.*?\n  \})\n", CODE["tour.js"].replace("\r\n", "\n"), re.S)[1]
+    code = f"""
+import {{ Footing }} from {json.dumps((ASSETS / "tour-walk.js").as_uri())};
+const box = [[-5, -5], [5, -5], [5, 5], [-5, 5]], tour = {{ {body} }};
+const at = (land, tops, near) => {{
+  tour.ground = {{ at: () => land, foot: () => land }};
+  tour.footing = Object.assign(Object.create(Footing.prototype), {{ ground: tour.ground, tunnels: [], cuts: [], decks: [], flyovers: [], movers: [], solids: [], spans: null }});
+  for (const top of tops) tour.footing.deck(box, top);
+  return [tour.standHigh(0, 0, near), tour.standHigh(20, 0, near)];
+}};
+console.log(JSON.stringify([at(2.9, [7.05]), at(18.8, [20.42, 21.77]), at(18.8, [20.42, 21.77], 20.4), at(2.9, [7.05], 2.9), at(-11, [-5.1]), at(0, [-6])]));"""
+    done = subprocess.run([NODE, "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert json.loads(done.stdout) == [[7.05, 2.9], [21.77, 18.8], [20.42, 18.8], [2.9, 2.9], [-5.1, -11], [-6, 0]]
+    multi, app = CODE["tour-multi.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
+    assert multi.count('u.searchParams.set("h", this.tour.me.h.toFixed(1));') == 2 and 'q.has("h")' in multi and 'q.has("h")' in app
+
+
 def test_loading_screen_holds_few_pictures_at_a_time():
     """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
     body = CODE["tour-hud.js"].split("export function curtain(")[1]

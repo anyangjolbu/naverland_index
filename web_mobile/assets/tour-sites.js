@@ -382,7 +382,8 @@ const BURIED = [[2975.4, -930.2, 6], [3482.2, 9152.2, 6], [812.4, 6820.4, 5], [1
 // 이동 메뉴로 갈 수 있는 곳: 서는 자리와 바라볼 방위(도)
 export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu, at, stand: [x, y] }) => ({ id: `site:${name}`, name, short, gu, x, y, turn: (Math.atan2(at[0] - x, at[1] - y) * 180) / Math.PI }));
 // 안으로 걸어 들어갈 수 있는 곳(tour-in.js)은 그 문 앞에 문을 보고 세운다
-for (const { file, name, short = name, at: [x, y], n: [a, b], porch = 0 } of SITES_IN) { const far = porch + 7, gu = SITES.reduce((m, s) => (Math.hypot(s.at[0] - x, s.at[1] - y) < Math.hypot(m.at[0] - x, m.at[1] - y) ? s : m)).gu; VISITS.push({ id: `site:in:${file.slice(8)}`, name: `${name} 문 앞`, short, inner: true, gu, x: x + a * far, y: y + b * far, turn: (Math.atan2(-a, -b) * 180) / Math.PI }); }
+const SHORT = { "tour-in-sebit": 1.6 }; // 7m 물러서면 강물 위라서, 문 앞을 지나는 연결다리에 세우는 곳(m)
+for (const { file, name, short = name, at: [x, y], n: [a, b], porch = 0 } of SITES_IN) { const far = porch + (SHORT[file] || 7), gu = SITES.reduce((m, s) => (Math.hypot(s.at[0] - x, s.at[1] - y) < Math.hypot(m.at[0] - x, m.at[1] - y) ? s : m)).gu; VISITS.push({ id: `site:in:${file.slice(8)}`, name: `${name} 문 앞`, short, inner: true, gu, x: x + a * far, y: y + b * far, turn: (Math.atan2(-a, -b) * 180) / Math.PI }); }
 
 const BOOKS = {
   arts: () => import("./tour-site-arts.js?v=20261227cars1"),

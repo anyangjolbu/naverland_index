@@ -301,7 +301,7 @@ export class Wheel {
 
   place(x, y) { // 차에서 나온 몸을 그 자리에 세운다
     const { me, footing, hero, pivot } = this.tour, h = footing.floor(x, y, me.h + 0.3);
-    Object.assign(me, { x, y, h: h.place === "high" ? this.tour.standHigh(x, y) : h.h, vx: 0, vy: 0, vh: 0, speed: 0, up: false, on: null });
+    Object.assign(me, { x, y, h: h.place === "high" ? this.tour.standHigh(x, y, me.h) : h.h, vx: 0, vy: 0, vh: 0, speed: 0, up: false, on: null });
     Object.assign(pivot, { x, y, h: me.h });
     hero.reset();
   }

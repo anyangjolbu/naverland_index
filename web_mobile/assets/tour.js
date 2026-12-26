@@ -484,7 +484,7 @@ class Tour {
 
   here() { // 멀리 날아온 드론에서 끊겼으면 그 아래의 동네에서 이어 간다
     const { me, view, day, minute, first, riding } = this, [sx, sy] = this.stream?.shift || [0, 0], away = this.orbit && this.strayed(), [x, y] = away ? this.stream.shore(this.orbit.x, this.orbit.y) : [me.x, me.y];
-    return { x: x - sx, y: y - sy, face: view.heading, day, minute, rain: this.rain, first, riding, wheel: away ? null : this.wheel?.pack() };
+    return { x: x - sx, y: y - sy, h: away || this.mode === "home" ? undefined : me.h, face: view.heading, day, minute, rain: this.rain, first, riding, wheel: away ? null : this.wheel?.pack() };
   }
 
   // 구역의 끝을 지났는지 본다. 다가가면 옆 구역을 미리 받고, 넘어서면 갈아탄다
@@ -645,13 +645,13 @@ class Tour {
     // 인공위성에서 단계마다 내려와 사람 뒤에 선다
     if (this.at && !this.back) { // 고른 단지 앞에 선다. 건물 안이면 가장 가까운 길에서 단지를 바라본다
       const [a, b] = this.stream ? this.stream.into(this.at) : this.at;
-      this.stand(a, b);
-      this.stand(this.me.x, this.me.y, Math.hypot(a - this.me.x, b - this.me.y) > 3 ? Math.atan2(a - this.me.x, b - this.me.y) : this.data.start[2] * RAD);
+      this.stand(a, b, undefined, this.at[2]); // 친구의 링크에는 발의 높이도 적혀 있다
+      this.stand(this.me.x, this.me.y, Math.hypot(a - this.me.x, b - this.me.y) > 3 ? Math.atan2(a - this.me.x, b - this.me.y) : this.data.start[2] * RAD, this.at[2]);
     }
     if (this.initialRoom && !this.back) this.multi?.offsetSpawn();
     const { x, y } = this.me, lean = this.stream ? 1 : 0.4, down = (h, time, wait) => ({ pose: { x: x * (h < 300 ? 1 : lean), y: y * (h < 300 ? 1 : lean) + (h > 700 ? 90 : 0), h, heading: 0, pitch: -Math.PI / 2, fov: 60 }, time, wait });
     if (this.back) { // 끊긴 자리에서 이어 걷는다
-      this.stand(...(this.stream ? this.stream.into([this.back.x, this.back.y]) : [this.back.x, this.back.y]), this.back.face);
+      this.stand(...(this.stream ? this.stream.into([this.back.x, this.back.y]) : [this.back.x, this.back.y]), this.back.face, this.back.h);
       this.enter("walk", 0);
       if (this.back.wheel) this.wheel.unpack(this.back.wheel); // 몰던 차를 그대로 이어 몬다
       if (this.back.goal) this.guide(this.stream ? { ...this.back.goal, at: this.stream.into(this.back.goal.at) } : this.back.goal, this.back.auto);
@@ -1311,13 +1311,13 @@ class Tour {
     next?.();
   }
 
-  stand(x, y, face) { // 그 자리에 세운다. 막힌 곳이면 가장 가까운 길 위로
+  stand(x, y, face, high) { // 그 자리에 세운다. 막힌 곳이면 가장 가까운 길 위로. high: 발이 있던 높이를 알 때
     this.inside?.drop();
     this.wheel.drop(); // 몰던 차는 있던 자리에 두고 온다
-    const { me, view, footing } = this, over = (a, b) => footing.floor(a, b, this.ground.at(a, b));
+    const { me, view, footing } = this;
     let spot = [x, y];
-    if (footing.blocked(x, y, 0.5) || over(x, y).h < -8) spot = this.paths.at[this.paths.nearest(x, y)];
-    const from = this.standHigh(...spot);
+    if (footing.blocked(x, y, 0.5, high) || this.standHigh(x, y, high) < -8) spot = this.paths.at[this.paths.nearest(x, y)];
+    const from = this.standHigh(...spot, high);
     Object.assign(me, { x: spot[0], y: spot[1], h: from, vx: 0, vy: 0, vh: 0, up: false, speed: 0, on: null });
     footing.movers = [];
     footing.move(me, 0.01, 0);
@@ -1327,10 +1327,20 @@ class Tour {
     Object.assign(this.pivot, { x: me.x, y: me.y, h: me.h });
   }
 
-  standHigh(x, y) { // 지하보도나 다리 위면 그 바닥, 아니면 땅
+  // 거기 섰을 때 발의 높이. 지하보도면 그 바닥, 이름난 건물의 월대나 계단이면 그 위(여러 겹이면 맨 위), 아니면 땅
+  // near: 발이 있던 높이를 알면 거기에 가장 가까운 바닥. 다리 위에 있었으면 다리 위다
+  standHigh(x, y, near = null) {
+    if (near !== null) { const f = this.footing.floor(x, y, near + 0.3); if (f.place !== "high" && Math.abs(f.h - near) < 1.2) return f.h; }
     for (const t of this.footing.tunnels) { const f = this.footing.under(t, x, y); if (f !== null && f < this.ground.at(x, y)) return f; }
-    for (const d of this.footing.decks) if (d.top < 0 && d.on(x, y)) return d.top;
-    return this.footing.base(x, y);
+    const land = this.footing.base(x, y), far = (h) => Math.abs(h - (near ?? 1e3));
+    let best = land;
+    for (const d of this.footing.decks) {
+      if (d.top < land ? d.top >= 0 : far(d.top) >= far(best)) continue;
+      if (!d.on(x, y)) continue;
+      if (d.top < land) return d.top;
+      best = d.top;
+    }
+    return best;
   }
 
   travel(place) { // 인공위성 높이로 올랐다가 그 자리로 내려온다
