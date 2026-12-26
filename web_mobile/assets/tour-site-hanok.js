@@ -1,8 +1,8 @@
 // 궁궐과 성문을 짓는 꼴: 휘어진 기와지붕, 서까래와 공포와 단청, 기둥과 문살, 돌 기단과 난간, 무지개문이 난 돌 축대, 기와 얹은 담장.
 // 집은 지금 자리(frame)의 한가운데에 선다. a는 긴 쪽, -b가 앞이다. 치수는 모두 m.
-import { arc, rect } from "./tour-mason.js?v=20261227steps1";
-import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261227steps1";
-import { MADE, paint } from "./tour-world.js?v=20261227steps1";
+import { arc, rect } from "./tour-mason.js?v=20261227third3";
+import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261227third3";
+import { MADE, paint } from "./tour-world.js?v=20261227third3";
 
 export const LIME = paint("#D8D5CB", MADE.stone), TILES = paint("#474C50"), RED = paint("#662A20", 0.09), PINE = paint("#33604A"), GRANITE = paint("#CBC3B4", MADE.stone), WOOD = paint("#6B4A35"), SOOT = paint("#1D1B1A");
 const SIDES = [(s, o) => [s, -o], (s, o) => [o, s], (s, o) => [-s, o], (s, o) => [-o, -s]]; // 앞, 오른쪽, 뒤, 왼쪽: 벽을 따라 s, 바깥으로 o

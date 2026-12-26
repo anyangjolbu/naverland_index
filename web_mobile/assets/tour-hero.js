@@ -3,11 +3,11 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다.
 // 살갗의 땀구멍과 옷의 주름은 MakeHuman의 CC0 자료에서 옮겨 그림 두 장에 담았다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, Vector3 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227steps1";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261227steps1";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261227steps1";
-import { easel, soon, tier } from "./tour-tier.js?v=20261227steps1";
-import { rgb } from "./tour-world.js?v=20261227steps1";
+import { dress } from "./tour-air.js?v=20261227third3";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261227third3";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261227third3";
+import { easel, soon, tier } from "./tour-tier.js?v=20261227third3";
+import { rgb } from "./tour-world.js?v=20261227third3";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
