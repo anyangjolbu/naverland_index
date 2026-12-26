@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards13";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226cards13";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226cards13";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards13";
-import { trim } from "./tour-trim.js?v=20261226cards13";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226cards13";
+import { dress } from "./tour-air.js?v=20261226cards16";
+import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226cards16";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226cards16";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards16";
+import { trim } from "./tour-trim.js?v=20261226cards16";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226cards16";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -162,6 +162,15 @@ class Kit {
     }
   }
 
+  // 벽 밖으로 튀어나온 발코니: 벽과 같은 색의 두툼한 바닥판, 맑은 유리난간, 가는 기둥과 손잡이
+  balcony(f, s0, s1, deep, y, paint, tint, metal) {
+    const slab = this.flat(paint), bar = this.flat(metal), top = y + 1.2, out = deep - 0.04;
+    this.slab(f, s0, s1, 0, deep, y - 0.24, y + 0.1, slab, "front left right top under");
+    this.pane(f, s0 + 0.04, s1 - 0.04, out, y + 0.14, top, tint);
+    for (const s of [s0 + 0.04, s1 - 0.04]) this.fin(f, s, 0, out, y + 0.14, top, tint);
+    for (const s of [s0 + 0.02, (s0 + s1) / 2, s1 - 0.06]) this.slab(f, s, s + 0.04, deep - 0.08, deep - 0.01, y + 0.1, top, bar, "front");
+    this.slab(f, s0 + 0.02, s1 - 0.02, deep - 0.08, deep - 0.01, top, top + 0.04, bar, "front top");
+  }
   // 벽 f에서 out만큼 나온 판. 테두리는 [벽을 따라, 높이]로 적는다
   plate(f, pts, out, look) {
     const [first] = pts.map(([s, h]) => this.shell.point(f.a[0] + f.ux * s + f.nx * out, h, f.a[1] + f.uy * s + f.ny * out, f.nx, 0, f.ny, 0, 0, 0, 9, look));
@@ -295,7 +304,7 @@ class Kit {
       this.shell.on(f, t.from, t.to, this.height(a), this.height(b), this.look(name(p.name), paint, seed, { turn: p.turn, other: name(q.name), back: q.turn }), [0, many], [(a - first) / step, (b - first) / step]);
       a = b;
     }
-    for (let floor = from; floor < to; floor += step) { const { name: key, turn } = which(floor); this.cell(key).out?.(this, f, t.from, t.to, floor, this.height(floor), turn); }
+    for (let floor = from; floor < to; floor += step) { const { name: key, turn } = which(floor); this.cell(key).out?.(this, f, t.from, t.to, floor, this.height(floor), turn, paint); }
     return { from: t.from, to: t.to, by: t.by, low: from, high: to, first, step, many };
   }
 
@@ -337,7 +346,7 @@ uniform sampler2D uPlan, uInk, uCells, uMarks;
 uniform int uShow;
 uniform vec4 uPick;
 uniform vec2 uFloor;
-float glass = 0., shine = .2, gloss = 0., lamp = 0., painted = 0.;
+float glass = 0., rail = 0., film = 0., dimmed = 0., shine = .2, gloss = 0., lamp = 0., painted = 0.;
 vec3 behind = vec3(0.), pane = vec3(0.), glassTint = vec3(1.), spill = vec3(0.);
 ${trim(INDOORS, (name, op, value) => (name === "inner" && op === "==" && ![HOME, STAIR].includes(value) ? false : null))}
 // 로비의 안벽: 나무 살, 돌판, 짙은 판이 번갈아 오고 천장 모서리에서 빛이 흘러내린다
@@ -397,6 +406,8 @@ vec4 t = textureGrad(uSheet, vec3(f.x, 1. - f.y, float(layer)), px, py);
 int k = int(texelFetch(uPlan, ivec2(${1 + HOLES * 2} + int(f.x * ${MAP}.) + (f.y < .5 ? 0 : ${MAP}), layer), 0).r + .5);
 if (k < ${HOLES}) {
   vec4 hole = texelFetch(uPlan, ivec2(1 + k, layer), 0), kind = texelFetch(uPlan, ivec2(${1 + HOLES} + k, layer), 0);
+  float fence = floor(kind.x / 16.);
+  kind.x -= fence * 16.;
   if (at.x > hole.x && at.x < hole.y && at.y > hole.z && at.y < hole.w) {
     vec4 room = vec4(max(hole.x, 0.), min(hole.y, size.x), hole.zw);
     vec2 span = room.yw - room.xz, q = clamp((at - room.xz) / span, 0., 1.), who = vec2(floor(vWall.x) * 8. + float(k) + seed * 97., floor(vWall.y) + floor(seed * 53.)), ray = vec2(dot(toward, along) * flip, toward.y) / max(-dot(toward, face), .1);
@@ -435,9 +446,28 @@ if (k < ${HOLES}) {
       vec2 lean = (vec2(hash(who + turn * 3.7), hash(who * 1.9 + turn)) - .5) * kind.w;
       pane = normalize(face + along * (lean.x * .022 + (fract(q.x * kind.z) - .5) * .007) + vec3(0., lean.y * .014 + (q.y - .5) * .006, 0.));
     }
+    if (fence > .5) { // 창 앞의 난간: 바닥에서 1.25m쯤인 손잡이 아래에 쇠창살이나 유리를 세운다. 멀면 살이 덮는 만큼만 옅게 칠한다
+      vec2 p = vec2(at.x - room.x, at.y - max(hole.z, 0.)), w = max(vec2(length(vec2(mx.x, my.x)), length(vec2(mx.y, my.y))), vec2(1e-4));
+      float high = max(1.25 - hole.z, .5), top = band(p.y, high - .055, high, w.y), low = band(p.y, .07, .105, w.y), under = 1. - smoothstep(high - w.y * .5, high + w.y * .5, p.y);
+      if (fence < 1.5) {
+        float bars = mix(band(fract(p.x / .115), .38, .62, w.x / .115), .24, smoothstep(.35, .9, w.x / .115)), posts = band(abs(fract(p.x / 1.15) - .5), -1., .02, w.x / 1.15);
+        rail = max(max(top, low), max(bars, posts) * under);
+        dimmed = under * .16;
+      } else {
+        float posts = band(abs(fract(p.x / 1.3) - .5), -1., .014, w.x / 1.3);
+        rail = max(top * .85, posts * under * .7);
+        film = under;
+      }
+    }
   }
 }
 t.rgb = clamp((t.rgb - .5) * clamp(size.y / (foot * 1.37 * float(textureSize(uSheet, 0).y)), 1., 4.) + .5, 0., 1.); // 가까이에서도 창틀의 가장자리가 흐려지지 않게
+t = mix(t, vec4(0., 1., 0., .84), rail); // 난간은 창틀과 같은 색이고 벽면에서 볕을 다 받는다
+sunny = mix(sunny, 1., rail);
+open = mix(open, 1., rail);
+if (rail > .5) pane = face;
+behind = mix(behind * (1. - dimmed), behind * .72 + vec3(.13, .165, .16) * (uHorizon * .5 + uSunColor * .08) * (1. - uNight * .9), film * .8);
+shine += film * .1;
 glass = t.r;
 float bare = 1. - t.r;
 bool other = t.b > .5;
