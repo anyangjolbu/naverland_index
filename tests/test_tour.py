@@ -5,7 +5,9 @@ import base64
 import json
 import math
 import re
+import shutil
 import struct
+import subprocess
 import sys
 from collections import defaultdict
 
@@ -17,6 +19,9 @@ from server.main import create_app
 
 ASSETS = WEB_MOBILE_DIR / "assets"
 ROOT = WEB_MOBILE_DIR.parent
+NODE = shutil.which("node")
+if NODE and int(re.match(r"v(\d+)", subprocess.run([NODE, "-v"], capture_output=True, text=True).stdout or "v0")[1]) < 22:
+    NODE = None
 CODE = {p.name: p.read_text(encoding="utf-8") for p in sorted(ASSETS.glob("tour*.js"))}
 
 
@@ -372,7 +377,9 @@ def test_each_file_is_imported_under_one_address():
     for text in [*CODE.values(), (ASSETS / "app.js").read_text(encoding="utf-8")]:
         for name, tag in re.findall(r'(?:from|import\(|new URL\() ?"\./((?:vendor/three|tour[\w-]*)\.js)(\?v=\w+)?"', text):
             found[name].add(tag)
-    assert set(found) | {"tour-maker.js"} == {*CODE, "vendor/three.js"}  # the worker is opened by its address, not imported
+    rooms = {name for name in CODE if re.match(r"tour-(plan|in)-", name)}  # the worker fetches them by the names in tour-plans.js and tour-in.js
+    assert set(found) | {"tour-maker.js", "tour-nook-maker.js"} | rooms == {*CODE, "vendor/three.js"}  # the workers are opened by their address, not imported
+    assert len(set(re.findall(r"tour-[\w-]+\.js\?v=(\w+)", "".join(text for name, text in CODE.items() if name in rooms or name in ("tour-inside.js", "tour-nook-maker.js"))))) == 1  # the worker brings a plan with its own tag
     assert all(len(tags) == 1 and "" not in tags for tags in found.values()), dict(found)
 
 
@@ -869,6 +876,26 @@ def test_the_drone_flies_on_across_the_city():
     assert "this.strayed()" in tour[tour.index('if (name === "drone") {'):]
     here = re.search(r"\n  here\(\).*?\n  \}\n", tour, re.S)[0]
     assert "shore(" in here  # a picture lost far away comes back there
+
+
+def test_every_book_of_plans_and_every_open_building_is_on_its_list():
+    """scripts/tour_rooms.mjs writes the two lists. A name without a file would leave the visitor at a closed door."""
+    plans = re.findall(r'^  \["([^"]+)","([\w-]+)",(\d+),', CODE["tour-plans.js"], re.M)
+    assert {book for _, book, _ in plans} == {name[:-3] for name in CODE if name.startswith("tour-plan-")}
+    for book in {book for _, book, _ in plans}:
+        names = re.findall(r'^\s+(?:\{ )?name: "([^"]+)"', CODE[f"{book}.js"], re.M)
+        assert names == [name for name, other, _ in plans if other == book], book
+        assert len(re.findall(r"\bsure: [012]\b", CODE[f"{book}.js"])) >= len(names), book  # what is real and what is a guess is told on the screen
+    sites = [json.loads(line.strip().rstrip(",")) for line in CODE["tour-in.js"].splitlines() if line.startswith('  {"file"')]
+    assert {site["file"] for site in sites} == {name[:-3] for name in CODE if name.startswith("tour-in-")}
+    for site in sites:
+        assert site["name"] and site["sure"] and abs(math.hypot(*site["n"]) - 1) < 0.01 and site["wide"] > 1 and site["tall"] > 1.9, site["file"]
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_every_room_of_every_home_can_be_walked_to():
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "tour_rooms.mjs"), "walk"], capture_output=True, text=True, encoding="utf-8", timeout=300)
+    assert done.returncode == 0 and "막힌 곳이 있는 집 0채" in done.stdout, (done.stdout + done.stderr)[-2000:]
 
 
 def test_the_walk_is_served(tmp_path):

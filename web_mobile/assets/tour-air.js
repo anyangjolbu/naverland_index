@@ -5,8 +5,8 @@ import {
   CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { cover, shrink } from "./tour-matter.js?v=20261226inside2";
-import { soon, tier } from "./tour-tier.js?v=20261226inside2";
+import { cover, shrink } from "./tour-matter.js?v=20261226mp4";
+import { soon, tier } from "./tour-tier.js?v=20261226mp4";
 
 const RAD = Math.PI / 180;
 

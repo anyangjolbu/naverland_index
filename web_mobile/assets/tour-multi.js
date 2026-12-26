@@ -4,12 +4,12 @@
 // - 서버 권위 옆자리 "같이 타기", 안전 하차, 초대 입장 시 2~3m 비켜 서기
 // 멀티플레이를 켜지 않으면 소켓·타이머를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
 import { Color } from "./vendor/three.js?v=188c";
-import { SHAPE } from "./tour-drive.js?v=20261226inside2";
-import { dressed } from "./tour-look.js?v=20261226inside2";
-import { tier } from "./tour-tier.js?v=20261226inside2";
-import { HOME } from "./tour-tiles.js?v=20261226inside2";
-import { brush } from "./tour-walk.js?v=20261226inside2";
-import { RIDES } from "./tour-wheel.js?v=20261226inside2";
+import { SHAPE } from "./tour-drive.js?v=20261226mp4";
+import { dressed } from "./tour-look.js?v=20261226mp4";
+import { tier } from "./tour-tier.js?v=20261226mp4";
+import { HOME } from "./tour-tiles.js?v=20261226mp4";
+import { brush } from "./tour-walk.js?v=20261226mp4";
+import { RIDES } from "./tour-wheel.js?v=20261226mp4";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
@@ -672,7 +672,7 @@ export class Multi {
   offer() {
     if (this.riding) return "내리기";
     const { tour } = this, { me, wheel } = tour;
-    if (!this.active || !me || wheel.car || tour.mode !== "walk") { this.nearRide = null; return null; }
+    if (!this.active || !me || wheel.car || tour.inside?.now || tour.mode !== "walk") { this.nearRide = null; return null; }
     let best = GRAB_PEER, found = null;
     for (const p of this.peers.values()) {
       if (p.act !== "drive" || p.car < 0 || p.car >= SHAPE.length || p.hasPassenger || p.carSpeed > 11.5) continue;
