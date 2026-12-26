@@ -1,6 +1,6 @@
 // 3D 임장에서 튀고 번지는 것: 총구의 불, 날아간 빛줄기, 불꽃, 먼지, 유리와 잎 조각, 탄피, 벽에 남은 자국.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261226smooth1";
+import { AIR, air, dress } from "./tour-air.js?v=20261226inside15";
 
 const SMOKE = 0, STREAK = 1, FLASH = 2, FLAKE = 3, STAR = 4; // 뿌연 것, 빛줄기, 총구의 불, 조각, 맞은 자리의 번쩍임
 const some = (a, b) => a + Math.random() * (b - a);

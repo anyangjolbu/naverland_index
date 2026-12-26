@@ -1,7 +1,7 @@
 // 3D 임장의 집 안: 평면도(tour-plans.js) 하나로 방과 벽, 문과 창, 마감과 가구를 세운다. 화면 뒤의 일꾼에서 돈다.
 // 자리는 평면도 그대로다: 거실 창이 있는 앞면이 y=0이고 y가 커질수록 집 안쪽, 거실 바닥이 높이 0이다.
-import * as D from "./tour-decor.js?v=20261226smooth1";
-import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226smooth1";
+import * as D from "./tour-decor.js?v=20261226inside15";
+import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226inside15";
 
 const TURN = { N: 0, S: 180, E: -90, W: 90 }, WET = new Set(["bath", "entry", "balcony", "utility", "ac", "shelter"]);
 const ringOf = (r) => (Array.isArray(r[2]) ? r[2] : box4(r[2], r[3], r[4], r[5]));
