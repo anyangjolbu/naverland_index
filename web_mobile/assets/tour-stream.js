@@ -9,6 +9,7 @@ import { wireMaterial } from "./tour-alley.js?v=20261226inside10";
 import { glowMaterial } from "./tour-glow.js?v=20261226inside10";
 import { SITES, VISITS } from "./tour-sites.js?v=20261226inside10";
 import { grandMaterial } from "./tour-grand.js?v=20261226inside10";
+import { slices } from "./tour-feed.js?v=20261226inside10";
 import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226inside10";
 import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226inside10";
 import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226inside10";
@@ -20,7 +21,7 @@ import { unpack } from "./tour-paint.js?v=20261226inside10";
 import { isletGlass } from "./tour-river.js?v=20261226inside10";
 import { paintMaterial } from "./tour-road.js?v=20261226inside10";
 import { buildFar } from "./tour-sight.js?v=20261226inside10";
-import { bakeLetters, breakSign, signMaterials, signSheet } from "./tour-signs.js?v=20261226inside10";
+import { Baker, breakSign, signMaterials, signSheet, STRIP } from "./tour-signs.js?v=20261226inside10";
 import { Spans } from "./tour-span.js?v=20261226inside10";
 import { storesMaterial } from "./tour-stores.js?v=20261226inside10";
 import { tier } from "./tour-tier.js?v=20261226inside10";
@@ -209,12 +210,13 @@ export class Stream {
         const out = await this.call("core", { name: core });
         if (gone()) return;
         this.receive({ kind: "core", name: core, i: 0, j: 0 }, out);
-        while (this.tray.length) this.tray.shift()();
+        await this.empty();
       }
       const out = await this.call(want.kind, { name: want.name });
       if (gone()) return;
       this.receive(want, out);
-      while (this.tray.length) this.tray.shift()();
+      await this.empty();
+      if (gone()) return;
       told(++n / (first.length + 3));
     }
     for (const from of ["far", "mid"]) { await this.repaint(from, this.spot); told(++n / (first.length + 3)); }
@@ -346,8 +348,8 @@ export class Stream {
 
   // 화면마다: 받아 둔 것을 조금씩 올린다
   tick() {
-    const until = performance.now() + (this.fast ? 5.5 : BUDGET);
-    while (this.tray.length && performance.now() < until) this.tray.shift()();
+    const until = performance.now() + (this.fast ? 5.5 : BUDGET) * Math.max(0.25, Math.min(1, this.tour.beat / 16)); // 화면이 자주 바뀌는 모니터에서는 그만큼 잘게 나눈다
+    while (this.tray.length && performance.now() < until && !this.tray[0].wait?.()) this.tray.shift()();
     if (this.goal && this.under(...this.goal) && !this.tray.length && !this.short()) { const { done } = this; this.goal = this.done = null; done?.(); }
   }
 
@@ -361,6 +363,9 @@ export class Stream {
   }
 
   cancelRush() { this.goal = this.done = this.hold = null; }
+
+  // 받아 둔 것을 지금 다 올린다. 막 뒤에서만 쓴다
+  async empty() { while (this.tray.length) { await this.tray[0].wait?.(); this.tray.shift()?.(); } }
 
   short() { return this.wide && (this.making || this.wants(this.goal, 0).some(({ kind, d }) => d < { near: 110, mid: 500, far: 1500 }[kind])); } // 둘레가 아직 모자라는지
 
@@ -456,18 +461,18 @@ export class Stream {
     const color = this.texture(p, land.color, land.fine, land.fine, { color: true }), kind = this.texture(p, land.kind, land.kinds, land.kinds, { type: UnsignedShort5551Type }), lay = this.texture(p, land.lay, land.fine, land.fine, { format: RGFormat, smooth: false });
     const [x0, y0, x1, y1] = out.ground.box, soil = { ...this.soil, uLand0: { value: color }, uKind0: { value: kind }, uLay: { value: lay }, uBox0: { value: new Vector3(...land.box) }, uYard: { value: new Vector4(x0 + x, y0 + y, x1 + x, y1 + y) } };
     p.skins = { top: landMaterial(soil, 0), road: landMaterial(soil, 1) };
-    for (const t of [color, kind, lay]) this.tray.push(() => this.load(t));
+    for (const t of [color, kind, lay]) this.tray.push(...slices(this.renderer, t));
     this.letter(p, [["word", words, wordMaterial], ["mark", marks, paintMaterial]]);
     if (out.mall) { // 수십 년 된 상가
       const { floor, wear, size } = out.mall, sheet = wearSheet(wear, size), { wall, glass } = mallMaterials(floor, sheet);
       p.textures.push(sheet);
       Object.assign(p.skins, { mall: wall, mallGlass: glass });
-      this.tray.push(() => this.load(sheet));
+      this.tray.push(...slices(this.renderer, sheet));
     }
     const signs = { uText: { value: null }, uSigns: { value: p.sheet = signSheet(sheet) } };
     p.textures.push(p.sheet);
     Object.assign(p.skins, signMaterials(signs));
-    if (letters.cells.length) this.tray.push(() => { const baked = bakeLetters(letters, this.renderer, 6e6); signs.uText.value = baked.texture; p.textures.push(baked); });
+    if (letters.count) this.bake(p, signs, letters.rows);
     this.fence(p, out);
     this.tray.push(() => {
       const { grid, side, size, low, box, felt } = out.ground;
@@ -479,11 +484,27 @@ export class Stream {
     });
   }
 
+  // 간판 글자는 일꾼이 몇 줄씩 그려 보내고, 여기서는 받은 만큼만 굽는다. 한꺼번에 하면 상가가 많은 조각이 설 때마다 화면이 멈춘다
+  bake(p, signs, rows) {
+    const strips = new Map(), ask = (first) => { if (first < rows) strips.set(first, this.call("ink", { name: p.name, first }).catch((e) => { console.error(e); return null; }).then((ink) => { strips.set(first, ink); })); };
+    let baker = null;
+    for (let first = 0; first < rows; first += STRIP) {
+      if (first < STRIP * 3) ask(first);
+      this.tray.push(Object.assign(() => {
+        baker ||= new Baker(rows, this.renderer, 6e6);
+        baker.feed(first, strips.get(first) || new Uint8Array(4096 * 64 * STRIP));
+        strips.delete(first);
+        ask(first + STRIP * 3);
+        if (first + STRIP >= rows) { signs.uText.value = baker.out.texture; p.textures.push(baker.out); }
+      }, { wait: () => { const ink = strips.get(first); return ink instanceof Promise ? ink : null; } }));
+    }
+  }
+
   letter(p, list) { // 글자를 그린 그림
     for (const [skin, word, make] of list) if (word) {
       const map = this.texture(p, word.array, word.wide, word.high, { format: RedFormat });
       p.skins[skin] = make(map);
-      this.tray.push(() => this.load(map));
+      this.tray.push(...slices(this.renderer, map));
     }
   }
 
@@ -640,7 +661,7 @@ export class Stream {
       for (const t of old) { this.used.delete(t); t.dispose(); }
     };
     this.sheets[from] = { x, y, list: fresh };
-    const jobs = [...fresh.map((t) => () => this.load(t)), swap];
+    const jobs = [...fresh.flatMap((t) => slices(this.renderer, t)), swap];
     if (this.lamps) this.tray.push(...jobs); else for (const run of jobs) run();
   }
 
@@ -651,8 +672,9 @@ export class Stream {
     map.minFilter = LinearFilter;
     map.generateMipmaps = false;
     this.pool = map;
-    const run = () => { this.load(map); air.uLamps.value = map; air.uLampBox.value.set(...box); air.uLampFoot.value.set(...foot); if (old) { this.used.delete(old); old.dispose(); } };
-    if (this.lamps) this.tray.push(run); else run();
+    const run = () => { air.uLamps.value = map; air.uLampBox.value.set(...box); air.uLampFoot.value.set(...foot); if (old) { this.used.delete(old); old.dispose(); } };
+    const jobs = [...slices(this.renderer, map), run];
+    if (this.lamps) this.tray.push(...jobs); else for (const job of jobs) job();
   }
 
   // ── 차와 사람 ─────────────────────────────────────────────

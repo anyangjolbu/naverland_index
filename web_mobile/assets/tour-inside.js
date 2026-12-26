@@ -123,6 +123,8 @@ const inkOf = (map) => new ShaderMaterial({
     #include <colorspace_fragment>
   }`,
 });
+// 벽과 살림, 유리
+const skinsOf = (uniforms) => [new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: SOLID }), new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: GLASS, transparent: true, depthWrite: false, side: 2 })];
 const square = () => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
 const FACE = { position: 3, normal: 4, uv: 2, look: 4, mat: 4, bake: 4 }, NAME = { look: "aLook", mat: "aMat", bake: "aBake" };
@@ -145,7 +147,7 @@ class Space {
       uPanel: { value: Array.from({ length: PANELS }, () => new Vector4()) }, uPanelMore: { value: Array.from({ length: PANELS }, () => new Vector4()) },
       uEye: { value: new Vector3() }, uRay: { value: new Vector3() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uRoomGlow: { value: new Vector3(0.05, 0.2, 0) }, uLamp: { value: 1 }, uSunny: { value: 0 }, uGain: { value: 1 }, uTurn: { value: put.turn },
     };
-    const solid = this.solid_ = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: SOLID }), glass = this.glass_ = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: GLASS, transparent: true, depthWrite: false, side: 2 });
+    const [solid, glass] = [this.solid_, this.glass_] = skinsOf(uniforms);
     this.scene = new Scene(); this.clear = new Scene(); this.group = new Group(); this.panesGroup = new Group();
     for (const [scene, group] of [[this.scene, this.group], [this.clear, this.panesGroup]]) { group.position.set(put.x, put.h, -put.y); group.rotation.y = put.turn; scene.add(group); }
     const add = (group, g, m) => { const mesh = new Mesh(geometryOf(g), m); mesh.frustumCulled = false; group.add(mesh); return mesh; };
@@ -204,10 +206,14 @@ export class Inside {
     for (const m of tour.hero.group) m.layers.enable(HERO); tour.sky.sun.layers.enable(HERO); tour.sky.fill.layers.enable(HERO);
     this.mark = new Mesh(square(), new ShaderMaterial({ colorWrite: false, depthWrite: false, side: 2, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", uniforms: { uTone: { value: new Color(0) } }, fragmentShader: "uniform vec3 uTone; void main() { gl_FragColor = vec4(uTone, 1.); }" })); this.mark.frustumCulled = false; this.marks = new Scene(); this.marks.add(this.mark);
     this.panel = new Panel(this);
+    // 문 앞을 지날 때마다 셰이더를 새로 짓느라 화면이 멈추지 않게, 걷기 시작할 때 화면을 막지 않고 하나씩 지어 쥐고 있는다. 쓰던 것을 버려도 이것이 남아 다시 짓지 않는다
+    this.kept = new Scene(); this.kept.add(...[...skinsOf({ ...air }), inkOf(null)].map((m) => new Mesh(this.mark.geometry, m)));
+    this.warm = Promise.all([this.kept, this.marks].map((scene) => tour.renderer.compileAsync(scene, tour.camera)));
     this.flip = new Matrix4(); this.twin = new PerspectiveCamera(); this.twin.matrixAutoUpdate = this.twin.matrixWorldAutoUpdate = false; // 거울에 비친 눈
   }
 
   get footing() { if (!this.now) return null; this.now.footing.outer = this.tour.footing; return this.now.footing; }
+  passing() { const { wheel, multi, me } = this.tour; return (wheel?.driving || !!multi?.riding) && me.speed > 7; } // 차로 휙 지나가는 문 안은 짓지 않는다. 다 짓기 전에 지나간다
   get pace() { return this.now ? (this.now.kind === "home" || this.now.kind === "lobby" ? 0.42 : 0.62) : 1; }
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
@@ -237,7 +243,7 @@ export class Inside {
     if (!this.now && this.clock > (this.looked || 0)) {
       this.looked = this.clock + 0.4; const [door] = this.doors();
       if (this.space && (!door || door.id !== this.space.id)) { const [x, y] = this.space.from(0, 0); if (Math.hypot(x - me.x, y - me.y) > (door ? 8 : LEAVE)) this.drop(); }
-      if (door && !this.space && this.want !== door.id) this.build(door);
+      if (door && !this.space && this.want !== door.id && !this.passing()) this.build(door);
       if (door?.site && !this.told.has(door.id) && tour.mode === "walk") { this.told.add(door.id); tour.hud.say(`${door.site.name}: 문으로 걸어가면 안으로 들어가요`); }
       if (!door && !this.space && !this.want && this.worker) this.rest();
     }
@@ -272,7 +278,7 @@ export class Inside {
   async build(door) {
     this.want = door.id;
     try {
-      const s = await this.make(door); if (!s) return; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
+      const s = await this.make(door); if (!s) return; await this.warm; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
       this.space?.dispose(); this.space = s;
     } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; this.looked = this.clock + 4 * 2 ** this.bad; } finally { if (this.want === door.id) this.want = null; }
   }
@@ -472,7 +478,7 @@ export class Inside {
     stencil.setLocked(false); stencil.setTest(false); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = true;
   }
 
-  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); }
+  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); for (const { material } of this.kept.children) material.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); }
 }
 
 const SPOTS = [[0.5, 0.5], [0.03, 0.2], [0.97, 0.2], [0.03, 0.85], [0.97, 0.85], [0.26, 0.5], [0.74, 0.5]];

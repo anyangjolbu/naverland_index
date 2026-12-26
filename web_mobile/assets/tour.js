@@ -220,7 +220,7 @@ class Tour {
     this.exotics = exotics;
     this.initialRoom = room;
     if (flow) tile = data.tile; // 단지의 이름으로 열었으면 그 단지가 있는 구역
-    Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, rain: !!back?.rain, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
+    Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", beat: 16, time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, rain: !!back?.rain, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
     air.uWet.value = this.rain ? 1 : 0;
     if (flow) this.stream = new Stream(this, flow, tile, back?.x === undefined ? at || data.start : [back.x, back.y]);
     this.stop = new AbortController();
@@ -670,7 +670,7 @@ class Tour {
 
   frame = (at, once = false) => {
     if (!once) this.loop = requestAnimationFrame(this.frame);
-    const idle = at - (this.pad?.touched || 0) > 20000 && this.mode !== "fly" && !this.auto && !this.playing && !this.pad.trigger && !this.pad?.want().power;
+    const idle = at - (this.pad?.touched || 0) > 20000 && this.mode !== "fly" && !this.auto && !this.playing && !this.pad.trigger && !this.pad?.want().power && !this.wheel?.driving && !this.multi?.riding;
     if (idle && !once && at - this.last < 30) return; // 가만히 볼 때는 절반만 그린다
     const spent = this.last ? at - this.last : 16, dt = Math.min(0.05, spent / 1000);
     this.last = at;
@@ -678,6 +678,7 @@ class Tour {
     this.time += dt;
     this.live(dt);
     this.paint();
+    this.beat += (Math.min(17, spent) - this.beat) * 0.04; // 화면이 바뀌는 간격(ms)
     if (once || idle || this.mode === "fly") return;
     if (this.spent.push(spent) > 120) this.spent.shift();
     this.watch(spent);
