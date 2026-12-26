@@ -1,12 +1,11 @@
-// 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 티에 짧은 재킷, 카고바지, 목이 높은 운동화.
-// 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
-// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
+// 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 서른 살 안팎 한국 남자. 몸에 붙는 티에 청바지, 목이 짧은 구두.
+// 몸과 살갗과 옷은 scripts/build_man.py 가 MakeHuman의 CC0 자료로 빚어 tour/hero.bin 과 그림 두 장에 담는다. 동작은 Quaternius의 CC0 동작이다. 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
+// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261226cards18";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226cards18";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226cards18";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226cards18";
-import { rgb } from "./tour-world.js?v=20261226cards18";
+import { dress } from "./tour-air.js?v=20261226cards21";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226cards21";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226cards21";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226cards21";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.222, 1.498, -0.0284], [0.3147, 1.2305, -0.0416], [0.401, 0.9711, 0.0024]) };
