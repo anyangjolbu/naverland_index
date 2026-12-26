@@ -1,16 +1,10 @@
 {
-  // The first step of the move: Cloudflare sends pages and 3D pieces (free), the server stays on Railway. Next step: server.jsonc
+  // The first step of the move: Cloudflare Pages sends pages and 3D pieces (free), the server stays on Railway. Next step: server.jsonc.
+  // Pages and not a Worker of its own: measured over KT on 27 Dec 2026, a 3D piece takes 0.56 s from workers.dev (Seattle), 0.17 to 0.32 s from
+  // pages.dev (Los Angeles) and 0.16 s from Railway. Free addresses are not answered in Seoul.
+  // Up: node build.mjs && npx wrangler pages deploy --branch main
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "gta-imjang",
-  "main": "front.js",
-  "compatibility_date": "2026-12-20",
-  "workers_dev": true,
-  "build": { "command": "node build.mjs" }, // so a deploy needs no other command than wrangler deploy
-  "assets": {
-    "directory": "made/public",
-    "binding": "ASSETS",
-    "html_handling": "none",
-    "run_worker_first": true
-  },
-  "observability": { "enabled": true }
+  "pages_build_output_dir": "made/public",
+  "compatibility_date": "2026-12-20"
 }
