@@ -6,7 +6,7 @@ import { drawHistory } from "./history.js?v=20261225home";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261226deals2";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261226deals3";
 import { offerRow, renderOffers, wasNoting } from "./offers.js?v=20261226deals";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
@@ -218,6 +218,8 @@ function fmtRelativeTime(iso) {
   const dd = String(dt.getDate()).padStart(2, "0");
   return `${mm}/${dd}`;
 }
+
+const fmtDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
 function fmtClock(iso) {
   if (!iso) return "대기";
@@ -741,6 +743,7 @@ function renderTop10Table() {
     deals: all && all.filter((l) => l.drop && inBudget(l, l.drop.price)),
     asks: all && getBudgetListings(),
     paused: isPaused() || !all,
+    richgoDay: state.data?.summary?.sweep?.manual === false && !isPaused() ? all.map((l) => l.seen_on || "").sort().at(-1) : null,
     latest: all?.map((l) => l.last_deal?.date || "").sort().at(-1),
     view: state.top10View || (all && !isPaused() ? "ask" : "deal"),
     onView: (view) => {
@@ -894,7 +897,7 @@ function buildListingCardHTML(l) {
         ${kindBadge}
         ${poolBadgeHTML(l)}
         ${floorBadgeHTML(l)}
-        ${l.by_hand ? `<span class="badge badge-normal num">직접 적음 ${Number(l.by_hand.slice(5, 7))}/${Number(l.by_hand.slice(8, 10))}</span>` : ""}
+        ${l.by_hand ? `<span class="badge badge-normal num">직접 적음 ${fmtDay(l.by_hand)}</span>` : ""}
         ${!l.exact ? `<span class="badge badge-amber">가격조정</span>` : ""}
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -1283,7 +1286,7 @@ function openSheet(complexNo) {
       </div>
       <div class="price-col num">
         <div class="price-now" style="font-size:22px;">${esc(fmtEok(l.price))}</div>
-        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.by_hand ? `매물 ${l.total_count}건 · 직접 적음` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
+        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 리치고`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
       </div>
     </div>
 
@@ -1337,7 +1340,7 @@ function openSheet(complexNo) {
       <div class="metric-box">
         <div class="metric-lbl">전체 매물량</div>
         <div class="metric-val">${l.total_count}건</div>
-        <div class="metric-sub">${l.by_hand ? "직접 적음" : `바닥 ${l.floor_count}건`}</div>
+        <div class="metric-sub">${l.by_hand ? "직접 적음" : l.bookless ? `${fmtDay(l.seen_on)} 기준` : `바닥 ${l.floor_count}건`}</div>
       </div>
       <div class="metric-box">
         <div class="metric-lbl">최빈 매물벽</div>
@@ -1349,7 +1352,7 @@ function openSheet(complexNo) {
     <div>
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
         <span style="font-weight:800;color:#0F172A;">호가창 분포 (직전 스냅샷 대비)</span>
-        <span style="color:#64748B;">${l.by_hand ? "직접 적은 최저가뿐" : "가격 오름차순"}</span>
+        <span style="color:#64748B;">${l.bookless ? "최저가만 아는 값" : "가격 오름차순"}</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;">
         ${(l.book || []).map((b, i) => {
@@ -1359,7 +1362,7 @@ function openSheet(complexNo) {
           return `<div class="ob-row num ${isLow ? "low" : ""}">
             <span style="font-weight:800;color:${isLow ? "#2563EB" : "#0F172A"};">${esc(fmtEok(b.price))}${isLow ? " 최저" : ""}</span>
             <div class="ob-track"><div class="ob-fill" style="width:${w}%;background:${isLow ? "#2563EB" : "#94A3B8"};"></div></div>
-            <span style="text-align:right;font-weight:600;color:#334155;">${l.by_hand ? "" : `${b.count}건 ${dStr}`}</span>
+            <span style="text-align:right;font-weight:600;color:#334155;">${l.bookless ? "" : `${b.count}건 ${dStr}`}</span>
           </div>`;
         }).join("")}
       </div>
@@ -1677,7 +1680,7 @@ function renderStatus() {
     : fmtClock(sum.checked_at || sum.updated_at);
 
   const sweepBtn = document.getElementById("btn-sweep");
-  sweepBtn.classList.toggle("hidden", Boolean(sw.paused));
+  sweepBtn.classList.toggle("hidden", Boolean(sw.paused) || sw.manual === false);
   sweepBtn.disabled = busy;
   sweepBtn.textContent = busy ? "수집 중..." : "수집 ↻";
 

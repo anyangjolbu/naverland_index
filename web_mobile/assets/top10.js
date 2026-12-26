@@ -36,7 +36,7 @@ const VIEWS = {
     price: ({ drop }) => [drop.price, `${day(drop.date)}${drop.floor != null ? `·${drop.floor}층` : ""}`],
     gap: ({ drop }, eok) => [drop.gap, `${eok(drop.usual)}·${drop.count}건`],
     floor: () => "",
-    source: "자료: 서울 열린데이터광장 실거래가 (국토교통부 신고)", // 서울시 약관이 출처를 적으라고 한다
+    source: () => "자료: 서울 열린데이터광장 실거래가 (국토교통부 신고)", // 서울시 약관이 출처를 적으라고 한다
   },
   ask: {
     title: "오늘의 급매 TOP 10",
@@ -49,17 +49,18 @@ const VIEWS = {
       return [l.price, cut > 0 ? `▼${won(cut)}` : l.by_hand ? `${day(l.by_hand)} 적음` : "", cut > 0];
     },
     gap: (l, eok) => [l.gap_pct, `${eok(l.last_deal.price)}·${when(l.last_deal.date)}`],
+    source: (ctx) => ctx.richgoDay && `자료: 리치고(m.richgo.ai), ${day(ctx.richgoDay)} 기준. 단지 창에 리치고 링크가 있습니다`,
     floor: (l, esc) => `<span class="${l.floor_type === "저층" ? "honey-low" : ""}">${esc(l.floor_label || l.floor_type || "층 미상")}</span>`,
   },
 };
 
 /**
- * ctx: { deals, asks(예산을 지난 단지들. 아직 못 받았으면 null), paused(호가를 받지 않는 동안), latest(마지막 계약일),
+ * ctx: { deals, asks(예산을 지난 단지들. 아직 못 받았으면 null), paused(호가를 받지 않는 동안), latest(마지막 계약일), richgoDay(리치고 값의 기준일. 리치고에서 받지 않으면 null),
  *        view("deal" | "ask"), onView(view), shortDistrict, eok, esc, onOpen(complexNo), onNote() }
  */
 export function renderTop10(root, ctx) {
-  const view = VIEWS[ctx.view], source = ctx.view === "deal" ? ctx.deals : ctx.asks;
-  const items = source && view.pick(source, ctx);
+  const view = VIEWS[ctx.view], from = ctx.view === "deal" ? ctx.deals : ctx.asks, source = view.source(ctx);
+  const items = from && view.pick(from, ctx);
   const rows = items ? items.map((l, i) => rowHTML(l, i, view, ctx)) : Array.from({ length: SIZE }, (_, i) => `<tr class="top10-wait"><td class="top10-rank num">${i + 1}</td><td colspan="4"><i></i></td></tr>`);
   const tabs = [["deal", "실거래"], ["ask", ctx.paused ? "내가 적은 호가" : "호가"]];
   const empty = ctx.view === "ask" && ctx.paused
@@ -80,7 +81,7 @@ export function renderTop10(root, ctx) {
         </tr></thead>
         <tbody>${rows.join("")}</tbody>
       </table>` : empty}
-    </div>${view.source ? `<p class="honey-foot">${view.source}</p>` : ""}`;
+    </div>${source ? `<p class="honey-foot">${source}</p>` : ""}`;
   root.querySelectorAll("[data-top10]").forEach((tr) => tr.addEventListener("click", () => ctx.onOpen(tr.dataset.top10)));
   root.querySelectorAll("[data-top10-view]").forEach((b) => b.addEventListener("click", () => ctx.onView(b.dataset.top10View)));
   root.querySelector(".top10-note")?.addEventListener("click", ctx.onNote);

@@ -104,7 +104,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 ```jsonc
 // GET /api/summary
 {"updated_at": "…", "checked_at": "…", "next_check_at": "…",
- "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null, "paused": false},
+ "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null, "paused": false, "manual": true},
  "index": {"date": "2026-12-20", "mean": 207451, "median": 189000, "p25": 165000, "p75": 239500, "valid_count": 98, "total": 100, "level": 96.6,
            "change": {"1d": -0.02, "7d": -0.4, "30d": -1.1}},          // %, 계산 불가면 null
  "listings": {"total": 3550, "change_1d": 21},
@@ -158,7 +158,9 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 //   적은 값은 hand_offers 에 따로 두고, 마지막 수집(checked_at)보다 뒤에 적은 것만 스냅샷 뒤에 잇는다(queries._put_in). 지수에는 넣지 않는다
 // /api/mobile/dashboard 의 listings: "by_hand": 직접 적은 날 | null, "seen_on": 호가를 본 날,
 //   "drop": {"date", "price", "floor", "usual", "count", "gap"} | null    최근 45일 실거래 가운데 앞선 180일 중간값보다 가장 싼 것(직거래와 4층 이하 제외)
-// GET /api/status 의 "deals_at": 서울시 실거래를 마지막으로 다 받은 날, "deals_error": {"at", "why"} 마지막 시도가 실패한 까닭 | null
+// GET /api/status 의 "deals_at": 서울시 실거래를 마지막으로 다 받은 날, "deals_error": {"at", "why"} 마지막 시도가 실패한 까닭 | null,
+//   "richgo": {"on": 무료 창구에서 받는지, "refused": {"permit", "at", "why"} | null}. 받은 값은 richgo_offers 에 기준일마다 하나씩 둔다
+//   sweep 의 "paused" 는 어디서도 호가를 받지 않는다는 뜻, "manual" 은 수집 단추를 쓸 수 있다는 뜻. listings 의 "bookless" 는 가격대별 건수를 모르는 값
 
 // POST /api/alerts/test {"channel": "windows"}  → {"ok": true} | 400 {"detail": "사람이 읽을 이유"}
 // POST /api/sweep {}                            → 202 {"started": true} | 409 {"detail": "이미 수집 중입니다" 또는 멈춘 까닭}

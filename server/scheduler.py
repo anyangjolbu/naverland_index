@@ -13,7 +13,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo, seoul_deals
+from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo, richgo_offers, seoul_deals
 from .models import KST, Event, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
@@ -106,6 +106,17 @@ class MonitorScheduler:
                 max_instances=1,
                 coalesce=True,
             )
+        for region, times in config.RICHGO_RUNS.items() if config.RICHGO_PERMIT else ():
+            for hh, mm in times:
+                self._scheduler.add_job(
+                    self._ask_richgo,
+                    CronTrigger(hour=hh, minute=mm, timezone=KST),
+                    args=[region],
+                    id=f"richgo_sweep_{region}_{hh:02d}{mm:02d}",
+                    replace_existing=True,
+                    max_instances=1,
+                    coalesce=True,
+                )
         # Each published statistic is asked for once a day at most, the later runs only make up for a missed one
         self._scheduler.add_job(
             self._update_statistics,
@@ -119,7 +130,7 @@ class MonitorScheduler:
         if config.COLLECT:
             log.info("스케줄러 시작 (카나리 08~23시 매 20분 · 전체 13:40 / 18:10 / 23:10 KST)")
         else:
-            log.info("스케줄러 시작 (호가 수집은 멈춤: 리치고의 허락을 받은 뒤 NAVERLAND_COLLECT=1)")
+            log.info("스케줄러 시작 (호가 수집은 멈춤. 리치고 무료 창구: %s)", config.RICHGO_PERMIT or "허락 전이라 끔")
 
         # Non-blocking startup preparation so healthcheck passes immediately on Railway
         threading.Thread(target=self._startup_prepare, name="startup-prepare", daemon=True).start()
@@ -142,7 +153,8 @@ class MonitorScheduler:
 
     def sweep_state(self) -> dict[str, Any]:
         with db.session(self.db_path) as conn:
-            last = {**queries.last_sweep(conn), "paused": not config.COLLECT}
+            free = richgo_offers.on(conn)
+            last = {**queries.last_sweep(conn), "paused": not (config.COLLECT or free), "manual": config.COLLECT}
         if self._running_mode is not None:
             return {**last, "running": True, "mode": self._running_mode, "started_at": self._started_at}
         return last
@@ -311,6 +323,13 @@ class MonitorScheduler:
         except Exception:
             log.exception("실거래 갱신 중 오류")
         self._prepare_market()
+
+    def _ask_richgo(self, region: str) -> None:
+        try:
+            if richgo_offers.refresh(region, self.db_path):
+                self.bus.publish("sweep", self.sweep_state())  # open pages load the new prices
+        except Exception:
+            log.exception("리치고 무료 창구 확인 중 오류")
 
     def _prepare_market(self) -> None:
         try:

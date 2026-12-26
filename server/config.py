@@ -30,6 +30,11 @@ IS_RAILWAY = bool(os.environ.get("RAILWAY_ENVIRONMENT") or RAILWAY_PUBLIC_DOMAIN
 # address for permission. No request is sent until this is set to 1, which is for after they have agreed.
 COLLECT = os.environ.get("NAVERLAND_COLLECT", "").strip() == "1"
 
+# The day Richgo agreed that this app may use their free server (server/richgo_offers.py), such as 2026-12-30. Empty
+# means no: nothing is asked. After a refusal only another day switches it on again.
+RICHGO_PERMIT = os.environ.get("NAVERLAND_RICHGO_PERMIT", "").strip()
+RICHGO_RUNS = {"seoul": ((8, 10), (14, 10), (20, 10)), "gyeonggi": ((15, 30),)}  # their values change between 12 and 14 h
+
 # 전용 59㎡ / 84㎡ 로 보는 범위
 AREA_MIN = 56.0
 AREA_MAX = 62.0

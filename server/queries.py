@@ -65,7 +65,12 @@ class _Complex:
     @property
     def hand_date(self) -> str | None:
         """The day of the price in force, if somebody noted it by hand."""
-        return next((s["observed_at"][:10] for s in self.now if "by_hand" in s.keys()), None)
+        return next((s["observed_at"][:10] for s in self.now if "by_hand" in s.keys() and s["by_hand"]), None)
+
+    @property
+    def bookless(self) -> bool:
+        """Only the lowest price and the number of listings are known, not how many there are at each price."""
+        return any("by_hand" in s.keys() for s in self.now)
 
     def change_since(self, day: str) -> dict[str, Any]:
         """Change from the end of ``day`` until now. Unknown unless every type had a snapshot by then."""
@@ -127,38 +132,46 @@ def _load(
         which,
     )
     out = [_Complex(r, types[r["complex_no"]]) for r in rows]
-    hand: dict[str, list[Row]] = defaultdict(list)
+    single: dict[str, list[Row]] = defaultdict(list)
     for h in conn.execute(
-        "SELECT * FROM hand_offers WHERE area_band = :band AND (:no IS NULL OR complex_no = :no) ORDER BY date", which
+        """
+        SELECT * FROM (
+            SELECT complex_no, area_band, noted_at AS at, min_price, listing_count, floor_type, 1 AS by_hand FROM hand_offers
+             UNION ALL
+            SELECT complex_no, area_band, date || 'T23:59:59+09:00', min_price, listing_count, NULL, 0 FROM richgo_offers
+        ) WHERE area_band = :band AND (:no IS NULL OR complex_no = :no) ORDER BY at
+        """,
+        which,
     ):
-        hand[h["complex_no"]].append(h)
+        single[h["complex_no"]].append(h)
     for c in out:
-        for h in hand.get(c.row["complex_no"], ()):
+        for h in single.get(c.row["complex_no"], ()):
             _put_in(c, h)
     return out
 
 
 def _put_in(c: _Complex, h: Row) -> None:
-    """Let a price noted by hand follow on the snapshots, as if the whole complex had been seen at that time.
+    """Let a price that came without its order book follow on the snapshots, as if the whole complex had been seen then.
 
-    One noted before the source was last asked is left out: the source knows better.
+    One from before the last full look is left out: that one knows better. So is one that is only known to be of the same day.
     """
-    if not c.used or h["noted_at"] <= max((t.row["checked_at"] or "" for t in c.used)):
+    checked = max((t.row["checked_at"] or "" for t in c.used), default="")
+    if not c.used or h["at"] <= checked or (not h["by_hand"] and h["at"][:10] == checked[:10]):
         return
     cheapest = min(c.used, key=lambda t: (t.history and t.history[-1]["min_price"]) or 1_000_000_000)
-    mode = _mode_price(c.now)  # nobody counts the listings per price by hand, and that wall moves slowly
+    mode = _mode_price(c.now)  # the price most listings ask is not known now, but that wall moves slowly
     for t in c.used:
         seen = t is cheapest
         t.history.append(
             {
                 "unit_type_id": t.row["id"],
-                "observed_at": h["noted_at"],
+                "observed_at": h["at"],
                 "listing_count": h["listing_count"] if seen else 0,
                 "min_price": h["min_price"] if seen else None,
                 "mode_price": max(mode or 0, h["min_price"]) if seen else None,
                 "book": json.dumps([[h["min_price"], 1]] if seen else []),
                 "floor_type": h["floor_type"] if seen else None,
-                "by_hand": True,
+                "by_hand": bool(h["by_hand"]),
             }
         )
 
@@ -412,7 +425,11 @@ def summary(conn: sqlite3.Connection, sweep: dict[str, Any], next_check_at: str 
     types = [t for c in everything for t in c.types]
     return {
         "updated_at": max((t.history[-1]["observed_at"] for t in types if t.history), default=None),
-        "checked_at": max((t.row["checked_at"] for t in types if t.row["checked_at"]), default=None),
+        "checked_at": max(
+            [t.row["checked_at"] for t in types if t.row["checked_at"]]
+            + [s["observed_at"] for t in types for s in t.history[-1:] if "by_hand" in s.keys() and not s["by_hand"]],
+            default=None,
+        ),
         "next_check_at": next_check_at,
         "sweep": sweep,
         "index": {
@@ -848,7 +865,7 @@ def mobile_dashboard(
         prev_snap = min_type.history[-2] if (min_type and len(min_type.history) >= 2) else None
 
         cur_book = dict(json.loads(now_snap["book"])) if now_snap else {}
-        prev_book = dict(json.loads(prev_snap["book"])) if prev_snap and not c.hand_date else cur_book
+        prev_book = dict(json.loads(prev_snap["book"])) if prev_snap and not c.bookless else cur_book
         book_levels = [
             {"price": p, "count": cur_book.get(p, 0), "delta": cur_book.get(p, 0) - prev_book.get(p, 0)}
             for p in sorted(cur_book.keys() | prev_book.keys())
@@ -1049,7 +1066,8 @@ def mobile_dashboard(
                 "gap_pct": gap,
                 "drop": _drop(cx_deals, today),
                 "by_hand": c.hand_date,
-                "seen_on": c.hand_date or max((t.row["checked_at"] or "" for t in c.used), default="")[:10] or None,
+                "bookless": c.bookless,
+                "seen_on": max((s["observed_at"] if c.bookless else t.row["checked_at"] or "" for t in c.used for s in t.history[-1:]), default="")[:10] or None,
                 **top_deals.get(cx_no, {"top_deal": None, "covid_deal": None}),
                 "deals": cx_deals[:4],
                 "quarters": quarters.get(cx_no),
