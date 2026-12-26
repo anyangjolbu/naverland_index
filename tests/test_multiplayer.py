@@ -199,8 +199,8 @@ def test_two_nearby_peers_see_each_other_and_move(client):
         assert w_a["id"] != w_b["id"]
         assert ra.until(lambda m: m == {"t": "count", "n": 2})
 
-        ws_a.send_text(json.dumps({"t": "hello", "name": "민수", "look": 2, "cap": 6}))
-        ws_b.send_text(json.dumps({"t": "hello", "name": "영희", "look": 5, "cap": 6}))
+        ws_a.send_text(json.dumps({"t": "hello", "name": "민수", "look": 2, "cap": 6, "k": 0}))
+        ws_b.send_text(json.dumps({"t": "hello", "name": "영희", "look": 5, "cap": 6, "k": 0}))
 
         # A announces at (10, 20), B announces 15m away at (25, 20)
         ws_a.send_text(json.dumps({"t": "u", "x": 10, "y": 20, "h": 1.0, "f": 0.5, "v": 0.0, "a": "idle", "c": -1}))
@@ -214,16 +214,35 @@ def test_two_nearby_peers_see_each_other_and_move(client):
         # Subsequent state update relays inside a batched 'b' frame with car visual fields preserved
         ws_a.send_text(json.dumps({
             "t": "u", "x": 14.5, "y": 22.0, "h": 1.5, "f": 1.1, "v": 16.4,
-            "a": "drive", "c": 9, "cl": 0.33, "no": 0.12, "ti": -0.04, "st": 0.2, "br": 1, "rv": 0,
+            "a": "drive", "c": 9, "cl": 0.33, "no": 0.12, "ti": -0.04, "st": 0.2, "br": 1, "rv": 0, "ts": 81234,
         }))
         upd = rb.until(lambda m: m["t"] == "u" and m["id"] == w_a["id"] and m["x"] == 14.5)
         assert upd["a"] == "drive" and upd["c"] == 9 and upd["cl"] == 0.33 and upd["no"] == 0.12 and upd["br"] == 1
         assert len(rb.batches) >= 1 and rb.batches[-1]["t"] == "b"
+        assert upd["ts"] == 81234  # the sender's clock is handed on, so that uneven arrival does not shake the car
 
         # Name change relays via 'meta'
         ws_a.send_text(json.dumps({"t": "name", "name": "반포킹"}))
         meta = rb.until(lambda m: m["t"] == "meta" and m["id"] == w_a["id"])
         assert meta == {"t": "meta", "id": w_a["id"], "name": "반포킹", "look": 2}
+
+
+def test_page_from_before_batches_still_sees_its_friends(client):
+    """A page that was open during the deploy never sends `k`. It gets single messages, as it always did."""
+    room = _create_room(client)
+    with client.websocket_connect(f"/ws/tour/{room}") as old, client.websocket_connect(f"/ws/tour/{room}") as new:
+        old.send_text(json.dumps({"t": "hello", "name": "옛쪽", "look": 1, "cap": 6}))
+        new.send_text(json.dumps({"t": "hello", "name": "새쪽", "look": 2, "cap": 6, "k": 0}))
+        old.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle", "c": -1}))
+        seen = []
+        for x in range(1, 40):
+            new.send_text(json.dumps({"t": "u", "x": x, "y": 0, "h": 0, "f": 0, "v": 3, "a": "walk", "c": -1, "k": 0, "ts": x * 100}))
+            if x % 5 == 0:
+                seen.append(json.loads(old.receive_text()))
+            if any(m["t"] == "u" for m in seen):
+                break
+        assert "b" not in {m["t"] for m in seen}
+        assert {"join", "u"} <= {m["t"] for m in seen}
 
 
 def test_aoi_filters_distant_peers_and_sends_join_gone_across_seoul(client):

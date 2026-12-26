@@ -16,7 +16,8 @@ const NAME_KEY = "tour-mp-name";
 const LOOK_KEY = "tour-mp-look";
 const SEND_FAST = 0.1; // 이동·동작 중 10Hz
 const SEND_IDLE = 1.0; // 정지 시 1Hz 하트비트
-const INTERP_DELAY = 0.11; // 패킷 지터 흡수 버퍼(초)
+const BEAT = 0.12; // 보내는 간격. 가장 늦은 소식보다 이만큼 뒤를 그리면 늘 앞뒤 두 소식 사이에 있다(초)
+const SWAY = 0.35; // 소식이 늦고 빠른 차이를 이만큼까지만 기다려 준다(초)
 const EXTRAP_MAX = 0.15; // 최대 외삽 시간(초)
 const SNAP_DIST = 25; // 이보다 멀리 튀면 보간 대신 즉시 이동(m)
 const STALE_CLEAR = 2.0; // 연결 끊김 뒤 유령 아바타 정리 유예(초)
@@ -403,7 +404,7 @@ export class Multi {
       this.lastSend = 0;
       this.lastSentKey = "";
       this.syncBadge();
-      ws.send(JSON.stringify({ t: "hello", name: this.name, look: this.look, cap: this.cap }));
+      ws.send(JSON.stringify({ t: "hello", name: this.name, look: this.look, cap: this.cap, k: 0 })); // k: 묶음을 읽을 줄 안다는 표시
       this.sendState(true);
       if (wasRetry) this.tour.hud.say("다시 연결됐어요", 2200);
       this.refreshSheet();
@@ -563,7 +564,7 @@ export class Multi {
       case "rider":
         if (msg.id) {
           this.passenger = { id: msg.id, name: msg.name || "친구" };
-          this.tour.hud.say(`${this.passenger.name}님이 옆자리에 탔어요!`, 2600);
+          this.tour.hud.say(`${this.passenger.name}님이 ${this.tour.wheel.car?.kind === BIKE ? "뒷자리" : "옆자리"}에 탔어요!`, 2600);
         } else if (this.passenger) {
           const leftName = this.passenger.name;
           this.passenger = null;
@@ -590,7 +591,8 @@ export class Multi {
     const ps = !!msg.ps;
     const rd = typeof msg.rd === "string" ? msg.rd : null;
     const [lx, ly] = this.toLocal(gx, gy);
-    const snap = { t: now, gx, gy, h, f, v, act, car, cl, no, ti, st, br, rv };
+    const sent = Number.isInteger(msg.ts) && msg.ts > 0 ? msg.ts * 0.001 : now; // 보낸 쪽 시계로 잰 때
+    const snap = { t: sent, gx, gy, h, f, v, act, car, cl, no, ti, st, br, rv };
 
     let p = this.peers.get(msg.id);
     if (!p) {
@@ -615,6 +617,7 @@ export class Multi {
         act, car,
         gx, gy,
         snaps: [snap],
+        late: now - sent, soon: now - sent, behind: now - sent + BEAT, fresh: true, // 두 시계의 차이와 지연: 가장 늦은 것, 가장 빠른 것, 지금 그리는 때
         seenAt: now,
         carProxy: null,
       };
@@ -631,7 +634,14 @@ export class Multi {
       }
     }
     const prev = p.snaps[p.snaps.length - 1];
-    const jumped = prev && Math.hypot(gx - prev.gx, gy - prev.gy) > SNAP_DIST;
+    const off = now - sent, step = sent - prev.t, again = step <= 0 && step > -5; // again: 자리는 그대로고 옆자리 같은 것만 바뀐 소식
+    if (step <= -5) p.fresh = true; // 상대의 시계가 처음부터 다시 간다
+    if (!again) {
+      if (p.fresh) { p.fresh = false; p.late = p.soon = off; p.behind = off + BEAT; } // 첫 소식(join)은 한참 전에 잰 것일 수 있다
+      p.soon = off < p.soon ? off : p.soon + (off - p.soon) * 0.03;
+      p.late = off > p.late ? off : p.late + (off - p.late) * 0.03;
+    }
+    const jumped = Math.hypot(gx - prev.gx, gy - prev.gy) > SNAP_DIST + Math.max(v, prev.v) * hold(step, 0, 1.5);
     p.gx = gx;
     p.gy = gy;
     p.act = act;
@@ -642,15 +652,15 @@ export class Multi {
     p.hasPassenger = ps;
     p.ridingDriver = rd;
     p.seenAt = now;
-    if (jumped) {
+    if (jumped || step <= -5) {
       p.snaps = [snap];
       p.x = lx; p.y = ly; p.h = h;
       p.face = f; p.turn = Math.PI - f;
       p.speed = act === "drive" ? 0 : v;
       p.carSpeed = v; p.nose = no; p.lean = ti; p.tilt = ti; p.steer = st;
-    } else {
+    } else if (!again) {
       p.snaps.push(snap);
-      if (p.snaps.length > 5) p.snaps.shift();
+      if (p.snaps.length > 8) p.snaps.shift();
     }
     if (this.riding?.driverId === p.id && (act !== "drive" || car < 0)) {
       this.exitRide("driver_left");
@@ -698,7 +708,7 @@ export class Multi {
       return;
     }
     const driver = this.peers.get(msg.driver);
-    if (!driver) return;
+    if (!driver) { this.ws?.send('{"t":"unride"}'); return; } // 태워 줄 차를 아직 모르면 자리를 돌려준다
     if (tour.riding) { tour.riding = false; hud.pressed("board", false); }
     tour.auto = false;
     tour.dodge = null;
@@ -715,7 +725,8 @@ export class Multi {
     tour.blend = { from: { ...tour.eye }, t: 0, time: 0.55 };
     this.syncBadge();
     this.sendState(true);
-    hud.say(tour.gaze.desk ? `${this.riding.name} 차 옆자리에 탔어요 · E로 내리기` : `${this.riding.name} 차 옆자리에 탔어요`, 2800);
+    const seat = this.riding.carKind === BIKE ? "오토바이 뒷자리" : "차 옆자리";
+    hud.say(`${this.riding.name} ${seat}에 탔어요${tour.gaze.desk ? " · E로 내리기" : ""}`, 2800);
   }
 
   unride(silent = false) {
@@ -895,7 +906,7 @@ export class Multi {
     const h = Math.round(me.h * 100) / 100;
     const f = Math.round(Math.atan2(Math.sin(me.face), Math.cos(me.face)) * 1000) / 1000;
     const v = Math.round(hold(me.speed || 0, 0, 85) * 100) / 100;
-    const payload = { t: "u", x, y, h, f, v, a, c, k: this.ackSeq };
+    const payload = { t: "u", x, y, h, f, v, a, c, k: this.ackSeq, ts: Math.round(performance.now()) % 2147483647 };
     let key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c}`;
     if (driving) {
       const car = wheel.car;
@@ -933,10 +944,13 @@ export class Multi {
       this.syncBadge();
     }
 
-    const renderAt = now - INTERP_DELAY;
     for (const p of this.peers.values()) {
       const snaps = p.snaps;
       if (!snaps.length) continue;
+      // 묶음과 통신망 때문에 소식이 들쭉날쭉 와도 보낸 쪽 시계의 간격 그대로 되살린다. 그리는 때는 조금씩만 당기거나 늦춘다
+      const miss = Math.min(p.late, p.soon + SWAY) + BEAT - p.behind;
+      p.behind += Math.abs(miss) > 0.8 ? miss : hold(miss, -0.08 * dt, 0.15 * dt); // 크게 어긋나면(폰이 잠들었다 깸) 바로 맞춘다
+      const renderAt = now - p.behind;
 
       let tx, ty, th, tf, tv, tno, tti, tst;
       if (snaps.length === 1 || renderAt <= snaps[0].t) {
@@ -1086,6 +1100,7 @@ export class Multi {
       if (!inFront) continue;
       // 닫힌 차 안에 앉아 있는 운전자·동승자는 차체(Garage)만 그려 경량·깔끔하게 유지
       if ((p.act === "drive" || p.act === "ride") && p.car >= 0 && p.car !== BIKE) continue;
+      if (far < 0.8 && !this.tour.first && Math.abs(eye.h - p.h - 1.2) < 1.2) continue; // 벽에 밀린 카메라가 친구 머리 속에 들어가면 그리지 않는다
 
       const near = far * zoom;
       const level = tier.level === 0 ? 2 : lowMem ? (near < 20 ? 1 : 2) : (near < 14 ? 0 : near < 45 ? 1 : 2);

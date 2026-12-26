@@ -56,7 +56,7 @@ MAX_RATE_STRIKES = 40
 FLUSH_INTERVAL = 0.1  # per-recipient batch flush period (10 Hz)
 SLOW_SEND_TIMEOUT = 5.0  # only applies inside that slow peer's own writer task
 MAX_PENDING_EVENTS = 64
-IN_FLIGHT_MAX = 2  # max unacked batches before coalescing updates for a lagging reader
+IN_FLIGHT_MAX = 6  # max unacked batches (0.6 s) before coalescing for a lagging reader; 2 would thin out every line over 100 ms
 IN_FLIGHT_GRACE = 0.75  # max hold (s) before sending a fresh snapshot even without ack
 
 PING_INTERVAL = 20.0
@@ -77,6 +77,7 @@ SPEED_RANGE = (0.0, 85.0)
 YAW_ABS_MAX = 100.0
 SLOPE_RANGE = (-0.8, 0.8)
 STEER_RANGE = (-0.6, 0.6)
+CLOCK_MAX = 2**31 - 1  # the sender's own clock in ms, only handed on
 CAR_RANGE = (-1, 11)
 LOOK_RANGE = (0, 15)
 CAP_RANGE = (1, MAX_ROOM_PLAYERS)
@@ -166,6 +167,7 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
     st = _finite_float(msg.get("st", 0.0), STEER_RANGE[0], STEER_RANGE[1], 2)
     br = _bounded_int(msg.get("br", 0), 0, 1)
     rv = _bounded_int(msg.get("rv", 0), 0, 1)
+    ts = _bounded_int(msg.get("ts", 0), 0, CLOCK_MAX)
 
     if (
         x is None
@@ -180,6 +182,7 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
         or st is None
         or br is None
         or rv is None
+        or ts is None
     ):
         return None
     if not isinstance(a, str) or a not in ALLOWED_ACTIONS:
@@ -200,6 +203,7 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
         "st": st,
         "br": br,
         "rv": rv,
+        "ts": ts,
     }
 
 
@@ -278,6 +282,7 @@ class Peer:
     st: float = 0.0
     br: int = 0
     rv: int = 0
+    ts: int = 0
     passenger_id: str | None = None
     riding_driver_id: str | None = None
     cell: tuple[int, int] | None = None
@@ -330,6 +335,8 @@ class Peer:
             "a": self.a,
             "c": self.c,
         }
+        if self.ts:
+            payload["ts"] = self.ts
         if self.riding_driver_id is not None:
             payload["rd"] = self.riding_driver_id
         payload.update(self._car_fields())
@@ -347,6 +354,8 @@ class Peer:
             "a": self.a,
             "c": self.c,
         }
+        if self.ts:
+            entry["ts"] = self.ts
         if self.riding_driver_id is not None:
             entry["rd"] = self.riding_driver_id
         entry.update(self._car_fields())
@@ -423,6 +432,17 @@ class Peer:
         if updates:
             batch["u"] = list(updates.values())
         return json.dumps(batch, ensure_ascii=False, separators=(",", ":"))
+
+    def frames(self, now: float | None = None) -> list[str]:
+        """What to send now. A page opened before batches existed never sends `k` and gets one message at a time."""
+        raw = self.drain_batch(now)
+        if raw is None:
+            return []
+        if self.uses_ack:
+            return [raw]
+        batch = json.loads(raw)
+        singles = [*batch.get("e", []), *({"t": "u", **u} for u in batch.get("u", []))]
+        return [json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in singles]
 
     def note_ack(self, raw_k: Any) -> None:
         k = _bounded_int(raw_k, 0, 10_000_000)
@@ -632,6 +652,7 @@ class Room:
         peer.st = state["st"]
         peer.br = state["br"]
         peer.rv = state["rv"]
+        peer.ts = state["ts"]
         peer.has_pos = True
 
         # Auto-dismount passenger if driver exits car, or clear stale ride if passenger starts driving
@@ -915,11 +936,9 @@ def mount(
                     next_due = now_t + interval
                 if not peer.alive:
                     break
-                frame = peer.drain_batch(now_t)
-                if frame is None:
-                    continue
-                ok = await peer.send_direct(frame, timeout=SLOW_SEND_TIMEOUT)
-                if not ok:
+                for frame in peer.frames(now_t):
+                    if await peer.send_direct(frame, timeout=SLOW_SEND_TIMEOUT):
+                        continue
                     try:
                         await ws.close(code=1001, reason="slow consumer")
                     except Exception:
