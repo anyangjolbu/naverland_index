@@ -1,10 +1,10 @@
 // 서울 바깥쪽의 큰 건물 1: 서울식물원 온실, 현충원의 현충문과 현충탑과 현충관, 뚝섬 자벌레
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227afar3";
-import { awning, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227afar3";
-import { court, LIME, put, ridge } from "./tour-site-hanok.js?v=20261227afar3";
-import { hip, stairs } from "./tour-site-stone.js?v=20261227afar3";
-import { MADE, paint } from "./tour-world.js?v=20261227afar3";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227inside1";
+import { awning, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227inside1";
+import { court, LIME, put, ridge } from "./tour-site-hanok.js?v=20261227inside1";
+import { hip, stairs } from "./tour-site-stone.js?v=20261227inside1";
+import { MADE, paint } from "./tour-world.js?v=20261227inside1";
 
 const CHALK = paint("#DAD8CF", MADE.stone), GRANITE = paint("#B9B5AA", MADE.stone), COAL = paint("#26282A", MADE.stone), BRONZE = paint("#4A4338", MADE.metal);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

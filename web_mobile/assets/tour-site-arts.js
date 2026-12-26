@@ -1,7 +1,7 @@
 // 서초동의 문화 건물: 예술의전당(오페라하우스, 음악당, 미술관, 서예박물관)과 국립국악원.
 // 윤곽은 건축물대장의 도형이고, 처마와 기둥의 자리는 광장과 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227afar3";
-import { MADE, paint } from "./tour-world.js?v=20261227afar3";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227inside1";
+import { MADE, paint } from "./tour-world.js?v=20261227inside1";
 
 const RAD = Math.PI / 180;
 const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
