@@ -1,9 +1,9 @@
 // 용산: 남산이 내다보이는 큰 문을 낸 국립중앙박물관, 긴 회랑의 전쟁기념관, 유리 북이 선 용산역, 흰 살을 두른 아모레퍼시픽
-import { circle, rect } from "./tour-mason.js?v=20261226inside4";
-import { DARK, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside4";
-import { put } from "./tour-site-hanok.js?v=20261226inside4";
-import { stairs, STONE } from "./tour-site-stone.js?v=20261226inside4";
-import { MADE, paint } from "./tour-world.js?v=20261226inside4";
+import { circle, rect } from "./tour-mason.js?v=20261226cards24";
+import { DARK, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cards24";
+import { put } from "./tour-site-hanok.js?v=20261226cards24";
+import { stairs, STONE } from "./tour-site-stone.js?v=20261226cards24";
+import { MADE, paint } from "./tour-world.js?v=20261226cards24";
 
 const BRONZE = paint("#54604F", 0.12), PANEL = paint("#A9AFB1", MADE.metal);
 
