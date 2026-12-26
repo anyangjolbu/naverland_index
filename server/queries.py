@@ -1266,6 +1266,17 @@ def offer_freshness(conn: sqlite3.Connection, today: date | None = None) -> dict
     bands = {b: {k: 0 for k in FRESH_BUCKETS} for b in ("59", "84")}
     both_today = 0
     regions: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "today": 0})
+    districts: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "today": 0})
+    price_labels = ["~10억", "10~15억", "15~20억", "20~25억", "25~30억", "30억+"]
+    price_edges = [100_000, 150_000, 200_000, 250_000, 300_000]
+    price_bands: dict[str, list[int]] = {"59": [0] * len(price_labels), "84": [0] * len(price_labels)}
+
+    def price_bin(manwon: int) -> int:
+        for idx, edge in enumerate(price_edges):
+            if manwon < edge:
+                return idx
+        return len(price_edges)
+
     for cx in complexes.values():
         ages = [o["age_days"] for o in cx["bands"].values() if o is not None and o["age_days"] is not None]
         bucket = _fresh_bucket(min(ages) if ages else None)
@@ -1278,10 +1289,33 @@ def offer_freshness(conn: sqlite3.Connection, today: date | None = None) -> dict
         for b in ("59", "84"):
             offer = cx["bands"][b]
             bands[b][offer["bucket"] if offer else "none"] += 1
+            if offer and offer.get("min_price"):
+                price_bands[b][price_bin(int(offer["min_price"]))] += 1
         reg = cx["region"]
         regions[reg]["total"] += 1
         if bucket == "today":
             regions[reg]["today"] += 1
+        dist = cx["district"] or "기타"
+        districts[dist]["total"] += 1
+        if bucket == "today":
+            districts[dist]["today"] += 1
+
+    # Daily history: how many distinct complexes had any offer saved on each of the last 7 days.
+    start_day = today_d - timedelta(days=6)
+    daily_rows = conn.execute(
+        """
+        SELECT substr(date, 1, 10) AS day, COUNT(DISTINCT complex_no) AS n
+          FROM richgo_offers
+         WHERE date >= ? AND date <= ?
+         GROUP BY day
+        """,
+        (start_day.isoformat(), today_d.isoformat()),
+    ).fetchall()
+    daily_map = {str(r["day"]): int(r["n"]) for r in daily_rows}
+    daily = []
+    for offset in range(7):
+        d = start_day + timedelta(days=offset)
+        daily.append({"date": d.isoformat(), "label": f"{d.month}/{d.day}", "complexes": daily_map.get(d.isoformat(), 0)})
 
     total = len(complexes)
     out: dict[str, Any] = {
@@ -1303,6 +1337,20 @@ def offer_freshness(conn: sqlite3.Connection, today: date | None = None) -> dict
             for b, counts in bands.items()
         },
         "regions": dict(regions),
+        "districts": sorted(
+            (
+                {
+                    "district": name,
+                    "total": c["total"],
+                    "today": c["today"],
+                    "pct_today": round(c["today"] / c["total"] * 100, 1) if c["total"] else 0.0,
+                }
+                for name, c in districts.items()
+            ),
+            key=lambda r: (-r["total"], r["district"]),
+        ),
+        "price_bands": {"labels": price_labels, **price_bands},
+        "daily": daily,
         "complexes": list(complexes.values()),
     }
     return out
