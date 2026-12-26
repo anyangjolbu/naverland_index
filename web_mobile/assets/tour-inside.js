@@ -184,7 +184,7 @@ export class Inside {
     this.panel = new Panel(this);
     // 문 앞을 지날 때마다 셰이더를 새로 짓느라 화면이 멈추지 않게, 걷기 시작할 때 화면을 막지 않고 하나씩 지어 쥐고 있는다. 쓰던 것을 버려도 이것이 남아 다시 짓지 않는다
     this.kept = new Scene(); this.kept.add(...[...skinsOf({ ...air }), inkOf(null)].map((m) => new Mesh(this.mark.geometry, m)));
-    this.warm = Promise.all([this.kept, this.marks].map((scene) => tour.renderer.compileAsync(scene, tour.camera)));
+    this.warm = Promise.all([this.kept, this.marks].map((scene) => tour.renderer.compileAsync(scene, tour.camera))).catch(() => {});
     this.flip = new Matrix4(); this.twin = new PerspectiveCamera(); this.twin.matrixAutoUpdate = this.twin.matrixWorldAutoUpdate = false; // 거울에 비친 눈
   }
 
