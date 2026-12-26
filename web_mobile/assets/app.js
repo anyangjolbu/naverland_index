@@ -1,4 +1,4 @@
-import { mountReportTab } from "./report.js?v=20261222a";
+import { mountReportTab } from "./report.js?v=20261227a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
@@ -7,7 +7,7 @@ import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
 import { taxPanel } from "./tax-view.js?v=20261227gongsi1";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261227cars2";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261227links";
 import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227cars2";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
@@ -1417,7 +1417,6 @@ function openSheet(complexNo) {
 
   document.getElementById("sheet-footer").innerHTML = `
     <button id="sheet-star-btn" class="sheet-star" style="color:${l.watched ? "#F59E0B" : "#94A3B8"};">${l.watched ? "★" : "☆"}</button>
-    <a href="https://m.richgo.ai/realty/danji/${esc(l.richgo_id)}" target="_blank" rel="noopener noreferrer" class="sheet-link-sec">리치고 ↗</a>
     <a href="https://fin.land.naver.com/complexes/${esc(l.complex_no)}" target="_blank" rel="noopener noreferrer" class="sheet-link-pri">네이버 부동산 매물 확인 ↗</a>
   `;
   document.getElementById("sheet-star-btn").onclick = () => toggleWatch(l.complex_no);
