@@ -1,7 +1,8 @@
 // 3D 임장 시민의 옷장: 누가 어떤 몸에 무엇을 입고 무엇을 들었는지. 부위의 모양은 scripts/build_folk.py 로 묶은 tour/folk.bin.br 에서 읽는다(CC0, Quaternius).
 // 거리의 사람, 차에서 내리는 사람을 여기서 고른다. 모두 어른이다.
 import { Color } from "./vendor/three.js?v=188c";
-import { dice, mix } from "./tour-mold.js?v=20261227inside1";
+import { dice, mix } from "./tour-mold.js?v=20261227cars1";
+import { BRANDS } from "./tour-brands.js?v=20261227cars1";
 
 // ── 자료 ────────────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ const STREET = { office: 9, boss: 5, student: 8, casual: 10, summer: 5, big: 3, 
 const COLD = { coated: 2.4, padded: 3, bundled: 3, trench: 1.6, summer: 0.15, big: 0.4, dress: 0.3 }, HOT = { coated: 0, padded: 0, bundled: 0, trench: 0, knit: 0.2, summer: 3, big: 2, dress: 2, runner: 1.5 };
 
 // 차종마다 모는 사람. 순서는 tour-car.js의 CARS와 같다: 승용차, SUV, 승합차, 경차, 택시, 트럭, 버스, 오토바이, 스포츠카, 아벤타도르, 911, GT 쿠페
-export const DRIVERS = [["office", "lady", "boss", "driver", "casual"], ["casual", "driver", "hiker", "knit", "summer"], ["chauffeur", "casual", "driver", "boss"], ["campus", "driver", "auntie", "student", "grandpa"], ["taxi"], ["trucker"], ["bus"], ["rider"], ["flashy", "heiress"], ["flashy", "heiress"], ["flashy", "heiress", "boss"], ["heiress", "flashy", "boss"]];
+export const DRIVERS = [["office", "lady", "boss", "driver", "casual"], ["casual", "driver", "hiker", "knit", "summer"], ["chauffeur", "casual", "driver", "boss"], ["campus", "driver", "auntie", "student", "grandpa"], ["taxi"], ["trucker"], ["bus"], ["rider"], ["flashy", "heiress"], ["flashy", "heiress"], ["flashy", "heiress", "boss"], ["heiress", "flashy", "boss"], ...BRANDS.map((b) => b.drivers)];
 
 const pick = (table, luck) => { let at = luck() * Object.values(table).reduce((a, b) => a + b, 0); for (const name in table) if ((at -= table[name]) < 0) return name; return "casual"; };
 export function passer(luck, month = 5) { // 거리에 세울 사람의 부류

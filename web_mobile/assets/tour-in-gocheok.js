@@ -1,6 +1,6 @@
 // 고척스카이돔의 안: 남쪽 정문으로 들어 복도를 지나 굴 같은 출입구를 나서면 1루 쪽 관중석이고, 통로의 계단으로 운동장까지 내려간다.
 // 흰 철골과 짙은 천장, 가운데의 둥근 막 지붕, 옅은 하늘색 외야석 두 층, 남색 울타리, 붉은 흙과 잔디, 전광판 셋은 공개된 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261227inside1";
+import { box4, skin } from "./tour-nook.js?v=20261227cars1";
 
 // 문은 겉모습(tour-site-west.js의 skydome)에서 "GOCHEOK SKYDOME" 글자 밑, 두 기둥 사이의 유리 벽
 export const SITE = {

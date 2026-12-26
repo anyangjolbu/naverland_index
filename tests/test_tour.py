@@ -391,7 +391,7 @@ def test_the_library_has_every_name_and_every_place_that_the_code_builds_on():
             missing = {n.strip() for n in block.split(",") if n.strip()} - offered
             assert not missing, (name, missing)
         for place in re.findall(r'\.replace\("([^"]+)",', text):  # an unknown place would be skipped without a word
-            assert place in three, (name, place)
+            assert place in three or place.replace("\\n", "\n") in CODE["tour-car.js"], (name, place)  # tour-brand.js changes the shader of tour-car.js
     assert "float getSunShadow(" in three
     assert "MIT" in three
 
@@ -506,11 +506,59 @@ def test_every_vehicle_can_be_driven_at_the_speed_of_a_city():
     assert len(re.findall(r"^  (?:\{|null)", doors, re.M)) == kinds
 
 
+def brands():
+    """The rows of tour-brands.js: the text of each, and its name, file, look-alike, share of the street and paints."""
+    text = CODE["tour-brands.js"]
+    lists = {name: re.findall(r'"([^"]+)"', row) for name, row in re.findall(r"\b([A-Z]+) = \[([^\]]*)\]", text)}
+    rows = []
+    for row in re.findall(r'^  (\{ name: "[^"]+", file: .+\}),$', text, re.M):
+        given = {key: re.findall(r'"([^"]+)"', inline) if inline else lists[word] for key, inline, word in re.findall(r"(paints|drivers): (?:\[(.*?)\]|(\w+))", row)}
+        rows.append({"row": row, "name": re.search(r'name: "([^"]+)"', row)[1], "file": re.search(r'file: "(\w+)"', row)[1], "like": int(re.search(r"like: (\d+)", row)[1]), "often": float(re.search(r"often: ([\d.]+)", row)[1]), **given})
+    return rows
+
+
+def test_every_brand_car_is_whole():
+    """One row, one baked file and one set of measures each; the numbers of the kinds travel between players, so none may be missing."""
+    rows, people = brands(), wardrobe()[0]
+    sizes = json.loads("{" + ",".join(f'"{name}": {body}' for name, body in re.findall(r"^  (\w+): (\{.*\}),?$", CODE["tour-brand-sizes.js"], re.M)) + "}")
+    files = {p.stem: p for p in (ROOT / "web_mobile" / "assets" / "tour" / "cars").glob("*.bin")}
+    assert len(rows) >= 29 and [r["file"] for r in rows] == list(dict.fromkeys(r["file"] for r in rows))
+    assert {r["file"] for r in rows} == set(sizes) == set(files)
+    assert {"벤츠", "BMW", "아우디", "롤스로이스", "벤틀리", "페라리", "토요타", "렉서스", "테슬라", "현대", "기아", "제네시스"} <= {r["name"].split()[0] for r in rows}
+    assert {"테슬라 모델 3", "테슬라 모델 Y", "사이버트럭"} <= {r["name"] for r in rows}
+    for r in rows:
+        size, row = sizes[r["file"]], r["row"]
+        long, wide, tall = size["size"]
+        assert 3.4 < long < 6 and 1.5 < wide < 2.2 and 1.1 < tall < 2.1, r["name"]
+        assert len(size["wheels"]) == 4 and all(0.28 < w[2] < 0.46 and abs(w[0]) < wide / 2 and abs(w[1]) < long / 2 for w in size["wheels"]), r["name"]
+        assert all(a[0] > b[0] for a, b in zip(size["tops"], size["tops"][1:], strict=False)), r["name"]
+        eye = [float(v) for v in re.search(r"eye: \[(.*?)\]", row)[1].split(",")]
+        assert 0.25 < eye[0] < wide / 2 and tall - 0.5 < eye[1] < tall - 0.1, r["name"]
+        assert len(r["paints"]) == 8 and all(re.fullmatch(r"#[0-9A-F]{6}", c) for c in r["paints"]) and set(r["drivers"]) <= set(people), r["name"]
+        assert 50 <= int(re.search(r"top: (\d+)", row)[1]) <= 240 and 0 < r["often"] <= 0.06 and r["like"] in (0, 1, 2, 3, 11), r["name"]
+
+
+def test_brand_cars_are_light_enough_for_a_phone():
+    """Three levels of detail in one small file; whole numbers only, so nothing has to be worked out on the way to the graphics card."""
+    for path in (ROOT / "web_mobile" / "assets" / "tour" / "cars").glob("*.bin"):
+        raw = path.read_bytes()
+        long = int.from_bytes(raw[:4], "little")
+        lods = json.loads(raw[4:4 + long])["lods"]
+        faces = [lod["idx"][1] // 3 for lod in lods]
+        assert len(raw) < 520_000 and len(faces) == 3 and faces[0] < 15_000 and faces[1] < 4_600 and faces[2] < 800, path.stem
+        assert all(lod["pos"][1] // 4 < 65_536 for lod in lods), path.stem
+
+
+def test_the_server_lets_every_kind_of_car_through():
+    top = int(re.search(r"^CAR_RANGE = \(-1, (\d+)\)", (ROOT / "server" / "multiplayer.py").read_text(encoding="utf-8"), re.M)[1])
+    assert CODE["tour-car.js"].count("often:") + len(brands()) - 1 <= top
+
+
 def test_every_vehicle_has_an_engine_of_its_own():
     """The engine is a model of cylinders and pipes on the audio thread; no oscillator buzz and no loud hiss of wind."""
     motor, sound, wheel = CODE["tour-motor.js"], CODE["tour-sound.js"], CODE["tour-wheel.js"]
     made = set(re.findall(r"^  (\w+): \{ .*?idle: ", motor, re.M))
-    assert set(re.findall(r'voice: "(\w+)"', wheel)) == made
+    assert set(re.findall(r'voice: "(\w+)"', wheel + CODE["tour-brands.js"])) == made
     assert 'registerProcessor("tour-motor"' in motor and "createScriptProcessor" in sound  # with and without an audio worklet
     assert not re.search(r"^import ", motor, re.M)  # the audio thread loads this one file only
     assert "new Gearbox(r)" in wheel and "sound.pop(" in wheel
@@ -611,7 +659,7 @@ def wardrobe():
             if not depth:
                 break
         people[name] = set(re.findall(r'"(\w+)"', row[at:end]))
-    drivers = json.loads(re.search(r"export const DRIVERS = (\[\[.*?\]\]);", look)[1])
+    drivers = json.loads(re.search(r"export const DRIVERS = (\[\[.*?\])(?:, \.\.\.BRANDS.*)?\];", look)[1] + "]")
     parts = script[script.index("def wardrobe(t):"):script.index("WIDE, TALL, SPAN, LOW, HIGH =")]
     return people, drivers, set(re.findall(r'"(\w+)": lambda', parts)) | set(re.findall(r'"(\w+)"', re.search(r"for n in (\(.*?\))", parts)[1]))
 
@@ -636,6 +684,7 @@ def test_the_driver_matches_the_vehicle():
     people, drivers, _ = wardrobe()
     cars = re.findall(r'^    name: "([^"]+)", size:', CODE["tour-car.js"], re.M)
     assert len(drivers) == len(cars) and all(set(row) <= set(people) for row in drivers)
+    assert "...BRANDS.map((b) => b.drivers)]" in CODE["tour-look.js"]  # the brand cars bring their own drivers
     by = dict(zip(cars, drivers, strict=True))
     assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
     assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))

@@ -1,9 +1,9 @@
 // 서울역 둘레: 휘어진 큰 지붕의 서울역, 옛 역사(문화역서울284), 서울스퀘어
-import { arc, rect } from "./tour-mason.js?v=20261227inside1";
-import { BLACK, DARK, helipad, mass, mix, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227inside1";
-import { put } from "./tour-site-hanok.js?v=20261227inside1";
-import { cornice, dome, hip, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261227inside1";
-import { MADE, paint } from "./tour-world.js?v=20261227inside1";
+import { arc, rect } from "./tour-mason.js?v=20261227cars1";
+import { BLACK, DARK, helipad, mass, mix, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cars1";
+import { put } from "./tour-site-hanok.js?v=20261227cars1";
+import { cornice, dome, hip, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261227cars1";
+import { MADE, paint } from "./tour-world.js?v=20261227cars1";
 
 const COPPER = paint("#5E8F7C"), PIPE = paint("#C9CFCF", MADE.metal), LEAF = paint("#3C2C22");
 

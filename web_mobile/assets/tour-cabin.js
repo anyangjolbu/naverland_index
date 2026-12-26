@@ -1,13 +1,13 @@
 // 3D 임장의 차량 내부: 차를 빼앗아 탈 때 열린 문 안으로 보이는 실내와 1인칭 운전석의 대시보드, 계기판, 운전대, 좌석, 문 안쪽 내장재.
 // 차의 겉면이 열린 문 자리에서 오려지므로, 실내의 모든 요소는 차체 외곽 안쪽에 맞추어 배치하고 문이 열린 쪽 내장판만 감춘다.
 import { Group, Mesh } from "./vendor/three.js?v=188c";
-import { gear } from "./tour-arms.js?v=20261227inside1";
-import { paint, Pile } from "./tour-world.js?v=20261227inside1";
+import { gear } from "./tour-arms.js?v=20261227cars1";
+import { paint, Pile } from "./tour-world.js?v=20261227cars1";
 
-const SKIN = paint("#2B2D31", 0.05), SOFT = paint("#1C1D20", 0.03), SEAM = paint("#4E5258", 0.16), TRIM = paint("#9EA3AC", 0.25), RUG = paint("#151619"), ROOF = paint("#8C8982");
+const SKIN = paint("#2B2D31", 0.05), SOFT = paint("#1C1D20", 0.03), SEAM = paint("#4E5258", 0.16), TRIM = paint("#9EA3AC", 0.25), RUG = paint("#151619"), ROOF = paint("#8C8982"), MIRROR = paint("#8FA3B4", 0.35);
 const SEAT = paint("#302D2A", 0.05), BOLSTER = paint("#1F1E1D", 0.04), SPORT_SEAT = paint("#1E2024", 0.05), SPORT_RED = paint("#521114", 0.07), BUS_SEAT = paint("#254A7C", 0.06), BUS_POLE = paint("#E0B028", 0.14);
 const GLASS = paint("#0A0E14", 0.5), GLOW = paint("#7FC4FF", 0.24), RED_GLOW = paint("#FF5B47", 0.22), MARK = paint("#F2F6FA");
-const TILT = 0.42, BUS_TILT = 0.95; // 운전대가 누운 각(라디안)
+const TILT = 0.42, BUS_TILT = 0.72; // 운전대가 누운 각(라디안)
 
 // 앞뒤와 높이로 그린 옆모습 line([앞, 높이])을 왼쪽 a에서 b까지 이은 판들
 function strip(pile, line, a, b, look) {
@@ -68,6 +68,29 @@ function doorCard(side, w, [z0, z1], floor, sill, sport) {
   return mesh;
 }
 
+// 운전석에서만 보이는 것: 실제 자리에 선 앞기둥과, 보닛 밑의 빈속을 가리는 판. 보닛은 위에서 볼 때만 그려지므로, 눈보다 높이 솟은 보닛 자리에는 이 판이 대신 보인다
+// line은 옆에서 본 윤곽 [앞뒤, 높이], pillar는 앞기둥의 아래와 위 [앞뒤, 높이], dash는 대시보드 끝 [앞뒤, 높이]
+function outlook({ long, wide, tops }, { pillar, low }, [dz, dh], eh, look) {
+  const pile = new Pile(900), half = wide / 2, [[z0, h0], [z1, h1]] = pillar;
+  const at = (z) => { const i = tops.findIndex((q) => q[0] <= z), [a, p] = tops[Math.max(0, i - 1)], [b, q] = tops[i < 0 ? tops.length - 1 : i]; return a === b ? p : p + ((q - p) * (a - z)) / (a - b); };
+  const rise = (h1 + 0.45 - h0) / (h1 - h0), inset = 0.08 + Math.max(0, z0 - z1) * 0.3; // 지붕 너머까지 잇는다. 끝이 보이면 허공에 뜬 막대가 된다
+  for (const s of [1, -1]) pile.rod([s * (half - 0.08), -z0 - 0.06, h0 - 0.06], [s * (half - 0.08 - (inset - 0.08) * rise), -(z0 + (z1 - z0) * rise), h1 + 0.45], 0.034, 0.03, SOFT, 8);
+  const from = Math.max(dz, z0 + 0.36), to = long / 2 - 0.16;
+  if (low) for (const s of [1, -1]) {
+    pile.rod([s * (half - 0.12), -z0 + 0.12, h0 + 0.02], [s * (half + 0.02), -z0 + 0.1, h0 + 0.07], 0.016, 0.016, SOFT, 6);
+    cube(pile, [s * (half + 0.08), h0 + 0.1, z0 - 0.08], [0.2, 0.11, 0.07], look);
+    cube(pile, [s * (half + 0.08), h0 + 0.1, z0 - 0.118], [0.175, 0.088, 0.006], MIRROR);
+  }
+  if (to - from > 0.25) {
+    const rows = [[dz, dh]], n = low ? 10 : 4; // low: 겉몸은 그리지 않고, 흙받이가 양옆으로 솟은 보닛을 여기서 다 그린다
+    for (let i = 0; i <= 7; i++) { const z = from + ((to - from) * i) / 7; rows.push([z, low ? Math.min(at(z), eh - 0.1) : Math.min(rows[rows.length - 1][1] + (i ? 0 : 0.2), at(z) - 0.055, eh - 0.1)]); }
+    const drop = low ? (k) => (k < 0.72 ? (h0 < 0.9 ? 0.075 : 0.045) * (0.5 + 0.5 * Math.cos((k / 0.72) * Math.PI)) : 1.9 * (k - 0.72) ** 2) : (k) => 0.07 * k * k;
+    const p = ([z, h], k) => { const a = Math.abs(k), tilt = (drop(a + 0.02) - drop(Math.max(0, a - 0.02))) / 0.04 / half; return pile.point(k * half * (low ? 0.94 : 0.86), h - drop(a), -z, Math.sign(k) * tilt, 1, 0.12, 0, 0, 0, 0, look); };
+    for (let i = 0; i + 1 < rows.length; i++) for (let k = -n; k < n; k++) pile.quad(p(rows[i], k / n), p(rows[i + 1], k / n), p(rows[i + 1], (k + 1) / n), p(rows[i], (k + 1) / n));
+  }
+  return new Mesh(pile.geometry(), gear());
+}
+
 // 차종 하나의 실내. eye: 운전자의 눈 [왼쪽, 높이, 앞], size: 차 크기, door: 앞문 범위
 function cabin([ex, eh, ez], { long, wide, tall }, bus, door) {
   const sport = !bus && tall < 1.36, truck = !bus && tall > 2;
@@ -75,12 +98,12 @@ function cabin([ex, eh, ez], { long, wide, tall }, bus, door) {
   const wTop = wide / 2 - (bus ? 0.20 : truck ? 0.20 : sport ? 0.56 : tall < 1.5 ? 0.40 : 0.28); // 지붕 안쪽 반폭 (앞유리보다 항상 안쪽)
   const floor = Math.max(door ? door.y[0] - 0.02 : 0.22, eh - (bus ? 1.45 : sport ? 0.70 : 0.86));
   const sill = Math.min(eh - (sport ? 0.16 : 0.24), door ? door.y[1] - (sport ? 0.24 : 0.35) : eh - 0.25);
-  const front = Math.min(ez + (sport ? 0.62 : truck ? 0.62 : 0.78), door ? door.z[1] + (sport ? 0.02 : 0.08) : long / 2 - 0.24);
+  const front = bus ? Math.min(ez + 0.78, long / 2 - 0.12) : Math.min(ez + (sport ? 0.62 : truck ? 0.62 : 0.78), door ? door.z[1] + (sport ? 0.02 : 0.08) : long / 2 - 0.24);
   const back = bus ? ez - 4.4 : truck ? Math.max(ez - 0.44, (door?.z[0] ?? ez - 0.3) - 0.12) : sport ? ez - 0.56 : Math.max(ez - 1.38, -long / 2 + 0.92);
   const top = Math.min(tall - (sport ? 0.14 : 0.16), eh + (bus ? 0.50 : sport ? 0.08 : 0.16));
   const dz = door ? door.z : [ez - 0.35, ez + 0.55];
 
-  const pile = new Pile(3400), headPile = new Pile(220);
+  const pile = new Pile(3400), headPile = new Pile(520); // headPile: 1인칭에서는 숨길 것(머리받침, 문 너머로만 볼 기둥)
 
   // 대시보드 앞면·상판·발밑 격벽
   const dashTop = eh - (sport ? 0.20 : 0.27), dashMid = eh - (sport ? 0.31 : 0.43), dashZ = ez + (sport ? 0.48 : 0.56);
@@ -105,8 +128,8 @@ function cabin([ex, eh, ez], { long, wide, tall }, bus, door) {
     if (front - dz[1] > 0.06) board(pile, s * w, -s, [dz[1], front], [floor, dashTop], SKIN);
     // 문턱 바깥 가장자리를 얇게 감싸 바깥에서 문 아래 틈이 비치지 않게 막는다
     board(pile, s * (w + 0.01), s, [dz[0], dz[1]], [floor - 0.04, floor + 0.04], SOFT);
-    pile.rod([s * wA, -(front - 0.08), dashTop - 0.03], [s * (wTop - 0.02), -(roofFront - 0.04), top - 0.01], 0.022, 0.024, SOFT, 6);
-    if (!bus) pile.rod([s * (w - 0.05), -dz[0], sill], [s * (wTop - 0.02), -(dz[0] - 0.06), top - 0.01], 0.028, 0.026, SOFT, 6);
+    headPile.rod([s * wA, -(front - 0.08), dashTop - 0.03], [s * (wTop - 0.02), -(roofFront - 0.04), top - 0.01], 0.022, 0.024, SOFT, 6);
+    if (!bus) headPile.rod([s * (w - 0.05), -dz[0], sill], [s * (wTop - 0.02), -(dz[0] - 0.06), top - 0.01], 0.028, 0.026, SOFT, 6);
   }
 
   // 계기판(속도계/회전계 두 원과 중앙 표시)과 가운데 디스플레이·송풍구
@@ -130,11 +153,12 @@ function cabin([ex, eh, ez], { long, wide, tall }, bus, door) {
   if (!bus) {
     const mirY = Math.min(top - 0.05, eh + (sport ? 0.07 : 0.15)), mirZ = Math.min(front - 0.08, ez + 0.42);
     cube(pile, [0, mirY, mirZ], [0.21, 0.055, 0.024], SOFT);
+    cube(pile, [0, mirY, mirZ - 0.013], [0.196, 0.043, 0.004], MIRROR);
     pile.rod([0, -mirZ, mirY + 0.02], [0, -(mirZ - 0.03), top], 0.008, 0.008, SOFT, 6);
   }
 
   // 운전대 칼럼(대시보드와 핸들 축을 잇는다)과 발밑 페달
-  const wy = eh - (bus ? 0.44 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
+  const wy = eh - (bus ? 0.4 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
   pile.rod([ex, -(wz + 0.02), wy], [ex, -(dashZ + 0.16), wy + 0.05], 0.034, 0.044, SOFT, 8);
   for (const [px, pw] of [[ex - 0.09, 0.05], [ex + 0.02, 0.07]]) cube(pile, [px, floor + 0.12, dashZ + 0.1], [pw, 0.09, 0.02], TRIM);
 
@@ -181,16 +205,17 @@ function cabin([ex, eh, ez], { long, wide, tall }, bus, door) {
   hoop.rotation.x = bus ? BUS_TILT : TILT;
   const all = new Group();
   all.add(body, headrest, hoop, doorL, doorR);
-  Object.assign(all, { hoop, headrest, doorL, doorR, visible: false, matrixAutoUpdate: false });
+  Object.assign(all, { hoop, headrest, dash: [front, dashTop + 0.015], doorL, doorR, visible: false, matrixAutoUpdate: false });
   return all;
 }
 
 export class Cabin {
   // eyes: 차종마다의 눈자리, sizes: 차종마다의 크기, doors: 앞문 자리. 오토바이에는 없다
-  constructor(eyes, sizes, bus, doors = []) {
-    this.kinds = eyes.map((eye, kind) => (sizes[kind].wide < 1 ? null : cabin(eye, sizes[kind], kind === bus, doors[kind])));
+  constructor(eyes, sizes, bus, doors = [], paints = []) {
+    this.paints = paints;
+    this.kinds = eyes.map(() => null); // 타는 차의 실내만 그때 짓는다
+    this.doors = doors;
     this.group = new Group();
-    this.group.add(...this.kinds.filter(Boolean));
     this.eyes = eyes;
     this.sizes = sizes;
     this.bus = bus;
@@ -198,6 +223,7 @@ export class Cabin {
 
   // 차 car의 실내를 보인다. 문이 열린 쪽 내장판은 숨겨 바깥에서 안이 트여 보이게 하고, 1인칭에서는 운전석 머리받침을 숨긴다
   show(car, turn = 0, first = false) {
+    if (car && !this.kinds[car.kind] && this.sizes[car.kind].wide >= 1) this.group.add(this.kinds[car.kind] = cabin(this.eyes[car.kind], this.sizes[car.kind], car.kind === this.bus, this.doors[car.kind]));
     this.kinds.forEach((c, kind) => {
       if (!c) return;
       c.visible = car?.kind === kind;
@@ -210,6 +236,15 @@ export class Cabin {
       c.doorL.visible = !(car.open[0] > 0.02);
       c.doorR.visible = !(car.open[1] > 0.02);
       c.headrest.visible = !first;
+      if (first && kind !== this.bus) {
+        const { paints } = this.paints[kind], look = paints[Math.floor(car.luck * paints.length) % paints.length];
+        if (c.look !== look) { // 처음 앉았거나 칠이 다른 차로 갈아탔을 때만 짓는다
+          if (c.hood) { c.remove(c.hood); c.hood.geometry.dispose(); }
+          c.add(c.hood = outlook(this.sizes[kind], this.doors[kind], c.dash, this.eyes[kind][1], paint(look, 0.42)));
+          c.look = look;
+        }
+      }
+      if (c.hood) c.hood.visible = first;
     });
   }
 
@@ -217,7 +252,7 @@ export class Cabin {
   grips(kind, turn) {
     const [ex, eh, ez] = this.eyes[kind], bus = kind === this.bus, sport = !bus && this.sizes[kind].tall < 1.36;
     const r = (bus ? 0.23 : sport ? 0.165 : 0.18), tilt = bus ? BUS_TILT : TILT, held = Math.max(-0.5, Math.min(0.5, turn * 0.6));
-    const wy = eh - (bus ? 0.44 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
+    const wy = eh - (bus ? 0.4 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
     return [1, -1].map((s) => {
       const by = s * 1.35 - held, x = Math.sin(by) * r, up = Math.cos(by) * r;
       return [ex + x, wy + up * Math.cos(tilt), wz + up * Math.sin(tilt)];
