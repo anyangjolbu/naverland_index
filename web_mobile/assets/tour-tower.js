@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226air2";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226air2";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226air2";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226air2";
-import { trim } from "./tour-trim.js?v=20261226air2";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226air2";
+import { dress } from "./tour-air.js?v=20261226rain1";
+import { FOLD, glazed, GRANITE, GRAVEL, HOLES, INKS, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226rain1";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226rain1";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226rain1";
+import { trim } from "./tour-trim.js?v=20261226rain1";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226rain1";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -387,7 +387,7 @@ vec3 polished(vec3 c, vec3 hit) {
 const TOWER_COLOR = /* glsl */ `
 int code = int(vLook.x + .5), id = (int(floor(vWall.y) + 64.) & 1) == 0 ? code & 255 : code >> 8, layer = id >> 1;
 float flip = (id & 1) == 1 ? -1. : 1., seed = vLook.z;
-ivec2 ink = ivec2(0, int(vLook.y + .5));
+int dye = int(vLook.y + .5); ivec2 ink = ivec2(dye % ${FOLD} * ${INKS}, dye / ${FOLD});
 vec4 wallP = texelFetch(uInk, ink, 0), altP = texelFetch(uInk, ink + ivec2(1, 0), 0), frameP = texelFetch(uInk, ink + ivec2(2, 0), 0), glassP = texelFetch(uInk, ink + ivec2(3, 0), 0), moreP = texelFetch(uInk, ink + ivec2(4, 0), 0);
 vec3 face = normalize(vFace), toward = vAt - cameraPosition;
 bool lying = abs(face.y) > .5;

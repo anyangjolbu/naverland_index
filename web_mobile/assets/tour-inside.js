@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226air2";
-import { Indoor, within } from "./tour-indoor.js?v=20261226air2";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226air2";
-import { bookOf } from "./tour-plans.js?v=20261226air2";
-import { SITES_IN } from "./tour-in.js?v=20261226air2";
-import { tier } from "./tour-tier.js?v=20261226air2";
+import { air, AIR } from "./tour-air.js?v=20261226rain1";
+import { Indoor, within } from "./tour-indoor.js?v=20261226rain1";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226rain1";
+import { bookOf } from "./tour-plans.js?v=20261226rain1";
+import { SITES_IN } from "./tour-in.js?v=20261226rain1";
+import { tier } from "./tour-tier.js?v=20261226rain1";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -197,7 +197,7 @@ class Space {
 
 export class Inside {
   constructor(tour) {
-    Object.assign(this, { tour, space: null, now: null, want: null, waits: new Map(), count: 0, lights: null, stop: new AbortController(), clock: 0 });
+    Object.assign(this, { tour, space: null, now: null, want: null, waits: new Map(), told: new Set(), count: 0, lights: null, stop: new AbortController(), clock: 0 });
     for (const m of tour.hero.group) m.layers.enable(HERO); tour.sky.sun.layers.enable(HERO); tour.sky.fill.layers.enable(HERO);
     this.mark = new Mesh(square(), new ShaderMaterial({ colorWrite: false, depthWrite: false, side: 2, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", uniforms: { uTone: { value: new Color(0) } }, fragmentShader: "uniform vec3 uTone; void main() { gl_FragColor = vec4(uTone, 1.); }" })); this.mark.frustumCulled = false; this.marks = new Scene(); this.marks.add(this.mark);
     this.panel = new Panel(this);
@@ -209,7 +209,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226air2", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226rain1", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -234,6 +234,7 @@ export class Inside {
       this.looked = this.clock + 0.4; const [door] = this.doors();
       if (this.space && (!door || door.id !== this.space.id)) { const [x, y] = this.space.from(0, 0); if (Math.hypot(x - me.x, y - me.y) > (door ? 8 : LEAVE)) this.drop(); }
       if (door && !this.space && this.want !== door.id) this.build(door);
+      if (door?.site && !this.told.has(door.id) && tour.mode === "walk") { this.told.add(door.id); tour.hud.say(`${door.site.name}: 문으로 걸어가면 안으로 들어가요`); }
       if (!door && !this.space && !this.want && this.worker) this.rest();
     }
     const s = this.space; if (!s) return;
