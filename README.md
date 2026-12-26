@@ -85,6 +85,13 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 `2026-12-30`)을 넣는다. 서울은 하루 3번(8:10, 14:10, 20:10), 경기는 1번(15:30), 10분에 40회 이하로 단지마다 한 번씩 묻는다. 거절을 받으면 완전히
 멈추고, 그 뒤에는 날짜를 새로 넣어야 다시 켜진다. 까닭은 `/api/status`의 `richgo.refused`에 나온다. 이렇게 받은 호가는 지수 계산에는 아직 들어가지 않는다.
 
+**네이버 직접 수집(`server/naver_offers.py`)**: `fin.land.naver.com`의 `/front-api/v1`에서 단지별 평형 그룹과 매매 호가를
+직접 읽는다. 인증·토큰 없이 집 PC IP에서만 되고, **Railway(해외 클라우드 IP)에서는 부동산 도메인이 응답하지 않는다**
+(2026-12-26 확인: `fin/m.land/new.land.naver.com` 은 read timeout, `www.naver.com` 은 정상). 그래서 집 PC에서
+`python -m server.naver_offers --all --push https://naverlandindex-production.up.railway.app`(또는 `scripts\naver_sync.bat`)을
+돌려 `/api/ingest/offers`로 보내면 Railway 앱이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의
+`NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
+
 서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
 하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는
 `complexes_lots.json`에 있고 `python scripts\build_lots.py`로 만든다. 경기도 거래는 국토교통부 인증키가 있어야 해서 12월 22일에 멈춰 있다.
