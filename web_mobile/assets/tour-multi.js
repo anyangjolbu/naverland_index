@@ -916,7 +916,7 @@ export class Multi {
     visible.reverse();
     this.chatFeed.replaceChildren();
     for (const m of visible) {
-      const row = document.createElement("p");
+      const row = document.createElement("div"); // p는 .tour p가 여백을 지운다
       row.className = "tour-chat-line";
       if (nowMs - m.at >= CHAT_FADE_MS) row.classList.add("dim");
       row.dataset.at = String(Math.round(m.at));
@@ -936,7 +936,7 @@ export class Multi {
     let count = 0;
     for (const m of this.chatLog) {
       if (m.who && this.muted.has(m.who)) continue;
-      const row = document.createElement("p");
+      const row = document.createElement("div");
       row.className = `tour-chat-item${m.self ? " self" : ""}`;
       const who = document.createElement("b");
       who.textContent = m.name;
@@ -947,7 +947,7 @@ export class Multi {
       count++;
     }
     if (!count) {
-      const empty = document.createElement("p");
+      const empty = document.createElement("div");
       empty.className = "tour-chat-empty";
       empty.textContent = "방 친구들과 글을 나눠 보세요. 대화는 저장되지 않아요.";
       this.chatList.append(empty);

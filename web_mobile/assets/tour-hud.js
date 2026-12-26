@@ -486,7 +486,7 @@ export class Hud {
       const now = `${text}|${note}|${look}`;
       if (tag.said !== chat) { // 거리 숫자가 바뀔 때마다 말풍선이 다시 튀어나오지 않게 따로 둔다
         tag.said = chat; tag.bubble?.remove(); tag.bubble = null;
-        if (chat) { const q = tag.bubble = document.createElement("p"); q.className = "tour-bubble"; q.textContent = chat; tag.append(q); }
+        if (chat) { const q = tag.bubble = document.createElement("div"); q.className = "tour-bubble"; q.textContent = chat; tag.append(q); tag.half = q.offsetWidth / 2; }
       }
       if (tag.now !== now) {
         tag.now = now;
@@ -496,6 +496,10 @@ export class Hud {
         if (note) { const s = document.createElement("span"); s.className = "num"; s.textContent = note; tag.append(s); }
       }
       tag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
+      if (tag.bubble) { // 화면 끝에서도 글이 잘리지 않게 말풍선만 안쪽으로 민다
+        const far = Math.max(0, tag.half - 16), off = Math.max(-far, Math.min(far, Math.max(0, tag.half + 8 - left) - Math.max(0, left + tag.half + 8 - this.root.clientWidth)));
+        tag.bubble.style.setProperty("--off", `${off.toFixed(1)}px`);
+      }
     }
     for (const [key, tag] of this.tagPool) if (!seen.has(key)) { tag.remove(); this.tagPool.delete(key); }
   }
