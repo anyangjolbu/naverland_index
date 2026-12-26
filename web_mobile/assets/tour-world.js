@@ -1,8 +1,8 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards17";
-import { half } from "./tour-tier.js?v=20261226cards17";
+import { dress } from "./tour-air.js?v=20261226yard1";
+import { half } from "./tour-tier.js?v=20261226yard1";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -78,17 +78,15 @@ export class Pile {
     const to = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], long = Math.hypot(...to) || 1e-6, d = to.map((v) => v / long);
     const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const side = cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]), l = Math.hypot(...side), u = side.map((v) => v / l), w = cross(d, u);
-    const put = (p, n, v, s) => this.point(p[0], p[2], p[1], n[0], n[2], n[1], v, s, long, ra, look), rim = [];
+    const put = (p, n, v, s) => this.point(p[0], p[2], p[1], n[0], n[2], n[1], v, s, long, ra, look), rim = [], back = d.map((x) => -x);
     for (let k = 0; k <= sides; k++) {
-      const c = Math.cos((k / sides) * Math.PI * 2), s = Math.sin((k / sides) * Math.PI * 2), n = u.map((v, i) => v * c + w[i] * s);
-      rim.push([a.map((v, i) => v + n[i] * ra), b.map((v, i) => v + n[i] * rb), n, (k / sides) * Math.PI * 2 * ra]);
+      const c = Math.cos((k / sides) * Math.PI * 2), s = Math.sin((k / sides) * Math.PI * 2), n = u.map((v, i) => v * c + w[i] * s), v = (k / sides) * Math.PI * 2 * ra;
+      rim.push([a.map((x, i) => x + n[i] * ra), b.map((x, i) => x + n[i] * rb), n, v]);
     }
-    for (let k = 0; k < sides; k++) {
-      const [p, q, n, v] = rim[k], [r, s, m, t] = rim[k + 1];
-      this.quad(put(p, n, v, 0), put(r, m, t, 0), put(s, m, t, long), put(q, n, v, long));
-      if (rb > 0.004) this.face(put(b, d, 0, 0), put(q, d, 0, 0), put(s, d, 0, 0));
-      if (ra > 0.004) { const back = d.map((x) => -x); this.face(put(a, back, 0, 0), put(r, back, 0, 0), put(p, back, 0, 0)); }
-    }
+    const low = rim.map(([p, , n, v]) => put(p, n, v, 0)), high = rim.map(([, q, n, v]) => put(q, n, v, long)); // 나란한 두 면은 점을 나눠 쓴다
+    for (let k = 0; k < sides; k++) this.quad(low[k], low[k + 1], high[k + 1], high[k]);
+    if (rb > 0.004) { const lid = rim.slice(1).map(([, q]) => put(q, d, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k], lid[k + 1]); }
+    if (ra > 0.004) { const lid = rim.slice(1).map(([p]) => put(p, back, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k + 1], lid[k]); }
   }
 
   // 점 하나가 32바이트. 방향은 한 바이트씩, 벽 위의 자리와 생김새는 어긋나지 않는 만큼 16비트로 줄인다
@@ -144,7 +142,7 @@ vec3 glossy(vec3 c, float gloss, out float edge) {
 
 // 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기(1.5보다 크면 늘 켜져 있다). 넷째 값이 0보다 작으면 재질이다.
 // aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
-export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5 };
+export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5, tile: -6 };
 
 export function stuffMaterial() {
   return dress(new MeshLambertMaterial(), "stuff", {
@@ -161,6 +159,9 @@ export function stuffMaterial() {
         vec2 w = fwidth(vWall.xy / vec2(.24, .08)) + 1e-4; float near = smoothstep(.7, .2, max(w.x, w.y));
         diffuseColor.rgb *= mix(1., .82 + .36 * hash(floor(q)), near) * mix(.8, 1.15, texture2D(uNoise, vWall.xy * .07).g);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .28, .25), .7 * near * (1. - band(q.x, .03, .97, w.x) * band(q.y, .07, .93, w.y)));
+      } else if (made == 6) { // 기와: 둥근 골이 지붕을 따라 내려오고, 한 켜씩 겹친 자리마다 그늘이 진다
+        vec2 q = vWall.xy / vec2(.26, .24), w = fwidth(q) + 1e-4; float near = smoothstep(.8, .25, max(w.x, w.y)), wave = .5 + .5 * cos(q.x * 6.2832);
+        diffuseColor.rgb *= mix(.86, mix(.55, 1.15, wave) * mix(1., .66, smoothstep(.72, 1., fract(q.y))) * (.9 + .2 * hash(floor(q + vec2(.5, 0.)))), near);
       }`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
       if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }
