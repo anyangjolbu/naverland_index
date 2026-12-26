@@ -2,12 +2,13 @@ import { mountReportTab } from "./report.js?v=20261222a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
-import { drawHistory } from "./history.js?v=20261225home";
+import { drawHistory } from "./history.js?v=20261226tax1";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
+import { taxPanel } from "./tax-view.js?v=20261226tax1";
 import { pickDrops, renderTop10 } from "./top10.js?v=20261226inside15";
-import { offerRow, renderOffers, wasNoting } from "./offers.js?v=20261226inside15";
+import { offerRow, renderOffers, wasNoting } from "./offers.js?v=20261226tax1";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
@@ -1331,6 +1332,8 @@ function openSheet(complexNo) {
       </div>
     </div>
 
+    <div id="sheet-tax"></div>
+
     <div class="metric-grid num">
       <div class="metric-box">
         <div class="metric-lbl">실거래 대비</div>
@@ -1387,6 +1390,7 @@ function openSheet(complexNo) {
 
   if (longChart) drawHistory(document.getElementById("sheet-stock-chart"), l, { area: state.area, eok: fmtEok });
   else renderSheetStockChart(l);
+  document.getElementById("sheet-tax").replaceWith(taxPanel(l, { area: state.area, esc }));
   const offer = document.getElementById("sheet-offer");
   offer?.append(offerRow(l, { eok: fmtEok, esc, onChange: () => loadDashboard(false) }));
   offer?.addEventListener("toggle", () => { offerOpen = offer.open; });
@@ -1751,7 +1755,7 @@ function renderAll() {
   renderWatchTab();
   renderIndexTab();
   renderMapPinsAndMini();
-  if (state.sheetNo) openSheet(state.sheetNo);
+  if (state.sheetNo && !document.activeElement?.matches(".tax input:not([type=checkbox])")) openSheet(state.sheetNo); // 세금 칸에 적는 중이면 다음 번에
 }
 
 function attachStations() {
