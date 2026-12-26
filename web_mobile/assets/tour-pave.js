@@ -1,7 +1,7 @@
 // 이름난 건물이 땅 위에 깐 바닥(궁궐의 박석, 절 마당, 경기장 앞)의 높이. 땅보다 몇 cm 높이 그려져서, 땅을 딛고 서면 신발이 묻힌다.
 // 일꾼이 건물을 지으면서 그린 그대로의 높이를 칸마다 적어 두고(paveOf), 발은 그 높이를 딛는다(paveAt).
 
-import { inside } from "./tour-world.js?v=20261227third3";
+import { inside } from "./tour-world.js?v=20261227steps2";
 
 const CELL = 0.5, SIDE = 32; // 칸의 크기(m), 한 묶음의 한 변(칸)
 const LOW = 0.012, KERB = 0.35, TALL = 0.65, DECK = 1.5; // 땅과 같다고 볼 높이, 좁아도 올라서는 높이, 넓을 때만 올라서는 높이, 적어 둔 판(decks)에 한 겹 더 깔았을 때의 높이(m)

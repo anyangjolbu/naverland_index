@@ -1,9 +1,9 @@
 // 강남, 서초, 송파, 강동의 큰 건물: 가락시장과 가락몰, 삼성E&A, 강동경희대병원과 강동아트센터, 올림픽파크텔, 잠실과 강남대로와 테헤란로의 탑들
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 항공사진에 비친 벽과 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227third3";
-import { awning, helipad, inset, mass, roll, rounded, sheet } from "./tour-site-kit.js?v=20261227third3";
-import { put } from "./tour-site-hanok.js?v=20261227third3";
-import { MADE, paint } from "./tour-world.js?v=20261227third3";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227steps2";
+import { awning, helipad, inset, mass, roll, rounded, sheet } from "./tour-site-kit.js?v=20261227steps2";
+import { put } from "./tour-site-hanok.js?v=20261227steps2";
+import { MADE, paint } from "./tour-world.js?v=20261227steps2";
 
 const near = (m) => m.lod < 2, PALE = paint("#D4D3CC", MADE.metal), GREY = paint("#8B908F", MADE.metal);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 문 앞의 땅에 맞춘다

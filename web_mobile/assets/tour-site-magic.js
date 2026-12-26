@@ -1,8 +1,8 @@
 // 석촌호수 매직아일랜드: 성, 바위 위의 금빛 돔, 자이로드롭과 자이로스윙, 하늘색 궤도, 파란 지붕의 나무 골조 집들.
 // 자리는 항공사진과 지도의 도형에서, 모양은 거리와 하늘에서 찍은 사진에서 재었다. 모두 0_0에서 잰 자리로 적는다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227third3";
-import { long, mix, out, roll, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third3";
-import { MADE, paint } from "./tour-world.js?v=20261227third3";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227steps2";
+import { long, mix, out, roll, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227steps2";
+import { MADE, paint } from "./tour-world.js?v=20261227steps2";
 
 const BLUE = paint("#4E9CCB", 0.3), TRACK = paint("#7FC4DE", 0.35), GOLD = paint("#D8B04A", MADE.metal), CREAM = paint("#EAE3D8", MADE.stone), ROSE = paint("#D9BDB2", MADE.stone), RED = paint("#C23A36", 0.2), GREEN = paint("#5D9A5B", 0.12), LILAC = paint("#C9A6CC", 0.12), NAVY = paint("#2F5FA8", 0.25);
 
