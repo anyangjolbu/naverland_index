@@ -580,7 +580,7 @@ class Tour {
       found ? found.find((g) => g.title === "지하철") : { title: "지하철", list: Object.entries(this.fronts).map(([ref, { at, face }]) => spot(`exit${ref}`, `${data.station}역 ${ref}번 출구`, at, data.line[0], face)) },
       { title: "랜드마크", list: found?.find((g) => g.title === "랜드마크")?.list || [] },
       { title: "한강", list: [
-        ...(gate ? [spot("gate", "한강 나들목", gate.pts[0], "단지 옆 지하보도로 바로 이어져요", Math.atan2(gate.pts[3][0] - gate.pts[0][0], gate.pts[3][1] - gate.pts[0][1]))] : []),
+        ...(gate ? [spot("gate", "한강 나들목", gate.pts[0], "단지 옆 지하보도로 바로 이어져요", Math.atan2(...[0, 1].map((k) => (gate.pts[3] || gate.pts[gate.pts.length - 1])[k] - gate.pts[0][k])))] : []),
         ...data.spots.map(([name, note, x, y, side], i) => spot(`river${i}`, name, [x, y], note, side * RAD)),
       ] },
       found ? found.find((g) => g.title === "상가") : { title: "상가", hint: `간판은 ${data.listed} 상가 등록 자료`, list: this.signs.streets.map(({ name, at, face, note }, i) => spot(`shop${i}`, name, at, note, face)) },
