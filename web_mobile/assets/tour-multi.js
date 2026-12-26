@@ -4,12 +4,12 @@
 // - 서버 권위 옆자리 "같이 타기", 안전 하차, 초대 입장 시 2~3m 비켜 서기
 // 멀티플레이를 켜지 않으면 소켓·타이머를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
 import { Color } from "./vendor/three.js?v=188c";
-import { SHAPE } from "./tour-drive.js?v=20261227hull1";
-import { dressed } from "./tour-look.js?v=20261227hull1";
-import { tier } from "./tour-tier.js?v=20261227hull1";
-import { HOME } from "./tour-tiles.js?v=20261227hull1";
-import { brush } from "./tour-walk.js?v=20261227hull1";
-import { RIDES } from "./tour-wheel.js?v=20261227hull1";
+import { SHAPE } from "./tour-drive.js?v=20261227hull2";
+import { dressed } from "./tour-look.js?v=20261227hull2";
+import { tier } from "./tour-tier.js?v=20261227hull2";
+import { HOME } from "./tour-tiles.js?v=20261227hull2";
+import { brush } from "./tour-walk.js?v=20261227hull2";
+import { RIDES } from "./tour-wheel.js?v=20261227hull2";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
@@ -73,7 +73,8 @@ export function parseInvite(search = location.search) {
   if (!ROOM_RE.test(room)) return null;
   const tile = q.get("t") || "", x = Number(q.get("x")), y = Number(q.get("y"));
   const validTile = /^-?\d{1,2}_-?\d{1,2}$/.test(tile) ? tile : null;
-  const validAt = validTile && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1000 && Math.abs(y) <= 1000 ? [x, y] : null;
+  const h = q.has("h") ? Number(q.get("h")) : NaN, high = Number.isFinite(h) && Math.abs(h) <= 1000 ? [h] : []; // 발의 높이. 예전 링크에는 없다
+  const validAt = validTile && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1000 && Math.abs(y) <= 1000 ? [x, y, ...high] : null;
   return { room, tile: validTile, at: validAt };
 }
 
@@ -240,7 +241,7 @@ export class Multi {
           const ang = baseAng + (k * Math.PI) / 4;
           const cx = bx + Math.sin(ang) * r, cy = by + Math.cos(ang) * r;
           if (!ok(cx, cy, allowRoad)) continue;
-          tour.stand(cx, cy, Math.atan2(bx - cx, by - cy));
+          tour.stand(cx, cy, Math.atan2(bx - cx, by - cy), bh);
           this.spawnOffset = Math.hypot(me.x - bx, me.y - by);
           return;
         }
@@ -276,6 +277,7 @@ export class Multi {
         u.searchParams.set("t", tile);
         u.searchParams.set("x", String(Math.round(gx - ti * 800)));
         u.searchParams.set("y", String(Math.round(gy - tj * 800)));
+        u.searchParams.set("h", this.tour.me.h.toFixed(1));
       }
     }
     return u.toString();
@@ -292,6 +294,7 @@ export class Multi {
         u.searchParams.set("t", tile);
         u.searchParams.set("x", String(Math.round(gx - ti * 800)));
         u.searchParams.set("y", String(Math.round(gy - tj * 800)));
+        u.searchParams.set("h", this.tour.me.h.toFixed(1));
       }
     }
     return u.toString();
@@ -629,7 +632,7 @@ export class Multi {
     this.carList = [];
     if (clearUrl && new URLSearchParams(location.search).has("room")) {
       const u = new URL(location.href);
-      for (const k of ["room", "t", "x", "y"]) u.searchParams.delete(k);
+      for (const k of ["room", "t", "x", "y", "h"]) u.searchParams.delete(k);
       try { history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch { /* noop */ }
     }
     this.syncBadge();
@@ -1346,7 +1349,7 @@ export class Multi {
     for (const [tx, ty] of candidates) { spot = safeSpot(tx, ty); if (spot) break; }
     if (!spot && tour.paths?.at?.length) {
       const [px, py] = tour.paths.at[tour.paths.nearest(cx, cy)];
-      spot = [px, py, tour.standHigh(px, py)];
+      spot = [px, py, tour.standHigh(px, py, ch)];
     }
     this.riding = null;
     this.nearRide = null;
