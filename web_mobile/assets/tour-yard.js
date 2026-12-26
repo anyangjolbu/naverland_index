@@ -4,10 +4,10 @@
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   corten, gym, lantern, leafMaterial, mosaic, pavilion, playground, rampRoof, rockFalls, rockMaterial, slabPath, waterMaterial, waterWall, zigzag,
-} from "./tour-garden.js?v=20261227cuts5";
-import { estateGate } from "./tour-gate.js?v=20261227cuts5";
-import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261227cuts5";
-import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261227cuts5";
+} from "./tour-garden.js?v=20261227steps1";
+import { estateGate } from "./tour-gate.js?v=20261227steps1";
+import { acroGate, oneArch, oneGate } from "./tour-mark.js?v=20261227steps1";
+import { inside, paneMaterial, Pile } from "./tour-world.js?v=20261227steps1";
 
 const SPOTS = { rockFalls, zigzag, waterWall, pavilion, mosaic, playground, gym, rampRoof, lantern }, GATES = { acroGate, oneArch, oneGate, estateGate }, LINES = { corten, slabPath };
 const REACH = 5.5; // 정원등 불빛이 바닥에 번지는 반지름(m)
