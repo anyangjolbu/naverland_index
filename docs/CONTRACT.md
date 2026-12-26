@@ -104,7 +104,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 ```jsonc
 // GET /api/summary
 {"updated_at": "…", "checked_at": "…", "next_check_at": "…",
- "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null},
+ "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null, "paused": false},
  "index": {"date": "2026-12-20", "mean": 207451, "median": 189000, "p25": 165000, "p75": 239500, "valid_count": 98, "total": 100, "level": 96.6,
            "change": {"1d": -0.02, "7d": -0.4, "30d": -1.1}},          // %, 계산 불가면 null
  "listings": {"total": 3550, "change_1d": 21},
@@ -152,7 +152,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 // 비밀값은 절대 돌려주지 않는다. PUT 에서 bot_token / webhook_url 을 보내면 저장, 생략하면 유지, "" 이면 삭제
 
 // POST /api/alerts/test {"channel": "windows"}  → {"ok": true} | 400 {"detail": "사람이 읽을 이유"}
-// POST /api/sweep {}                            → 202 {"started": true} | 409 {"detail": "이미 수집 중입니다"}
+// POST /api/sweep {}                            → 202 {"started": true} | 409 {"detail": "이미 수집 중입니다" 또는 멈춘 까닭}
 // GET  /api/health                              → {"ok": true, "last_sweep_at", "last_error"}
 // POST /api/tour/trace {"version", "result": "open" | "left" | "slow" | "lost" | "cut" | "died" | "failed", "level", "at", "seconds", "steps": [["단계", ms]], "cause", "note", "screen", "system"}
 //                                               → 202 {"ok": true} | 413 | 422 | 429. 3D 임장이 어느 단계에서 왜 멈췄는지. 최근 60건만 DB 옆 파일에 두고, 사람에 대한 것은 받지 않는다
