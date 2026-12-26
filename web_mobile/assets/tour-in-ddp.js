@@ -1,7 +1,7 @@
 // 동대문디자인플라자 안: 흰 곡면의 큰 홀에서 조형계단이 리본처럼 감아 오르고, 오른쪽에서 시작한 디자인둘레길이 크게 돌아 계단 위의 발코니로 나온다. 왼쪽은 빛나는 줄이 겹겹이 걸린 전시홀이다.
 // 곧은 모서리가 거의 없는 곳이라 벽과 난간은 길을 따라 단면을 밀어 짓는다(web).
-import { box4, skin } from "./tour-nook.js?v=20261227day1";
-import * as D from "./tour-decor.js?v=20261227day1";
+import { box4, skin } from "./tour-nook.js?v=20261227hem2";
+import * as D from "./tour-decor.js?v=20261227hem2";
 
 export const SITE = {
   name: "동대문디자인플라자", short: "DDP", at: [1323.96, 6715.3], n: [-0.75788, 0.65239], h: 6.62, wide: 6, tall: 2.9, porch: 1.6,

@@ -1,7 +1,7 @@
 // 사랑의교회의 안: 마당의 유리 로비에서 에스컬레이터를 타고 11m를 내려가 지하의 큰 본당으로 든다.
 // 부채꼴로 휜 참나무 긴 의자와 초록 방석, 나무 띠를 두른 넓은 발코니, 접힌 흰 천장과 네모 등이 흩어진 갈색 타원, 앞벽의 청록 색유리와 넓은 화면은 공개된 사진의 모습을 따랐다.
-import { box4, inRing, skin } from "./tour-nook.js?v=20261227day1";
-import * as D from "./tour-decor.js?v=20261227day1";
+import { box4, inRing, skin } from "./tour-nook.js?v=20261227hem2";
+import * as D from "./tour-decor.js?v=20261227hem2";
 
 // 문은 겉모습(tour-site-seocho.js의 sarang)에서 두 탑 사이 마당에 선 유리 집의 동쪽 면 [a 11.5, b 16]. 바닥은 마당의 땅과 같다
 export const SITE = {
