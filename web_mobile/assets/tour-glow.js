@@ -6,8 +6,8 @@
 //   spot   점 하나로 보이는 등(옥상의 붉은 항공장애등처럼 깜박일 수 있다)
 // 자동으로 지은 새 아파트에는 tour-town.js가 light()로 단지마다 다른 조명을 입힌다. 공들여 짓는 단지는 tour-acro.js처럼 저마다 적는다.
 import { AdditiveBlending, DoubleSide, Mesh, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261226mp4";
-import { paint, Pile } from "./tour-world.js?v=20261226mp4";
+import { AIR, air } from "./tour-air.js?v=20261226air1";
+import { paint, Pile } from "./tour-world.js?v=20261226air1";
 
 const LINE = 0, SPOT = 1, WASH = 2, WAVE = 3;
 
@@ -119,7 +119,7 @@ void main() {
     vec2 bead = smoothstep(vec2(.5), vec2(.2), abs(fract(p * 6.) - .5));
     c = tone * c.r * mix(1., .35 + 1.5 * bead.x * bead.y, near);
   }
-  c *= exp(-pow(length(vAt - cameraPosition) * uHaze, 1.25));
+  c *= exp(-airThick(length(vAt - cameraPosition)));
   float peak = max(max(c.r, c.g), c.b) + 1e-5, shown = 1. - exp(-peak * 1.5);
   gl_FragColor = vec4(mix(c / peak, vec3(1.), .55 * smoothstep(.8, 3.5, peak)) * shown, 1.); // 밝아도 빛깔이 바래지 않게
   #include <colorspace_fragment>

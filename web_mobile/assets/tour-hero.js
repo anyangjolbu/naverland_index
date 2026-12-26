@@ -2,10 +2,10 @@
 // 몸과 살갗과 옷은 scripts/build_man.py 가 MakeHuman의 CC0 자료로 빚어 tour/hero.bin 과 그림 두 장에 담는다. 동작은 Quaternius의 CC0 동작이다. 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mp4";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226mp4";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226mp4";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226mp4";
+import { dress } from "./tour-air.js?v=20261226air1";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226air1";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226air1";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226air1";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.222, 1.498, -0.0284], [0.3147, 1.2305, -0.0416], [0.401, 0.9711, 0.0024]) };

@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261226mp4";
-import { dress } from "./tour-air.js?v=20261226mp4";
-import { fit, paintColor } from "./tour-facade.js?v=20261226mp4";
-import { cover, hex } from "./tour-matter.js?v=20261226mp4";
-import { Stores } from "./tour-stores.js?v=20261226mp4";
-import { dice } from "./tour-town.js?v=20261226mp4";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mp4";
+import { easel, tier } from "./tour-tier.js?v=20261226air1";
+import { dress } from "./tour-air.js?v=20261226air1";
+import { fit, paintColor } from "./tour-facade.js?v=20261226air1";
+import { cover, hex } from "./tour-matter.js?v=20261226air1";
+import { gateOf, Stores } from "./tour-stores.js?v=20261226air1";
+import { dice } from "./tour-town.js?v=20261226air1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226air1";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -262,11 +262,13 @@ function streetness(side, ground, built) {
 export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
   const book = new Book(data.trades), boards = Object.assign(new Pile(16000), { panels: [] }), prints = new Pile(3000), stores = new Stores(), glows = [], steel = paint("#6B6F72");
   const rings = [...shape.around.filter(({ ring, style }) => style !== 7 && Math.hypot(...ring[0]) < 900).map((b) => b.ring), ...shape.blocks.flatMap((b) => b.wings.map((w) => w.ring))].map((ring) => ({ ring, box: ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [1e9, 1e9, -1e9, -1e9]) }));
+  const porches = []; // 가게 문 앞에 비워 둘 줄의 두 끝. 일꾼만 쓴다(tour-park.js)
+  if (!renderer) shape.porches = porches;
   const built = (x, y) => rings.some(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring));
   for (const [i, shops] of data.shops) {
     const plan = plans.get(i);
     if (!plan?.foot || plan.kit === "church" || plan.kit === "school") continue;
-    dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, luck: dice(i + 31), score: (side) => streetness(side, ground, built) });
+    dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, porches, luck: dice(i + 31), score: (side) => streetness(side, ground, built) });
   }
   for (const [i, number] of data.labels) if (plans.has(i)) labelBlock({ book, prints, plan: plans.get(i), number, brand: data.looks[shape.around[i].look - 1][0] });
   // 이동 목록에 넣을 상가: 가게가 많은 건물의 가장 트인 앞
@@ -305,7 +307,7 @@ export const signMaterials = (uniforms) => {
   return { boards: make("boards", {}, { color: BOARD_COLOR, light: BOARD_LIGHT }), prints: make("prints", { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { color: PRINT_COLOR }) };
 };
 
-function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, luck, score }) {
+function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan, shops, porches, luck, score }) {
   const mall = plan.kit === "mall", at = (side, s, out = 0) => [side.a[0] + side.ux * s + side.nx * out, side.a[1] + side.uy * s + side.ny * out];
   const open = plan.walls.map((side) => ({ side, street: side.long < 2.4 ? 0 : score(side) })).filter((o) => o.street > 0.55).sort((p, q) => q.street * Math.sqrt(q.side.long) - p.street * Math.sqrt(p.side.long));
   if (!open.length) return;
@@ -320,12 +322,13 @@ function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan
     const [side, s, t] = slots[k], look = book.look(shop), tall = high - low, wide = t - s - (mall ? 0.9 : 0.14), a = at(side, s + (t - s - wide) / 2, 0.2), b = at(side, s + (t - s + wide) / 2, 0.2);
     if (mall) { look.type = LETTERS; look.paper = paintColor(plan.paint, 1); look.ink = ["#FFFFFF", "#F6EFE0", "#FFFFFF"][k % 3]; look.pattern = 0; look.icon = null; }
     panel(boards, book.wide(look, wide, tall), a, b, plan.base + low, plan.base + high, mall ? 0.06 : 0.2);
-    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6);
-    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, luck(), mall);
+    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = luck(), [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문
+    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall);
+    porches.push([at(side, d0, 0.95), at(side, d1, 0.95)]);
     glows.push([...m, side.ux, side.uy, t - s, look.type === LETTERS ? look.ink : look.paper]);
     if (!mall && [4, 5, 9, 12].includes(look.kind) && luck() < 0.5) awning(stuff, side, s + 0.1, t - 0.1, plan.base + low - 0.04, paint(luck() < 0.5 ? look.paper : ["#2F6B4F", "#8C2F2A", "#D9D2C2", "#2F4C78"][Math.floor(luck() * 4)]));
-    if (luck() < (mall ? 0.12 : 0.24)) { // 문 앞에 세워 둔 입간판
-      const x = s + (t - s) * (0.62 + luck() * 0.25), out = 1 + luck() * 0.7, p = at(side, x, out), turn = (luck() - 0.5) * 0.7, c = Math.cos(turn), z = Math.sin(turn), u = [side.nx * c - side.ny * z, side.nx * z + side.ny * c], id = book.square({ ...look, icon: ICON_OF[look.label.replace(/ /g, "")] }, 0.56, 0.86);
+    if (luck() < (mall ? 0.12 : 0.24)) { // 문 옆에 세워 둔 입간판
+      const r = s + (t - s) * (0.62 + luck() * 0.25), x = r < d0 - 0.6 || r > d1 + 0.6 ? r : d0 - 0.6 > s + 0.3 ? d0 - 0.6 : d1 + 0.6, out = 1 + luck() * 0.7, p = at(side, x, out), turn = (luck() - 0.5) * 0.7, c = Math.cos(turn), z = Math.sin(turn), u = [side.nx * c - side.ny * z, side.nx * z + side.ny * c], id = book.square({ ...look, icon: ICON_OF[look.label.replace(/ /g, "")] }, 0.56, 0.86);
       panel(boards, id, [p[0] + u[0] * 0.28, p[1] + u[1] * 0.28], [p[0] - u[0] * 0.28, p[1] - u[1] * 0.28], plan.base + 0.12, plan.base + 0.98, 0.14, true);
     }
   });

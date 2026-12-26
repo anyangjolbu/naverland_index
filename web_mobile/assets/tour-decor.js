@@ -1,6 +1,6 @@
 // 3D 임장의 건물 안에 놓는 가구와 붙박이. 모양은 모두 직접 셈해 만든다(그림 파일 없음).
 // 가구마다 제자리에서 잰다: 등이 y=0에 닿고 앞은 +y를 본다. x의 0은 가운데, 바닥이 높이 0이다. 놓을 때는 tour-nook.js의 put으로 옮기고 돌린다.
-import { box4, skin, tint } from "./tour-nook.js?v=20261226mp4";
+import { box4, skin, tint } from "./tour-nook.js?v=20261226air1";
 
 const steel = skin("#B9BDBF", "metal", { gloss: 0.7 }), dark = skin("#2A2B2D", "metal", { gloss: 0.5 }), black = skin("#141517", "plain", { gloss: 0.85 }), white = skin("#F3F2EE", "plain", { gloss: 0.35 }), ceramic = skin("#F6F5F2", "plain", { gloss: 0.8 }), chrome = skin("#D5D9DB", "metal", { gloss: 0.95 }), shade = skin("#3B3A38");
 export const METAL = { steel, dark, black, white, ceramic, chrome };

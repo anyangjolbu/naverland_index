@@ -3,12 +3,12 @@
 // 세워 둔 차(tour-park.js)는 가까운 것만 같은 몸으로 그린다. 건드리거나 올라타면 그때부터 달리는 차의 하나가 된다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261226mp4";
-import { flatShadow } from "./tour-body.js?v=20261226mp4";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226mp4";
-import { bend, weave } from "./tour-lane.js?v=20261226mp4";
-import { dice, Herd } from "./tour-mold.js?v=20261226mp4";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226mp4";
+import { AIR, air } from "./tour-air.js?v=20261226air1";
+import { flatShadow } from "./tour-body.js?v=20261226air1";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226air1";
+import { bend, weave } from "./tour-lane.js?v=20261226air1";
+import { dice, Herd } from "./tour-mold.js?v=20261226air1";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226air1";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -743,13 +743,13 @@ export function plate(high) {
   return quad;
 }
 
-// 차 밑에 늘 있는 그늘. aLuck은 폭과 길이의 절반이다
+// 차 밑에 늘 있는 그늘. aLuck은 폭과 길이의 절반이다. 해 질 녘에는 하늘빛이 가려진 그늘이 차 옆으로 더 넓게 번진다
 export const gloom = () => new ShaderMaterial({
-  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  vertexShader: `attribute vec4 aLuck; varying vec2 vQ; flat varying vec2 vHalf;
-    void main() { vHalf = aLuck.xy; vQ = position.xz * (aLuck.xy + .7); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(vQ.x, position.y, vQ.y, 1.); }`,
-  fragmentShader: `varying vec2 vQ; flat varying vec2 vHalf;
-    void main() { vec2 q = abs(vQ) - vHalf + .35; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .74 * smoothstep(.72, -.35, d)); }`,
+  uniforms: { uDusk: air.uDusk }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: `attribute vec4 aLuck; uniform vec4 uDusk; varying vec2 vQ; flat varying vec3 vHalf;
+    void main() { vHalf = vec3(aLuck.xy, .7 + uDusk.z * .8 * min(min(aLuck.x, aLuck.y), 1.)); vQ = position.xz * (aLuck.xy + vHalf.z); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(vQ.x, position.y, vQ.y, 1.); }`,
+  fragmentShader: `varying vec2 vQ; flat varying vec3 vHalf;
+    void main() { vec2 q = abs(vQ) - vHalf.xy + .35; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.); gl_FragColor = vec4(0., 0., 0., .74 * smoothstep(vHalf.z + .02, -.35, d)); }`,
 });
 
 // 밤에 전조등이 비추는 앞바닥. aLuck은 폭의 절반과 세기다

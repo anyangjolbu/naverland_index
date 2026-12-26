@@ -1,9 +1,9 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mp4";
-import { PANE } from "./tour-facade.js?v=20261226mp4";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mp4";
+import { dress } from "./tour-air.js?v=20261226air1";
+import { PANE } from "./tour-facade.js?v=20261226air1";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226air1";
 
 export class Stores {
   constructor() { this.pile = new Pile(4000); }
@@ -21,6 +21,9 @@ export class Stores {
     return mesh;
   }
 }
+
+// 앞면의 폭이 size(m)일 때 유리문의 왼쪽 끝과 오른쪽 끝. 아래 STORE_COLOR의 wide, side, from과 같은 셈이다
+export const gateOf = (size, seed) => { const wide = size > 4.1 ? 1.8 : 0.95, side = Math.floor(((Math.min(0.999, seed) * 13.7) % 1) * 3), from = side < 0.5 ? 0.1 : side < 1.5 ? size - 0.1 - wide : (size - wide) * 0.5; return [from, from + wide]; };
 
 export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "stores", { vertexHead: PILE_HEAD, vertex: PILE_VERTEX, head: PILE_FRAGMENT + PANE + STORE_HEAD, color: STORE_COLOR, light: STORE_LIGHT });
 

@@ -1,8 +1,8 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mp4";
-import { half } from "./tour-tier.js?v=20261226mp4";
+import { dress } from "./tour-air.js?v=20261226air1";
+import { half } from "./tour-tier.js?v=20261226air1";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -39,6 +39,8 @@ export class Pile {
   // from번째 점부터는 벽 높이 자리에 다른 뜻의 값을 적는다
   mark(from, value) { for (let i = from; i < this.count; i++) this.walls[i * 4 + 3] = value; }
 
+  // from번째 점부터는 땅에서 솟은 높이를 적어 둔다. 흙탕물이 튄 자국과 바닥 그늘을 그 높이로 그린다
+  foot(from, floor) { for (let i = from; i < this.count; i++) this.walls[i * 4 + 2] = -1 - Math.max(-0.9, this.spots[i * 3 + 1] - floor(this.spots[i * 3], -this.spots[i * 3 + 2])); }
   face(a, b, c) {
     if (this.used + 3 > this.index.length) this.index = grown(this.index, Math.ceil(this.index.length / 2) * 3);
     this.index[this.used++] = a; this.index[this.used++] = b; this.index[this.used++] = c;
@@ -165,6 +167,11 @@ export function stuffMaterial() {
       } else if (made == 7) { // 골이 진 철판: 한 뼘마다 솟은 줄, 길게 흘러내린 녹과 때
         float q = vWall.x / .3, w = fwidth(q) + 1e-4;
         diffuseColor.rgb *= mix(1., .62 + .5 * smoothstep(0., .22, abs(fract(q) - .5)), smoothstep(.7, .2, w)) * mix(.74, 1.14, texture2D(uNoise, vWall.xy * vec2(.21, .035)).g);
+      }
+      if (vWall.z < -.05) { // 땅에 닿는 곳: 튄 흙과 그늘
+        float up = -1. - vWall.z, drip = textureLod(uNoise, vAt.xz * .094, 0.).g;
+        if (abs(vFace.y) < .5) diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .56, .47), .7 * smoothstep(.2 + .6 * drip, .03, up));
+        open *= mix(.45, 1., smoothstep(-.05, .8, up));
       }`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
       if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }

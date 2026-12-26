@@ -786,6 +786,22 @@ def test_round_things_share_their_points():
     assert not re.search(r"this\.(quad|face)\(put\(", rod)
 
 
+def test_ground_and_shade_use_values_that_were_free():
+    """Wheel tracks and dirt at the foot of walls cost no memory: they hide in numbers nobody else reads."""
+    land, world, air = (CODE[f"tour-{name}.js"] for name in ("land", "world", "air"))
+    looks = [int(n) for n in re.findall(r"\[(?:parks|sites), (\d+)\]", land)]
+    middle, step, reach = 215, 21, 1.9  # value on the middle of a lane, per metre, metres to both sides
+    assert f"= {middle} + Math.round(d * {step})" in land and f"(lay.y * 255. - {middle}.) / {step}." in land and f".fill({reach})" in land
+    low, high = middle - round(reach * step), middle + round(reach * step)
+    assert max(looks) < low and high <= 255  # parks and yards keep their own numbers
+    assert max(looks) / 255 < 0.68 < low / 255 and land.count("lay.y > .68") == 2
+    assert "-1 - Math.max(-0.9," in world and "if (vWall.z < -.05)" in world  # lengths of walls are never below zero
+    for name in ("fence", "wall"):
+        code = CODE[f"tour-{name}.js"]
+        assert "stuff.foot(" in code and code.index("= stuff.count") < code.index("stuff.foot(")
+    assert "indirectDiffuse *= bounced(" in air and "smoothstep(.02, .2, uSun.y)" in air  # nothing bounces at night
+
+
 def test_roofs_differ_from_quarter_to_quarter():
     """The deck of a house comes from the house and its quarter alone, so it stays the same near and far and on every visit."""
     roof, town, facade, world = (CODE[f"tour-{name}.js"] for name in ("roof", "town", "facade", "world"))
