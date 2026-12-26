@@ -9,7 +9,7 @@ import { dressed } from "./tour-look.js?v=20261226inside10";
 import { LAMP, SKY } from "./tour-nook.js?v=20261226inside10";
 import { SKINS } from "./tour-skins.js?v=20261226inside10";
 import { STORE_FRONT } from "./tour-stores.js?v=20261226inside10";
-import { soon, tier } from "./tour-tier.js?v=20261226inside10";
+import { tier } from "./tour-tier.js?v=20261226inside10";
 
 const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
 const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
@@ -21,7 +21,7 @@ const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => 
 // 깊이를 유리 앞 s(m)까지 끌어온다. 방 안의 앞뒤는 그대로 남는다. e: 유리에서 눈까지, d: 유리에서 그 점까지(m)
 const NEARER = (e, d, deep) => `{ float e = ${e}, d = ${d}, s = clamp((e - .25) * .5, .02, .15), k = .95 * s * (e + ${deep}) / ((e - s) * ${deep}); gl_Position.z += projectionMatrix[3][2] * ((e + d) / (e - s) - 1. - k * d / e); }`;
 
-const WINDOW = /* glsl */ `
+const WINDOW = (edge) => /* glsl */ `
 ${STORE_FRONT}
 // 유리가 트여 P가 보이는 정도. g는 눈길이 유리를 지나는 자리
 float seenThrough(int kind, vec3 E, vec3 P, vec2 size, float seed, float mall, out vec2 g) {
@@ -30,12 +30,12 @@ float seenThrough(int kind, vec3 E, vec3 P, vec2 size, float seed, float mall, o
   frontAt(kind, g, size, seed, mall, foot, 1. - smoothstep(.02, .075, foot));
   return clamp(1. - framed - below - handle, 0., 1.) * (1. - paperAt(kind, mix(E.xy, P.xy, (E.z + .11) / (E.z - P.z)), seed));
 }
-vec3 overGlass(vec3 c, vec3 face, float high, float sunny) { // 유리에 비친 거리를 얹는다. tour-facade.js의 withGlass와 같은 셈이다
+vec3 overGlass(vec3 c, vec3 face, float high, float sunny) { // 유리에 비친 거리를 얹는다. tour-facade.js의 withGlass와 같은 셈이고, 밤에는 안이 밝아 덜 비친다
   vec3 v = normalize(vAt - cameraPosition), r = reflect(v, face); float f = .075 + .925 * pow(1. - clamp(-dot(v, face), 0., 1.), 5.), s = max(dot(r, uSun), 0.);
-  return mix(c, mirrored(r, high) * mix(vec3(1.), vec3(.80, .92, .92) * 1.45, .45), f) + uSunColor * sunny * (pow(s, 2600.) * 5. + pow(s, 140.) * .05);
+  return mix(c, mirrored(r, high) * mix(vec3(1.), vec3(.80, .92, .92) * 1.45, .45) * (1. - .8 * uNight), f) + uSunColor * sunny * (pow(s, 2600.) * 5. + pow(s, 140.) * .05);
 }
 void sift(float glass, float show) { // 테두리는 매끈하게(여러 점을 찍는 화면에서), 막 지은 가게는 알갱이로 스며든다
-  if (glass < ${"${EDGE}"} || (show < .999 && hash(floor(gl_FragCoord.xy)) > show)) discard;
+  if (glass < ${edge} || (show < .999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > show)) discard;
 }`;
 
 const VERTEX = /* glsl */ `
@@ -55,12 +55,17 @@ varying vec3 vPos, vN; varying vec2 vUv2; varying vec3 vMat; varying vec3 vBake;
 uniform vec4 uFront, uLampAt[${LAMPS}], uFeet[${FEET}]; uniform vec2 uLampSize[${LAMPS}];
 uniform vec3 uEye, uFace, uRay, uShopSky, uShopLamp; uniform float uDeep, uHigh, uKind, uPower, uShow, uSunny;
 uniform sampler2D uPrint;
-${WINDOW.replace("${EDGE}", edge)}
+${WINDOW(edge)}
 ${SKINS}
 vec3 roomAt(vec3 p, vec3 r) { // 거울에 비친 방: 상자 모양의 방에서 r 쪽에 있는 면의 빛깔
   vec3 a = (vec3(-.1, 0., -uDeep) - p) / r, b = (vec3(uFront.x + .1, uHigh, 0.) - p) / r, m = max(a, b); float t = min(m.x, min(m.y, m.z)); vec3 q = p + r * t;
-  vec3 lamp = uShopLamp * uPower, c = (t == m.y ? (r.y > 0. ? vec3(.62) + .9 * step(abs(fract(q.z / 1.3) - .5), .09) : vec3(.24, .2, .16)) : mix(vec3(.3, .26, .22), vec3(.5, .48, .45), smoothstep(.7, 1.1, q.y)) * (.75 + .4 * texture2D(uNoise, q.xz * .6 + q.y * .3).r)) * (lamp * .42 + uShopSky * .1);
+  vec3 lamp = uShopLamp * uPower, c = (t == m.y ? (r.y > 0. ? vec3(.62) + .9 * step(abs(fract(q.z / 1.3) - .5), .09) : vec3(.24, .2, .16)) : mix(vec3(.3, .27, .24), vec3(.52, .5, .47), smoothstep(.02, .14, q.y)) * mix(.7, 1.05, smoothstep(-uDeep, 0., q.z)) + (t == m.x ? .3 * step(abs(fract(q.z / 1.5) - .5), .24) * step(abs(q.y - 1.41), .58) : 0.)) * (lamp * .5 + uShopSky * .14);
   if (t == m.z && r.z > 0. && q.x > 0. && q.x < uFront.x && q.y < uFront.y) c = uHorizon * mix(.35, .75, smoothstep(.5, 2.4, q.y)) * (1. - .75 * uNight) + uNight * vec3(.05, .04, .03);
+  for (int i = 0; i < ${FEET}; i++) { // 거울 앞의 사람들: 몸과 머리의 윤곽
+    vec2 o = uFeet[i].xy - p.xz; float far = dot(o, r.xz) / max(dot(r.xz, r.xz), 1e-4), y = p.y + r.y * far, top = uFeet[i].w, side = length(o - r.xz * far); if (uFeet[i].z < .5 || far < .05 || far > t) continue;
+    if (length(vec2(side * 1.3, y - top + .125)) < .125) { t = far; c = (y > top - .09 || r.z * o.y < 0. ? vec3(.03, .025, .02) : vec3(.46, .30, .22)) * (lamp * .8 + uShopSky * .2); }
+    else if (y < top - .25 && y > top - .95 && side < .2 - .1 * smoothstep(top - .36, top - .25, y)) { t = far; c = mix(vec3(.05, .07, .13), vec3(.10, .10, .11), step(1.5, top)) * (lamp * .8 + uShopSky * .2); }
+  }
   return c;
 }
 void main() {
@@ -98,7 +103,7 @@ void main() {
 // 가게 안의 사람: 몸은 거리의 시민과 같고(tour-body.js), 빛과 깊이만 방에 맞춘다
 const OWN = `vec4 at_ = own(12), way_ = own(13), how_ = own(14);`, INTO = (v) => `vec3(dot(${v}, vec3(way_.x, 0., -way_.y)), (${v}).y, dot(${v}, vec3(way_.y, 0., way_.x)))`;
 const PERSON = (edge) => ({
-  head: `uniform vec3 uShopSky, uShopLamp; ${WINDOW.replace("${EDGE}", edge)} vec2 crossed; float seen_ = 0.;`,
+  head: `uniform vec3 uShopSky, uShopLamp; ${WINDOW(edge)} vec2 crossed; float seen_ = 0.;`,
   place: `{ ${OWN} vec3 rel = vAt - at_.xyz, eye = cameraPosition - at_.xyz; ${NEARER(`${INTO("eye")}.z`, `max(-${INTO("rel")}.z, 0.)`, "how_.z")} }`,
   color: `{ ${OWN} vec3 rel = vAt - at_.xyz, eye = cameraPosition - at_.xyz; float mall = step(.9999, how_.x); seen_ = seenThrough(int(how_.y + .5), ${INTO("eye")}, ${INTO("rel")}, way_.zw, how_.x - mall, mall, crossed); sift(seen_, at_.w); }`,
   light: /* glsl */ `{ ${OWN} vec3 face = vec3(way_.y, 0., way_.x), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), v = normalize(cameraPosition - vAt), P = ${INTO("vAt - at_.xyz")};
@@ -148,7 +153,7 @@ const lap = (p, s, more = 0) => ({ at: [s * 0.11, p.lap + more, 0.24], want: 1, 
 
 const ACTS = {
   stylist(p, t) { // 두 손이 손님의 머리 둘레를 옮겨 다니고, 가위를 든 손이 잘게 움직인다
-    const [x, y, z] = from(p, p.focus), snip = beat(t, 1.5, 0.75) * wave(t, 17), slide = wave(t, 0.33) * 0.07, up = 0.05 * wave(t, 0.21, 1), near = Math.min(z - 0.1, 0.46);
+    const [x, y, z] = from(p, p.focus), snip = beat(t, 1.5, 0.75) * wave(t, 17), slide = wave(t, 0.33) * 0.07, up = 0.05 * wave(t, 0.21, 1), near = Math.min(z - 0.08, 0.4);
     p.hands = [{ at: [x + 0.1 + slide, y + 0.03 + up, near + 0.03], want: 1, pole: [1, -0.5, -0.2] }, { at: [x - 0.07 + slide + 0.008 * snip, y + 0.06 + up, near - 0.02 + 0.012 * snip], want: 1, pole: [1, -0.5, -0.2] }];
     p.nod = [0.36 + 0.04 * wave(t, 0.5), -slide * 1.2]; p.twist = [0, slide * 0.7, 0.1];
   },
@@ -254,9 +259,9 @@ export class Shops {
     }
     if (!this.all.size) return;
     // 빛: 낮에는 길에서 드는 하늘빛이 세고, 밤에는 가게의 등이 밝다
-    const night = air.uNight.value, hor = air.uHorizon.value, sky = this.shared.uShopSky.value.setRGB(hor.r, hor.g, hor.b).multiplyScalar(2.6 * (1 - 0.93 * night));
+    const night = air.uNight.value, hor = air.uHorizon.value, grey = hor.r * 0.3 + hor.g * 0.5 + hor.b * 0.2, sky = this.shared.uShopSky.value.setRGB(mix(hor.r, grey, 0.6), mix(hor.g, grey, 0.6), mix(hor.b, grey, 0.6)).multiplyScalar(2.5 * (1 - 0.93 * night)); // 유리와 바닥과 벽을 거치며 푸른 기가 옅어진다
     sky.r += 0.02 * night; sky.g += 0.02 * night; sky.b += 0.03 * night;
-    this.shared.uShopLamp.value.setRGB(1, 0.91, 0.78).multiplyScalar(mix(0.62, 1.0, night));
+    this.shared.uShopLamp.value.setRGB(1, 0.9, 0.74).multiplyScalar(mix(0.8, 1.0, night));
     for (const s of this.all.values()) {
       s.show = hold(s.show + (s.wanted !== false && s.ready ? dt / 0.45 : -dt / 0.3), 0, 1); s.power = s.one.kind === 10 ? 1.2 : 1;
       for (const p of s.folk) { p.still += dt; if (s.seen || p.path) ACTS[p.act](p, p.still, dt); }
@@ -267,7 +272,7 @@ export class Shops {
     const { stream } = this.tour;
     if (!this.shared.uPrint.value) {
       const { data, wide, high } = await stream.call("prints", { part: tier.level > 1 ? 1 : 2 }), t = new DataTexture(data, wide, high);
-      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 }); soon(t); t.needsUpdate = true;
+      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); this.tour.renderer.initTexture(t); t.image.data = null; // 그래픽 카드로 넘긴 원본은 버린다
       this.shared.uPrint.value = t; if (!this.tour.scene) return;
     }
     const { label, wide, high, seed, hues } = one, out = await stream.call("shop", { one: { label, wide, high, seed, hues } });
@@ -292,7 +297,7 @@ export class Shops {
       if (!s.seen) continue;
       u.uEye.value.set(x, y, z); u.uShow.value = s.room[3] = s.show; u.uPower.value = s.room[11] = s.power; u.uSunny.value = drift(u.uSunny.value, s.sunny, 0.2, 1);
       const [ux, uy] = s.one.way; u.uRay.value.set(sun.x * ux - sun.z * uy, sun.y, sun.x * s.n[0] - sun.z * s.n[1]);
-      u.uFeet.value.forEach((v, i) => { const p = s.folk[i]; if (!p) { v.z = 0; return; } const dx = p.x - s.one.at[0], dy = p.y - s.one.at[1]; v.set(dx * ux + dy * uy, dx * s.n[0] + dy * s.n[1], 1, 0); });
+      u.uFeet.value.forEach((v, i) => { const p = s.folk[i]; if (!p) { v.z = 0; return; } const dx = p.x - s.one.at[0], dy = p.y - s.one.at[1]; v.set(dx * ux + dy * uy, dx * s.n[0] + dy * s.n[1], 1, p.h - s.h + (p.seat ? p.seat + 0.86 : 1.7) * p.look.size); }); // 자리와 머리끝의 높이
       for (const p of s.folk) rows.push([Math.hypot(p.x - eye.x, p.y - eye.y), p]);
     }
     const zoom = Math.tan((this.tour.camera.fov * Math.PI) / 360) / 0.55;

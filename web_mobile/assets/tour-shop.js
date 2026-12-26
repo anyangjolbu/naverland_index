@@ -26,11 +26,11 @@ function print(n, name, x, y, h, wide, { hex = "#FFFFFF", emit = 0, frame = "", 
   return tall;
 }
 const GOODS = ["#C8432F", "#E3A72B", "#ECE7DA", "#2E7D46", "#2A4F9A", "#8A5A33", "#D77A93", "#3C93A6", "#F0D9A8", "#5B3A8C", "#E8E3D8", "#D9622B"];
-// 선반 한 줄: x0~x1에 같은 물건을 두셋씩 나란히 세운다. y는 앞면
-function row(n, x0, x1, y, h, luck, { tall = [0.1, 0.22], wide = [0.07, 0.15], deep = 0.16, hues = GOODS, full = 0.95, lean = 0 } = {}) {
+// 선반 한 줄: x0~x1에 같은 물건을 둘에서 넷씩 나란히 세운다. y는 앞면
+function row(n, x0, x1, y, h, luck, { tall = [0.1, 0.22], wide = [0.1, 0.18], deep = 0.16, hues = GOODS, full = 0.95, lean = 0 } = {}) {
   for (let x = x0 + 0.01; x < x1 - wide[0];) {
     const w = wide[0] + luck() * (wide[1] - wide[0]), t = tall[0] + luck() * (tall[1] - tall[0]), s = skin(hues[Math.floor(luck() * hues.length)], "pack", { gloss: 0.35, seed: Math.floor(luck() * 48) / 48 }), top = plain(hues[Math.floor(luck() * hues.length)], 0.3);
-    for (let k = 1 + Math.floor(luck() * 3); k > 0 && x + w < x1; k--, x += w + 0.008) {
+    for (let k = 2 + Math.floor(luck() * 3); k > 0 && x + w < x1; k--, x += w + 0.008) {
       if (luck() > full) continue;
       const z = y - luck() * 0.025;
       face(n, x, x + w, z - lean, h, h + t, s);
@@ -122,8 +122,8 @@ function salonChair(n, hex) { // 등이 -y, 앞이 +y. 앉는 면은 0.52m
   n.hide(-0.25, -0.3, 0.41, 0.25, 0.25, 0.52);
 }
 function cape(n, hex) { // 앉은 손님이 두른 가운. 어깨에서 무릎까지 덮는다
-  const c = skin(hex, "cloth"), line = [[0.32, 0.5], [0.31, 0.7], [0.285, 0.86], [0.235, 0.985], [0.15, 1.05], [0.075, 1.085], [0.062, 1.115]];
-  n.put(0, -0.05, 0, 0, () => n.lathe(0, 0, line, c, { n: 18, squash: 0.62 }));
+  const c = skin(hex, "cloth"), line = [[0.32, 0.5], [0.315, 0.72], [0.3, 0.9], [0.268, 1.02], [0.19, 1.105], [0.092, 1.15], [0.07, 1.185]];
+  n.put(0, -0.07, 0, 0, () => n.lathe(0, 0, line, c, { n: 18, squash: 0.66 }));
   n.soft(-0.25, -0.06, 0.44, 0.25, 0.47, 0.71, 0.09, c, { n: 3 }); n.box(-0.235, 0.36, 0.3, 0.235, 0.475, 0.6, c, { faces: "NEW" });
 }
 function station(n, k, luck, busy) { // 거울과 화장대, 의자. 벽이 y=0
@@ -142,7 +142,7 @@ function station(n, k, luck, busy) { // 거울과 화장대, 의자. 벽이 y=0
     if (!busy) return;
     cape(n, k.cape); who(n, "trim", 0, -0.02, [0, 1], { seat: 0.52 });
   });
-  if (busy) who(n, "stylist", luck() < 0.5 ? 0.34 : -0.34, 1.52, [0, 1.02], { focus: [0, 1.04, 1.27] });
+  if (busy) who(n, "stylist", luck() < 0.5 ? 0.29 : -0.29, 1.43, [0, 1.04], { focus: [0, 1.04, 1.27] });
   // 바퀴 달린 수레: 서랍과 롤, 염색약
   n.put(busy ? 0.72 : 0.6, 1.5, 0, 20, () => { for (const [x, y] of [[-0.15, -0.12], [0.15, -0.12], [-0.15, 0.12], [0.15, 0.12]]) n.rod([x, y, 0.03], [x, y, 0.82], 0.01, dark, { n: 5 }); for (const h of [0.14, 0.34, 0.54, 0.76]) n.box(-0.17, -0.14, h, 0.17, 0.14, h + 0.05, plain(h > 0.7 ? "#2A2A2B" : "#3A3A3C", 0.4)); for (let i = 0; i < 6; i++) n.rod([-0.12 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], [-0.05 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], 0.021, plain(["#D86A86", "#7FB4C9", "#E2B24A"][i % 3], 0.3), { n: 7 }); });
   n.stop(box4(-0.5, 0, 0.5, 0.32), 0.76); n.stop(box4(-0.3, 0.7, 0.3, 1.35), 0.9);
@@ -210,12 +210,13 @@ function chiller(n, wide, luck, hue) { // 앞이 트인 냉장 진열대: 도시
   n.box(-wide / 2, 0, 0, wide / 2, deep, 0.42, plain("#3A3D40", 0.4), { faces: "NEWT" }); n.box(-wide / 2, 0, 1.92, wide / 2, deep * 0.72, 2.24, plain(hue, 0.35), { faces: "NEWTB" }); print(n, "lunch", 0, deep * 0.72 + 0.002, 1.96, Math.min(1.6, wide * 0.62), { emit: 0.55 });
   n.box(-wide / 2 + 0.03, deep * 0.62, 1.9, wide / 2 - 0.03, deep * 0.68, 1.92, glow("#F6FBFF"), { faces: "NB" });
   for (const s of [-1, 1]) n.sheet(...(s > 0 ? [[wide / 2, 0, 0.42], [wide / 2, deep * 0.72, 0.42], [wide / 2, deep * 0.72, 1.92], [wide / 2, 0, 1.92]] : [[-wide / 2, deep * 0.72, 0.42], [-wide / 2, 0, 0.42], [-wide / 2, 0, 1.92], [-wide / 2, deep * 0.72, 1.92]]), white_);
+  for (const s of [-1, 1]) n.put((s * wide) / 2, deep * 0.36, 0, -90 * s, () => print(n, s > 0 ? "coffee" : "bento", 0, 0.004, 0.98, 0.44, { emit: 0.1 }));
   for (let i = 0; i < 4; i++) { const h = 0.44 + i * 0.37, y = deep - 0.04 - i * 0.07; if (i) n.box(-wide / 2, 0.06, h - 0.02, wide / 2, y, h, white_, { faces: "TNB" }); n.box(-wide / 2, y, h - 0.03, wide / 2, y + 0.006, h + 0.012, glow("#FBF6E4", 0.35), { faces: "N" }); row(n, -wide / 2 + 0.03, wide / 2 - 0.03, y - 0.03, h, luck, { tall: i < 1 ? [0.18, 0.24] : [0.07, 0.13], wide: i < 1 ? [0.07, 0.09] : [0.11, 0.2], deep: 0.2, hues: i < 1 ? ["#EDEAE2", "#CFE0EE", "#F0D9A8", "#D9A0A8"] : ["#26231F", "#E7DFCB", "#C8432F", "#2E5D3A", "#E3A72B"] }); }
   n.lamp(0, deep * 0.6, 1.88, { wide: wide * 0.9, deep: 0.1, power: 0.55, warm: 0.05, show: false }); n.hide(-wide / 2, 0, 0, wide / 2, deep * 0.6, 0.42); n.hide(-wide / 2, 0, 1.92, wide / 2, deep * 0.7, 2.24); n.stop(box4(-wide / 2, 0, wide / 2, deep), 2);
 }
 function tillCounter(n, long, luck, hue) { // 계산대. 손님 쪽이 +y, 점원은 y<0에 선다
   const top = plain("#F1F0EC", 0.5);
-  n.box(-long / 2, 0, 0, long / 2, 0.58, 0.9, plain("#E9E8E4", 0.3), { faces: "NSEW", step: 0.7 }); n.box(-long / 2 - 0.02, -0.02, 0.9, long / 2 + 0.02, 0.6, 0.94, top, { faces: "NSEWTB" }); n.box(-long / 2, 0.58, 0.62, long / 2, 0.586, 0.8, plain(hue, 0.4), { faces: "N" });
+  n.box(-long / 2, 0, 0, long / 2, 0.58, 0.9, plain("#E9E8E4", 0.3), { faces: "NSEW", step: 0.7 }); n.box(-long / 2 - 0.02, -0.02, 0.9, long / 2 + 0.02, 0.6, 0.94, top, { faces: "NSEWTB" }); n.box(-long / 2 - 0.006, 0, 0.62, long / 2 + 0.006, 0.586, 0.8, plain(hue, 0.4), { faces: "NEW" });
   n.put(-long / 2 + 0.55, 0.58, 0, 0, () => rack(n, 0.9, 0.6, luck, { deep: 0.16, rows: 3, low: 0.06, back: false, tall: [0.06, 0.11], wide: [0.04, 0.08], full: 1 }));
   n.put(long * 0.12, 0.26, 0.94, 0, () => { n.rod([0, 0, 0], [0, 0, 0.16], 0.02, dark, { n: 6 }); n.box(-0.17, -0.02, 0.14, 0.17, 0, 0.38, black); n.put(0, -0.021, 0, 180, () => print(n, "till", 0, 0, 0.15, 0.31, { emit: 0.8 })); n.box(-0.1, 0.0, 0.18, 0.1, 0.012, 0.32, skin("#3C6FA5", "screen", { emit: 0.5 }), { faces: "N" }); n.box(-0.2, -0.24, 0, 0.2, 0.1, 0.09, plain("#2A2C2E", 0.4)); });
   n.box(long * 0.12 + 0.3, 0.32, 0.94, long * 0.12 + 0.39, 0.5, 1.02, plain("#22252A", 0.5)); // 카드 단말기
@@ -270,7 +271,10 @@ function mart(n, room) {
   } else n.put(near ? 0.4 : W - 0.4, 1.0, 0, near ? -90 : 90, () => { // 현금 인출기
     n.box(-0.28, 0, 0, 0.28, 0.55, 1.45, plain("#D7DADB", 0.45), { faces: "NEWT" }); n.box(-0.2, 0.55, 0.98, 0.2, 0.555, 1.28, skin("#2C5C8C", "screen", { emit: 0.8 }), { faces: "N" }); n.box(-0.22, 0.55, 0.78, 0.22, 0.7, 0.82, dark);
   });
-  // 문 옆 장바구니와 우산
+  // 유리 가까이의 빈 벽: 행사 그림과 물건 상자
+  if (y0 > 1.3) n.put(X(near), 0.72, 0, turnNear, () => { print(n, "coffee", 0, 0.012, 1.18, 0.56, { frame: "#C9CDD0" }); for (let i = 0; i < 3; i++) n.box(-0.26 + 0.03 * i, 0.03, i * 0.21, 0.26 - 0.05 * i, 0.33, i * 0.21 + 0.2, skin(["#B98E5E", "#C39A6A", "#AD8252"][i], "grain")); });
+  n.put(X(far), 0.95, 0, turnFar, () => print(n, "bento", 0, 0.012, 1.2, 0.56, { frame: "#C9CDD0" }));
+  // 문 옆 장바구니
   n.put(Math.min(W - 0.35, Math.max(0.35, near ? door[0] - 0.3 : door[1] + 0.3)), 1.15, 0, 0, () => { for (let i = 0; i < 5; i++) n.box(-0.2, -0.14, 0.03 + i * 0.05, 0.2, 0.14, 0.2 + i * 0.05, plain(hue, 0.3), { faces: "NSEW" }); });
 }
 
@@ -341,6 +345,7 @@ export function buildShop({ label, wide, high, seed, hues: [paper, ink] = [] }) 
   n.folk = [];
   const bright = (hex) => (hex ? Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) - Math.min(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) : 0), hue = [paper, ink].sort((a, b) => bright(b) - bright(a))[0];
   plan(n, { W: wide, D: deep, C: Math.max(2.72, high + 0.12), luck, door, near, far: !near, hue: bright(hue) > 40 ? hue : "#2C7A5B" }); // near: 문에 가까운 벽이 오른쪽이면 true
+  n.put((door[0] + door[1]) / 2 + (door[1] - door[0] > 1.5 ? -0.45 : 0), 0.03, 1.34, 180, () => print(n, "door", 0, 0, 0, 0.3)); // 유리문 안쪽에 붙인 안내
   const [out, given] = n.bake({ grain: 9 }).give();
   return [{ solid: out.solid, folk: n.folk, deep, high: Math.max(2.72, high + 0.12), door, light: out.rooms[0].light, lamps: n.lamps.filter((l) => l.seen && l.wide * l.deep > 0.05 && l.h > 2.4).slice(0, 8).map(({ x, y, h, wide: w, deep: d }) => [x, y, h, w, d]) }, given];
 }

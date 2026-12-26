@@ -619,7 +619,7 @@ def wardrobe():
 def test_everyone_wears_clothes_that_are_made():
     """An unknown part would stop the picture the moment that person walks in."""
     people, _, made = wardrobe()
-    assert len(people) == 30 and {name: worn - made for name, worn in people.items() if worn - made} == {}
+    assert len(people) == 36 and {name: worn - made for name, worn in people.items() if worn - made} == {}
     look, body = CODE["tour-look.js"], CODE["tour-body.js"]
     held = set(re.findall(r'"(\w+)"', re.search(r"held = \[(.*?)\]", look)[1]))
     assert held <= made
@@ -640,7 +640,23 @@ def test_the_driver_matches_the_vehicle():
     assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
     assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))
     street = set(re.findall(r"(\w+): \d+", re.search(r"const STREET = \{(.*?)\}", CODE["tour-look.js"])[1]))
-    assert street | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+    shops = CODE["tour-shops.js"]
+    staff = set(re.findall(r'"(\w+)"', re.search(r"const STAFF = \{(.*?)\};", shops)[1]))
+    guests = set(re.findall(r'"(\w+)"', re.search(r"const (COLD = .*?);\n", shops)[1]))
+    assert staff | guests <= set(people) and not staff & street
+    assert street | staff | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+
+
+def test_every_fitted_shop_has_a_room_and_every_act_a_way_to_move():
+    """A trade named in one file only would leave an empty front, and an unknown act would stop the picture."""
+    room, show, front = CODE["tour-shop.js"], CODE["tour-shops.js"], CODE["tour-stores.js"]
+    fitted = set(re.findall(r'"([^"]+)"', re.search(r"FITTED = new Set\(\[(.*?)\]\)", front)[1]))
+    assert fitted == set(re.findall(r"(\w+): \[\w+, [\d.]+\]", re.search(r"const PLANS = \{(.*?)\};", room)[1])) and len(fitted) >= 3
+    acts = set(re.findall(r"^  (\w+)\(p, t(?:, dt)?\) \{", re.search(r"const ACTS = \{\n(.*?)\n\};", show, re.S)[1], re.M))
+    asked = set(re.findall(r'who\(n, "(\w+)"', room)) | {a for pair in re.findall(r'who\(n, [^"()]*\? "(\w+)" : "(\w+)"', room) for a in pair}
+    assert asked <= acts and set(re.findall(r"(\w+): \[", re.search(r"const STAFF = \{(.*?)\};", show)[1])) <= acts and len(acts) >= 10
+    prints = set(re.findall(r"(\w+): \[\d+, \d+, \d+, \d+\]", CODE["tour-shop-prints.js"]))
+    assert set(re.findall(r'print\(n, "(\w+)"', room)) <= prints and set(re.findall(r'on\("(\w+)"', CODE["tour-shop-prints.js"])) == prints
 
 
 def test_citizens_stay_light_enough_for_a_phone():

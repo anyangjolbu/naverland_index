@@ -194,7 +194,7 @@ ${roofs("sunShadowMap[0]", "sunShadowMatrix")}
 #else
 float roofOver(vec3 p) { return 0.; }
 #endif`;
-export function dress(material, name, { uniforms = {}, vertexHead = "", vertex = "", head = "", color = "", light = "" } = {}) {
+export function dress(material, name, { uniforms = {}, vertexHead = "", vertex = "", placed = "", head = "", color = "", light = "" } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, air, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -205,7 +205,8 @@ export function dress(material, name, { uniforms = {}, vertexHead = "", vertex =
         #ifdef USE_INSTANCING
           placed = instanceMatrix * placed;
         #endif
-        vAt = (modelMatrix * placed).xyz;`);
+        vAt = (modelMatrix * placed).xyz;
+        ${placed}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${AIR}\nvec3 bent = vec3(0.);\nfloat open = 1., sunny = 1.;\n${head}`)
       .replace("#include <shadowmap_pars_fragment>", light.includes("rained(") ? ROOFS : "#include <shadowmap_pars_fragment>")

@@ -60,15 +60,15 @@ float flyerAt(vec2 at, float seed, out vec2 q, out float r) {
   vec2 id = floor(q), f = fract(q); r = hash(id + seed * 91.);
   return step(0., id.y) * step(id.y, hash(vec2(floor(id.x / 5.), seed * 17.)) > .66 ? 3.5 + step(.5, seed) : 1.5) * step(.14, r) * step(.05, f.x) * step(f.x, .95) * step(.04, f.y) * step(f.y, .96);
 }
-float posterAt(int kind, vec2 at, float seed, out vec2 f, out float r) { // 포스터 한두 장. 안을 들여다볼 가게에는 덜 붙인다
+float posterAt(int kind, vec2 at, float seed, out vec2 f, out float r) { // 포스터 한두 장. 안을 지어 보여 주는 가게(미용실, 편의점)에는 붙이지 않는다
   float slot = floor(at.x / 1.35), x = at.x - slot * 1.35 - .3;
   r = hash(vec2(slot, seed * 67.)); f = vec2(x / .62, (at.y - .98) / .86);
-  return step(0., x) * step(x, .62) * step(.98, at.y) * step(at.y, 1.84) * step(doorway ? 1.1 : kind == 6 || kind == 10 ? .8 : .45, r);
+  return step(0., x) * step(x, .62) * step(.98, at.y) * step(at.y, 1.84) * step(doorway || kind == 6 || kind == 10 ? 1.1 : .45, r);
 }
-float noteAt(vec2 at) { return doorway && at.y > 1.3 && at.y < 1.48 && abs(at.x - doorFrom - doorWide * (doorWide > 1.5 ? .25 : .5)) < .16 ? .9 : 0.; } // 문에 붙은 안내
+float noteAt(int kind, vec2 at) { return doorway && kind != 0 && kind != 6 && kind != 10 && at.y > 1.3 && at.y < 1.48 && abs(at.x - doorFrom - doorWide * (doorWide > 1.5 ? .25 : .5)) < .16 ? .9 : 0.; } // 문에 붙은 안내. 안을 짓는 가게는 tour-shop.js가 붙인다
 float paperAt(int kind, vec2 at, float seed) { // 유리에 붙은 것이 안을 가린 정도
   vec2 q; float r;
-  return max(noteAt(at), kind == 0 && !doorway ? flyerAt(at, seed, q, r) : (kind == 1 || kind == 3 || kind == 11) && !doorway ? step(at.y, 1.62) * .86 : posterAt(kind, at, seed, q, r));
+  return max(noteAt(kind, at), kind == 0 && !doorway ? flyerAt(at, seed, q, r) : (kind == 1 || kind == 3 || kind == 11) && !doorway ? step(at.y, 1.62) * .86 : posterAt(kind, at, seed, q, r));
 }
 float shutAt(int kind, float seed) { return kind == 10 ? 1. : step(hash(vec2(seed, 5.)), mix(1., .2 + uLit * 1.15, uNight)); } // 문을 열었으면 1
 `;
@@ -180,7 +180,7 @@ if (lateOpen < .5 && mall < .5) { // 문을 닫은 가게는 셔터를 내렸다
     paper = mix(mix(tone, vec3(.62), .25), mix(tone * .5, pack(fract(r * 31.)), step(.5, hash(floor(f * vec2(3., 6.)) + r))), block * .8 * fine);
     paper = mix(paper, vec3(.7), lines * fine);
   }
-  if (noteAt(at) > 0.) { cover = .9; paper = mix(vec3(.60, .06, .05), vec3(.7), step(.5, fract(at.y * 14.)) * fine); }
+  if (noteAt(kind, at) > 0.) { cover = .9; paper = mix(vec3(.60, .06, .05), vec3(.7), step(.5, fract(at.y * 14.)) * fine); }
   cover *= glass;
   base = mix(base, paper, cover);
   glowing = paper * cover * lamp * .30 * lateOpen;

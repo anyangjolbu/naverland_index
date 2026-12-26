@@ -322,7 +322,7 @@ function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan
     const [side, s, t] = slots[k], look = book.look(shop), tall = high - low, wide = t - s - (mall ? 0.9 : 0.14), a = at(side, s + (t - s - wide) / 2, 0.2), b = at(side, s + (t - s + wide) / 2, 0.2);
     if (mall) { look.type = LETTERS; look.paper = paintColor(plan.paint, 1); look.ink = ["#FFFFFF", "#F6EFE0", "#FFFFFF"][k % 3]; look.pattern = 0; look.icon = null; }
     panel(boards, book.wide(look, wide, tall), a, b, plan.base + low, plan.base + high, mall ? 0.06 : 0.2);
-    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = luck(), [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문
+    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = Math.floor(luck() * 1022) / 1024, [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문. 씨앗은 16비트로 줄여도 그대로 남는 수라, 앞면과 그 안(tour-shops.js)이 같은 주사위를 굴린다
     stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall, { label: shop[2] === undefined ? "" : book.trades[shop[2]][0], paper: look.paper, ink: look.ink });
     porches.push([at(side, d0, 0.95), at(side, d1, 0.95)]);
     glows.push([...m, side.ux, side.uy, t - s, look.type === LETTERS ? look.ink : look.paper]);
