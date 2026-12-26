@@ -119,6 +119,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour-roof.js` | 아파트와 손으로 지은 건물을 뺀 나머지의 옥상. `deckOf`가 집의 luck과 동네만 보고 칠과 지붕 모양을 고르고(가까운 집과 먼 집이 같다), `furnish`·`plant`·`classes`가 낮은 집, 큰 건물, 학교의 옥상을 채운다. 칠의 색은 `tour-facade.js`의 `deck…` 줄에 있다. |
 | `tour-fence.js` | 오래된 동네의 담장과 철대문, 담장 너머의 나무. 골목 가장자리에서 집까지 빈 땅을 재서 낮은 집의 마당으로 보이는 곳에만 두른다. 차를 세우기 전에 `tour-park.js`가 부른다. 몸을 막는 높이는 1m라서 뛰면 넘을 수 있고, 눈은 실제 높이까지 막는다. |
 | `tour-strew.js`, `tour-clutter.js` | 골목의 살림살이: 화분, 라바콘, 주차금지 표지, 의류수거함, 음식물 수거통, 상자, 자전거, 쓰레기봉투. `tour-strew.js`가 조각을 지을 때 빈 자리를 골라 하나에 여섯 수씩 넘기고, `tour-clutter.js`가 꼴을 종류마다 하나씩만 만들어 둘레의 것만 그린다. 차로 치면 날아가고 걸어가 닿으면 밀린다. 쓰레기봉투는 저녁 7시부터 새벽 5시 반까지만 내놓는다 |
+| `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
@@ -198,6 +199,18 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 3. 벽의 재질은 `tour-grand.js`의 `RECIPES`에 한 줄로 적는다: 돌, 금속, 동판 같은 바탕과 창의 크기, 깊이, 살대, 유리의 색, 밤에 불이 켜지는 몫. 모든 큰 건물이 재질 하나를
    나눠 쓰므로 그리는 횟수가 늘지 않는다.
 4. `python -m pytest tests\test_tour_tiles.py -k big_building`: 모양과 재질의 이름이 맞는지, 빼기로 한 건물이 정말 그 자리에 있는지 본다.
+
+### 건물 안 짓기
+
+아파트의 공동현관과 이름난 건물의 문 앞에 다가서면 일꾼(`tour-nook-maker.js`)이 그 안을 그 자리에서 짓고, 로딩 없이 걸어 들어간다. 나가서 멀어지면 버린다. 그래서 들어가기 전의 메모리는 그대로이고
+안에서도 1~2MB만 는다(카카오톡 단계).
+
+- `tour-inside.js`: 문 찾기, 들어가고 나가기, 엘리베이터, 그리기(문은 스텐실, 창밖은 진짜 동네, 거울), 층을 고르는 판. `tour-indoor.js`는 안에서 딛고 부딪히는 것.
+- `tour-nook.js`: 방, 벽, 창, 등을 받아 모양을 만들고 빛을 구워 넣는 연장. `tour-decor.js`는 가구, `tour-home.js`는 로비와 승강기 홀과 집.
+- **평면도 책** `tour-plan-<이름>.js`: 단지마다 `{ name, src, ceil, look, units: [{ id, area, sure, size, rooms, ways, fit }] }`. 자리는 m이고 거실 창 쪽이 y=0이다. 공개된 평면도를 보고 숫자로 옮겨 적으며, 그림 파일은 넣지 않는다.
+  `sure`는 2(치수까지 있는 평면도), 1(그림에서 읽은 평면도), 0(어림)이고 화면에 그대로 알린다. 평면도가 없는 단지는 `tour-plan-common.js`에서 지은 해가 맞는 흔한 평면을 쓴다.
+- **이름난 건물** `tour-in-<이름>.js`: `SITE`(문의 자리, 바깥쪽, 크기, 무엇이 실제이고 무엇이 어림인지)와 `build(n)`.
+- 고친 뒤에는 `node scripts/tour_rooms.mjs`(차례를 새로 적는다), `node scripts/tour_rooms.mjs walk`(모든 집을 지어 엘리베이터에서 방마다 걸어갈 수 있는지 본다).
 
 ### 3D 화면의 무게
 
