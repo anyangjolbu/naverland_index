@@ -1,9 +1,9 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
-import { ALL } from "./tour-cards.js?v=20261226rain4";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226rain4";
-import { soon, tier } from "./tour-tier.js?v=20261226rain4";
+import { ALL } from "./tour-cards.js?v=20261226wood1";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226wood1";
+import { soon, tier } from "./tour-tier.js?v=20261226wood1";
 
 const HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실

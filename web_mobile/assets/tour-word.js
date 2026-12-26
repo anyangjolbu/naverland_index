@@ -3,10 +3,10 @@
 import {
   BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat,
 } from "./vendor/three.js?v=188c";
-import { easel, soon } from "./tour-tier.js?v=20261226rain4";
-import { dress } from "./tour-air.js?v=20261226rain4";
+import { easel, soon } from "./tour-tier.js?v=20261226wood1";
+import { dress } from "./tour-air.js?v=20261226wood1";
 
-const LINE = 88, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
+const LINE = 88, INK = 64, WIDE = 2048, PAD = 28, MARK = 74; // 글줄의 높이, 그 가운데 글자가 있어 그림에 담는 높이, 그림의 폭, 글자 양옆의 여백, 앞에 붙는 동그라미의 자리(화소)
 const SIZE = 52, FONT = `700 ${SIZE}px Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
 const keyOf = ({ text, space }) => (space ? `${text}|${space}` : text);
 
@@ -33,13 +33,13 @@ export class Words {
       if (badge) put(`●${badge[0]}`, LINE);
     }
     canvas.width = WIDE;
-    canvas.height = this.high = (row + 1) * LINE;
+    canvas.height = this.high = (row + 1) * INK;
     ctx.font = FONT;
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
     ctx.fillStyle = "#FFFFFF";
     for (const { text, x: left, row: line, wide, space } of this.cells.values()) {
-      const y = (line + 0.5) * LINE + 3;
+      const y = (line + 0.5) * INK;
       if (!space) { ctx.fillText(text, left + wide / 2, y, wide - 8); continue; }
       let at = left + PAD;
       for (const c of text) { const w = ctx.measureText(c).width; ctx.fillText(c, at + w / 2, y); at += w + SIZE * space; }
@@ -65,7 +65,7 @@ export class Words {
         const u = a + (b - a) * s, v = c + (d - c) * t, side = o.turn ? v - o.tall / 2 : u, up = o.turn ? -u : v;
         at.push(o.x - o.ny * side + o.nx * out, o.h + up, -(o.y + o.nx * side + o.ny * out));
         normal.push(o.nx, 0, -o.ny);
-        uv.push((x + s * wide) / WIDE, ((row + 1 - t) * LINE) / this.high);
+        uv.push((x + s * wide) / WIDE, ((row + 0.5) * INK + (0.5 - t) * LINE - 3) / this.high);
         ink.push(...front);
         paper.push(...back, sort);
         spot.push(s * 2 - 1, t * 2 - 1, o.glow ?? 0.9);
@@ -100,7 +100,7 @@ export function wordMaterial(map) {
     vertex: "vCell = uv; vSpot = aSpot; vInk = aInk; vPaper = aPaper;",
     head: "uniform sampler2D uWords; varying vec2 vCell; varying vec3 vSpot; flat varying vec3 vInk; flat varying vec4 vPaper;",
     color: /* glsl */ `
-      float texel = max(length(fwidth(vCell * vec2(textureSize(uWords, 0)))) * .7, .16), mask = texture2D(uWords, vCell).r;
+      float texel = max(length(fwidth(vCell * vec2(textureSize(uWords, 0)))) * .7, .16), mask = texture2D(uWords, vCell).r * step(abs(vSpot.y - ${(-6 / LINE).toFixed(4)}), ${((INK - 2) / LINE).toFixed(4)}); // 그림에는 글자가 있는 높이만 담겨 있다
       mask = clamp((mask - .5) * max(1., .8 / texel) + .5, 0., 1.); // 가까이 가도 가장자리가 흐려지지 않게
       if (vPaper.a < -.5 && length(vSpot.xy) > 1.) discard;
       if (abs(vPaper.a) < .5 && mask < .5) discard;

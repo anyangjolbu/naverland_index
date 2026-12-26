@@ -805,6 +805,17 @@ def test_ground_and_shade_use_values_that_were_free():
     assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
 
 
+def test_pictures_hold_no_more_memory_than_they_show():
+    tree, word, hero = CODE["tour-tree.js"], CODE["tour-word.js"], CODE["tour-hero.js"]
+    # the depth buffer of the far trees' picture is needed only while it is taken (4 MB on a phone)
+    assert "gl.deleteRenderbuffer(depth)" in tree and "if (this.shot) target.dispose();" in tree
+    # the lettering keeps only the height the letters need, not the blank rim of the board
+    line, ink, size = (int(re.search(rf"\b{k} = (\d+)", word).group(1)) for k in ("LINE", "INK", "SIZE"))
+    assert size + 8 <= ink < line and "(row + 1) * INK" in word and "step(abs(vSpot.y" in word
+    # the KakaoTalk tier gets the hero's fine creases at half size
+    assert "paint(fine, tier.level > 1 ? tier.body : tier.body / 2)" in hero
+
+
 def test_rain_stops_at_a_roof_and_costs_nothing_on_a_dry_day():
     """The rain is a choice: with the sun out nothing of it is drawn, and it never falls indoors or under a bridge."""
     rain, air, body, tour, hud, sound = (CODE[name] for name in ("tour-rain.js", "tour-air.js", "tour-body.js", "tour.js", "tour-hud.js", "tour-sound.js"))
@@ -895,18 +906,24 @@ def test_new_complexes_are_put_in_from_their_plan():
     pytest.importorskip("shapely")
     sys.path.insert(0, str(ROOT / "scripts"))
     from shapely.geometry import Polygon
+    from shapely.ops import unary_union
     from tour_fresh import FRESH, metres, put
 
     for new in FRESH:
         to = metres(new.marks)
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
-        blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
+        parts = {}  # a block whose lines end at different storeys is drawn in parts: "101-1", "101-2"
+        for name, (_, line) in new.blocks.items():
+            parts.setdefault(name.split("-")[0], []).append(Polygon(to(line)))
+        assert all(p.is_valid and p.area > 50 for one in parts.values() for p in one)
+        assert all(a.intersection(b).area < 1 for one in parts.values() for i, a in enumerate(one) for b in one[:i])
+        blocks = [unary_union(one) for one in parts.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
         assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice
-        assert len(found["areas"]) == 1 + len(blocks) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) and len(found["lines"]) == len(new.roads)
         assert found["areas"][0][1]["landuse"] == "residential"
 
 
