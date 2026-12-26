@@ -177,7 +177,7 @@ def test_pieces_share_nothing():
 
 def sites() -> list[dict]:
     text = (APP.parent / "tour-sites.js").read_text(encoding="utf-8")
-    rows = re.findall(r'^  \{ name: "([^"]+)"(?:, short: "[^"]+")?, gu: "([^"]+)", book: "(\w+)", at: (\[.*?\])(?:, stand: (\[.*?\]))?, drops: (\[.*?\])(?:, clear: \[[-\d, ]+\])?(?:, calm: \[\[[-\d, \[\]]+\]\])?, parts: (\[.*\]) \},$', text, re.M)
+    rows = re.findall(r'^  \{ name: "([^"]+)"(?:, short: "[^"]+")?, gu: "([^"]+)", book: "(\w+)", at: (\[.*?\])(?:, stand: (\[.*?\]))?, drops: (\[.*?\])(?:, clear: \[[-\d, ]+\])?(?:, calm: \[\[[-\d, \[\]]+\]\])?(?:, open: \[\[[-\d, \[\]]+\]\])?, parts: (\[.*\]) \},$', text, re.M)
     assert len(rows) == text.count("{ name:"), "a site is written in another way than the others"
     return [{"name": n, "gu": gu, "book": book, "at": json.loads(at), "stand": json.loads(stand or "null"), "drops": json.loads(drops), "parts": json.loads(parts)} for n, gu, book, at, stand, drops, parts in rows]
 
@@ -220,11 +220,14 @@ def within(x: float, y: float, ring) -> bool:
 
 
 def test_the_move_menu_sets_you_down_outside_every_building():
-    """Inside a plain box the walls vanish and only the ledges of each floor hang in the air."""
-    for site in sites():
+    """Inside a plain box the walls vanish and only the ledges of each floor hang in the air. A box that a big building replaces is not there."""
+    listed = sites()
+    gone = [drop for site in listed for drop in site["drops"]]
+    for site in listed:
         if site["stand"]:
             x, y = site["stand"]
-            assert not any(within(x, y, ring) for ring in rings_near(x, y, 60)), site["name"]
+            boxes = [ring for ring in rings_near(x, y, 60) if within(x, y, ring)]
+            assert not [ring for ring in boxes if not any(math.hypot(centroid(ring)[0] - a, centroid(ring)[1] - b) < r for a, b, r in gone)], site["name"]
 
 
 def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_map():
