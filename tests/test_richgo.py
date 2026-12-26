@@ -278,8 +278,8 @@ def test_giving_up_after_three_attempts():
         ("0", 1.0),
         ("3600", 60.0),
         ("soon", 1.0),
-        (format_datetime(datetime.now(timezone.utc) + timedelta(days=1), usegmt=True), 60.0),
-        (format_datetime(datetime.now(timezone.utc) - timedelta(days=1), usegmt=True), 1.0),
+        pytest.param(format_datetime(datetime.now(timezone.utc) + timedelta(days=1), usegmt=True), 60.0, id="tomorrow"),
+        pytest.param(format_datetime(datetime.now(timezone.utc) - timedelta(days=1), usegmt=True), 1.0, id="yesterday"),
     ],
 )
 def test_retry_after_is_honoured_up_to_a_minute(value, pause):

@@ -1,5 +1,6 @@
 // 3D 임장의 거리에 세우는 것을 자리에 놓는다: 가로등, 신호등, 버스 승강장, 중앙분리대, 역 출입구, 표지판, 따릉이, 길가의 작은 것들.
 // 모양은 tour-gear.js에 있고 자리는 단지 자료(street)에 있다. 자료에 없는 작은 것(변압기, 휴지통, 볼라드)은 빈 자리를 찾아 세운다.
+import { laid } from "./tour-span.js?v=20261226mark9";
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   bench, bikeDock, bollard, busStop, camera, guideSign, hydrant, medianFence, metroExit, phoneBooth, powerBox, roadLamp, sideFence, signalBox,
@@ -73,18 +74,21 @@ export function furnish(data, shape, ground, solid, kits) {
   const feet = [], seats = out.seats = [];
   for (const { kind, width, pts, level } of shape.roads) {
     if (level || !FOOT.has(kind)) continue;
+    const wide = kind === "cycleway" && shape.spans ? Math.max(width / 2, 2) : width / 2; // 물가의 자전거길은 땅 위에 따로 깔려 있다
     let rest = 6;
     pts.slice(1).forEach((b, i) => {
       const a = pts[i], l = far(a, b), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       for (; rest < l; rest += 22) {
-        const side = luck() < 0.5 ? -1 : 1, spot = (s, off) => [a[0] + ux * s - uy * off * side, a[1] + uy * s + ux * off * side], [x, y] = spot(rest, width / 2 + 0.45);
+        const side = luck() < 0.5 ? -1 : 1, spot = (s, off) => [a[0] + ux * s - uy * off * side, a[1] + uy * s + ux * off * side], [x, y] = spot(rest, wide + 0.45);
         if (Math.hypot(x, y) > 640 || solid(x, y, 1) || sunk(x, y) || [0, 3, 4].includes(ground.kindAt(x, y)) || feet.some((o) => far(o, [x, y]) < 15) || street.lamps.some((o) => Math.hypot(o.x - x, o.y - y) < 14)) continue;
         feet.push([x, y]);
-        const { light } = walkLamp(kits.at(x, y), at(x, y, [uy * side, -ux * side]), { tall: 4 });
+        let up = 0; // 길이 땅보다 높은 곳에서는 등도 그만큼 길다
+        shape.spans?.over(...spot(rest, 0), (top, d) => { if (laid(d)) up = Math.max(up, top - ground.at(x, y)); });
+        const { light } = walkLamp(kits.at(x, y), at(x, y, [uy * side, -ux * side]), { tall: 4 + up });
         out.lamps.push({ x: light[0], y: light[1], h: light[2], reach: 11, power: 0.7, size: 1 });
-        post(x, y, 0.1, 4);
-        const [sx, sy] = spot(rest + 7, -(width / 2 + 0.62));
-        if (luck() < 0.45 && ground.kindAt(sx, sy) === 2 && !solid(sx, sy, 1.2) && !sunk(sx, sy)) seats.push([sx, sy, [-uy * side, ux * side]]);
+        post(x, y, 0.1, 4 + up);
+        const [sx, sy] = spot(rest + 7, -(wide + 0.62));
+        if (up < 0.4 && luck() < 0.45 && ground.kindAt(sx, sy) === 2 && !solid(sx, sy, 1.2) && !sunk(sx, sy)) seats.push([sx, sy, [-uy * side, ux * side]]);
       }
       rest -= l;
     });

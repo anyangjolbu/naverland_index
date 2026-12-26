@@ -24,7 +24,7 @@ import { boardsOf } from "./tour-sight.js?v=20261226mark9";
 import { Mason } from "./tour-mason.js?v=20261226mark9";
 import { hangSigns } from "./tour-signs.js?v=20261226mark9";
 import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226mark9";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226mark9";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mark9";
 import { bare, steps } from "./tour-tiles.js?v=20261226mark9";
 import { forget, tier, use } from "./tour-tier.js?v=20261226mark9";
 import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226mark9";
@@ -101,9 +101,9 @@ function parted(geometry) {
 
 // 벽을 세우는 대로 적어 두는 발판. 화면 쪽에서 다시 세운다
 class Ledger extends Footing {
-  wall(a, b, low, high, thick = 0, thin = false, top = high) {
-    (this.rows ||= []).push(a[0], a[1], b[0], b[1], low, high, thick, +thin, top);
-    super.wall(a, b, low, high, thick, thin, top);
+  wall(a, b, low, high, thick = 0, thin = false, top = high, rail = false) {
+    (this.rows ||= []).push(a[0], a[1], b[0], b[1], low, high, thick, thin + rail * 2, top);
+    super.wall(a, b, low, high, thick, thin, top, rail);
   }
 
   deck(ring, top) {
@@ -203,6 +203,13 @@ async function monuments(parts, ox, oy, lod, ground, piles) {
   return mason;
 }
 
+// 큰 건물의 앞뜰(sites.open)을 비운 나무들 [x, y, 높이, x, y, 높이, ...]
+function wooded(flat, sites, px, py) {
+  const kept = [];
+  for (let i = 0; i < flat.length; i += 3) if (!sites.open(flat[i] + px, flat[i + 1] + py)) kept.push(flat[i], flat[i + 1], flat[i + 2]);
+  return kept;
+}
+
 // ── 가까운 조각 ─────────────────────────────────────────────
 
 async function near(name, model, ox, oy) {
@@ -211,8 +218,7 @@ async function near(name, model, ox, oy) {
   const out = new Crate(ox, oy), data = { ...NONE, ...base, ...model, street: { ...BARE, ...model.street }, yard: null };
   const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
   for (const b of shape.around) if (b.style === 5 && crossless(b.ring, px, py)) b.style = 0; // 절과 이슬람 사원에는 교회 종탑을 세우지 않는다
-  const wooded = (flat) => { const kept = []; for (let i = 0; i < flat.length; i += 3) if (!sites.open(flat[i] + px, flat[i + 1] + py)) kept.push(flat[i], flat[i + 1], flat[i + 2]); return kept; };
-  shape.trees = wooded(shape.trees);
+  shape.trees = wooded(shape.trees, sites, px, py);
   const lost = new Set(shape.around.flatMap(({ ring }, i) => (sites.gone(ring, px, py) ? [i] : []))); // 큰 건물이 대신 서는 집
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   if (own) {
@@ -222,6 +228,8 @@ async function near(name, model, ox, oy) {
       tunnels: [...shape.tunnels, ...own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at), made: true })))],
     });
   }
+  Object.assign(shape, { flyovers: shape.street.flyovers.map((f) => new Flyover(f, ground)), spans: shape.decks.length ? new Spans(shape.decks, ground) : null });
+  clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
   const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
@@ -249,11 +257,9 @@ async function near(name, model, ox, oy) {
   const named = [...boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff), ...grand.boards];
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
   buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
-  shape.flyovers = shape.street.flyovers.map((f) => new Flyover(f, ground));
-  shape.spans = shape.decks.length ? new Spans(shape.decks, ground) : null;
   if (shape.spans) buildSpans(shape.spans, stuff, ground);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
-  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py), props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || footing.blocked(x, y, pad), kits);
+  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
   const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy], calm);
@@ -377,7 +383,7 @@ function quarters(decks) {
   return out.map((list) => list.filter((d) => d.pts.length > 1));
 }
 
-const decksOf = (rows) => rows.map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 10) }));
+const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 10) }));
 
 async function mid(name, model, ox, oy) {
   const out = new Crate(ox, oy), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true), groups = model.houses.map((g) => housesOf(g, model.homes));
@@ -388,13 +394,15 @@ async function mid(name, model, ox, oy) {
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
-    if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
+    const spans = decks.length ? new Spans(decks, ground) : null;
+    if (spans) buildSpans(spans, pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
     const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }) : null;
     if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
-    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
-    woods.push(Trees.prototype.plant.call(null, { trees: sites.any ? flat.flatMap((v, i) => (i % 3 || sites.open(v + px, flat[i + 1] + py) ? [] : [v, flat[i + 1], flat[i + 2]])) : flat, garden: grand?.trees, roads, areas }, ground).map((t) => out.spot(t)));
+    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: sites.any ? wooded(flat, sites, px, py) : flat, spans };
+    clearUnder(wood, ground);
+    woods.push(Trees.prototype.plant.call(null, { trees: wood.trees, garden: grand?.trees, roads, areas }, ground).map((t) => out.spot(t)));
   }
   const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks, [px, py]), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));

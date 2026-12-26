@@ -5,7 +5,7 @@ import { DOORS } from "./tour-car.js?v=20261226mark9";
 import { Gearbox } from "./tour-motor.js?v=20261226mark9";
 import { SHAPE } from "./tour-drive.js?v=20261226mark9";
 import { DRIVERS } from "./tour-look.js?v=20261226mark9";
-import { brush, BODY, reach } from "./tour-walk.js?v=20261226mark9";
+import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261226mark9";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),
@@ -110,7 +110,7 @@ export class Wheel {
   // 차 옆의 자리가 비어 사람이 설 수 있는지
   open([side, along], h, car = this.car) {
     const { footing, cars } = this.tour, [x, y] = this.at(side, along, car), [ox, oy] = this.at(Math.sign(side) * SHAPE[car.kind].wide * 0.3, along, car), f = footing.floor(x, y, h);
-    return f.place !== "high" && Math.abs(f.h - h) < 1 && f.h > SHORE && !footing.beyond(x, y) && !footing.blocked(x, y, 0.4) && footing.clear(ox, oy, h + 0.9, x, y, h + 0.9) === 1
+    return f.place !== "high" && Math.abs(f.h - h) < 1 && f.h > SHORE && !footing.beyond(x, y) && !footing.blocked(x, y, 0.4, f.h) && footing.clear(ox, oy, h + 0.9, x, y, h + 0.9) === 1
       && !cars.near.some((c) => { if (c === car || !c.lane) return false; const { long, wide } = SHAPE[c.kind]; return Math.abs(c.h - h) < 2 && brush({ x: c.x, y: c.y, ux: c.ux, uy: c.uy, long: long / 2, wide: wide / 2 }, x, y).d < BODY; });
   }
 
@@ -464,11 +464,11 @@ export class Wheel {
 
   // 네 바퀴가 디딜 높이에 차를 맞춘다(오토바이는 앞뒤 두 바퀴). 디딜 수 없으면 false
   ride(car, dt) {
-    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [];
+    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [], step = footing.aloft(car.x, car.y, car.h) ? STEP : KERB; // 다리 위에는 턱이 없다. 진입로가 어긋난 자리는 넘어간다
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
-      const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
+      const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), first = footing.floor(x, y, high), f = footing.leave(first, x, y, high, car.ux, car.uy);
       if (footing.beyond(x, y)) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
-      if (f.place === "high" || footing.blocked(x, y) || (was && f.h - high > KERB)) return false;
+      if (f.place === "high" || footing.blocked(x, y, 0, f.h) || (was && f === first && f.h - high > step)) return false;
       ends.push(f);
     }
     car.axle = ends.map((f) => f.h);
@@ -478,7 +478,7 @@ export class Wheel {
       const side = body.wide * 0.42;
       const sample = (along, s, baseH) => {
         const [wx, wy] = this.at(s * side, along, car), g = footing.floor(wx, wy, Math.max(baseH, car.h + slope * along));
-        return g.place !== "high" && !footing.blocked(wx, wy) && Math.abs(g.h - baseH) < 0.55 ? g.h : baseH;
+        return g.place !== "high" && !footing.blocked(wx, wy, 0, g.h) && Math.abs(g.h - baseH) < 0.55 ? g.h : baseH;
       };
       const fl = sample(body.front, 1, f.h), fr = sample(body.front, -1, f.h), rl = sample(body.rear, 1, b.h), rr = sample(body.rear, -1, b.h);
       hFront = (fl + fr) * 0.5;
@@ -517,7 +517,7 @@ export class Wheel {
 
   // 벽과 기둥에 부딪힌다. 가장 깊이 들어간 곳부터 밀어낸다
   walls(car) {
-    const { footing } = this.tour;
+    const { footing } = this.tour, up = footing.aloft(car.x, car.y, car.h); // 다리 위에서는 밑에 선 것에 부딪히지 않는다
     for (let turn = 0; turn < 3; turn++) {
       let worst = 0.004, hit = null;
       for (const [side, along, r] of DISCS[car.kind]) {
@@ -527,7 +527,7 @@ export class Wheel {
           if (seen.has(cell)) continue;
           seen.add(cell);
           for (const w of cell) {
-            if (car.h + 0.4 > w.high || car.h + 1.5 < w.low || w.high < -6) continue; // 물가의 턱은 막지 않는다. 넘어가면 빠진다
+            if (car.h + 0.4 > w.high || car.h + 1.5 < w.low || w.high < -6 || (up && footing.below(w, car.h))) continue; // 물가의 턱은 막지 않는다. 넘어가면 빠진다
             const [d, cx, cy] = reach(w, x, y), deep = r + w.thick - d;
             if (deep > worst && d > 1e-4) { worst = deep; hit = [side, along, r, (x - cx) / d, (y - cy) / d, deep]; }
           }

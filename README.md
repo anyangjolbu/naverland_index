@@ -166,7 +166,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 - **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 세 단지(아크로리버파크, 원펜타스, 원베일리)의 집과 정원은 `scripts/tour_core.py`가 단지마다 `tour/t/c/<번호>.json.br`로 뽑고, 그 땅의 조각이 필요해질 때 워커가 함께 지어 얹는다(`tour-core.js`). 다른 단지를 이렇게 다듬을 때는 `tour_core.py`의 `GROUNDS`에 한 줄, `tour-core.js`의 `STYLES`에 생김새를 더하고, 그 땅이 든 구역만 `tour_pieces.py --only`로 다시 자르면 된다. 구를 다시 만들지 않는다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
-땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 화면 아래에 두 출처를 함께 적는다.
+땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.
 
 1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
 2. `pip install osmium shapely pillow brotli pyshp pyproj`
@@ -182,8 +182,11 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
    그다음 `python scripts\tour_yards.py <작업 폴더>`: 단지마다 정문, 놀이터, 정자, 운동시설 자리를 찾아 `yards.json`에 적는다. 서울 전체에 7분쯤 걸린다.
    지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다.
    땅 높이만 바꿀 때는 구를 다시 만들지 않는다. 지금 구역들을 다른 폴더에 두고 `python scripts\build_region.py ground <작업 폴더> <지금 구역 폴더>`로 높이만 다시 입힌 뒤 7번을 한다(서울 전체에 두세 시간).
+   다리와 물가의 길만 다시 셈할 때는 같은 방법으로 `python scripts\build_region.py decks <작업 폴더> <지금 구역 폴더>`를 쓴다. 땅과 집은 그대로 두고 `decks`만 바꾼다.
 7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
 8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
+9. `node scripts\check_decks.mjs --jobs 4`: 서울의 모든 다리와 고가를 차로마다 1m씩 달려 보고 무엇에 부딪히는지 센다. 앱의 코드를 그대로 쓴다. `--only 3_6,4_6`이면 그 조각만, `--paths`를 붙이면 물가 자전거길의 꺾임과 기울기를 잰다.
+   다리 밑에 무엇을 새로 세울 때는 그 자리에 설 수 있는 키를 `shape.room(x, y)`에 물어본다(`tour-span.js`의 `clearUnder`).
 
 자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.
 

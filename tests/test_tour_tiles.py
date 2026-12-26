@@ -6,6 +6,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -23,6 +25,8 @@ TILES = Path(os.environ.get("TOUR_TILES") or APP / "t")  # a build folder has ev
 LIST = json.loads((TILES / "tiles.json").read_text(encoding="utf-8"))
 WHOLE = [name for name in LIST["tiles"] if (TILES / f"{name}.json.br").exists()]
 KINDS = set(range(8))
+CLEAR = "3_6,6_6,7_7"  # pieces with bridges and ramps
+RIVERSIDE = "3_6,6_6,7_7"  # pieces with a cycleway by the 한강
 
 
 def read(name: str) -> dict:
@@ -134,7 +138,7 @@ def test_folding_keeps_what_is_near():
 
 
 def test_bridges_are_no_steps():
-    """Every deck climbs evenly, and none lies in the ground."""
+    """Every deck climbs evenly. The heights of the paths by the water (kinds 4 and 5) are in centimetres, those of the bridges in tenths of a metre."""
     seen = 0
     for name in WHOLE:
         model = read(name)
@@ -142,10 +146,48 @@ def test_bridges_are_no_steps():
             at = np.cumsum(np.array(line).reshape(-1, 2), axis=0) / 10
             assert len(at) == len(high) and half > 0
             long = np.hypot(*np.diff(at, axis=0).T)
-            steep = np.abs(np.diff(high)) / 10 / np.maximum(long, 1)
+            steep = np.abs(np.diff(high)) / (10 if kind < 4 else 100) / np.maximum(long, 1)
             assert steep.max(initial=0) < 0.75, (name, kind, at[0])
             seen += 1
     assert seen > 100
+
+
+def test_a_path_by_the_water_is_even():
+    """The ground falls off to the river within a cell. A cycleway that wanders along that edge is laid level across and climbs gently."""
+    pytest.importorskip("scipy")
+    pytest.importorskip("shapely")
+    from shapely.geometry import box
+    from tour_paths import CYCLE, ribbons
+
+    ground = lambda x, y: np.interp(np.asarray(y, dtype=float), [0, 8], [-9.0, -5.0]) + 0.2 * np.sin(np.asarray(x, dtype=float) / 9)
+    firm = lambda x, y: np.full(np.shape(x), -5.0)
+    line = [(x, 5 + 4 * math.sin(x / 25)) for x in range(-200, 201, 5)]
+    flat = [round(v * 10) for v in line[0]] + [round((b - a) * 10) for p, q in zip(line, line[1:]) for a, b in zip(p, q)]
+    ((kind, half, at, high),) = ribbons([["cycleway", 30, flat, 0]], [], firm, ground, box(-600, -900, 600, 0), [])
+    long = np.hypot(*np.diff(np.array(at), axis=0).T)
+    slope = np.diff(high) / long
+    assert kind == CYCLE and half >= 1.5
+    assert np.abs(slope).max() < 0.06 and np.abs(np.diff(slope)).max() < 0.05
+    assert (np.array(high) >= ground(*np.array(at).T)).all()
+
+
+NODE = shutil.which("node")
+if NODE and int(subprocess.run([NODE, "--version"], capture_output=True, text=True).stdout[1:].split(".")[0]) < 22:
+    NODE = None  # it cannot read the modules of the app
+
+
+@pytest.mark.skipif(not NODE, reason="no node 22")
+def test_nothing_stands_in_the_way_on_the_bridges():
+    """A car goes along every lane of the bridges of some pieces, with the code of the app, and meets no tree, lamp, house or railing."""
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_decks.mjs"), "--jobs", "2", "--only", CLEAR], capture_output=True, encoding="utf-8", timeout=120)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.skipif(not NODE, reason="no node 22")
+def test_the_cycleways_by_the_river_are_smooth():
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_decks.mjs"), "--paths", "--jobs", "2", "--only", RIVERSIDE], capture_output=True, encoding="utf-8", timeout=120)
+    rough = re.search(r"기우는 1m\) (\d+)곳", done.stdout)
+    assert rough and int(rough[1]) < 9, done.stdout + done.stderr  # metres of 1.2 km; it was 240 of every km when the paths lay on the ground
 
 
 def test_pieces_share_nothing():

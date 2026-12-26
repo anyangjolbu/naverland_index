@@ -2,8 +2,10 @@
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
 import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226mark9";
 import { ISLET } from "./tour-sight.js?v=20261226mark9";
+import { laid, SKIRT } from "./tour-span.js?v=20261226mark9";
 import { postsOf } from "./tour-town.js?v=20261226mark9";
 
+const ROAD = 0; // tour-span.js의 찻길 다리
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
 export const CELL = 8;
 export const EDGE = 930; // 걸어 다닐 수 있는 반지름
@@ -30,7 +32,7 @@ export class Footing {
     this.flyovers = shape.flyovers || []; // tour-fly.js의 Flyover
     for (const fly of this.flyovers) for (const w of fly.walls()) this.wall(...w);
     this.spans = shape.spans; // tour-span.js의 Spans
-    if (this.spans) for (const w of this.spans.walls(ground)) this.wall(...w);
+    if (this.spans) for (const [a, b, low, high, thick, thin, rail] of this.spans.walls(ground)) this.wall(a, b, low, high, thick, thin, high, rail);
     const { blocks, around, areas, water, pools, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
@@ -94,8 +96,9 @@ export class Footing {
   post(x, y, thick, top) { this.wall([x, y], [x, y], -99, 99, thick, true, top); } // 나무나 가로등처럼 가는 것. 시선은 막지 않는다
 
   // high까지 몸을 막고, 실제로 서 있는 높이는 top까지다
-  wall([ax, ay], [bx, by], low, high, thick = 0, thin = false, top = high) {
-    const w = { ax, ay, bx, by, low, high, thick, thin, top }, pad = BODY + 0.3 + thick;
+  // rail: 다리의 난간
+  wall([ax, ay], [bx, by], low, high, thick = 0, thin = false, top = high, rail = false) {
+    const w = { ax, ay, bx, by, low, high, thick, thin, top, rail }, pad = BODY + 0.3 + thick;
     for (let i = Math.floor((Math.min(ax, bx) - pad) / CELL); i <= Math.floor((Math.max(ax, bx) + pad) / CELL); i++) {
       for (let j = Math.floor((Math.min(ay, by) - pad) / CELL); j <= Math.floor((Math.max(ay, by) + pad) / CELL); j++) {
         // 비스듬한 긴 벽은 실제로 지나는 칸에만 적는다
@@ -110,14 +113,43 @@ export class Footing {
   near(x, y) { return this.cells.get(Math.floor(x / CELL) * 10007 + Math.floor(y / CELL)) || []; }
 
   // 건물 안인지. pad만큼 가까워도 안으로 친다
-  blocked(x, y, pad = 0) {
+  // h를 주면 발이 그 높이에 있는 것으로 본다. 다리 위에서는 밑에 있는 건물에 막히지 않는다
+  blocked(x, y, pad = 0, h = null) {
+    if (h !== null && this.aloft(x, y, h)) return false;
     for (const { ring, box } of this.solids) if (x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring)) return true;
     return pad > 0 && this.near(x, y).some((w) => !w.thin && w.high > 900 && reach(w, x, y)[0] < pad);
+  }
+
+  // 다리나 고가 위에 서 있는지. 거기서는 땅에 선 나무와 가로등, 건물이 몸을 막지 않는다. 찻길이 아닌 판은 땅에서 떠 있을 때만 다리로 본다
+  aloft(x, y, h) {
+    let on = false;
+    this.spans?.over(x, y, (top, d) => { if (!on && !laid(d) && Math.abs(top - h) < 0.9 && (d.kind === ROAD || top - this.ground.at(x, y) > 1.2)) on = true; });
+    return on || this.flyovers.some((fly) => { const top = fly.deck(x, y); return top !== null && Math.abs(top - h) < 0.9; });
+  }
+
+  // 다리 위에 선 몸(발의 높이 h)이 지나쳐도 되는 벽인지: 땅에서부터 선 것과, 높이가 다른 옆 다리의 난간
+  below(w, h) { return w.rail === true ? w.high - 1 - h > 1.2 : w.low < -50; }
+
+  // 조각마다 따로 지은 벽을 이어 붙인 다음에 솎는다: 옆 조각의 다리를 알고 나면 없어야 할 난간과, 그 다리를 뚫고 서는 나무와 가로등
+  sift(walls) {
+    const { spans, ground } = this;
+    return spans ? walls.filter((w) => {
+      if (!w.rail && !(w.thin && w.low < -50 && w.ax === w.bx && w.ay === w.by)) return true;
+      const x = (w.ax + w.bx) / 2, y = (w.ay + w.by) / 2;
+      if (w.rail === SKIRT) { let road = false; spans.over(x, y, (top, { kind }) => { if (kind === ROAD && Math.abs(top - w.high) < 1.8) road = true; }); return !road; }
+      return w.rail ? !spans.shared(x, y, w.high - 1, -1) : spans.room(x, y, ground.at(x, y), 0.4) > w.top - ground.at(x, y);
+    }) : walls;
   }
 
   under(t, x, y) { // 지하보도의 바닥 높이. 그 폭 안이 아니면 null
     const s = (x - t.a[0]) * t.ux + (y - t.a[1]) * t.uy, o = (x - t.a[0]) * -t.uy + (y - t.a[1]) * t.ux;
     return s >= -0.6 && s <= t.l + 0.6 && Math.abs(o) <= t.half ? t.from + ((t.to - t.from) * Math.max(0, Math.min(t.l, s))) / t.l : null; // 꺾이는 곳의 바깥쪽이 벌어지지 않게 조금 넘긴다
+  }
+
+  base(x, y) { // 땅의 높이. 물가의 길 위에서는 그 길의 높이
+    let h = this.ground.at(x, y);
+    this.spans?.over(x, y, (top, d) => { if (laid(d)) h = Math.max(h, top); });
+    return h;
   }
 
   bare(x, y) { return cutAt(this.cuts, x, y); }
@@ -150,9 +182,18 @@ export class Footing {
       else if (h < f + t.clear - 1) roof = Math.min(roof, f + t.clear);
       if (land === null) break;
     }
-    if (land !== null) offer(land, "land");
+    let bed = null; // 딛고 있는 다리의 찻길. 언덕에 묻힌 진입로에서는 솟은 땅이 바퀴를 막지 않는다
+    this.spans?.over(x, y, (top, d) => { if (d.kind === ROAD && Math.abs(top - h) < 0.45) bed = Math.max(bed ?? -1e9, top); });
+    if (land !== null && !(bed !== null && land > bed)) offer(land, "land");
     for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
-    this.spans?.over(x, y, (top, d) => { offer(top, "deck"); if (h < top - 1.8) roof = Math.min(roof, top - 1.2); });
+    let path = -1e9, road = false; // path: 땅에 깐 길. 그 속에는 설 수 없으니, 땅 높이에서 물어도 길 위로 올려 준다
+    this.spans?.over(x, y, (top, d) => {
+      if (laid(d)) { offer(top, "land"); path = Math.max(path, top); return; }
+      if (d.kind === ROAD && Math.abs(top - h) < 3) road = true;
+      offer(top, "deck");
+      if (h < top - 1.8) roof = Math.min(roof, top - 1.2);
+    });
+    if (path > best && !road && h > this.ground.at(x, y) - 1) { best = path; place = "land"; }
     for (const fly of this.flyovers) {
       const top = fly.deck(x, y);
       if (top === null) continue;
@@ -167,9 +208,16 @@ export class Footing {
     return best > -1e9 ? { h: best, place, roof, on } : { h: lowest, place: "high", roof, on };
   }
 
+  // 언덕에 묻힌 다리의 끝에서는 앞을 막은 비탈로 올라선다: 다리에서 내려서는 자리면 그 땅을, 아니면 받은 것을 그대로 돌려준다
+  leave(f, x, y, h, ux, uy) {
+    if (f.place !== "high") return f;
+    const land = this.ground.foot(x, y);
+    return land - h < 3 && !this.sunk(x, y) && [-1.6, -0.8, 0, 0.8, 1.6].some((s) => this.aloft(x + ux * s, y + uy * s, h)) ? { ...f, h: land, place: "land" } : f;
+  }
+
   // p를 (dx, dy)만큼 옮긴다. 벽에 닿으면 벽을 따라 미끄러진다. 더 갈 수 없는 끝이면 "edge"를 돌려준다
   move(p, dx, dy) {
-    const parts = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25));
+    const parts = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.25)), up = this.aloft(p.x, p.y, p.h);
     let edge = "";
     for (let part = 0; part < parts; part++) {
       // 앞이 물이면 옆으로라도 비켜 간다
@@ -184,7 +232,7 @@ export class Footing {
             p.touch = { car: m.car, nx: t.nx, ny: t.ny };
           }
           for (const w of this.near(x, y)) {
-            if (p.h + 0.4 > w.high || p.h + TALL < w.low) continue;
+            if (p.h + 0.4 > w.high || p.h + TALL < w.low || (up && this.below(w, p.h))) continue;
             const [d, cx, cy] = reach(w, x, y), gap = BODY + w.thick;
             if (d >= gap) continue;
             const push = gap - d, l = d || 1;
@@ -193,8 +241,8 @@ export class Footing {
           }
         }
         if (this.beyond(x, y)) { edge = "edge"; return false; }
-        const f = this.floor(x, y, p.h);
-        if (f.place === "high" || this.blocked(x, y) || (f.h < -8 && p.h > -7.4)) return false;
+        const l = Math.hypot(ax, ay) || 1, f = this.leave(this.floor(x, y, p.h), x, y, p.h, ax / l, ay / l);
+        if (f.place === "high" || this.blocked(x, y, 0, f.h) || (f.h < -8 && p.h > -7.4)) return false;
         p.x = x;
         p.y = y;
         return true;
@@ -214,7 +262,7 @@ export class Footing {
       const ex = w.bx - w.ax, ey = w.by - w.ay, cross = dx * ey - dy * ex;
       if (Math.abs(cross) < 1e-9) continue;
       const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / cross, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / cross, h = h0 + (h1 - h0) * t;
-      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < Math.max(w.high, w.top)) best = t; // 뛰어넘을 수 있는 담도 눈은 막는다
+      if (t > 0 && t < best && u >= 0 && u <= 1 && h > w.low && h < (w.high > 900 ? w.top : Math.max(w.high, w.top))) best = t; // 뛰어넘을 수 있는 담도 눈은 막고, 지붕 위로는 보인다
     }
     if (!all) for (const m of this.movers) { // 지나가는 버스가 눈을 가리면 그 앞으로 다가선다
       const ox = x0 - m.x, oy = y0 - m.y, from = [ox * m.ux + oy * m.uy, oy * m.ux - ox * m.uy, h0 - m.h], to = [dx * m.ux + dy * m.uy, dy * m.ux - dx * m.uy, h1 - h0], low = [-m.long, -m.wide, 0], high = [m.long, m.wide, m.tall];

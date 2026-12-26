@@ -27,7 +27,7 @@ import { Shrubs } from "./tour-shrub.js?v=20261226mark9";
 import { hangSigns } from "./tour-signs.js?v=20261226mark9";
 import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261226mark9";
 import { able, HOME, Tiles, unfold } from "./tour-tiles.js?v=20261226mark9";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226mark9";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mark9";
 import { Stream } from "./tour-stream.js?v=20261226mark9";
 import { buildTown } from "./tour-town.js?v=20261226mark9";
 import { Trace } from "./tour-trace.js?v=20261226mark9";
@@ -201,7 +201,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261226inside2", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261226span7", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -285,6 +285,7 @@ class Tour {
       this.shape.spans = this.shape.decks.length ? new Spans(this.shape.decks, this.ground) : null;
       if (this.shape.spans) buildSpans(this.shape.spans, pile, this.ground);
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
+      clearUnder(this.shape, this.ground);
       this.kits = new Kits();
       this.high = buildFlyovers(this.shape.flyovers, pile, this.kits);
       if (this.high.meshes.length) scene.add(...this.high.meshes);
@@ -306,7 +307,7 @@ class Tour {
       scene.add(...this.trees.group, ...this.shrubs.group, this.grass.herd.mesh);
     });
     step("거리를 꾸미는 중", () => {
-      const { footing, shape, ground } = this, { kits, high } = this, props = furnish(data, shape, ground, (x, y, pad) => footing.blocked(x, y, pad), kits), own = [...this.boards, ...this.towers.boards, ...this.estates.boards, ...this.yard.boards], words = new Words([...own, ...kits.boards]);
+      const { footing, shape, ground } = this, { kits, high } = this, props = furnish(data, shape, ground, (x, y, pad) => shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits), own = [...this.boards, ...this.towers.boards, ...this.estates.boards, ...this.yard.boards], words = new Words([...own, ...kits.boards]);
       for (const w of props.walls) footing.wall(...w);
       for (const p of props.posts) footing.post(...p);
       this.fronts = props.fronts;
@@ -550,7 +551,7 @@ class Tour {
 
   ready() {
     const { data, stream } = this, side = data.start[2], [x, y] = stream ? stream.spot : data.start, face = side * RAD;
-    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
+    this.me = { x, y, h: this.footing.base(x, y), vx: 0, vy: 0, vh: 0, up: false, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
     this.view = { heading: face, pitch: 0.09, far: 3.9, back: 1, lean: 0, gap: 3.9, zoom: 1, near: 1 }; // lean: 총을 들어 어깨 뒤로 다가선 정도, gap: 눈에서 나까지, zoom: 1인칭에서 당겨 보는 배율, near: 단추를 누르고 있는 동안 더 당기는 몫
     this.pivot = { ...this.me };
     this.eye = { x: 0, y: 0, h: 900, heading: 0, pitch: -Math.PI / 2, fov: 60 };
@@ -583,7 +584,7 @@ class Tour {
       found ? found.find((g) => g.title === "지하철") : { title: "지하철", list: Object.entries(this.fronts).map(([ref, { at, face }]) => spot(`exit${ref}`, `${data.station}역 ${ref}번 출구`, at, data.line[0], face)) },
       { title: "랜드마크", list: found?.find((g) => g.title === "랜드마크")?.list || [] },
       { title: "한강", list: [
-        ...(gate ? [spot("gate", "한강 나들목", gate.pts[0], "단지 옆 지하보도로 바로 이어져요", Math.atan2(gate.pts[3][0] - gate.pts[0][0], gate.pts[3][1] - gate.pts[0][1]))] : []),
+        ...(gate ? [spot("gate", "한강 나들목", gate.pts[0], "단지 옆 지하보도로 바로 이어져요", Math.atan2(...[0, 1].map((k) => (gate.pts[3] || gate.pts[gate.pts.length - 1])[k] - gate.pts[0][k])))] : []),
         ...data.spots.map(([name, note, x, y, side], i) => spot(`river${i}`, name, [x, y], note, side * RAD)),
       ] },
       found ? found.find((g) => g.title === "상가") : { title: "상가", hint: `간판은 ${data.listed} 상가 등록 자료`, list: this.signs.streets.map(({ name, at, face, note }, i) => spot(`shop${i}`, name, at, note, face)) },
@@ -1288,7 +1289,7 @@ class Tour {
   standHigh(x, y) { // 지하보도나 다리 위면 그 바닥, 아니면 땅
     for (const t of this.footing.tunnels) { const f = this.footing.under(t, x, y); if (f !== null && f < this.ground.at(x, y)) return f; }
     for (const d of this.footing.decks) if (d.top < 0 && d.on(x, y)) return d.top;
-    return this.ground.at(x, y);
+    return this.footing.base(x, y);
   }
 
   travel(place) { // 인공위성 높이로 올랐다가 그 자리로 내려온다
