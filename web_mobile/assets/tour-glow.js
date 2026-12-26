@@ -6,8 +6,8 @@
 //   spot   점 하나로 보이는 등(옥상의 붉은 항공장애등처럼 깜박일 수 있다)
 // 자동으로 지은 새 아파트에는 tour-town.js가 light()로 단지마다 다른 조명을 입힌다. 공들여 짓는 단지는 tour-acro.js처럼 저마다 적는다.
 import { AdditiveBlending, DoubleSide, Mesh, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261227cars1";
-import { paint, Pile } from "./tour-world.js?v=20261227cars1";
+import { AIR, air } from "./tour-air.js?v=20261227mark12";
+import { paint, Pile } from "./tour-world.js?v=20261227mark12";
 
 const LINE = 0, SPOT = 1, WASH = 2, WAVE = 3;
 
@@ -42,6 +42,12 @@ export class Glow extends Pile {
   wash(f, s0, s1, from, to, hue = "warm", { power = 1, step = 0, out = 0.07 } = {}) {
     const reach = Math.abs(to - from), look = [...ink(hue, power), step], put = (s, h) => this.point(f.a[0] + f.ux * s + f.nx * out, h, f.a[1] + f.uy * s + f.ny * out, f.nx, 0, f.ny, s - s0, Math.abs(h - from), WASH, reach, look);
     this.quad(put(s0, from), put(s1, from), put(s1, to), put(s0, to));
+  }
+
+  // wash와 같은 빛을 기울거나 굽은 면에 비춘다: 아래 끝 a, b와 위 끝 c, d([x, y, 높이], a-b-c-d로 한 바퀴). 빛은 아래에서 올라온다. n은 바깥 방향 [x, y]
+  sweep([a, b, c, d], [nx, ny], hue = "warm", { power = 1, out = 0.07 } = {}) {
+    const reach = Math.max(d[2] - a[2], c[2] - b[2], 0.1), look = [...ink(hue, power), 0], put = (p, u, v) => this.point(p[0] + nx * out, p[2], p[1] + ny * out, nx, 0, ny, u, v, WASH, reach, look), long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    this.quad(put(a, 0, 0), put(b, long, 0), put(c, long, c[2] - b[2]), put(d, 0, d[2] - a[2]));
   }
 
   // 네 점 [x, y, 높이]에 걸친 LED 화면. wide와 tall은 그 크기(m)

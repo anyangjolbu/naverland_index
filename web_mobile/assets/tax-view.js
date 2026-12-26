@@ -178,7 +178,7 @@ function createPanel(l, key, { area, esc, manwon }) {
         <div class="metric-sub">${now ? `올해 ${money(now)} <b class="${up < 0 ? "gap-down" : "gap-up"}">${Math.abs(up) < 0.5 ? "비슷" : `${up < 0 ? "▼" : "▲"}${Math.abs(up).toFixed(0)}%`}</b>` : "처음 내는 해"}</div></div>`;
     }).join("");
     $(".tax-chart").innerHTML = chart(all, year, esc);
-    $(".tax-table").innerHTML = `<table><caption>해마다 내는 보유세(만원). ${FIRST_YEAR + 1}년부터는 예상입니다. 해를 누르면 내역이 펼쳐집니다.</caption>
+    $(".tax-table").innerHTML = `<table><caption>해마다 내는 보유세(만원), ${FIRST_YEAR + 1}년부터 예상. 해를 누르면 내역이 나옵니다.</caption>
       <thead><tr><th scope="col">해</th><th scope="col">공시가격</th>${all.map((c) => `<th scope="col">${dot(c)}${esc(c.label)}</th>`).join("")}</tr></thead>
       <tbody>${YEARS.map((y, i) => `<tr data-year="${y}" class="${y === year ? "on" : ""}"><th scope="row"><button type="button" aria-pressed="${y === year}">${y}</button></th><td>${y < built ? "–" : eokShort(h.prices[y])}</td>${all.map((c) => `<td><b>${y < built ? "–" : won(c.years[i].total)}</b></td>`).join("")}</tr>`).join("")}
       <tr class="sum"><th scope="row">합계</th><td>${YEARS.filter((y) => y >= built).length}년</td>${all.map((c) => `<td>${won(c.years.reduce((a, r) => a + r.total, 0))}</td>`).join("")}</tr></tbody></table>`;

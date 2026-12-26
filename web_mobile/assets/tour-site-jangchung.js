@@ -1,10 +1,10 @@
 // 장충동과 남산 동쪽, 이태원 언덕의 큰 건물: 장충체육관, 신라호텔과 영빈관, 국립극장, 그랜드하얏트, 이슬람 서울중앙성원
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261227cars1";
-import { helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cars1";
-import { house, put } from "./tour-site-hanok.js?v=20261227cars1";
-import { stairs } from "./tour-site-stone.js?v=20261227cars1";
-import { MADE, paint } from "./tour-world.js?v=20261227cars1";
+import { circle, rect } from "./tour-mason.js?v=20261227mark12";
+import { helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227mark12";
+import { house, put } from "./tour-site-hanok.js?v=20261227mark12";
+import { stairs } from "./tour-site-stone.js?v=20261227mark12";
+import { MADE, paint } from "./tour-world.js?v=20261227mark12";
 
 const LIMEWASH = paint("#DEDCD5", MADE.stone), SLATE = paint("#33383B"), GILT = paint("#B0894A", MADE.metal), TEAL = paint("#2E8488", 0.16), COBALT = paint("#486193", 0.03), CONC = paint("#AFA38E", MADE.concrete), BRONZE = paint("#4B4238", MADE.metal);
 const near = (m) => m.lod < 2, face = (p, q) => { const d = out(p, q, 1); return (Math.atan2(d[1], d[0]) * 180) / Math.PI; };

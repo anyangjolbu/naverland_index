@@ -1,6 +1,6 @@
 // 롯데월드 어드벤처의 안: 호수 쪽 문을 지나 가게 거리를 걸으면 긴 유리 지붕 밑의 실내 놀이공원이 열린다.
 // 흰 살의 유리 지붕과 짙은 천장, 두 층 아래의 얼음판과 붉은 난간벽과 붉은 아치, 무대 위의 성, 둘레의 유럽풍 집과 풍차, 열기구와 모노레일은 공개된 사진의 모습을 따랐다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227cars1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227mark12";
 
 // 문은 겉모습(tour-site-jamsil.js의 adventure)의 호수 쪽 벽 [-32.6, -83.1]→[7, -83.1]에서 붉은 세로창 사이. 안의 x는 a + 0.92, y는 b + 83.1
 export const SITE = {

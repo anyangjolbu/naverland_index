@@ -1,7 +1,7 @@
 // 이화여대 ECC의 안: 땅을 가른 골짜기의 유리벽에 난 문으로 들어가면, 유리를 따라 길게 뻗은 로비에 흰 기둥과 들보가 줄지어 서고 층마다 난간 두른 복도가 겹친다.
 // 유리벽의 고르지 않은 창살과 흰 날개, 흰 들보 사이의 붉은 물관, 세로살 난간, 유리 옆을 오르는 곧은 계단, 보라와 주황의 벽은 공개된 사진의 모습을 따랐다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227cars1";
-import * as D from "./tour-decor.js?v=20261227cars1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227mark12";
+import * as D from "./tour-decor.js?v=20261227mark12";
 
 // 문은 겉모습(tour-site-seodaemun.js의 ecc)의 북서쪽 유리벽 [a 21, b 11], 두 날개 사이. 안의 x는 a - 21(언덕 쪽이 +), y는 b - 11
 export const SITE = {
