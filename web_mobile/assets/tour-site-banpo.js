@@ -74,7 +74,7 @@ export function shinsegae(m) {
   const canopy = (p, q, out, high, low) => { // p에서 q까지의 벽에서 out만큼 내민다
     const l = long(p, q), n = [((q[1] - p[1]) / l) * out, ((p[0] - q[0]) / l) * out], r = [q[0] + n[0], q[1] + n[1]], s = [p[0] + n[0], p[1] + n[1]];
     m.plate([[...p, high], [...s, low], [...r, low], [...q, high]], "clear", { both: near });
-    if (near) for (let k = 0; k <= 4; k++) { const e = mix(p, q, k / 4), f = mix(s, r, k / 4); m.rod([...e, high + 0.1], [...f, low + 0.1], 0.09, STEEL); if (k % 2 === 0) m.rod([...f, 0], [...f, low], 0.12, STEEL); }
+    if (near) for (let k = 0; k <= 4; k++) { const e = mix(p, q, k / 4), f = mix(s, r, k / 4); m.rod([...e, high + 0.1], [...f, low + 0.1], 0.09, STEEL); if (k % 2 === 0) m.rod([...f, -4], [...f, low], 0.12, STEEL); }
   };
   canopy([38.4, -3.2], [21.6, -3.2], 7, 9.2, 4.9);
   canopy([0, -34.6], [0, -47.9], 6, 12.6, 9);
@@ -155,7 +155,7 @@ export function shinsegae(m) {
     for (const a of [6, 14, 30, 46, 54]) m.pool(a, 6, 12, 0.9);
     for (let b = -8; b > -200; b -= 16) { m.pool(W + 4, b, 9, 0.7); }
   }
-  const rim = [[0, 0], [17.85, 0], [17.85, -3.2], [41.9, -3.2], [41.9, 0], [W, 0], [W, -29.4], [W - 3.4, -29.4], [W - 3.4, -53], [W, -53], [W, S], [42.5, S], ...belly.slice().reverse(), [15, S], [0, S]].reverse();
+  const rim = [[0, 0], [17.85, 0], [17.85, -3.2], [23.1, -3.2], [23.1, -8.2], [36.9, -8.2], [36.9, -3.2], [41.9, -3.2], [41.9, 0], [W, 0], [W, -29.4], [W - 3.4, -29.4], [W - 3.4, -53], [W, -53], [W, S], [42.5, S], ...belly.slice().reverse(), [15, S], [0, S]].reverse();
   m.plinth(rim, stone);
   m.solid(rim, TOP);
 }

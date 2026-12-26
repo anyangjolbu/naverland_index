@@ -20,9 +20,9 @@ export function handlebar({ bank = 0 }, s, want) {
 // ── 자료 ────────────────────────────────────────────────────
 
 let kept = null;
-const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261226mp4`, import.meta.url).href; });
+const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261226inside3`, import.meta.url).href; });
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261226mp4", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  fetch(new URL("./tour/hero.bin?v=20261226inside3", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
   picture("hero.webp"), picture("hero-fine.webp"),
 ]).then(([raw, picture, fine]) => ({ ...unpack(raw), picture, fine })).catch((e) => { kept = null; throw e; }));
 
