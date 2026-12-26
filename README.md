@@ -156,7 +156,7 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
 | `tour-fence.js` | 오래된 동네의 담장과 철대문, 담장 너머의 나무. 골목 가장자리에서 집까지 빈 땅을 재서 낮은 집의 마당으로 보이는 곳에만 두른다. 차를 세우기 전에 `tour-park.js`가 부른다. 몸을 막는 높이는 1m라서 뛰면 넘을 수 있고, 눈은 실제 높이까지 막는다. |
 | `tour-rain.js` | 비 오는 날의 빗줄기, 바닥에 튀는 물방울, 시민의 우산. 젖은 길에 비치는 빛과 흐린 하늘은 `tour-air.js`에 있다 |
 | `tour-strew.js`, `tour-clutter.js` | 골목의 살림살이: 화분, 라바콘, 주차금지 표지, 의류수거함, 음식물 수거통, 상자, 자전거, 쓰레기봉투. `tour-strew.js`가 조각을 지을 때 빈 자리를 골라 하나에 여섯 수씩 넘기고, `tour-clutter.js`가 꼴을 종류마다 하나씩만 만들어 둘레의 것만 그린다. 차로 치면 날아가고 걸어가 닿으면 밀린다. 쓰레기봉투는 저녁 7시부터 새벽 5시 반까지만 내놓는다 |
-| `tour-shops.js`, `tour-shop.js`, `tour-shop-prints.js`, `tour-skins.js` | 유리창 너머로 보이는 1층 가게의 안. 가까운 몇 곳만 일꾼이 방과 소품을 짓고(`tour-shop.js`의 `PLANS`에 업종마다 하나), 직원과 손님을 세운다. 방은 벽 뒤에 있으므로 깊이만 유리 앞으로 옮겨 그리고, 유리가 트인 자리는 `tour-stores.js`의 `STORE_FRONT`로 안다. 업종을 더하려면 `PLANS`와 `tour-stores.js`의 `FITTED`에 적는다. `tour-skins.js`는 건물 안과 같이 쓰는 겉감의 무늬다 |
+| `tour-shops.js`, `tour-shop.js`, `tour-shop-food.js`, `tour-shop-kit.js`, `tour-shop-prints.js`, `tour-skins.js` | 유리창 너머로 보이는 1층 가게의 안. 가까운 몇 곳만 일꾼이 방과 소품을 짓고(`tour-shop.js`의 `PLANS`에 업종마다 하나), 직원과 손님을 세운다. 방은 벽 뒤에 있으므로 깊이만 유리 앞으로 옮겨 그리고, 유리가 트인 자리는 `tour-stores.js`의 `STORE_FRONT`로 안다. 식당과 카페, 빵집, 약국은 `tour-shop-food.js`에, 여러 업종이 같이 쓰는 소품은 `tour-shop-kit.js`에 있다. 업종을 더하려면 `PLANS`와 `tour-stores.js`의 `FITTED`에 적고, 식당의 종류만 더할 때는 `DINERS`에 한 줄을 적는다. `tour-skins.js`는 건물 안과 같이 쓰는 겉감의 무늬다 |
 | `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 겉모습은 `scripts/hero_look.py`가 만든다: 생김새와 옷은 그대로 두고 MakeHuman의 CC0 자료(`scripts/makehuman.py`)에서 살갗의 사진 결과 천의 주름을 옮겨 색 그림 `tour/hero.webp`와 기울기 그림 `tour/hero-fine.webp`에 모으고, 머리카락은 가는 다발 1,373개로 눕힌다. |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
@@ -289,6 +289,17 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
 - 새 값은 같은 표의 5년 전 값이 갖고 있는 기록과 같을 때만 받아들인다. 표 번호, 단위, 기준연도가 바뀐 값을 이어 붙이지 않으려는 것이다.
 - 준공 통계는 원자료에 2019년 5월~2020년 5월이 0으로 들어 있어서 비워 두었다.
 - 시세, 전세가, 실거래, 매물 수는 이미 모으고 있는 리치고 자료로 계산한다. 지수 탭 때문에 늘어난 요청은 없다.
+
+### 보유세
+
+단지 창의 "보유세"는 재산세(도시지역분, 지방교육세 포함)와 종합부동산세(농어촌특별세 포함)를 2026년부터 2030년까지 해마다 셈한다. 서버는 쓰지 않고 화면에서 바로 셈한다.
+
+- `tax.js`가 셈하고 `tax-view.js`가 그린다. 법의 숫자와 근거 조문은 `tax.js`의 머리말에 있다.
+- 기본은 1주택 실거주와 갭투자 둘이다. 사용자가 더한 조건(사는 곳, 명의, 나이, 가진 햇수와 산 햇수, 다른 집)은 그 기기에만 남고 모든 단지에 똑같이 쓴다.
+- 앱에는 공시가격이 없다. 2026년 공시가격은 그해 1월 무렵 시세의 0.67배로 어림하고 화면에 추정이라고 적는다. 사용자가 실제 값을 적으면 그 값을 쓴다.
+- 2027년 공시가격은 지난 1년의 시세 변화를 곱한 값, 2028년부터는 사용자가 고른 오름폭(기본 3%)이다.
+- 아직 법으로 정해지지 않아 어림한 것: 2027년부터의 종부세 공정시장가액비율(70%, 다주택은 2028년부터 80%), 2026년에 끝나는 재산세 1주택 특례의 연장. 정해지면 `tax.js`와 `tax-view.js`의 설명을 함께 고친다.
+- `python -m pytest tests\test_tax.py`: 국토교통부가 낸 단지별 모의계산과 1% 안에서 맞는지 본다(node 22 이상).
 
 ## 구조
 

@@ -2361,3 +2361,68 @@ a {
   .offer-count { width: 48px; }
   .offer-line .seg-btn { min-width: 26px; padding: 4px; }
 }
+
+/* 단지 창의 보유세 */
+.tax { padding: 12px; min-width: 0; }
+.tax-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tax-head h3 { margin: 0; font-size: 14px; font-weight: 800; color: #0F172A; }
+.tax-head span { font-size: 12px; color: #64748B; }
+.tax-body { display: flex; flex-direction: column; gap: 12px; }
+.tax-body > :empty { display: none; }
+.tax-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 3px; flex: none; }
+.tax-when { margin-bottom: -6px; font-size: 12px; font-weight: 700; color: #475569; }
+.tax-tops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tax-tops .metric-val { font-size: 19px; }
+.tax-tops .metric-sub b { white-space: nowrap; }
+.tax-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 600; color: #475569; }
+.tax-chart svg { display: block; width: 100%; height: auto; margin-top: 4px; }
+.tax-year { cursor: pointer; }
+.tax table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tax caption { padding-bottom: 4px; text-align: left; font-size: 12px; color: #64748B; }
+.tax-table, .tax-parts > div { overflow-x: auto; }
+.tax-parts summary, .tax-rules summary { font-size: 12.5px; font-weight: 700; color: #2563EB; cursor: pointer; }
+.tax-parts > div { margin-top: 8px; }
+.tax th, .tax td { padding: 6px 4px; border-top: 1px solid #EEF2F7; text-align: right; font-weight: 500; color: #334155; }
+.tax thead th { border-top: none; vertical-align: bottom; font-size: 12px; font-weight: 700; line-height: 1.25; color: #475569; word-break: keep-all; }
+.tax thead .tax-dot { display: block; margin: 0 0 3px auto; }
+.tax th:first-child { text-align: left; white-space: nowrap; }
+.tax td b { font-weight: 800; color: #0F172A; }
+.tax td { white-space: nowrap; }
+.tax tr.sum th, .tax tr.sum td { border-top: 1px solid #CBD5E1; font-weight: 800; color: #0F172A; }
+.tax tr.soft th, .tax tr.soft td { font-size: 12px; color: #64748B; }
+.tax-table tbody tr[data-year] { cursor: pointer; }
+.tax-table tr.on th, .tax-table tr.on td { background: #F1F5F9; }
+.tax-table th button { padding: 3px 6px 3px 0; border: none; background: none; font-weight: 700; color: #2563EB; cursor: pointer; }
+.tax-note { margin: 0; font-size: 12px; line-height: 1.5; color: #64748B; }
+.tax-cases { display: flex; flex-wrap: wrap; gap: 6px; }
+.tax-case, .tax-add { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 11px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; font-size: 12.5px; font-weight: 700; color: #0F172A; cursor: pointer; }
+.tax-case span { margin-left: 6px; color: #2563EB; }
+.tax-case.on { background: #F1F5F9; }
+.tax-add { border-color: #BFDBFE; background: #EFF6FF; color: #1D4ED8; }
+.tax-form, .tax-assume { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid #E6EBF2; border-radius: 12px; background: #F8FAFC; }
+.tax-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; color: #334155; }
+.tax-line small { display: block; font-size: 12px; font-weight: 500; color: #64748B; }
+.tax-line small a { color: #2563EB; }
+.tax-line .seg-group { flex: none; background: #E6EBF3; }
+.tax-line .seg-btn { min-height: 34px; padding: 4px 8px; font-size: 12px; }
+.tax-field { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: #475569; white-space: nowrap; }
+.tax input:not([type=checkbox]) { box-sizing: border-box; height: 38px; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; font-size: 16px; font-weight: 700; text-align: right; color: #0F172A; } /* 16px 보다 작으면 아이폰이 화면을 키운다 */
+.tax input::placeholder { font-weight: 700; color: #94A3B8; }
+.tax input:focus { outline: none; border-color: #2563EB; }
+.tax .tax-price, .tax .tax-other input { width: 100px; }
+.tax .tax-name { flex: 0 1 190px; min-width: 0; text-align: left; }
+.tax-keep { width: 22px; height: 22px; accent-color: #2563EB; flex: none; }
+.tax-nums { display: flex; justify-content: space-between; gap: 6px; }
+.tax .tax-nums input { width: 50px; }
+.tax-other { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #475569; }
+.tax-other > :first-child { flex: 1; }
+.tax-done { display: flex; gap: 8px; }
+.tax-done .offer-save { flex: 1; }
+.tax-rules { font-size: 12px; line-height: 1.55; color: #475569; }
+.tax-rules h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 800; color: #0F172A; }
+.tax-rules ul { margin: 0; padding-left: 16px; }
+.tax-rules a { font-weight: 700; color: #2563EB; }
+@media (max-width: 389px) {
+  .tax-line .seg-btn { padding: 4px 6px; }
+  .tax .tax-nums input { width: 42px; }
+}

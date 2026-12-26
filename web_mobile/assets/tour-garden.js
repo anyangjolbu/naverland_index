@@ -2,11 +2,11 @@
 // kit = { solid, glass, water, rock, leaf, boards }, at = { x, y, h, u: [ux, uy], n: [nx, ny] } (u는 오른쪽, n은 앞 = u의 왼쪽).
 // 만든 것마다 walls(막히는 선), posts(기둥: x, y, 반지름, 높이), decks(딛는 곳: 고리, 높이), lights(x, y, 높이, 세기), trees(소나무: x, y, 키), keep(나무와 풀을 비울 고리)를 돌려준다.
 import { DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark11";
+import { dress } from "./tour-air.js?v=20261227afar3";
 import {
   add, block, board, card, cross, dice, dot, empty, keepBox, led, lerp, metal, mix3, mul, pane, place, put, RAD, rect, size, slab, stone, sub, TAU, tint, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261226mark11";
-import { paint, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mark11";
+} from "./tour-solid.js?v=20261227afar3";
+import { paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261227afar3";
 
 function boulder(pile, center, rx, ry, rz, yaw, look, rng, { lon = 10, lat = 6, sharp = 0.24, flat = 0.24, crag = 0.14, moss = null } = {}) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -301,10 +301,17 @@ if (wetness > .02) {
   outgoingLight += uSunColor * spec * .13 * wetness;
 }`;
 
-export function rockMaterial() {
-  return dress(new MeshLambertMaterial(), "garden_rock", {
+// 산에 흩어 놓는 바위의 꼴 하나. 반지름이 1쯤이고, 같은 seed면 divs가 달라도 같은 바위다
+export function crag(seed, divs) {
+  const pile = new Pile(1000);
+  cragRock(pile, [0, 0, 0], 1, 0.82, 0.72, 0, paint("#91897C"), dice(seed), { divs, waterY: -99, moss: 0.45, kind: 1, crag: 0.34, flat: 0.2 });
+  return pile.geometry();
+}
+
+export function rockMaterial(herd = false) { // herd: 같은 꼴을 돌려 가며 여럿 놓을 때
+  return dress(new MeshLambertMaterial(), herd ? "wild_rock" : "garden_rock", {
     vertexHead: SMOOTH_VHEAD,
-    vertex: PILE_VERTEX,
+    vertex: PILE_VERTEX + (herd ? "vFace = normalize(mat3(instanceMatrix) * normal);" : ""),
     head: ROCK_HEAD,
     color: ROCK_COLOR,
     light: ROCK_LIGHT,
