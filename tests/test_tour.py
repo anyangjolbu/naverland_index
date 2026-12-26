@@ -619,7 +619,7 @@ def wardrobe():
 def test_everyone_wears_clothes_that_are_made():
     """An unknown part would stop the picture the moment that person walks in."""
     people, _, made = wardrobe()
-    assert len(people) == 30 and {name: worn - made for name, worn in people.items() if worn - made} == {}
+    assert len(people) == 36 and {name: worn - made for name, worn in people.items() if worn - made} == {}
     look, body = CODE["tour-look.js"], CODE["tour-body.js"]
     held = set(re.findall(r'"(\w+)"', re.search(r"held = \[(.*?)\]", look)[1]))
     assert held <= made
@@ -640,7 +640,23 @@ def test_the_driver_matches_the_vehicle():
     assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
     assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))
     street = set(re.findall(r"(\w+): \d+", re.search(r"const STREET = \{(.*?)\}", CODE["tour-look.js"])[1]))
-    assert street | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+    shops = CODE["tour-shops.js"]
+    staff = set(re.findall(r'"(\w+)"', re.search(r"const STAFF = \{(.*?)\};", shops)[1]))
+    guests = set(re.findall(r'"(\w+)"', re.search(r"const (COLD = .*?);\n", shops)[1]))
+    assert staff | guests <= set(people) and not staff & street
+    assert street | staff | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+
+
+def test_every_fitted_shop_has_a_room_and_every_act_a_way_to_move():
+    """A trade named in one file only would leave an empty front, and an unknown act would stop the picture."""
+    room, show, front = CODE["tour-shop.js"], CODE["tour-shops.js"], CODE["tour-stores.js"]
+    fitted = set(re.findall(r'"([^"]+)"', re.search(r"FITTED = new Set\(\[(.*?)\]\)", front)[1]))
+    assert fitted == set(re.findall(r"(\w+): \[\w+, [\d.]+\]", re.search(r"const PLANS = \{(.*?)\};", room)[1])) and len(fitted) >= 3
+    acts = set(re.findall(r"^  (\w+)\(p, t(?:, dt)?\) \{", re.search(r"const ACTS = \{\n(.*?)\n\};", show, re.S)[1], re.M))
+    asked = set(re.findall(r'who\(n, "(\w+)"', room)) | {a for pair in re.findall(r'who\(n, [^"()]*\? "(\w+)" : "(\w+)"', room) for a in pair}
+    assert asked <= acts and set(re.findall(r"(\w+): \[", re.search(r"const STAFF = \{(.*?)\};", show)[1])) <= acts and len(acts) >= 10
+    prints = set(re.findall(r"(\w+): \[\d+, \d+, \d+, \d+\]", CODE["tour-shop-prints.js"]))
+    assert set(re.findall(r'print\(n, "(\w+)"', room)) <= prints and set(re.findall(r'on\("(\w+)"', CODE["tour-shop-prints.js"])) == prints
 
 
 def test_citizens_stay_light_enough_for_a_phone():
@@ -805,16 +821,33 @@ def test_ground_and_shade_use_values_that_were_free():
     assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
 
 
+def test_pictures_hold_no_more_memory_than_they_show():
+    tree, word, hero = CODE["tour-tree.js"], CODE["tour-word.js"], CODE["tour-hero.js"]
+    # the depth buffer of the far trees' picture is needed only while it is taken (4 MB on a phone)
+    assert "gl.deleteRenderbuffer(depth)" in tree and "if (this.shot) target.dispose();" in tree
+    # the lettering keeps only the height the letters need, not the blank rim of the board
+    line, ink, size = (int(re.search(rf"\b{k} = (\d+)", word).group(1)) for k in ("LINE", "INK", "SIZE"))
+    assert size + 8 <= ink < line and "(row + 1) * INK" in word and "step(abs(vSpot.y" in word
+    # the KakaoTalk tier gets the hero's fine creases at half size
+    assert "paint(fine, tier.level > 1 ? tier.body : tier.body / 2)" in hero
+
+
 def test_rain_stops_at_a_roof_and_costs_nothing_on_a_dry_day():
     """The rain is a choice: with the sun out nothing of it is drawn, and it never falls indoors or under a bridge."""
     rain, air, body, tour, hud, sound = (CODE[name] for name in ("tour-rain.js", "tour-air.js", "tour-body.js", "tour.js", "tour-hud.js", "tour-sound.js"))
     assert 'data-do="dry"' in hud and 'data-do="rain"' in hud
-    assert "if (uWet < .01) return c;" in air and "uNight > .3 && uWet < .5" in air  # no wet road on a dry day, no stars behind rain clouds
+    assert "if (fall < .01) return c;" in air and "uNight > .3 && uWet < .5" in air  # no wet road on a dry day, no stars behind rain clouds
     pour = tour[tour.index("  pour(dt) {"):].split("\n  }\n")[0]
     assert "if (!was && !goal) return" in pour and "falls.visible = false" in pour
-    assert "this.falls.visible = wet > 0.02 && !this.under" in rain and "drops.visible = wet > 0.3 && low && !inside" in rain
+    assert "this.falls.visible = wet > 0.02 && !inside && !buried" in rain and "drops.visible = wet > 0.1 && low && !inside && !buried" in rain
     roof = re.search(r"this\.under = .*", rain)[0]
     assert roof.startswith("this.under = inside ||") and "floor(eye.x" in roof and "floor(me.x" in roof  # the eye may hang outside the bridge that covers the walker
+    # while it rains the sun's shadow map looks along the falling rain, so whatever it cannot see is under a roof
+    drop = [float(v) for v in re.search(r"drop = vec3\(([\d.-]+), ([\d.-]+) - [\d.]+ \* aSeed\.w, ([\d.-]+)\)", rain).groups()]
+    light = [float(v) for v in re.search(r"if \(falling\) this\.sun\.position\.set\(([\d.-]+), ([\d.-]+), ([\d.-]+)\)", air).groups()]
+    assert light[0] == -drop[0] and light[2] == -drop[2] and 0 < light[1] + drop[1] < 2.2
+    assert "roofOver(p)" in rain and "roofOver(aSpot.xyz" in rain and "* (1. - roofed)" in air and "if (!bare) for (const t of this.all)" in CODE["tour-tree.js"]
+    assert "trees.castFrom(box.x, -box.z, sky.falling)" in tour and "if (falling !== this.falling) { this.falling = falling; shade = true; }" in air
     streaks, drops = (json.loads(re.search(rf"{name} = (\[[\d, ]+\])", rain)[1]) for name in ("STREAKS", "DROPS"))
     assert len(streaks) == len(drops) == 4 and streaks == sorted(streaks) and streaks[1] <= 3000 and drops[0] == 0  # one number for each kind of device
     assert "InstancedBufferGeometry," not in rain and "isInstancedBufferGeometry: true" in rain  # our three.js leaves the class out
@@ -862,13 +895,34 @@ def test_low_houses_are_not_all_alike():
     assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
 
 
+SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)[ \w]*", tag: "([^"]+)" \}', CODE["tour-hud.js"])
+
+
 def test_loading_screen_has_gta_slides_and_seamless_entry():
-    """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
+    """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    for name in ("load-1-m.webp", "load-1-w.webp", "load-2.webp", "load-3.webp"):
-        assert name in hud, name
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
-    assert "load-1-m.webp" in app and "load-1-w.webp" in app
+    for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
+        assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")
+    assert {p.name for p in (ASSETS / "tour").glob("load-*.webp")} == {name for s in SLIDES for name in s[:2]}
+    assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_feet_stand_on_the_paving_of_landmarks():
+    """Courtyards are drawn a few cm above the ground: feet stand on what is drawn, and no step that was open gets blocked."""
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_floors.mjs"), "--only", "palace,deoksu,jongno,gates,seodaemun", "--jobs", "4"], capture_output=True, text=True, encoding="utf-8", timeout=200)
+    found = re.search(r"묻히는 넓이 (\d+)㎡.*새로 막히는 걸음 (\d+)", done.stdout)
+    assert done.returncode == 0 and "못 지음" not in done.stdout and found, (done.stdout + done.stderr)[-2000:]
+    assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
+
+
+def test_loading_screen_holds_few_pictures_at_a_time():
+    """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
+    body = CODE["tour-hud.js"].split("export function curtain(")[1]
+    assert '${i ? "" : art(s, true)}' in body and 'fetchpriority="low"' in body
+    assert "el.replaceChildren()" in body and ".decode().then(" in body
 
 
 def test_seamless_streaming_integrates_exotics_and_crossing():
@@ -889,18 +943,24 @@ def test_new_complexes_are_put_in_from_their_plan():
     pytest.importorskip("shapely")
     sys.path.insert(0, str(ROOT / "scripts"))
     from shapely.geometry import Polygon
+    from shapely.ops import unary_union
     from tour_fresh import FRESH, metres, put
 
     for new in FRESH:
         to = metres(new.marks)
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
-        blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
+        parts = {}  # a block whose lines end at different storeys is drawn in parts: "101-1", "101-2"
+        for name, (_, line) in new.blocks.items():
+            parts.setdefault(name.split("-")[0], []).append(Polygon(to(line)))
+        assert all(p.is_valid and p.area > 50 for one in parts.values() for p in one)
+        assert all(a.intersection(b).area < 1 for one in parts.values() for i, a in enumerate(one) for b in one[:i])
+        blocks = [unary_union(one) for one in parts.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
         assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice
-        assert len(found["areas"]) == 1 + len(blocks) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) and len(found["lines"]) == len(new.roads)
         assert found["areas"][0][1]["landuse"] == "residential"
 
 
@@ -939,7 +999,7 @@ def test_every_room_of_every_home_can_be_walked_to():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
+    slides = [f"tour/{name}" for s in SLIDES for name in s[:2]]
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/hero-fine.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")

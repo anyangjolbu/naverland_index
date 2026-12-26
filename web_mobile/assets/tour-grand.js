@@ -3,11 +3,11 @@
 // 점의 aWall은 [벽 따라 m, 위로 m, 창이 몇 칸, 몇 층], aLook은 [겉감, 건물마다 다른 수, 땅의 높이, 그늘]이다. 칸 밖은 창 없는 벽이 된다.
 // 건물의 모양은 tour-mason.js로 쌓고, 어디에 무엇을 세우는지는 tour-sites.js에 적는다.
 import { DataTexture, FloatType, MeshLambertMaterial, RGBAFormat } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark10";
-import { still } from "./tour-cell.js?v=20261226mark10";
-import { INDOORS, PANE } from "./tour-facade.js?v=20261226mark10";
-import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark10";
-import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mark10";
+import { dress } from "./tour-air.js?v=20261226mark11";
+import { still } from "./tour-cell.js?v=20261226mark11";
+import { INDOORS, PANE } from "./tour-facade.js?v=20261226mark11";
+import { hex, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark11";
+import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mark11";
 
 const HOME = 0, SHOP = 2, WORK = 3, HALL = 8; // 창 안쪽. HALL은 밤에 환한 로비
 const STONE = -1, METAL = -2, PAINT = -3, COPPER = -4, CAST = -5; // 그림을 쓰지 않는 벽: 화강석, 금속판, 칠, 녹슨 동판, 노출 콘크리트

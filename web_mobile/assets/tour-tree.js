@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { air, dress, SHADE } from "./tour-air.js?v=20261226mark10";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark10";
-import { tier } from "./tour-tier.js?v=20261226mark10";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226mark10";
-import { Streets } from "./tour-road.js?v=20261226mark10";
-import { inside, rgb } from "./tour-world.js?v=20261226mark10";
+import { air, dress, SHADE } from "./tour-air.js?v=20261226mark11";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark11";
+import { tier } from "./tour-tier.js?v=20261226mark11";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226mark11";
+import { Streets } from "./tour-road.js?v=20261226mark11";
+import { inside, rgb } from "./tour-world.js?v=20261226mark11";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -502,10 +502,18 @@ class Album {
 
   shoot() {
     const { renderer, target } = this, before = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
+    if (this.shot) target.dispose(); // 깊이까지 새로 갖춘다
+    this.shot = true;
     renderer.setRenderTarget(target);
     renderer.setClearAlpha(0);
     renderer.clear();
     renderer.render(this.scene, this.camera);
+    const own = renderer.properties.get(target), depth = own.__webglDepthbuffer, gl = renderer.getContext();
+    if (depth) { // 앞뒤를 가리는 깊이는 찍을 때만 쓴다. 쥐고 있으면 그림만큼의 메모리가 든다
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+      gl.deleteRenderbuffer(depth);
+      own.__webglDepthbuffer = null;
+    }
     renderer.setClearAlpha(alpha);
     renderer.setRenderTarget(before);
   }
@@ -663,10 +671,10 @@ export class Trees {
     for (const h of [...near, ...some, ...extra, far]) h.done();
   }
 
-  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다
-  castFrom(x, y) {
+  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다. bare면 고르지 않는다: 나무는 비를 막지 못한다
+  castFrom(x, y, bare = false) {
     for (const h of [...this.shade.flat(), ...this.extraShade]) h.clear();
-    for (const t of this.all) {
+    if (!bare) for (const t of this.all) {
       const d = Math.hypot(t.x - x, t.y - y);
       if (d >= 700) continue;
       const tier = d < 165 ? 0 : 1;

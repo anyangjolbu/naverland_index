@@ -1,9 +1,9 @@
 // 명동성당과 N서울타워
-import { arc, circle, rect } from "./tour-mason.js?v=20261226mark10";
-import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark10";
-import { put } from "./tour-site-hanok.js?v=20261226mark10";
-import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226mark10";
-import { MADE, paint } from "./tour-world.js?v=20261226mark10";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226mark11";
+import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark11";
+import { put } from "./tour-site-hanok.js?v=20261226mark11";
+import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226mark11";
+import { MADE, paint } from "./tour-world.js?v=20261226mark11";
 
 const PANE = paint("#3A4650", MADE.glass), CON = paint("#D9D8D2", MADE.concrete), RED = paint("#B5473A", 0.05);
 
@@ -32,14 +32,17 @@ export function myeongdong(m) {
   if (m.lod < 2) {
     const at = (k, h, x) => [41.4 + x, k, h], door = (w, low, t, x, skin) => m.plate([at(-w, low, x), at(w, low, x), at(w, t, x), at(w * 0.6, t + w * 0.8, x), at(0, t + w * 1.35, x), at(-w * 0.6, t + w * 0.8, x), at(-w, t, x)], skin); door(2.5, 0.4, 4, 0.06, G); door(2, 0.4, 3.9, 0.12, STONE); door(1.6, 0.4, 3.8, 0.18, IRON); door(1.7, 13, 17, 0.06, G); door(1.3, 13.2, 16.8, 0.12, PANE); door(1.2, 24.4, 26, 0.06, G);
     for (const [x, y] of [[1, 0], [0, 1], [0, -1]]) { const p = (r, d) => arc(0, 0, r, 0, 336, 15).map(([u, v]) => (x ? [41.4 + d, u, 23 + v] : [37.4 - u * y, y * (4.1 + d), 23 + v])); m.plate(p(1.6, 0.08), STONE); m.plate(p(1.35, 0.14), paint("#EDE9DA", 0.7)); if (!m.lod && x) { m.box(41.58, 0, 0.05, 0.1, 23, 24.1, IRON); m.box(41.58, 0.35, 0.05, 0.75, 22.95, 23.05, IRON); } } for (const s of [1, -1]) lancet(37.4, s * 4.1, 1.7, 14, 19.4, s);
-    for (let i = 0; i < 3; i++) m.box(42.6 - i * 0.15, 0, 2.4 - i * 0.6, 8 - i * 1, i * 0.14 - 0.6, 0.14 + i * 0.14, STONE);
+    for (let i = m.lod ? 6 : 0; i < 9; i++) { const far = 42.7 + i * 0.32, r = rect(41.3, -3 - i * 0.12, far, 3 + i * 0.12), top = 0.4 - i * 0.17; m.prism(r, -2.5, top, STONE, STONE); m.deck(r, top); } // 문 앞의 돌계단
   }
   if (!m.lod) { m.pool(46, 0, 12, 0.9); for (const s of [1, -1]) for (const a of [-14, 4, 22]) m.pool(a, s * 15, 9, 0.5); }
 }
 
 // ── N서울타워 ──
 export function ntower(m) {
-  put(m, -500, 4987, 0, 20, 20); const n = m.lod > 1 ? 10 : m.lod ? 20 : 40, L = (pts, skin, more = {}) => m.lathe(0, 0, pts, skin, { n, smooth: false, ...more });
+  put(m, -500, 4987, 0, 20, 20); const F = 8.1, plaza = [[-48.1, -6.4], [-39, -36.8], [19.4, -20.7], [18.7, -16.3], [23.7, -15], [20.2, 5.2], [11.2, 3.1], [9.2, 11.6], [11, 12.1], [7.5, 25.6], [3.5, 24.7], [-0.3, 38.7], [-39.2, 28.4], [-31.5, 0.7], [-38.7, -1.4], [-38, -3.9]];
+  // 탑의 밑을 두른 서울타워플라자: 비탈에 선 유리 건물의 지붕이 마당이다. 땅이 마당만큼 높은 서쪽(13번 변부터)은 트여 있고 나머지는 난간으로 막는다
+  m.prism(plaza, -14, F, "ntDrum", "paving"); m.deck(plaza, F); plaza.forEach((p, i) => { const q = plaza[(i + 1) % 16]; if (i > 12) return; m.fence(p, q, -99, F + 1.1); if (m.lod < 2) { m.wall(p, q, F, F + 1.1, "empireRail"); m.wall(q, p, F, F + 1.1, "empireRail"); } });
+  const n = m.lod > 1 ? 10 : m.lod ? 20 : 40, L = (pts, skin, more = {}) => m.lathe(0, 0, pts, skin, { n, smooth: false, ...more });
   L([[13, -6], [13, 11.6], [13.4, 11.8], [13.4, 12.8]], "ntDrum"); m.cap(circle(0, 0, 13.4, n), 12.4, "roofGreen"); m.solid(circle(0, 0, 13, 10), 13);
   L([[5.6, 8], [5.1, 36], [4.6, 62], [4.2, 104]], "ntShaft", { smooth: true }); m.solid(circle(0, 0, 5.4, 8), 140);
   for (const [h, r] of [[36, 8.6], [50, 9]]) { L([[5, h - 1.6], [r, h], [r, h + 0.6]], STEEL); m.cap(circle(0, 0, r, n), h + 0.6, DARK); if (m.lod < 2) { for (let k = 0; k < (m.lod ? 8 : 24); k++) { const t = (k / (m.lod ? 8 : 24)) * Math.PI * 2; m.rod([Math.cos(t) * r, Math.sin(t) * r, h + 0.6], [Math.cos(t) * r, Math.sin(t) * r, h + 2], 0.07, WHITE, { sides: 4 }); } L([[r, h + 1.95], [r, h + 2.1]], WHITE); L([[r - 0.1, h + 2.1], [r - 0.1, h + 1.95]], WHITE); } } L([[6.8, 38], [6.8, 48.6]], "ntCage");

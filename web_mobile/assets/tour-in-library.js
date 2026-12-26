@@ -1,7 +1,7 @@
 // 국립중앙도서관 본관의 안: 두 층 높이의 화강석 로비, 둥근 안내대와 출입 개찰구, 그 뒤의 낮은 홀과 큰 열람실.
 // 로비의 발코니와 금빛 난간, 나무 원통을 얹은 안내대, 양쪽 개찰구는 위키미디어 공용에 실린 방문객 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261226mark10";
-import * as D from "./tour-decor.js?v=20261226mark10";
+import { box4, skin } from "./tour-nook.js?v=20261226mark11";
+import * as D from "./tour-decor.js?v=20261226mark11";
 
 // 문은 겉모습(tour-site-seocho.js의 library)의 동쪽 유리문, 가운데 두 기둥 사이 [a 28.5, b 0]. 바닥은 돌 기단 위(24.6)이고 처마 밑 기둥 줄(3m)을 지난다
 export const SITE = {

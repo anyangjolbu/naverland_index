@@ -1,10 +1,10 @@
 // 서울 바깥쪽의 큰 건물 3: 북서울미술관, 서울시립과학관, 한국거래소, 하나증권빌딩, TP타워, 어린이대공원 꿈마루와 정문
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261226mark10";
-import { awning, DARK, helipad, inset, mass, mix, out, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark10";
-import { court, hall, put } from "./tour-site-hanok.js?v=20261226mark10";
-import { stairs } from "./tour-site-stone.js?v=20261226mark10";
-import { MADE, paint } from "./tour-world.js?v=20261226mark10";
+import { circle, rect } from "./tour-mason.js?v=20261226mark11";
+import { awning, DARK, helipad, inset, mass, mix, out, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark11";
+import { court, hall, put } from "./tour-site-hanok.js?v=20261226mark11";
+import { stairs } from "./tour-site-stone.js?v=20261226mark11";
+import { MADE, paint } from "./tour-world.js?v=20261226mark11";
 
 const LEAVES = paint("#4C6038"), POSTS = paint("#6E2F27", 0.05), INK = paint("#24272A", MADE.metal), BARK = paint("#5A4A3C");
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

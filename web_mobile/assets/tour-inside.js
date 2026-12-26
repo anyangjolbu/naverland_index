@@ -4,12 +4,13 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226mark10";
-import { Indoor, within } from "./tour-indoor.js?v=20261226mark10";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226mark10";
-import { bookOf } from "./tour-plans.js?v=20261226mark10";
-import { SITES_IN } from "./tour-in.js?v=20261226mark10";
-import { tier } from "./tour-tier.js?v=20261226mark10";
+import { air, AIR } from "./tour-air.js?v=20261226mark11";
+import { Indoor, within } from "./tour-indoor.js?v=20261226mark11";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226mark11";
+import { bookOf } from "./tour-plans.js?v=20261226mark11";
+import { SKINS } from "./tour-skins.js?v=20261226mark11";
+import { SITES_IN } from "./tour-in.js?v=20261226mark11";
+import { tier } from "./tour-tier.js?v=20261226mark11";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -45,36 +46,11 @@ vec3 outside(vec3 r) { vec3 w = turned(r); return mix(uHorizon * (.34 + .1 * uNi
 
 const SOLID = /* glsl */ `
 ${COMMON}
-float n2(vec2 p) { return texture2D(uNoise, p).r; }
+${SKINS}
 void main() {
   vec3 N = normalize(vN), V = normalize(uEye - vPos), albedo = vSkin, bump = vec3(0.); int kind = int(vKind + .5); float gloss = vMat.x, size = max(vMat.z * 255. / 20., .05), seed = vMat.w, metal = 0., rough = 1. - gloss, emit = vMat.y;
   vec2 q = vUv2, px = max(fwidth(q), vec2(1e-5));
-  if (kind == 1) { // 마루: 널마다 빛깔이 조금씩 다르고 이음매가 가늘다
-    float row = floor(q.x / size), at = q.y / 1.2 + hash(vec2(row, 3.)), piece = floor(at), h = hash(vec2(row, piece)); vec2 g = vec2(q.x * 1.7 + h * 7., q.y * .11 + h * 3.);
-    float grain = n2(g) * .6 + n2(g * vec2(3.1, 1.7)) * .4; albedo *= mix(.84, 1.13, h) * mix(.86, 1.12, grain);
-    float gap = min(band(q.x / size, .012, .988, px.x / size), band(at, .0016, .9984, px.y / 1.2)); albedo *= mix(.5, 1., gap); gloss *= mix(.55, 1., gap) * mix(.8, 1.1, grain);
-  } else if (kind == 2 || kind == 3) { // 타일과 대리석
-    vec2 t = q / size, w = px / size, id = floor(t); float h = hash(id), g = kind == 2 ? .0022 / size : .0011 / size, line = band(t.x, g, 1. - g, w.x) * band(t.y, g, 1. - g, w.y);
-    if (kind == 3) { vec2 m = q * .31 + h * 5.; float a = n2(m * .7), b = n2(m * 1.9 + .3), vein = abs(sin(dot(m, vec2(5.1, 3.3)) + a * 9. + b * 2.5)), fine = abs(sin(dot(m, vec2(-4.2, 7.9)) + a * 6. + b * 5.)); albedo *= 1. - .2 * smoothstep(.09, 0., vein) * smoothstep(.3, .7, b) - .1 * smoothstep(.06, 0., fine) * smoothstep(.45, .8, a); albedo *= mix(.94, 1.05, a); }
-    else albedo *= mix(.95, 1.05, h) * mix(.96, 1.03, n2(q * 1.1));
-    albedo = mix(albedo * .62, albedo, line); gloss *= mix(.2, 1., line);
-  } else if (kind == 4) { float fade = 1. - smoothstep(.0008, .004, max(px.x, px.y)); vec2 w = q * 900.; albedo *= mix(1., .82 + .3 * (.5 + .5 * sin(w.x) * sin(w.y)), fade * .7) * mix(.9, 1.07, n2(q * .9)) * mix(.94, 1.05, texture2D(uNoise, q * 9.).a); } // 천
-  else if (kind == 5) { vec2 g = q.x > 1e4 ? q : vec2(q.x * 1.3 + seed, q.y * .12); albedo *= mix(.8, 1.14, n2(g) * .6 + n2(g * vec2(4., 2.)) * .4); }
-  else if (kind == 6) albedo *= mix(.985, 1.012, texture2D(uNoise, q * 5.).a) * mix(.985, 1.01, n2(q * .3)); // 벽지
-  else if (kind == 7) { metal = 1.; albedo *= mix(.93, 1.05, texture2D(uNoise, vec2(q.x * .4, q.y * 14.)).a); }
-  else if (kind == 9) albedo *= mix(.78, 1.12, texture2D(uNoise, q * 13.).a) * mix(.92, 1.06, n2(q * 1.7)); // 양탄자
-  else if (kind == 11) albedo *= mix(.8, 1.12, n2(q * 2.3)) * mix(.9, 1.06, texture2D(uNoise, q * 6.).a);
-  else if (kind == 12) { // 벽에 건 그림: 씨앗마다 다른 추상화
-    vec2 p = q * (1.2 + seed) + seed * 9.; float a = n2(p * .22), b = n2(p * .13 + .4), h = seed * 6.28; vec3 one = .5 + .3 * cos(h + vec3(0., 2.1, 4.2)), two = .55 + .25 * cos(h * 2.3 + 1.8 + vec3(0., 1.6, 3.5)); one = mix(vec3(dot(one, vec3(.33))), one, .5); two = mix(vec3(dot(two, vec3(.33))), two, .55);
-    albedo = mix(vec3(.82, .79, .72), one * one, smoothstep(.5, .54, a)); albedo = mix(albedo, two * two, smoothstep(.6, .63, b)); albedo = mix(albedo, vec3(.05), smoothstep(.012, .006, abs(a - .47)) * .7); albedo *= mix(.9, 1.05, texture2D(uNoise, q * 7.).a);
-  } else if (kind == 13) { albedo = mix(vec3(.006), vSkin, .4); }
-  else if (kind == 14) { // 책등
-    float col = floor(q.x * 34. + seed * 20.), h = hash(vec2(col, floor(seed * 40.))), k = hash(vec2(col, 7.)); vec3 c = .48 + .3 * cos(h * 6.28 + vec3(0., 2., 4.)); c = mix(vec3(dot(c, vec3(.33))) * mix(.5, 1.5, hash(vec2(col, 11.))), c, .42); albedo = mix(vec3(.72, .68, .6), c * c, step(.35, k)) * mix(.55, 1., band(q.x * 34. + seed * 20., .08, .92, px.x * 34.)); if (abs(N.y) > .5) albedo = vec3(.75, .72, .66);
-  } else if (kind == 15) albedo *= mix(.7, 1.3, n2(q * 1.9));
-  else if (kind == 16) { if (hash(floor(gl_FragCoord.xy)) > .8) discard; albedo *= .92; }
-  else if (kind == 18) { float a = texture2D(uNoise, q * 2.6).a, b = texture2D(uNoise, q * 3.7 + .3).a; albedo = mix(albedo, vec3(.16, .15, .14), smoothstep(.72, .8, a) * .7); albedo = mix(albedo, vec3(.8, .77, .7), smoothstep(.72, .8, b) * .7); vec2 t = q / size, w = px / size; albedo *= mix(.7, 1., band(t.x, .004, .996, w.x) * band(t.y, .004, .996, w.y)); }
-  else if (kind == 20) { float s = q.x / size, w = px.x / size; albedo *= mix(.3, 1., band(s, .05, .95, w)) * mix(.88, 1.06, n2(q * 1.3)); } // 나란한 객석: 한 자리마다 틈이 있다
-  else if (kind == 19) { float s = q.x * 26., w = px.x * 26.; albedo *= mix(.36, 1.04, band(s, .22, 1., w)); }
+  skinned(kind, q, px, size, seed, N, albedo, gloss, metal);
 
   // 빛: 창으로 든 하늘빛, 등, 그 시각의 햇빛
   float sky = vBake.x * vBake.x * ${SKY.toFixed(2)}, lamp = vBake.y * vBake.y * ${LAMP.toFixed(2)}, ao = vBake.z, on = max(uLamp, vDark), far;
@@ -166,8 +142,11 @@ class Space {
 
   // 글자판. 바뀌지 않는 글자는 그림 한 장에 모으고, 층수처럼 바뀌는 것은 따로 둔다
   write() {
-    const still = this.signs.filter((s) => !s.key), lively = this.signs.filter((s) => s.key), font = (s, h) => `${s.weight} ${h}px Pretendard, "Apple SD Gothic Neo", sans-serif`, draw = (c, s, x, y, w, h, text) => { if (s.paper) { c.fillStyle = s.paper; c.fillRect(x, y, w, h); } else c.clearRect(x, y, w, h); c.fillStyle = s.ink; c.textAlign = "center"; c.textBaseline = "middle"; let size = h * 0.74; c.font = font(s, size); const wide = c.measureText(text).width; if (wide > w * 0.92) c.font = font(s, (size *= (w * 0.92) / wide)); c.fillText(text, x + w / 2, y + h * 0.53); };
-    const mesh = (s, map, box) => { const w = s.wide / 2, h = s.tall / 2, tx = -s.ny, ty = s.nx, g = new BufferGeometry(), at = (e, f) => [s.x + tx * e * w, s.h + f * h, -(s.y + ty * e * w)]; g.setAttribute("position", new BufferAttribute(new Float32Array([...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, 1)]), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array([box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new Mesh(g, map); m.frustumCulled = false; this.group.add(m); return m; };
+    // 창에 붙은 글자는 바깥 경치를 그린 뒤에 그려야 경치에 덮이지 않는다. 밝은 하늘에서도 읽히게 어두운 테를 두른다
+    const onGlass = (s) => this.panes.some((w) => { const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], l = Math.hypot(dx, dy) || 1, u = ((s.x - w.a[0]) * dx + (s.y - w.a[1]) * dy) / l, v = ((s.x - w.a[0]) * dy - (s.y - w.a[1]) * dx) / l; return s.h > w.low && s.h < w.high && u > 0 && u < l && Math.abs(v) < 0.12; });
+    for (const s of this.signs) s.glazed = !s.paper && onGlass(s);
+    const still = this.signs.filter((s) => !s.key), lively = this.signs.filter((s) => s.key), font = (s, h) => `${s.weight} ${h}px Pretendard, "Apple SD Gothic Neo", sans-serif`, draw = (c, s, x, y, w, h, text) => { if (s.paper) { c.fillStyle = s.paper; c.fillRect(x, y, w, h); } else c.clearRect(x, y, w, h); c.fillStyle = s.ink; c.textAlign = "center"; c.textBaseline = "middle"; let size = h * 0.74; c.font = font(s, size); const wide = c.measureText(text).width; if (wide > w * 0.92) c.font = font(s, (size *= (w * 0.92) / wide)); if (s.glazed) { c.strokeStyle = "rgba(18,24,32,.6)"; c.lineWidth = Math.max(2, size * 0.14); c.lineJoin = "round"; c.strokeText(text, x + w / 2, y + h * 0.53); } c.fillText(text, x + w / 2, y + h * 0.53); };
+    const mesh = (s, map, box) => { const w = s.wide / 2, h = s.tall / 2, tx = -s.ny, ty = s.nx, g = new BufferGeometry(), at = (e, f) => [s.x + tx * e * w, s.h + f * h, -(s.y + ty * e * w)]; g.setAttribute("position", new BufferAttribute(new Float32Array([...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, 1)]), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array([box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new Mesh(g, map); m.frustumCulled = false; (s.glazed ? this.panesGroup : this.group).add(m); return m; };
     const ink = (canvas) => { const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const m = inkOf(map); (this.inks ||= []).push(m); return m; };
     if (still.length) {
       const W = 512, K = 190, rows = []; let x = 0, y = 0, tall = 0; for (const s of still) { const w = Math.min(W, Math.ceil(s.wide * K)), h = Math.min(96, Math.max(16, Math.ceil((s.tall * w) / s.wide))); if (x + w > W) { x = 0; y += tall + 2; tall = 0; } rows.push([s, x, y, w, h]); x += w + 2; tall = Math.max(tall, h); }
@@ -209,7 +188,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226mark10", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226mark11", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -259,7 +238,7 @@ export class Inside {
   }
   out() { // 어느 층에 있든 공동현관 앞으로 바로 나간다
     if (!this.now || this.going) return; this.going = true; const { tour, now: s } = this, { door } = s, { me } = tour, [nx, ny] = door.n, away = 1.9 + (door.porch || 0), x = door.at[0] + nx * away, y = door.at[1] + ny * away; tour.hud.fade(true);
-    setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, tour.ground.at(x, y) + 0.4).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
+    setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, Math.max(tour.ground.at(x, y) + 0.4, door.site ? door.h ?? -99 : -99)).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
   }
 
   enter(s) { this.now = s; const { tour } = this; this.dress(true); if (tour.riding) tour.act("board"); if (tour.route && tour.auto) tour.auto = false; tour.fight.armed && tour.fight.arm(); this.said = ""; }
@@ -267,15 +246,22 @@ export class Inside {
   drop() { if (this.now === this.space) this.leave(); this.space?.dispose(); this.space = null; this.trip = null; this.want = null; }
 
   async build(door) {
-    this.want = door.id; const { block } = door, put = { x: door.at[0], y: door.at[1], turn: Math.atan2(-door.n[0], door.n[1]) + Math.PI }, { tour } = this, ground = tour.ground.at(door.at[0] + door.n[0] * 0.6, door.at[1] + door.n[1] * 0.6);
-    put.h = door.h !== undefined && door.own ? door.h : Math.max(ground + 0.03, (door.h ?? ground) + 0.02);
+    this.want = door.id;
     try {
-      let out, more;
-      if (door.site) { out = await this.call("site", { file: door.site.file, ...door.site.ask }); more = { kind: "site", site: door.site }; } else { const wide = Math.min(6.1, door.wide), tall = door.tall; out = await this.call("lobby", { wide, tall, name: block.name, no: block.number, year: block.year || (block.set === "old" ? 1990 : 2012), room: [Math.max(3.4, Math.min(wide + 1.2, 6.6)), block.set === "old" ? 4.6 : 5.8] }); more = { kind: "lobby" }; }
-      if (this.want !== door.id || !tour.scene) return;
-      const gate = out.spots.find((s) => s.name === "gate");
-      this.space?.dispose(); this.space = new Space(out, put, { ...more, id: door.id, door, block, gate }); this.ready(this.space);
+      const s = await this.make(door); if (!s) return; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
+      this.space?.dispose(); this.space = s;
     } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; this.looked = this.clock + 4 * 2 ** this.bad; } finally { if (this.want === door.id) this.want = null; }
+  }
+
+  // 문 안의 첫 방(공동현관이나 이름난 건물의 로비). floor는 여러 층인 이름난 건물의 몇째 층인지
+  async make(door, floor = 0) {
+    const { block } = door, put = { x: door.at[0], y: door.at[1], turn: Math.atan2(-door.n[0], door.n[1]) + Math.PI }, { tour } = this, ground = tour.ground.at(door.at[0] + door.n[0] * 0.6, door.at[1] + door.n[1] * 0.6);
+    put.h = door.h !== undefined && door.own ? door.h : Math.max(ground + 0.03, (door.h ?? ground) + 0.02);
+    let out, more; const level = door.site?.floors?.[floor];
+    if (floor) put.h = level.h;
+    if (door.site) { out = await this.call("site", { file: door.site.file, floor, ...door.site.ask }); more = { kind: "site", site: door.site, level: floor, under: level?.under }; } else { const wide = Math.min(6.1, door.wide), tall = door.tall; out = await this.call("lobby", { wide, tall, name: block.name, no: block.number, year: block.year || (block.set === "old" ? 1990 : 2012), room: [Math.max(3.4, Math.min(wide + 1.2, 6.6)), block.set === "old" ? 4.6 : 5.8] }); more = { kind: "lobby" }; }
+    if (!tour.scene) return null;
+    const s = new Space(out, put, { ...more, id: door.id, door, block, gate: out.spots.find((o) => o.name === "gate") }); this.ready(s); return s;
   }
 
   // ── 엘리베이터 ──────────────────────────────────────────
@@ -295,12 +281,10 @@ export class Inside {
     if (pick) { const side = pick.line ? (pick.line % 2 ? -1 : 1) : -1; pick = { ...pick, side, line: pick.line || (door.line || 0) * 2 + (side > 0 ? 2 : 1) }; }
     this.panel.show(false); this.trip = { from, block, door, floor, pick, now, t: 0, phase: "shut" };
     for (const l of from.leaves) if (l.lift) l.to = 0;
-    this.trip.ready = (floor ? this.upstairs(block, door, floor, pick) : this.lobbyOf(door)).then((made) => { if (this.trip) this.trip.made = made; }).catch((e) => { console.warn("집을 짓지 못했다", e); if (this.trip) { this.trip = null; for (const l of from.leaves) if (l.lift) l.to = 1; this.tour.hud.say("그 층에 멈추지 못했어요. 다시 눌러 주세요."); } });
+    this.trip.ready = (floor && !door.site ? this.upstairs(block, door, floor, pick) : this.make(door, floor)).then((made) => { if (this.trip) this.trip.made = made; }).catch((e) => { console.warn("집을 짓지 못했다", e); if (this.trip) { this.trip = null; for (const l of from.leaves) if (l.lift) l.to = 1; this.tour.hud.say("그 층에 멈추지 못했어요. 다시 눌러 주세요."); } });
   }
 
-  async lobbyOf(door) { const kept = this.space; this.want = null; const one = { ...door }; await this.build(one); const s = this.space; this.space = kept === s ? kept : s; return s; }
-
-  label(floor, block) { return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
+  label(floor, block) { if (!block) return +String((this.now?.site || this.trip?.from.site).floors[floor].short).replace(/\D/g, ""); return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
 
   async upstairs(block, door, floor, pick) {
     const { size: [w], sure } = pick.unit_, spot = this.slot(block, door, w, pick), h = block.plinth + (floor - 1) * block.story + 0.05, level = this.label(floor, block), no = `${level}${String(pick.line).padStart(2, "0")}`;
@@ -319,7 +303,7 @@ export class Inside {
   }
 
   travel(dt) {
-    const T = this.trip, { from } = T; T.t += dt; const a = T.now ? this.label(T.now, T.block) : 1, b = T.floor ? this.label(T.floor, T.block) : 1;
+    const T = this.trip, { from } = T; T.t += dt; const a = T.now || !T.block ? this.label(T.now, T.block) : 1, b = T.floor || !T.block ? this.label(T.floor, T.block) : 1;
     if (T.phase === "shut" && T.t > 1.05) { T.phase = "go"; T.t = 0; T.need = Math.min(9, 2.6 + Math.abs(b - a) * 0.2); }
     if (T.phase === "go") {
       if (T.turn === undefined) { const car = from.spots.find((o) => o.name === "car"), [wx, wy] = from.way(...car.way), { view } = this.tour, to = Math.atan2(-wx, -wy); T.turn = Math.atan2(Math.sin(to - view.heading), Math.cos(to - view.heading)); T.spun = 0; }
@@ -327,7 +311,7 @@ export class Inside {
       const k = T.made ? hold(T.t / T.need, 0, 1) : Math.min(0.92, T.t / (T.need * 1.4)); T.k = Math.max(T.k || 0, k); const at = Math.round(a + (b - a) * ease(T.k)); from.tell("floor", at === 1 ? "1" : String(at));
       if (T.made && T.k >= 1) { this.swap(from, T.made); T.made.tell("floor", b === 1 ? "1" : String(b)); T.phase = "open"; T.t = 0; this.ding(); }
     }
-    if (T.phase === "open" && T.t > 0.35) { const s = T.made; this.trip = null; for (const l of s.leaves) if (l.lift === "A") l.to = 1; if (s.kind === "home") this.greet(s); }
+    if (T.phase === "open" && T.t > 0.35) { const s = T.made; this.trip = null; for (const l of s.leaves) if (l.lift === "A") l.to = 1; if (s.kind === "home") this.greet(s); else if (s.site?.floors) this.tour.hud.say(s.site.floors[s.level].hello, 5200); }
   }
 
   // 문이 닫힌 칸 안에서 아래층 칸을 위층 칸으로 바꾼다. 칸의 생김새가 같아 바뀐 줄 모른다
@@ -416,8 +400,8 @@ export class Inside {
     gl.depthRange(0, 0.12); renderer.render(s.scene, camera); this.figure(s);
     if (seen.length || this.clock < (this.stay || 0) || needs) {
       shadowMap.autoUpdate = true; gl.depthRange(0.12, 1); const shown = hero.group.map((m) => m.visible); hero.group.forEach((m) => { m.visible = false; });
-      const was = camera.projectionMatrix.clone(), one = seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
-      if (one && one.away > 0.35) slant(camera, s, one); else if (seen.length > 1) { camera.near = Math.max(0.2, Math.min(...seen.map((o) => o.away)) * 0.75); camera.updateProjectionMatrix(); }
+      const was = camera.projectionMatrix.clone(), one = !s.under && seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
+      if (one && one.away > 0.35) slant(camera, s, one); else if (seen.length > 1 && !s.under) { camera.near = Math.max(0.2, Math.min(...seen.map((o) => o.away)) * 0.75); camera.updateProjectionMatrix(); }
       render();
       camera.near = near_; camera.projectionMatrix.copy(was); camera.projectionMatrixInverse.copy(was).invert(); hero.group.forEach((m, i) => { m.visible = shown[i]; });
     }
@@ -449,7 +433,9 @@ export class Inside {
     const { renderer, scene, sky, me } = this.tour, { sun, fill } = sky, [x, y] = s.to(me.x, me.y), room = s.roomAt(x, y, me.h - s.put.h) || s.rooms[0], u = s.uniforms, on = Math.max(u.uLamp.value, room.dark ? 1 : 0), k = u.uSkyTint.value, l = u.uLampTint.value, g = u.uGain.value * 2.4;
     const kept = [sun.intensity, fill.intensity, fill.color.clone(), fill.groundColor.clone(), air.uSunColor.value.clone(), air.uNight.value, camera.layers.mask], tone = (c) => (k[c] * room.light[0] * 1.4 + l[c] * (room.light[1] + 0.18) * on * 1.25) * g;
     sun.intensity = 0; fill.intensity = 1; fill.color.setRGB(tone("r"), tone("g"), tone("b")); fill.groundColor.copy(fill.color).multiplyScalar(0.55); air.uSunColor.value.multiplyScalar(0.05); camera.layers.set(HERO);
+    this.tour.multi?.indoorDraw(true, camera !== this.tour.camera);
     renderer.render(scene, camera);
+    this.tour.multi?.indoorDraw(false, camera !== this.tour.camera);
     [sun.intensity, fill.intensity] = kept; fill.color.copy(kept[2]); fill.groundColor.copy(kept[3]); air.uSunColor.value.copy(kept[4]); camera.layers.mask = kept[6];
   }
 
@@ -488,6 +474,7 @@ const STYLE = `.tour-floors{position:absolute;left:50%;bottom:calc(var(--bottom)
 .tour-floors header{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px}.tour-floors header b{font-size:17px;font-weight:800}.tour-floors header small{font-size:12.5px;color:rgba(255,255,255,.72)}
 .tour-floors .types{display:flex;gap:7px;overflow-x:auto;margin:0 -14px 10px;padding:0 14px;scrollbar-width:none}.tour-floors .types button{flex:none;min-width:74px;padding:8px 12px;border-radius:13px;background:rgba(255,255,255,.1);text-align:left}.tour-floors .types b{display:block;font-size:15px;font-weight:800}.tour-floors .types small{font-size:11.5px;opacity:.75}
 .tour-floors .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;max-height:168px;overflow-y:auto;scrollbar-width:none}.tour-floors .rows button{height:46px;border-radius:12px;background:rgba(255,255,255,.12);font-size:16px;font-weight:700}
+.tour-floors .stops{display:grid;gap:7px;max-height:236px;overflow-y:auto}.tour-floors .stops button{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.12);font-size:15.5px;font-weight:700}.tour-floors .stops b{min-width:56px;font-size:17px;font-weight:800;text-align:left}
 .tour-floors button.on{background:var(--amber)!important;color:#201703!important}.tour-floors .down{width:100%;height:50px;margin-top:10px;border-radius:14px;background:rgba(255,255,255,.14);font-size:15px;font-weight:800}
 .tour.lifted :is(.tour-pad,.tour-act,.tour-credits){display:none!important}@media (max-height:560px){.tour-floors .rows{grid-template-columns:repeat(10,1fr);max-height:100px}.tour-floors{width:min(640px,calc(100% - 260px))}}`;
 
@@ -496,11 +483,12 @@ class Panel {
   make() {
     const box = this.box = document.createElement("div"), style = document.createElement("style"); style.textContent = STYLE; box.className = "tour-floors"; box.hidden = true; this.style = style;
     for (const type of ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "wheel", "contextmenu"]) box.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
-    box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.type) { this.type = +b.dataset.type; this.fill(this.space); } if (b.dataset.floor) { const list = this.inside.choices(this.space.block), pick = list[this.type]; this.inside.ride(+b.dataset.floor, +b.dataset.floor ? pick : null); } });
+    box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.type) { this.type = +b.dataset.type; this.fill(this.space); } if (b.dataset.floor && this.space.site) this.inside.ride(+b.dataset.floor); else if (b.dataset.floor) { const list = this.inside.choices(this.space.block), pick = list[this.type]; this.inside.ride(+b.dataset.floor, +b.dataset.floor ? pick : null); } });
     this.inside.tour.root.append(style, box);
   }
   show(on, space) { if (!!on === !!this.on && space === this.space) return; if (!on && !this.on) return; this.on = !!on; if (on) { if (!this.box) this.make(); document.exitPointerLock?.(); this.space = space; this.fill(space); } this.box.hidden = !on; this.inside.tour.root.classList.toggle("lifted", !!on); }
   fill(space) {
+    if (space.site) { this.box.innerHTML = `<header><b>${space.site.short || space.site.name}</b><small>층을 고르세요</small></header><div class="stops">${space.site.floors.map((f, i) => `<button data-floor="${i}" class="${i === (space.level || 0) ? "on" : ""}"><b>${f.short}층</b>${f.name}</button>`).reverse().join("")}</div>`; return; }
     const { block, level = 0 } = space, list = this.inside.choices(block), up = this.inside.label(1, block) - 1, most = Math.max(1, block.levels), safe = (t) => String(t).replace(/[<&]/g, ""); this.type = Math.min(this.type ?? 0, list.length - 1);
     if (this.for !== block) { this.for = block; this.type = 0; }
     this.box.innerHTML = `<header><b>${safe(block.name)}${block.number ? ` ${safe(block.number)}` : ""}</b><small>${list[0].sure ? "실제 평면도" : "어림한 평면"} · 층을 고르세요</small></header>${list.length > 1 ? `<div class="types">${list.map((p, i) => `<button data-type="${i}" class="${i === this.type ? "on" : ""}"><b>${safe(p.unit_.id)}</b><small>전용 ${Math.floor(p.unit_.area)}㎡</small></button>`).join("")}</div>` : ""}<div class="rows">${Array.from({ length: most }, (_, i) => most - i).map((f) => `<button data-floor="${f}" class="${f === level ? "on" : ""}">${f + up}</button>`).join("")}</div>${level ? `<button class="down" data-floor="0">1층 공동현관으로</button>` : ""}`;

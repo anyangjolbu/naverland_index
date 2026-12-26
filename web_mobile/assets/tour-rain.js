@@ -1,9 +1,9 @@
 // 비 오는 날: 눈 둘레에 떨어지는 빗줄기와 바닥에 튀는 물방울. 젖은 길에 비치는 빛은 tour-air.js의 rained가, 흐린 하늘은 Air.set이 맡는다.
 // 빗줄기의 자리는 그래픽 장치가 시각만 보고 셈하므로 프로세서는 거의 하는 일이 없다. 비는 눈을 따라다니는 상자 안에만 있고, 상자를 나간 줄기는 맞은편에서 다시 들어온다.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, Mesh, MeshLambertMaterial, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261226mark10";
-import { Herd } from "./tour-mold.js?v=20261226mark10";
-import { tier } from "./tour-tier.js?v=20261226mark10";
+import { AIR, air, dress, roofs } from "./tour-air.js?v=20261226mark11";
+import { Herd } from "./tour-mold.js?v=20261226mark11";
+import { tier } from "./tour-tier.js?v=20261226mark11";
 
 const STREAKS = [1200, 2600, 4000, 9000], DROPS = [0, 260, 420, 1000]; // 기기 단계마다 빗줄기와 물방울의 수
 const LIFE = 0.24, REACH = 15; // 물방울이 튀는 시간(초), 물방울을 놓는 거리(m)
@@ -16,11 +16,14 @@ vec3 lampBy(vec3 p) { // 그 자리의 등불
   return l * l * uNight;
 }`;
 
+const UNDER = `uniform sampler2DShadow uRoof; uniform mat4 uRoofAt[2];\n${roofs("uRoof", "uRoofAt")}`;
+
 const FALL = /* glsl */ `
 attribute vec4 aSeed;
 uniform float uClose, uFine;
 varying vec3 vTint; varying vec2 vEdge; varying float vThin;
 ${LAMP}
+${UNDER}
 void main() {
   vec3 room = vec3(18., 12., 18.), drop = vec3(1.5, -8.6 - 2.2 * aSeed.w, -1.1);
   vec3 p = mod(aSeed.xyz * room + drop * uTime - cameraPosition, room) - room * .5 + cameraPosition;
@@ -29,14 +32,14 @@ void main() {
   vec3 way = normalize(drop), side = normalize(cross(way, look));
   vAt = p - way * position.y * (.26 + .16 * aSeed.w) + side * position.x * wide;
   vEdge = position.xy;
-  vThin = .0022 / wide * smoothstep(uClose, uClose + 1., far) * smoothstep(9., 5.5, far);
+  vThin = .0022 / wide * smoothstep(uClose, uClose + 1., far) * smoothstep(9., 5.5, far) * (1. - max(roofOver(p), roofOver(p - way * .7))); // 천장에 막 닿은 줄기도 지운다
   vTint = uHorizon * mix(1.35, .8, uNight) + .05 + lampBy(vAt) * 2.2; // 가로등 곁을 지나는 비는 환하다
   gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
 }`;
 const FALL_INK = /* glsl */ `
 varying vec3 vTint; varying vec2 vEdge; varying float vThin;
 void main() {
-  gl_FragColor = vec4(vTint, .62 * uWet * vThin * smoothstep(0., .25, vEdge.y) * smoothstep(1., .5, vEdge.y));
+  gl_FragColor = vec4(vTint, .62 * smoothstep(.5, 1., uWet) * vThin * smoothstep(0., .25, vEdge.y) * smoothstep(1., .5, vEdge.y));
   if (gl_FragColor.a < .004) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -46,9 +49,10 @@ const SPLASH = /* glsl */ `
 attribute vec4 aSpot;
 varying vec2 vEdge; varying float vAge; varying vec3 vTint;
 ${LAMP}
+${UNDER}
 void main() {
   vAge = (uTime - aSpot.w) / ${LIFE.toFixed(2)};
-  float size = vAge > 0. && vAge < 1. ? 1. : 0.;
+  float size = vAge > 0. && vAge < 1. ? 1. - step(.5, roofOver(aSpot.xyz + vec3(0., .5, 0.))) : 0.;
   vec3 side = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0]));
   vAt = aSpot.xyz + (side * position.x * .05 + vec3(0., position.y * .042, 0.)) * size;
   vEdge = position.xy;
@@ -59,7 +63,7 @@ const SPLASH_INK = /* glsl */ `
 varying vec2 vEdge; varying float vAge; varying vec3 vTint;
 void main() { // 바닥에서 벌어지는 작은 왕관. 가운데가 먼저 비고 끝이 흩어진다
   float r = length(vEdge * vec2(1., 1.15)), ring = exp(-pow((r - .12 - .7 * vAge) / .17, 2.)) * mix(.45, 1., smoothstep(.1, .75, abs(vEdge.x) + .2 * vEdge.y));
-  gl_FragColor = vec4(vTint, uWet * .5 * ring * (1. - vAge) * (1. - vAge) * smoothstep(1., .85, r));
+  gl_FragColor = vec4(vTint, smoothstep(.5, 1., uWet) * .5 * ring * (1. - vAge) * (1. - vAge) * smoothstep(1., .85, r));
   if (gl_FragColor.a < .01) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -111,13 +115,13 @@ export class Rain {
     for (const mesh of [this.falls, this.drops]) if (mesh) { mesh.frustumCulled = false; mesh.renderOrder = 60; mesh.visible = false; scene.add(mesh); }
     this.brollies = new Herd(brolly(), cloth(), folk);
     scene.add(this.brollies.mesh);
-    Object.assign(this, { next: 0, due: 0, wait: 0, under: false });
+    Object.assign(this, { next: 0, due: 0, wait: 0, under: false, power: 0 }); // power: 빗줄기의 세기
   }
 
   // 사람들을 그리기 전에 우산을 쥐여 주고(draw가 손을 올린다), 그린 뒤에 그 손에 우산을 놓는다. 열에 하나는 그냥 맞고 간다
-  lend(rows) { const wet = air.uWet.value > 0.3; for (const [p] of rows) p.brolly = wet && !!p.luck && p.luck[1] < 0.9 && !EMPTY.has(p.look?.hold); }
+  lend(rows) { const wet = this.power > 0.04; for (const [p] of rows) p.brolly = wet && !!p.luck && p.luck[1] < 0.9 && !EMPTY.has(p.look?.hold); }
   open(rows) {
-    const { brollies } = this, wide = Math.min(1, Math.max(0, (air.uWet.value - 0.3) / 0.25));
+    const { brollies } = this, wide = Math.min(1, Math.max(0, (this.power - 0.04) / 0.4));
     brollies.clear();
     if (wide > 0) for (const [p] of rows) if (p.brolly && p.grip) {
       const [x, y, z] = p.grip, { size } = p.look, c = Math.cos(p.turn) * size, s = Math.sin(p.turn) * size;
@@ -127,13 +131,14 @@ export class Rain {
   }
 
   // eye: 눈, floor(x, y, h): 디딜 곳과 머리 위 천장, inside: 건물 안인지, close: 이 거리(m) 안에는 빗줄기를 그리지 않는다(차 안, 창가), low: 물방울이 보일 만큼 낮은지
-  move(dt, time, { eye, me, floor, inside, close, low }) {
-    const wet = air.uWet.value, { drops, spots } = this;
-    if (wet > 0 && (this.wait -= dt) < 0) { this.wait = 0.2; this.under = inside || (low && (floor(eye.x, eye.y, eye.h - 1.2).roof < 1e8 || (!!me && floor(me.x, me.y, me.h + 0.2).roof < 1e8))); } // 다리 밑이나 지하보도에는 비가 들지 않는다
+  // buried: 눈이 땅 밑(지하보도)에 있는지
+  move(dt, time, { eye, me, floor, inside, close, low, buried }) {
+    const wet = this.power = Math.max(0, air.uWet.value - 0.5) * 2, { drops, spots } = this;
+    if (wet > 0 && (this.wait -= dt) < 0) { this.wait = 0.2; this.under = inside || (low && (floor(eye.x, eye.y, eye.h - 1.2).roof < 1e8 || (!!me && floor(me.x, me.y, me.h + 0.2).roof < 1e8))); } // 다리 밑과 지하보도에서는 소리가 먹먹하다
     this.close.value = close;
-    this.falls.visible = wet > 0.02 && !this.under;
+    this.falls.visible = wet > 0.02 && !inside && !buried; // 지붕 밑의 줄기는 셰이더가 roofOver로 지운다
     if (!drops) return;
-    drops.visible = wet > 0.3 && low && !inside;
+    drops.visible = wet > 0.1 && low && !inside && !buried;
     if (!drops.visible) return;
     const { array } = spots, count = array.length / 4, from = this.next;
     this.due = Math.min(count / 4, this.due + (count / LIFE) * dt);
@@ -141,7 +146,7 @@ export class Rain {
     this.due -= born;
     for (let k = 0; k < born; k++) {
       const turn = eye.heading + (Math.random() - 0.5) * 1.7, far = 1.6 + (REACH - 1.6) * Math.sqrt(Math.random()), x = eye.x + Math.sin(turn) * far, y = eye.y + Math.cos(turn) * far, f = floor(x, y, me ? me.h + 0.6 : eye.h - 1);
-      array.set([x, f.h + 0.012, -y, f.roof < 1e8 ? -9 : time - Math.random() * dt], this.next * 4);
+      array.set([x, f.h + 0.012, -y, time - Math.random() * dt], this.next * 4);
       this.next = (this.next + 1) % count;
     }
     if (!born) return;
