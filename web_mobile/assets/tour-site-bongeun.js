@@ -1,9 +1,9 @@
 // 봉은사: 진여문에서 연등 길을 따라 법왕루와 대웅전으로 오르고, 서쪽 언덕에는 높이 23m의 미륵대불이 삼성동을 내려다본다
 // 집의 자리와 크기는 지도의 도형과 항공사진에서, 생김새는 위키미디어의 사진을 보고 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261226cards23";
-import { DARK, sheet } from "./tour-site-kit.js?v=20261226cards23";
-import { balustrade, court, hall, house, put, WOOD } from "./tour-site-hanok.js?v=20261226cards23";
-import { MADE, paint } from "./tour-world.js?v=20261226cards23";
+import { circle, rect } from "./tour-mason.js?v=20261226hero2";
+import { DARK, sheet } from "./tour-site-kit.js?v=20261226hero2";
+import { balustrade, court, hall, house, put, WOOD } from "./tour-site-hanok.js?v=20261226hero2";
+import { MADE, paint } from "./tour-world.js?v=20261226hero2";
 
 const world = (m, [a, b]) => { const [x, y] = m.at([a, b]); return [x + m.ox, y + m.oy]; }; // 이 집의 자리를 세상의 자리로
 const STONE = paint("#CBC7BD", MADE.stone), WARM = paint("#B79C90", MADE.stone), BELL = paint("#55594C", MADE.metal), POLE = paint("#6F7B4B"), HIDE = paint("#B98C55", 0.05);
