@@ -1,8 +1,8 @@
 // 창덕궁: 돈화문에서 꺾어 들어가는 길, 인정전과 그 마당, 푸른 기와의 선정전, 희정당과 대조전, 단청 없는 낙선재, 부용지의 주합루
 // 집의 자리와 크기는 지도의 도형과 항공사진에서 재었고, 칸수와 지붕의 꼴은 알려진 그대로 따랐다.
-import { rect } from "./tour-mason.js?v=20261226cards23";
-import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226cards23";
-import { MADE, paint } from "./tour-world.js?v=20261226cards23";
+import { rect } from "./tour-mason.js?v=20261226inside2";
+import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226inside2";
+import { MADE, paint } from "./tour-world.js?v=20261226inside2";
 
 const GOLD = paint("#C9A24B", 0.12), STONE = paint("#CBC7BD", MADE.stone);
 export const world = (m, [a, b]) => { const [x, y] = m.at([a, b]); return [x + m.ox, y + m.oy]; }; // 이 집의 자리를 세상의 자리로

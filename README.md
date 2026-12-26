@@ -120,7 +120,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour-fence.js` | 오래된 동네의 담장과 철대문, 담장 너머의 나무. 골목 가장자리에서 집까지 빈 땅을 재서 낮은 집의 마당으로 보이는 곳에만 두른다. 차를 세우기 전에 `tour-park.js`가 부른다. 몸을 막는 높이는 1m라서 뛰면 넘을 수 있고, 눈은 실제 높이까지 막는다. |
 | `tour-strew.js`, `tour-clutter.js` | 골목의 살림살이: 화분, 라바콘, 주차금지 표지, 의류수거함, 음식물 수거통, 상자, 자전거, 쓰레기봉투. `tour-strew.js`가 조각을 지을 때 빈 자리를 골라 하나에 여섯 수씩 넘기고, `tour-clutter.js`가 꼴을 종류마다 하나씩만 만들어 둘레의 것만 그린다. 차로 치면 날아가고 걸어가 닿으면 밀린다. 쓰레기봉투는 저녁 7시부터 새벽 5시 반까지만 내놓는다 |
 | `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
-| `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
+| `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 살갗, 머리, 옷은 `scripts/build_man.py`가 MakeHuman의 CC0 자료로, 동작은 Quaternius의 Universal Animation Library(CC0)로 만든 `tour/hero.bin`, `tour/hero.webp`, `tour/hero-fine.webp`(굴곡과 그늘)에서 읽고, 실제 사람 같은 빛과 살갗으로 그린다. 그림의 크기는 `tour-tier.js`의 `body`가 기기에 맞춘다 |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
 

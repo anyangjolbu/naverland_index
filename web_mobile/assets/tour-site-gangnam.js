@@ -1,7 +1,7 @@
 // 강남대로와 테헤란로의 큰 건물. 윤곽은 건축물대장의 도형이고, 층과 파인 곳의 자리는 2026년에 거리에서 찍은 사진의 비율로 재었다.
-import { rect } from "./tour-mason.js?v=20261226cards23";
-import { awning, facade, helipad, inset, long, mass, mix, out, plant, shift, WHITE } from "./tour-site-kit.js?v=20261226cards23";
-import { MADE, paint } from "./tour-world.js?v=20261226cards23";
+import { rect } from "./tour-mason.js?v=20261226inside2";
+import { awning, facade, helipad, inset, long, mass, mix, out, plant, shift, WHITE } from "./tour-site-kit.js?v=20261226inside2";
+import { MADE, paint } from "./tour-world.js?v=20261226inside2";
 
 // ── 삼성타운: 유리 덩어리들이 나무 짜맞춤처럼 서로 물려 있다 ──
 const SS = [0.935, 0.3546], FIN = "ssGlass", SHADE = paint("#3C4850", MADE.metal);

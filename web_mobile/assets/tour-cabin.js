@@ -1,8 +1,8 @@
 // 3D 임장의 차량 내부: 차를 빼앗아 탈 때 열린 문 안으로 보이는 실내와 1인칭 운전석의 대시보드, 계기판, 운전대, 좌석, 문 안쪽 내장재.
 // 차의 겉면이 열린 문 자리에서 오려지므로, 실내의 모든 요소는 차체 외곽 안쪽에 맞추어 배치하고 문이 열린 쪽 내장판만 감춘다.
 import { Group, Mesh } from "./vendor/three.js?v=188c";
-import { gear } from "./tour-arms.js?v=20261226cards23";
-import { paint, Pile } from "./tour-world.js?v=20261226cards23";
+import { gear } from "./tour-arms.js?v=20261226inside2";
+import { paint, Pile } from "./tour-world.js?v=20261226inside2";
 
 const SKIN = paint("#2B2D31", 0.05), SOFT = paint("#1C1D20", 0.03), SEAM = paint("#4E5258", 0.16), TRIM = paint("#9EA3AC", 0.25), RUG = paint("#151619"), ROOF = paint("#8C8982");
 const SEAT = paint("#302D2A", 0.05), BOLSTER = paint("#1F1E1D", 0.04), SPORT_SEAT = paint("#1E2024", 0.05), SPORT_RED = paint("#521114", 0.07), BUS_SEAT = paint("#254A7C", 0.06), BUS_POLE = paint("#E0B028", 0.14);
@@ -216,11 +216,11 @@ export class Cabin {
   // 운전대를 잡은 두 손목의 자리 [왼손, 오른손]: 차를 기준으로 [왼쪽, 높이, 앞]
   grips(kind, turn) {
     const [ex, eh, ez] = this.eyes[kind], bus = kind === this.bus, sport = !bus && this.sizes[kind].tall < 1.36;
-    const r = (bus ? 0.23 : sport ? 0.165 : 0.18) + 0.015, tilt = bus ? BUS_TILT : TILT, held = Math.max(-0.5, Math.min(0.5, turn * 0.6));
+    const r = (bus ? 0.23 : sport ? 0.165 : 0.18), tilt = bus ? BUS_TILT : TILT, held = Math.max(-0.5, Math.min(0.5, turn * 0.6));
     const wy = eh - (bus ? 0.44 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
     return [1, -1].map((s) => {
       const by = s * 1.35 - held, x = Math.sin(by) * r, up = Math.cos(by) * r;
-      return [ex + x, wy + up * Math.cos(tilt) + 0.05 * Math.sin(tilt), wz + up * Math.sin(tilt) - 0.075];
+      return [ex + x, wy + up * Math.cos(tilt), wz + up * Math.sin(tilt)];
     });
   }
 }

@@ -1,11 +1,11 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261226cards23";
-import { DOORS } from "./tour-car.js?v=20261226cards23";
-import { Gearbox } from "./tour-motor.js?v=20261226cards23";
-import { SHAPE } from "./tour-drive.js?v=20261226cards23";
-import { DRIVERS } from "./tour-look.js?v=20261226cards23";
-import { brush, BODY, reach } from "./tour-walk.js?v=20261226cards23";
+import { Cabin } from "./tour-cabin.js?v=20261226inside2";
+import { DOORS } from "./tour-car.js?v=20261226inside2";
+import { Gearbox } from "./tour-motor.js?v=20261226inside2";
+import { SHAPE } from "./tour-drive.js?v=20261226inside2";
+import { DRIVERS } from "./tour-look.js?v=20261226inside2";
+import { brush, BODY, reach } from "./tour-walk.js?v=20261226inside2";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),
@@ -28,7 +28,7 @@ const BIKE = 7, BUS = 6;
 const driverOf = ({ kind, luck }) => [DRIVERS[kind][Math.floor(luck * 97) % DRIVERS[kind].length], luck]; // 차종에 어울리는 운전자. 같은 차는 늘 같은 사람이 몬다
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
 const KERB = 0.4, SHORE = -8, DEEP = -10.6; // 바퀴가 타고 넘는 턱(m), 이보다 낮은 바닥은 강이다, 물에 잠긴 높이
-const SADDLE = { hip: [0, 0.87, -0.14], feet: [0.195, 0.37, 0.24], hands: [0.32, 1.02, 0.26] }; // 오토바이에 앉은 엉덩이, 두 발, 두 손의 자리 [왼쪽, 높이, 앞]
+const SADDLE = { hip: [0, 0.87, -0.14], feet: [0.195, 0.37, 0.24], hands: [0.31, 0.967, 0.355] }; // 오토바이에 앉은 엉덩이, 두 발, 두 손의 자리 [왼쪽, 높이, 앞]
 const PARK = { gas: 0, brake: 0.6, steer: 0, park: true }; // 아무도 몰지 않는 차
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -241,14 +241,14 @@ export class Wheel {
     const [fx, fy, fz] = SADDLE.feet, [hx, hy, hz] = SADDLE.hands, rest = smooth(1 - Math.abs(car.go) / 0.9) * (this.driving ? 1 : 0); // 멈추면 왼발을 땅에 딛는다
     const foot = (s) => { const [x, y, z] = put([s * fx, fy, fz]), down = s > 0 ? rest : 0; return { x: mix(x, 0.36, down), y: mix(y, 0.1, down) + (s === -side ? raise : 0), z: mix(z, 0.02, down), yaw: s * 0.12, pitch: 0, toe: 0 }; };
     me.sit = { k, hip: put(SADDLE.hip), feet: [foot(1), foot(-1)], tilt: [-nose + 0.14 + 0.08 * Math.min(1, Math.abs(car.go) / 12), lean] };
-    this.hands = [1, -1].map((s) => ({ at: put([s * hx, hy, hz]), want: smooth(k * 1.4 - 0.4), pole: [0.9, -0.8, -0.3] }));
+    this.hands = [1, -1].map((s) => ({ at: put([s * hx, hy, hz]), want: smooth(k * 1.4 - 0.4), fist: true, pole: [0.9, -0.8, -0.3] }));
   }
 
   // 1인칭으로 차를 몰 때: 눈 아래에 앉은 몸과 운전대를 잡은 두 팔
   hold() {
     const { car, tour } = this, { eye: [x, h, z] } = RIDES[car.kind], turn = (car.bend || 0) * 3.2;
     tour.me.sit = { k: 1, hip: [x, h - 0.72, z - 0.1], feet: [1, -1].map((s) => ({ x: x + s * 0.13, y: h - 0.82, z: z + 0.55, yaw: 0, pitch: 0, toe: 0 })), tilt: [0.06, 0] };
-    this.hands = this.cabin.grips(car.kind, turn).map((at) => ({ at, want: 1, pole: [0.8, -1, -0.2] }));
+    this.hands = this.cabin.grips(car.kind, turn).map((at) => ({ at, want: 1, fist: true, pole: [0.8, -1, -0.2] }));
   }
 
   // 그리기 직전에 실내를 차에 맞춘다. 1인칭 운전 중이거나, 차를 뺏고 내리며 문이 열려 있을 때 보인다
