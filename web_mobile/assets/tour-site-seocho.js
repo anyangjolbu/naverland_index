@@ -164,7 +164,7 @@ export function stmary(m) {
   mass(m, rect(-54.6, -45, -36.8, -16), 0, 13, "smStone", { roof: "lawn" }); m.cap(rect(-36.8, -42, 20, -16), 9, "lawn"); m.lathe(-46, -24, [[4.4, 0], [6.4, 17], [0, 17]], "bottaSlot", { n: 24 });
   if (!m.lod) {
     awning(m, [-28, -56.4], [18, -56.4], 9, 5.2, { posts: 6, r: 0.3, light: 1 }); m.wall([-26, -56.5], [14, -56.5], 0, 4.8, "door", { m: 1, v: 0 });
-    for (let a = -52; a < 46; a += 14) m.wash([a, -17.7], [a + 14, -17.7], P, P + 24, "cool", { power: 0.3 });
+    for (let a = -52; a < 46; a += 14) m.wash([a, -17.7], [a + 14, -17.7], P, P + 24, "white", { power: 0.3 });
   }
   m.sign("서울성모병원", 24, -17.65, H - 4.2, 270, 3.4, { ink: "#1F5E93", glow: 2.4, most: 30 }); m.sign("서울성모병원", -55.05, -3.5, H - 5.4, 180, 2.6, { ink: "#1F5E93", glow: 2.4, most: 22 });
   m.solid(rect(-55, -16, 52, 61), P); m.solid(rect(-54, -56, 54, -16), 21);

@@ -79,7 +79,7 @@ export function jangchung(m) {
   // 들머리: 유리 현관과 넓은 차양
   const hall = rect(36, -13, 46.5, 13); mass(m, hall, -2, 0, "jcBase", { roof: null }); mass(m, hall, 0, 7.4, "jcHall", { roof: "roof" }); m.prism(rect(35, -15, 50.5, 15), 7.4, 8.5, "jcWhite", "jcWhite", { under: WHITE }); m.solid(hall, 8); for (const b of [-13.6, -4.6, 4.6, 13.6]) m.column(49.6, b, 0.24, -1, 7.5, STEEL);
   m.sign("장충체육관", 50.6, 0, 8.9, 0, 2.6, { ink: "#3C6478", glow: 2.6, most: 24 }); m.sign("JANGCHUNG ARENA", 50.62, 0, 7.6, 0, 0.75, { ink: "#33515F", glow: 1.4, most: 24 }); for (const s of [-8, 0, 8]) if (!m.lod) m.pool(49, s, 9, 0.8);
-  m.wash([39, -13], [39, 13], 5.5, 11.6, "cool", { power: 0.4 });
+  m.wash([39, -13], [39, 13], 5.5, 11.6, "white", { power: 0.4 });
 }
 
 // ── 신라호텔: 언덕 위의 붉은 갈색 판, 앞에 검은 기와를 얹은 로비 ──
