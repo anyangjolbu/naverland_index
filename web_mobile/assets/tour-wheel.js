@@ -90,8 +90,8 @@ export class Wheel {
   get icon() { return this.jammed ? "free" : this.near?.kind === BIKE ? "bike" : "car"; }
 
   // 다가가 타기 시작한다
-  take() {
-    const { tour, near: car } = this, { me, cars, hud } = tour;
+  take(target = this.near) {
+    const { tour } = this, car = target, { me, cars, hud } = tour;
     if (!car?.lane || this.car) return false;
     this.near = null;
     cars.wake(car);
@@ -111,7 +111,7 @@ export class Wheel {
   open([side, along], h, car = this.car) {
     const { footing, cars } = this.tour, [x, y] = this.at(side, along, car), [ox, oy] = this.at(Math.sign(side) * SHAPE[car.kind].wide * 0.3, along, car), f = footing.floor(x, y, h);
     return f.place !== "high" && Math.abs(f.h - h) < 1 && f.h > SHORE && !footing.beyond(x, y) && !footing.blocked(x, y, 0.4, f.h) && footing.clear(ox, oy, h + 0.9, x, y, h + 0.9) === 1
-      && !cars.near.some((c) => { if (c === car || !c.lane) return false; const { long, wide } = SHAPE[c.kind]; return Math.abs(c.h - h) < 2 && brush({ x: c.x, y: c.y, ux: c.ux, uy: c.uy, long: long / 2, wide: wide / 2 }, x, y).d < BODY; });
+      && ![...cars.near, ...(cars.extra || [])].some((c) => { if (c === car || !c.lane) return false; const { long, wide } = SHAPE[c.kind]; return Math.abs(c.h - h) < 2 && brush({ x: c.x, y: c.y, ux: c.ux, uy: c.uy, long: long / 2, wide: wide / 2 }, x, y).d < BODY; });
   }
 
   to(phase) { this.phase = phase; this.t = 0; }
@@ -308,6 +308,7 @@ export class Wheel {
   drop(empty = true) {
     const { car, tour } = this;
     if (!car) return;
+    const sharePark = empty && (this.driving || this.phase === "out" || car.claimed);
     if (this.driving || this.phase === "out") Object.assign(car, { empty, left: 0 });
     if (empty && this.phase === "go") empty = false;
     if (car.kind !== BIKE && this.phase === "out") tour.fight.sound.play("shut", null, 0.7);
@@ -316,6 +317,8 @@ export class Wheel {
     Object.assign(this, { car: null, near: null, hands: null, jammed: false, out: 0, rest: 0 });
     tour.me.sit = null;
     this.to("");
+    // 멀티플레이 방에 있으면 내린 차를 방 공유 주차 차량으로 올리고 중복 로컬 사본은 치운다
+    if (sharePark && tour.multi?.onDriverDrop(car)) tour.cars.leave(car);
   }
 
   horn() { const { car, tour } = this; if (!car) return; tour.fight.sound.play("horn", null, 0.9); const [x, y] = this.at(0, SHAPE[car.kind].long / 2 + 3); tour.folk.scare(x, y, 5); }
@@ -552,10 +555,11 @@ export class Wheel {
     return -v;
   }
 
-  // 둘레의 다른 차와 부딪힌다. 무거운 쪽이 덜 밀린다
+  // 둘레의 다른 차와 부딪힌다. 무거운 쪽이 덜 밀린다. 친구 차·공유 주차 차량은 밀거나 부수지 못하고 내 차만 튕긴다
   traffic(car) {
     const { cars, time } = this.tour, me = SHAPE[car.kind], m = RIDES[car.kind].mass;
-    for (const o of cars.near) {
+    const others = cars.extra?.length ? [...cars.near, ...cars.extra] : cars.near;
+    for (const o of others) {
       const b = SHAPE[o.kind];
       if (o === car || !o.lane || Math.abs(o.h - car.h) > 2 || Math.hypot(o.x - car.x, o.y - car.y) > (me.long + b.long) / 2 + 0.6) continue;
       let worst = 0.004, hit = null;
@@ -564,12 +568,14 @@ export class Wheel {
         if (r - t.d > worst) { worst = r - t.d; hit = [side, along, r, t.nx, t.ny]; }
       }
       if (!hit) continue;
-      const [side, along, r, nx, ny] = hit, weight = RIDES[o.kind].mass, share = weight / (weight + m), slip = o.slip || 0, ox = o.ux * o.go - o.uy * slip, oy = o.uy * o.go + o.ux * slip;
-      const a = along - (nx * car.ux + ny * car.uy) * r, s = side - (ny * car.ux - nx * car.uy) * r, [x, y] = this.at(s, a, car), v = this.bounce(car, nx, ny, a, share, ox, oy), give = o.lane.loose ? 1 - share : 0;
+      const fixed = !!(o.peer || o.shared);
+      const [side, along, r, nx, ny] = hit, weight = RIDES[o.kind].mass, share = fixed ? 1 : weight / (weight + m), slip = o.slip || 0, ox = o.ux * o.go - o.uy * slip, oy = o.uy * o.go + o.ux * slip;
+      const a = along - (nx * car.ux + ny * car.uy) * r, s = side - (ny * car.ux - nx * car.uy) * r, [x, y] = this.at(s, a, car), v = this.bounce(car, nx, ny, a, share, ox, oy), give = !fixed && o.lane.loose ? 1 - share : 0;
       car.x += nx * worst * (1 - give);
       car.y += ny * worst * (1 - give);
       if (give) { o.x -= nx * worst * give; o.y -= ny * worst * give; o.fixed ||= 1; }
       if (v < 0.4) continue;
+      if (fixed) { if (v >= 2) this.knock(car, s, a, v); continue; }
       const [os, oa] = this.into(x, y, o), f = v * 1.12 * (1 - share), turn = (oa * -(ny * o.ux - nx * o.uy) * f) / ((b.long ** 2 + b.wide ** 2) / 12);
       cars.kick(o, -nx * f * (o.lane.loose ? 1 : 2.4), -ny * f * (o.lane.loose ? 1 : 2.4), turn);
       if (!o.lane.loose) Object.assign(o, { pinned: Math.max(o.pinned, 1 + v * 0.3), waited: Math.max(o.waited, 1.2), held: true }); // 받힌 차는 서서 경적을 울린다

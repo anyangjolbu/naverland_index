@@ -802,6 +802,7 @@ class Tour {
     this.wheel.paint();
     this.multi?.paintCabin();
     this.shower.lend(rows);
+    this.multi?.keepOutdoor(rows);
     this.people.draw(rows);
     this.shower.open(rows);
     this.board.draw(this.me, seen);
@@ -876,10 +877,10 @@ class Tour {
       if (dir === null && was < 0.12) me.vx = me.vy = 0;
     }
     if (Math.hypot(me.vx, me.vy) > 0.02 && footing.move(me, me.vx * dt, me.vy * dt) && at - (this.edged || 0) > 5000) { this.edged = at; this.hud.say("여기까지 둘러볼 수 있어요"); }
-    if (me.touch) { // 차에 닿았다. 뛰거나 퀵보드로 들이받으면 차가 우그러진다
+    if (me.touch) { // 차에 닿았다. 뛰거나 퀵보드로 들이받으면 차가 우그러진다. 친구 차는 부수지 않는다
       const { car, nx, ny } = me.touch, v = Math.min(me.speed, -(me.vx * nx + me.vy * ny)), x = me.x - nx * BODY, y = me.y - ny * BODY;
       me.touch = null;
-      if (v > 5 && this.time > (this.rammed || 0)) { this.rammed = this.time + 0.5; this.cars.ram(car, x, y, nx, ny, v); this.fight.wreck(car, x, y, v / 25); }
+      if (!car.peer && !car.shared && v > 5 && this.time > (this.rammed || 0)) { this.rammed = this.time + 0.5; this.cars.ram(car, x, y, nx, ny, v); this.fight.wreck(car, x, y, v / 25); }
     }
     const went = Math.hypot(me.x - x0, me.y - y0);
     this.walked += went;
@@ -1443,7 +1444,7 @@ class Tour {
     if (name === "act" && mode === "walk" && wheel.driving) { if (wheel.jammed) wheel.rescue(); else wheel.leave(); return; }
     if (name === "exit" && mode === "walk") wheel.leave();
     if (name === "horn" && mode === "walk") wheel.horn();
-    if (name === "act" && mode === "walk" && this.doorAt === undefined && !wheel.car && multi?.nearRide) { multi.board(); return; }
+    if (name === "act" && mode === "walk" && this.doorAt === undefined && !wheel.car && (multi?.nearRide || multi?.nearPark)) { multi.board(); return; }
     if (name === "act" && mode === "walk" && this.doorAt === undefined && wheel.near) { wheel.take(); return; }
     if (name === "jump" && mode === "walk" && !me.up) { me.up = true; me.vh = 4.3; if (me.on) { me.vx += me.on.ux * me.on.go; me.vy += me.on.uy * me.on.go; me.on = null; } } // 달리는 차에서 뛰면 그 빠르기로 날아간다
     if (name === "eye" && mode === "walk") { this.first = !this.first; this.view.zoom = 1; hud.first(this.first); if (!this.first && this.gaze.tilting) this.act("lean"); else if (this.first && !this.gaze.desk && !this.leant && !this.hinted) { this.hinted = true; hud.say("자이로를 누르면 폰을 돌리는 대로 둘러봐요", 3600); } this.blend = { from: { ...this.eye }, t: 0, time: 0.35 }; }

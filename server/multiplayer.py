@@ -37,6 +37,9 @@ log = logging.getLogger("naverland.multi")
 
 ROOM_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 CID_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
+VER_RE = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
+CHAMBER_RE = re.compile(r"^[A-Za-z0-9_:.,-]{1,40}$")
+_TOUR_VER_RE = re.compile(r"tour-multi\.js\?v=([A-Za-z0-9._-]{1,32})")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069<>\"'&]")
 _SPACE_RE = re.compile(r"\s+")
 
@@ -68,6 +71,11 @@ CELL_SIZE = 200.0
 
 RIDE_BOARD_DIST = 12.0  # max distance (m) to board a friend's car
 RIDE_MAX_SPEED = 12.0  # max car speed (m/s, ~43 km/h) to allow boarding
+
+PARK_TTL = 600.0  # parked shared cars expire after 10 minutes
+PARK_NEAR_RADIUS = AOI_LEAVE  # or when nobody in the room is nearby (360 m)
+PARK_CLAIM_DIST = 12.0  # max distance (m) to claim a shared parked car
+PARK_MIN_H = -7.5  # do not keep cars sunk in the Han River
 
 # Covers all 1,020 Seoul tiles in tiles.json (x: -20400..17200, y: -9200..22000) with margin
 X_RANGE = (-30_000.0, 30_000.0)
@@ -168,6 +176,11 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
     br = _bounded_int(msg.get("br", 0), 0, 1)
     rv = _bounded_int(msg.get("rv", 0), 0, 1)
     ts = _bounded_int(msg.get("ts", 0), 0, CLOCK_MAX)
+    raw_rm = msg.get("rm", "")
+    if raw_rm is None:
+        raw_rm = ""
+    if not isinstance(raw_rm, str) or (raw_rm != "" and not CHAMBER_RE.fullmatch(raw_rm)):
+        return None
 
     if (
         x is None
@@ -204,7 +217,44 @@ def validate_update(msg: dict[str, Any]) -> dict[str, Any] | None:
         "br": br,
         "rv": rv,
         "ts": ts,
+        "rm": raw_rm,
     }
+
+
+def validate_park(msg: dict[str, Any]) -> dict[str, Any] | None:
+    x = _finite_float(msg.get("x"), X_RANGE[0], X_RANGE[1], 2)
+    y = _finite_float(msg.get("y"), Y_RANGE[0], Y_RANGE[1], 2)
+    h = _finite_float(msg.get("h"), H_RANGE[0], H_RANGE[1], 2)
+    f_raw = _finite_float(msg.get("f"), -YAW_ABS_MAX, YAW_ABS_MAX, 4)
+    c = _bounded_int(msg.get("c"), 0, CAR_RANGE[1])
+    cl = _finite_float(msg.get("cl", 0.0), 0.0, 0.9999, 3)
+    no = _finite_float(msg.get("no", 0.0), SLOPE_RANGE[0], SLOPE_RANGE[1], 3)
+    ti = _finite_float(msg.get("ti", 0.0), SLOPE_RANGE[0], SLOPE_RANGE[1], 3)
+    if (
+        x is None
+        or y is None
+        or h is None
+        or f_raw is None
+        or c is None
+        or cl is None
+        or no is None
+        or ti is None
+        or h < PARK_MIN_H
+    ):
+        return None
+    f = round(math.atan2(math.sin(f_raw), math.cos(f_raw)), 3)
+    return {"x": x, "y": y, "h": h, "f": f, "c": c, "cl": cl, "no": no, "ti": ti}
+
+
+def detect_tour_version(web_mobile_dir: Path | None = None) -> str:
+    """Read the deployed tour version tag from tour.js so deploys match automatically."""
+    try:
+        root = web_mobile_dir or (Path(__file__).resolve().parent.parent / "web_mobile")
+        text = (root / "assets" / "tour.js").read_text(encoding="utf-8")
+        match = _TOUR_VER_RE.search(text)
+        return match.group(1) if match else ""
+    except OSError:
+        return ""
 
 
 def _cell_of(x: float, y: float) -> tuple[int, int]:
@@ -283,6 +333,7 @@ class Peer:
     br: int = 0
     rv: int = 0
     ts: int = 0
+    rm: str = ""
     passenger_id: str | None = None
     riding_driver_id: str | None = None
     cell: tuple[int, int] | None = None
@@ -337,6 +388,8 @@ class Peer:
         }
         if self.ts:
             payload["ts"] = self.ts
+        if self.rm:
+            payload["rm"] = self.rm
         if self.riding_driver_id is not None:
             payload["rd"] = self.riding_driver_id
         payload.update(self._car_fields())
@@ -356,6 +409,8 @@ class Peer:
         }
         if self.ts:
             entry["ts"] = self.ts
+        if self.rm:
+            entry["rm"] = self.rm
         if self.riding_driver_id is not None:
             entry["rd"] = self.riding_driver_id
         entry.update(self._car_fields())
@@ -471,6 +526,41 @@ class Peer:
             return False
 
 
+@dataclass
+class ParkedCar:
+    """A car left parked in the room when a player exits it (1 per owner, 10 min TTL or nobody nearby)."""
+
+    id: str
+    owner_key: str
+    x: float
+    y: float
+    h: float
+    f: float
+    c: int
+    cl: float
+    no: float
+    ti: float
+    created_at: float
+    observers: set[str] = field(default_factory=set)
+
+    def payload(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "t": "park",
+            "id": self.id,
+            "x": self.x,
+            "y": self.y,
+            "h": self.h,
+            "f": self.f,
+            "c": self.c,
+            "cl": self.cl,
+        }
+        if self.no:
+            out["no"] = self.no
+        if self.ti:
+            out["ti"] = self.ti
+        return out
+
+
 class Room:
     def __init__(self, room_id: str, now: float, max_players: int = MAX_ROOM_PLAYERS) -> None:
         self.id = room_id
@@ -479,6 +569,8 @@ class Room:
         self.empty_since: float | None = now
         self.peers: dict[str, Peer] = {}
         self.grid: dict[tuple[int, int], set[str]] = {}
+        self.parked: dict[str, ParkedCar] = {}
+        self._park_seq: int = 0
 
     def _set_cell(self, peer: Peer, new_cell: tuple[int, int] | None) -> None:
         if peer.cell == new_cell:
@@ -581,13 +673,131 @@ class Room:
         driver.enqueue_event({"t": "rider", "id": passenger.id, "name": passenger.name}, urgent=True)
         self._push_driver_seat_state(driver)
 
+    def _remove_parked(self, car_id: str, *, urgent: bool = False) -> ParkedCar | None:
+        car = self.parked.pop(car_id, None)
+        if car is None:
+            return None
+        ev = {"t": "unpark", "id": car.id}
+        for oid in list(car.observers):
+            other = self.peers.get(oid)
+            if other is not None:
+                other.enqueue_event(ev, urgent=urgent)
+        car.observers.clear()
+        return car
+
+    def park_car(self, peer: Peer, data: dict[str, Any], now: float | None = None) -> ParkedCar | None:
+        """Leave a car parked in the room (max 1 per owner). Visible to all nearby peers including new joiners."""
+        now = time.monotonic() if now is None else now
+        if not peer.has_pos or math.hypot(peer.x - data["x"], peer.y - data["y"]) > 25.0:
+            return None
+        owner_key = peer.cid or peer.id
+        # Enforce 1 parked car per owner: replace any previous car owned by this player
+        for old_id in [cid for cid, car in self.parked.items() if car.owner_key == owner_key]:
+            self._remove_parked(old_id, urgent=True)
+
+        self._park_seq += 1
+        car_id = f"k{self._park_seq}"
+        car = ParkedCar(
+            id=car_id,
+            owner_key=owner_key,
+            x=data["x"],
+            y=data["y"],
+            h=data["h"],
+            f=data["f"],
+            c=data["c"],
+            cl=data["cl"],
+            no=data["no"],
+            ti=data["ti"],
+            created_at=now,
+        )
+        # Only keep it if at least one peer in the room is nearby (within PARK_NEAR_RADIUS)
+        near_peers = [
+            p for p in self.peers.values()
+            if p.has_pos and math.hypot(p.x - car.x, p.y - car.y) <= PARK_NEAR_RADIUS
+        ]
+        if not near_peers:
+            return None
+        self.parked[car.id] = car
+        ev = car.payload()
+        for p in near_peers:
+            if math.hypot(p.x - car.x, p.y - car.y) <= AOI_ENTER:
+                car.observers.add(p.id)
+                p.enqueue_event(ev, urgent=True)
+        return car
+
+    def claim_parked(self, peer: Peer, car_id: Any, now: float | None = None) -> None:
+        """Server-authoritative claim of a parked shared car: first valid claim wins."""
+        now = time.monotonic() if now is None else now
+        self.prune_parked(now)
+        if not isinstance(car_id, str) or not car_id:
+            peer.enqueue_event({"t": "claim", "ok": False, "reason": "bad_car"}, urgent=True)
+            return
+        if peer.a == "drive" or peer.riding_driver_id is not None:
+            peer.enqueue_event({"t": "claim", "ok": False, "car": car_id, "reason": "busy"}, urgent=True)
+            return
+        car = self.parked.get(car_id)
+        if car is None:
+            peer.enqueue_event({"t": "claim", "ok": False, "car": car_id, "reason": "taken"}, urgent=True)
+            return
+        if not peer.has_pos or math.hypot(peer.x - car.x, peer.y - car.y) > PARK_CLAIM_DIST:
+            peer.enqueue_event({"t": "claim", "ok": False, "car": car_id, "reason": "too_far"}, urgent=True)
+            return
+        self._remove_parked(car.id, urgent=True)
+        peer.enqueue_event(
+            {
+                "t": "claim",
+                "ok": True,
+                "car": car.id,
+                "c": car.c,
+                "cl": car.cl,
+                "x": car.x,
+                "y": car.y,
+                "h": car.h,
+                "f": car.f,
+                "no": car.no,
+                "ti": car.ti,
+            },
+            urgent=True,
+        )
+
+    def prune_parked(self, now: float | None = None) -> int:
+        """Remove parked cars older than PARK_TTL (10 min) or with nobody nearby in the room."""
+        if not self.parked:
+            return 0
+        now = time.monotonic() if now is None else now
+        positioned = [p for p in self.peers.values() if p.has_pos]
+        stale: list[str] = []
+        for cid, car in self.parked.items():
+            if now - car.created_at >= PARK_TTL:
+                stale.append(cid)
+                continue
+            if not any(math.hypot(p.x - car.x, p.y - car.y) <= PARK_NEAR_RADIUS for p in positioned):
+                stale.append(cid)
+        for cid in stale:
+            self._remove_parked(cid)
+        return len(stale)
+
+    def sync_parked_for_peer(self, peer: Peer) -> None:
+        """Send nearby parked cars to `peer` (including newly joined peers) and unpark distant ones."""
+        if not self.parked or not peer.has_pos:
+            return
+        for car in self.parked.values():
+            dist = math.hypot(peer.x - car.x, peer.y - car.y)
+            seeing = peer.id in car.observers
+            if seeing and dist > AOI_LEAVE:
+                car.observers.discard(peer.id)
+                peer.enqueue_event({"t": "unpark", "id": car.id})
+            elif not seeing and dist <= AOI_ENTER:
+                car.observers.add(peer.id)
+                peer.enqueue_event(car.payload(), urgent=True)
+
     def evict_cid(self, cid: str, now: float) -> list[WebSocket]:
         """Remove any stale half-open socket belonging to the same reconnecting tab."""
         stale = [p for p in self.peers.values() if p.cid == cid]
         sockets: list[WebSocket] = []
         for old in stale:
             sockets.append(old.ws)
-            self.remove_peer(old.id, now)
+            self.remove_peer(old.id, now, auto_park=False)
         return sockets
 
     def add_peer(self, peer: Peer) -> bool:
@@ -597,14 +807,30 @@ class Room:
         self.empty_since = None
         return True
 
-    def remove_peer(self, peer_id: str, now: float) -> None:
+    def remove_peer(self, peer_id: str, now: float, *, auto_park: bool = True) -> None:
         peer = self.peers.get(peer_id)
         if peer is None:
             return
+        was_car = (
+            {
+                "x": peer.x,
+                "y": peer.y,
+                "h": peer.h,
+                "f": peer.f,
+                "c": peer.c,
+                "cl": peer.cl,
+                "no": peer.no,
+                "ti": peer.ti,
+            }
+            if auto_park and peer.has_pos and peer.a == "drive" and peer.c >= 0 and peer.h >= PARK_MIN_H
+            else None
+        )
         peer.alive = False
         self.detach_ride(peer, reason="driver_gone", notify_self=False)
         self.peers.pop(peer_id, None)
         self._set_cell(peer, None)
+        for car in self.parked.values():
+            car.observers.discard(peer.id)
         gone_ev = {"t": "gone", "id": peer.id}
         for oid in list(peer.observers):
             other = self.peers.get(oid)
@@ -618,6 +844,9 @@ class Room:
         peer.visible.clear()
         peer.observers.clear()
         peer.urgent_ev.set()
+        if was_car is not None and self.peers:
+            self.park_car(peer, was_car, now=now)
+        self.prune_parked(now)
         if not self.peers:
             self.empty_since = now
         else:
@@ -653,6 +882,7 @@ class Room:
         peer.br = state["br"]
         peer.rv = state["rv"]
         peer.ts = state["ts"]
+        peer.rm = state["rm"]
         peer.has_pos = True
 
         # Auto-dismount passenger if driver exits car, or clear stale ride if passenger starts driving
@@ -660,6 +890,9 @@ class Room:
             self.detach_ride(peer, reason="driver_left")
         if peer.riding_driver_id is not None and peer.a == "drive":
             self.detach_ride(peer, reason="left")
+
+        self.prune_parked()
+        self.sync_parked_for_peer(peer)
 
         cell = _cell_of(peer.x, peer.y)
         self._set_cell(peer, cell)
@@ -764,11 +997,13 @@ class RoomHub:
         max_rooms: int = MAX_ROOMS,
         key: bytes | None = None,
         flush_interval: float = FLUSH_INTERVAL,
+        version: str | None = None,
     ) -> None:
         self.key = key or secrets.token_bytes(32)
         self.max_players = max_players
         self.max_rooms = max_rooms
         self.flush_interval = flush_interval
+        self.version = detect_tour_version() if version is None else version
         self.rooms: dict[str, Room] = {}
         self._create_hits: dict[str, deque[float]] = {}
 
@@ -846,9 +1081,10 @@ def mount(
     norm_netloc: Callable[[str], str],
     hub: RoomHub | None = None,
     key_path: Path | None = None,
+    version: str | None = None,
 ) -> RoomHub:
     """Attach invite-only room creation and WebSocket relay routes to FastAPI app."""
-    room_hub = hub or RoomHub(key=load_key(key_path))
+    room_hub = hub or RoomHub(key=load_key(key_path), version=version)
     app.state.multi_hub = room_hub
 
     @app.post("/api/multi/room")
@@ -875,6 +1111,10 @@ def mount(
 
         raw_cid = ws.query_params.get("cid", "")
         cid = raw_cid if CID_RE.fullmatch(raw_cid) else None
+        raw_v = ws.query_params.get("v", "")
+        client_ver = raw_v if VER_RE.fullmatch(raw_v) else ""
+        server_ver = room_hub.version or ""
+        stale_ver = bool(client_ver and server_ver and client_ver != server_ver)
         if cid is not None:
             stale_sockets = room.evict_cid(cid, time.monotonic())
             for old_ws in stale_sockets:
@@ -901,20 +1141,21 @@ def mount(
             await ws.close(code=CLOSE_ROOM_FULL, reason="room full")
             return
 
-        welcome = json.dumps(
-            {
-                "t": "welcome",
-                "id": peer.id,
-                "room": room.id,
-                "name": peer.name,
-                "look": peer.look,
-                "count": len(room.peers),
-                "aoi": int(AOI_ENTER),
-                "max": room.max_players,
-            },
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+        welcome_obj: dict[str, Any] = {
+            "t": "welcome",
+            "id": peer.id,
+            "room": room.id,
+            "name": peer.name,
+            "look": peer.look,
+            "count": len(room.peers),
+            "aoi": int(AOI_ENTER),
+            "max": room.max_players,
+        }
+        if server_ver:
+            welcome_obj["ver"] = server_ver
+        if stale_ver:
+            welcome_obj["stale"] = True
+        welcome = json.dumps(welcome_obj, ensure_ascii=False, separators=(",", ":"))
         if not await peer.send_direct(welcome):
             room.remove_peer(peer.id, time.monotonic())
             return
@@ -958,6 +1199,7 @@ def mount(
                     except Exception:
                         pass
                     return
+                room.prune_parked()
                 ok = await peer.send_direct(ping_txt, timeout=2.0)
                 if not ok:
                     return
@@ -1044,6 +1286,19 @@ def mount(
                 elif kind == "unride":
                     if peer.riding_driver_id is not None:
                         room.detach_ride(peer, reason="left")
+
+                elif kind == "park":
+                    park_data = validate_park(msg)
+                    if park_data is None:
+                        peer.bad_frames += 1
+                        if peer.bad_frames >= MAX_BAD_FRAMES:
+                            await ws.close(code=CLOSE_BAD_FRAME, reason="invalid park")
+                            break
+                        continue
+                    room.park_car(peer, park_data)
+
+                elif kind == "claim":
+                    room.claim_parked(peer, msg.get("car"))
 
                 elif kind == "pong":
                     continue

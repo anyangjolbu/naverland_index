@@ -478,16 +478,150 @@ def test_client_multiplayer_invariants():
     multi = (assets / "tour-multi.js").read_text(encoding="utf-8")
     tour = (assets / "tour.js").read_text(encoding="utf-8")
     drive = (assets / "tour-drive.js").read_text(encoding="utf-8")
+    wheel = (assets / "tour-wheel.js").read_text(encoding="utf-8")
+    folk = (assets / "tour-folk.js").read_text(encoding="utf-8")
+    inside = (assets / "tour-inside.js").read_text(encoding="utf-8")
     hud = (assets / "tour-hud.js").read_text(encoding="utf-8")
     assert "PEER_CAP = [4, 6, 10, 16]" in multi
     assert 'startsWith("m.")' not in multi and "HELD_PARTS" in multi
     assert "peerCarGeometry" not in multi  # Phase 2A: uses Garage, no box placeholder
     assert "offsetSpawn()" in multi and "rideMove(dt)" in multi and "paintCabin()" in multi
+    assert "currentRoom()" in multi and "indoorDraw(" in multi and "onDriverDrop(" in multi and "noteStaleVersion()" in multi
     assert "this.multi?.tick(dt)" in tour and "if (this.multi?.active) this.multi.collect(" in tour
     assert "extra: this.multi?.active ? this.multi.cars(eye) : null" in tour
-    assert "paint(eye, dt, extra = null)" in drive
+    assert "paint(eye, dt, extra = null)" in drive and "if (car.peer || car.shared) return" in drive
+    assert "const fixed = !!(o.peer || o.shared);" in wheel and "tour.multi?.onDriverDrop(car)" in wheel
+    assert "const peerCars = this.cars?.extra;" in folk
+    assert "this.tour.multi?.indoorDraw(true" in inside and "this.tour.multi?.indoorDraw(false" in inside
     assert 'data-do="multi"' in hud
     assert "now - this.heardAt > SILENT" in multi  # a socket that died silently is noticed
+
+
+# ── Phase 2B: Shared parked cars, indoor chamber IDs, and version check ─────
+
+
+def test_parked_car_shared_new_joiner_claim_authority_and_one_per_owner(client):
+    assert mp.validate_park({"x": 10, "y": 20, "h": 1.0, "f": 0.5, "c": 9, "cl": 0.4}) is not None
+    assert mp.validate_park({"x": 10, "y": 20, "h": -9.0, "f": 0.5, "c": 9, "cl": 0.4}) is None  # sunk in river
+    assert mp.validate_park({"x": 10, "y": 20, "h": 1.0, "f": 0.5, "c": -1, "cl": 0.4}) is None
+
+    room = _create_room(client)
+    with client.websocket_connect(f"/ws/tour/{room}?cid=ownerCar0001") as ws_a, client.websocket_connect(f"/ws/tour/{room}?cid=friendCar002") as ws_b:
+        ra, rb = Reader(ws_a), Reader(ws_b)
+        ra.next_msg()
+        rb.next_msg()
+        ws_a.send_text(json.dumps({"t": "hello", "name": "민수", "look": 1, "cap": 6, "k": 0}))
+        ws_b.send_text(json.dumps({"t": "hello", "name": "영희", "look": 2, "cap": 6, "k": 0}))
+        ws_a.send_text(json.dumps({"t": "u", "x": 10, "y": 20, "h": 1.0, "f": 0.2, "v": 0, "a": "idle", "c": -1}))
+        ws_b.send_text(json.dumps({"t": "u", "x": 12, "y": 20, "h": 1.0, "f": 0.0, "v": 0, "a": "idle", "c": -1}))
+        rb.until(lambda m: m["t"] == "join")
+
+        # A parks car #1 (Aventador c=9) -> both A & B see 'park'
+        ws_a.send_text(json.dumps({"t": "park", "x": 11, "y": 20, "h": 1.0, "f": 0.3, "c": 9, "cl": 0.25, "no": 0.08, "ti": -0.02}))
+        p1_b = rb.until(lambda m: m["t"] == "park")
+        assert p1_b["c"] == 9 and p1_b["cl"] == 0.25 and p1_b["no"] == 0.08
+
+        # A parks car #2 (Porsche c=10) -> 1 per owner: car #1 is unparked, car #2 is parked
+        ws_a.send_text(json.dumps({"t": "park", "x": 13, "y": 20, "h": 1.0, "f": 0.6, "c": 10, "cl": 0.77}))
+        unp1 = rb.until(lambda m: m["t"] == "unpark" and m["id"] == p1_b["id"])
+        p2_b = rb.until(lambda m: m["t"] == "park" and m["c"] == 10)
+        assert unp1["id"] == p1_b["id"] and p2_b["cl"] == 0.77
+
+        # Newcomer C joins AFTER car #2 was parked -> immediately receives 'park' on first 'u'
+        with client.websocket_connect(f"/ws/tour/{room}?cid=newcomer0003") as ws_c:
+            rc = Reader(ws_c)
+            rc.next_msg()
+            ws_c.send_text(json.dumps({"t": "hello", "name": "철수", "look": 3, "cap": 6, "k": 0}))
+            ws_c.send_text(json.dumps({"t": "u", "x": 50, "y": 20, "h": 1.0, "f": 0.0, "v": 0, "a": "idle", "c": -1}))
+            seen_c = rc.until(lambda m: m["t"] == "park" and m["id"] == p2_b["id"])
+            assert seen_c["c"] == 10
+
+            # C is 37m away -> rejected too_far
+            ws_c.send_text(json.dumps({"t": "claim", "car": p2_b["id"]}))
+            assert rc.until(lambda m: m["t"] == "claim") == {"t": "claim", "ok": False, "car": p2_b["id"], "reason": "too_far"}
+
+            # C walks close, B claims first -> B wins, everyone gets unpark, C gets 'taken'
+            ws_c.send_text(json.dumps({"t": "u", "x": 14, "y": 20, "h": 1.0, "f": 0.0, "v": 0, "a": "idle", "c": -1}))
+            ws_b.send_text(json.dumps({"t": "claim", "car": p2_b["id"]}))
+            win_b = rb.until(lambda m: m["t"] == "claim")
+            assert win_b["ok"] is True and win_b["car"] == p2_b["id"] and win_b["c"] == 10 and win_b["cl"] == 0.77
+            assert rc.until(lambda m: m["t"] == "unpark" and m["id"] == p2_b["id"])
+            ws_c.send_text(json.dumps({"t": "claim", "car": p2_b["id"]}))
+            assert rc.until(lambda m: m["t"] == "claim") == {"t": "claim", "ok": False, "car": p2_b["id"], "reason": "taken"}
+
+
+def test_parked_car_pruned_after_10_min_or_nobody_nearby():
+    base = mp.time.monotonic()
+    room = mp.Room("testroom1234", now=base)
+    pa = mp.Peer(id="a", ws=None, name="A", look=0, cid="cidA1234")  # type: ignore[arg-type]
+    pb = mp.Peer(id="b", ws=None, name="B", look=1, cid="cidB1234")  # type: ignore[arg-type]
+    room.add_peer(pa)
+    room.add_peer(pb)
+    room.update_state(pa, mp.validate_update({"x": 0, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1}))
+    room.update_state(pb, mp.validate_update({"x": 10, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1}))
+
+    car = room.park_car(pa, mp.validate_park({"x": 2, "y": 0, "h": 1, "f": 0, "c": 8, "cl": 0.5}), now=base)
+    assert car is not None and car.id in room.parked
+    assert room.prune_parked(now=base + mp.PARK_TTL - 1) == 0
+    assert room.prune_parked(now=base + mp.PARK_TTL) == 1
+    assert not room.parked
+
+    # Re-park and move everyone beyond PARK_NEAR_RADIUS -> pruned because nobody is nearby
+    car2 = room.park_car(pa, mp.validate_park({"x": 2, "y": 0, "h": 1, "f": 0, "c": 8, "cl": 0.5}), now=mp.time.monotonic())
+    assert car2 is not None
+    room.update_state(pa, mp.validate_update({"x": 500, "y": 0, "h": 1, "f": 0, "v": 5, "a": "run", "c": -1}))
+    assert car2.id in room.parked  # pb is still at x=10
+    room.update_state(pb, mp.validate_update({"x": 520, "y": 0, "h": 1, "f": 0, "v": 5, "a": "run", "c": -1}))
+    assert car2.id not in room.parked
+
+
+def test_indoor_room_id_validation_and_relay(client):
+    for good in ("", "a:10,-150:0", "a:10,-150:1501:0", "a:-111,-145:lift", "s:adventure:0", "s:seoulsky:1", "s:sixtythree:lift"):
+        u = mp.validate_update({"x": 0, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1, "rm": good})
+        assert u is not None and u["rm"] == good
+    for bad in ("<script>", "a" * 45, "space in name", 123):
+        assert mp.validate_update({"x": 0, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1, "rm": bad}) is None
+
+    room = _create_room(client)
+    with client.websocket_connect(f"/ws/tour/{room}") as ws_a, client.websocket_connect(f"/ws/tour/{room}") as ws_b:
+        ra, rb = Reader(ws_a), Reader(ws_b)
+        w_a, _ = ra.next_msg(), rb.next_msg()
+        ws_a.send_text(json.dumps({"t": "hello", "name": "로비", "look": 1, "cap": 6, "k": 0}))
+        ws_b.send_text(json.dumps({"t": "hello", "name": "구경", "look": 2, "cap": 6, "k": 0}))
+        ws_a.send_text(json.dumps({"t": "u", "x": 100, "y": 200, "h": 2.0, "f": 0, "v": 0, "a": "walk", "c": -1, "rm": "s:adventure:0"}))
+        ws_b.send_text(json.dumps({"t": "u", "x": 102, "y": 200, "h": 2.0, "f": 0, "v": 0, "a": "walk", "c": -1, "rm": "s:adventure:0"}))
+        join_b = rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+        assert join_b["rm"] == "s:adventure:0"
+
+        # A rides to 118F of Seoul Sky -> rm updates cleanly
+        ws_a.send_text(json.dumps({"t": "u", "x": 100, "y": 200, "h": 478.0, "f": 0, "v": 0, "a": "idle", "c": -1, "rm": "s:seoulsky:1"}))
+        upd_b = rb.until(lambda m: m["t"] == "u" and m["id"] == w_a["id"] and m.get("rm") == "s:seoulsky:1")
+        assert upd_b["rm"] == "s:seoulsky:1"
+
+
+def test_version_check_flags_mismatch_and_treats_missing_as_current(tmp_path):
+    assert mp.detect_tour_version() != ""
+    app = create_app(db_path=tmp_path / "ver.db", start_scheduler=False)
+    app.state.multi_hub.version = "20261226live"
+    with TestClient(app) as client:
+        room = _create_room(client)
+        # Matching version -> not stale
+        with client.websocket_connect(f"/ws/tour/{room}?v=20261226live") as ws:
+            w = json.loads(ws.receive_text())
+            assert w["ver"] == "20261226live" and not w.get("stale")
+        # Missing version -> treated as current (backwards compatible)
+        with client.websocket_connect(f"/ws/tour/{room}") as ws:
+            w = json.loads(ws.receive_text())
+            assert w["ver"] == "20261226live" and not w.get("stale")
+        # Mismatched version -> flagged stale
+        with client.websocket_connect(f"/ws/tour/{room}?v=20261225old") as ws:
+            w = json.loads(ws.receive_text())
+            assert w["ver"] == "20261226live" and w.get("stale") is True
+        # Server without version -> never stale
+        app.state.multi_hub.version = ""
+        with client.websocket_connect(f"/ws/tour/{room}?v=20261225old") as ws:
+            w = json.loads(ws.receive_text())
+            assert not w.get("stale")
 
 
 def test_invite_link_outlives_a_redeploy_but_not_its_week(tmp_path):

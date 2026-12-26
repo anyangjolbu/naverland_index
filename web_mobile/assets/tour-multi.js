@@ -24,8 +24,12 @@ const STALE_CLEAR = 2.0; // 연결 끊김 뒤 유령 아바타 정리 유예(초
 const SILENT = 45; // 서버는 20초마다 말을 건다. 이만큼 조용하면 와이파이가 바뀌어 죽은 줄로 보고 다시 잇는다(초)
 const BIKE = 7;
 const BUS = 6;
+const HERO_LAYER = 7; // tour-inside.js의 HERO 층과 같은 번호
 const GRAB_PEER = 2.8; // 친구 차 옆에서 "같이 타기"가 뜨는 거리(m)
+const GRAB_PARK = 2.0; // 방 공유 주차 차량 옆에서 "타기"가 뜨는 거리(m)
+const PARK_FAR = 260; // 이보다 먼 공유 주차 차량은 그리지 않아 메모리·부하를 아낀다(m)
 const PEER_LANE = { loose: true, link: null };
+const CLIENT_VER = (() => { try { return new URL(import.meta.url).searchParams.get("v") || ""; } catch { return ""; } })();
 
 // 기기 단계별 동시 렌더링 상한(0: 최저, 1: 카카오톡 인앱, 2: 모바일 브라우저, 3: PC)
 const PEER_CAP = [4, 6, 10, 16];
@@ -123,7 +127,10 @@ export class Multi {
     this.selfId = null;
     this.roomCount = 0;
     this.peers = new Map();
+    this.parked = new Map(); // 방 공유 주차 차량 id -> { id, gx, gy, x, y, h, face, kind, luck, nose, tilt, carProxy }
     this.rendered = [];
+    this.indoorRows = [];
+    this.outdoorRows = [];
     this.carList = [];
     this.slotSeq = 0;
     this.lastSend = 0;
@@ -135,8 +142,14 @@ export class Multi {
     this.dropAt = 0;
     this.heardAt = 0;
     this.disposed = false;
-    // 동승(같이 타기) 상태
+    // 판 번호 불일치 시 방 링크를 지킨 채 새로 고침 (운전 중에는 내린 뒤에 실행)
+    this.staleVersion = false;
+    this.reloading = false;
+    this.reloadTimer = 0;
+    this.reload = (url) => location.replace(url);
+    // 동승(같이 타기) 및 공유 주차 차량 탑승 상태
     this.nearRide = null;
+    this.nearPark = null;
     this.riding = null; // { driverId, name, carKind, carLuck, turned, prevFace }
     this.passenger = null; // 내가 운전 중일 때 옆자리에 탄 친구 { id, name }
     this.boardWait = 0;
@@ -167,7 +180,7 @@ export class Multi {
     this.syncBadge();
   }
 
-  get active() { return this.status !== "off" || this.peers.size > 0; }
+  get active() { return this.status !== "off" || this.peers.size > 0 || this.parked.size > 0; }
 
   get cap() { return PEER_CAP[tier.level] ?? 6; }
 
@@ -175,7 +188,9 @@ export class Multi {
 
   get icon() {
     if (this.riding) return "door";
-    return this.nearRide?.car === BIKE ? "bike" : "car";
+    if (this.nearRide) return this.nearRide.car === BIKE ? "bike" : "car";
+    if (this.nearPark) return this.nearPark.kind === BIKE ? "bike" : "car";
+    return "car";
   }
 
   start() {
@@ -242,6 +257,41 @@ export class Multi {
     return u.toString();
   }
 
+  // 판 번호가 달라 새로 고칠 때 현재 방 링크와 자리, 기존 옵션(?tier 등)을 함께 지킨다
+  reloadUrl() {
+    const u = new URL(location.href);
+    if (this.room) u.searchParams.set("room", this.room);
+    if (this.tour.me) {
+      const [gx, gy] = this.toGlobal(this.tour.me.x, this.tour.me.y);
+      const ti = Math.round(gx / 800), tj = Math.round(gy / 800), tile = `${ti}_${tj}`;
+      if (this.tour.tiles.has(tile)) {
+        u.searchParams.set("t", tile);
+        u.searchParams.set("x", String(Math.round(gx - ti * 800)));
+        u.searchParams.set("y", String(Math.round(gy - tj * 800)));
+      }
+    }
+    return u.toString();
+  }
+
+  noteStaleVersion() {
+    if (this.reloading) return;
+    this.staleVersion = true;
+    if (this.tour.wheel?.car || this.riding) {
+      this.tour.hud.say("새 버전이 나왔어요 · 차에서 내리면 새로 고쳐요", 4200);
+      return;
+    }
+    this.startVersionReload();
+  }
+
+  startVersionReload() {
+    if (this.reloading || this.disposed) return;
+    this.reloading = true;
+    this.tour.hud.say("새 버전이 나왔어요", 3000);
+    const target = this.reloadUrl();
+    clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => { if (!this.disposed) this.reload(target); }, 1100);
+  }
+
   open() {
     this.tour.hud.sheet(this.sheetHtml(), "multi");
   }
@@ -286,7 +336,7 @@ export class Multi {
         <h3>근처 친구 (${list.length} / 최대 표시 ${this.cap}명)</h3>
         ${list.length
           ? `<ul class="tour-mp-list">${list.map(({ p, d }) => {
-              const carName = p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
+              const carName = p.room ? "실내" : p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
               return `<li><i style="background:${p.color}"></i><b>${safe(p.name)}</b><span>${safe(carName)}</span><em class="num">${metres(d)}</em></li>`;
             }).join("")}</ul>`
           : `<p class="tour-mp-empty">아직 320m 안에 있는 친구가 없어요. 링크를 공유해 불러 보세요.</p>`}
@@ -376,7 +426,8 @@ export class Multi {
       try { this.ws.close(1000); } catch { /* noop */ }
     }
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${proto}//${location.host}/ws/tour/${encodeURIComponent(this.room)}?cid=${encodeURIComponent(this.cid)}`;
+    const verPart = CLIENT_VER ? `&v=${encodeURIComponent(CLIENT_VER)}` : "";
+    const url = `${proto}//${location.host}/ws/tour/${encodeURIComponent(this.room)}?cid=${encodeURIComponent(this.cid)}${verPart}`;
     this.status = this.retryStep ? "reconnecting" : "connecting";
     this.syncBadge();
     let ws;
@@ -397,7 +448,10 @@ export class Multi {
       this.ackSeq = 0;
       this.lastAcked = 0;
       this.peers.clear();
+      this.parked.clear();
+      this.nearPark = null;
       this.rendered = [];
+      this.indoorRows = [];
       this.carList = [];
       this.passenger = null;
       this.status = "on";
@@ -461,12 +515,15 @@ export class Multi {
     this.roomCount = 0;
     this.status = "off";
     this.nearRide = null;
+    this.nearPark = null;
     this.passenger = null;
     const ws = this.ws;
     this.ws = null;
     if (ws) { try { ws.close(1000, "leave"); } catch { /* noop */ } }
     this.peers.clear();
+    this.parked.clear();
     this.rendered = [];
+    this.indoorRows = [];
     this.carList = [];
     if (clearUrl && new URLSearchParams(location.search).has("room")) {
       const u = new URL(location.href);
@@ -521,6 +578,7 @@ export class Multi {
         this.roomCount = msg.count || 1;
         this.syncBadge();
         this.refreshSheet();
+        if (msg.stale) this.noteStaleVersion();
         break;
       case "count":
         this.roomCount = msg.n || 1;
@@ -571,6 +629,15 @@ export class Multi {
           this.tour.hud.say(`${leftName}님이 차에서 내렸어요`, 2200);
         }
         break;
+      case "park":
+        this.upsertParked(msg);
+        break;
+      case "unpark":
+        if (this.parked.delete(msg.id) && this.nearPark?.id === msg.id) this.nearPark = null;
+        break;
+      case "claim":
+        this.onClaimReply(msg);
+        break;
       default:
         break;
     }
@@ -590,6 +657,7 @@ export class Multi {
     const rv = msg.rv ? 1 : 0;
     const ps = !!msg.ps;
     const rd = typeof msg.rd === "string" ? msg.rd : null;
+    const rm = typeof msg.rm === "string" ? msg.rm : "";
     const [lx, ly] = this.toLocal(gx, gy);
     const sent = Number.isInteger(msg.ts) && msg.ts > 0 ? msg.ts * 0.001 : now; // 보낸 쪽 시계로 잰 때
     const snap = { t: sent, gx, gy, h, f, v, act, car, cl, no, ti, st, br, rv };
@@ -607,11 +675,11 @@ export class Multi {
         name: typeof msg.name === "string" ? msg.name : "친구",
         look,
         size: look.size,
-        luck: [0.5, 0.5, 0.5, 0],
+        luck: [0.5, (slot * 0.23) % 0.85, 0.5, 0],
         // 보간 상태 (로컬 씬 좌표)
         x: lx, y: ly, h, face: f, turn: Math.PI - f, speed: act === "drive" ? 0 : v,
         carSpeed: v, carLuck: cl, nose: no, lean: ti, tilt: ti, steer: st, brake: br, carRev: rv,
-        rolled: (slot * 2.3) % 100, hasPassenger: ps, ridingDriver: rd,
+        rolled: (slot * 2.3) % 100, hasPassenger: ps, ridingDriver: rd, room: rm,
         step: (slot * 1.7) % 6.28, still: slot * 3,
         air: 0, vh: 0, ride: 0, bank: 0, aim: 0, brace: 0, kick: 0, side: 0, sit: null, hands: null,
         act, car,
@@ -651,6 +719,7 @@ export class Multi {
     p.carRev = rv;
     p.hasPassenger = ps;
     p.ridingDriver = rd;
+    p.room = rm;
     p.seenAt = now;
     if (jumped || step <= -5) {
       p.snaps = [snap];
@@ -667,33 +736,116 @@ export class Multi {
     }
   }
 
-  // ── 같이 타기 (서버 권위 동승 · 안전 하차) ────────────────
+  // ── 방 공유 주차 차량 ─────────────────────────────────────
+
+  upsertParked(msg) {
+    if (!msg.id) return;
+    const gx = Number(msg.x), gy = Number(msg.y), h = Number(msg.h), f = Number(msg.f);
+    const kind = Number.isInteger(msg.c) ? msg.c : -1;
+    if (!Number.isFinite(gx) || !Number.isFinite(gy) || !Number.isFinite(h) || !Number.isFinite(f) || kind < 0 || kind >= SHAPE.length) return;
+    const [lx, ly] = this.toLocal(gx, gy);
+    const luck = Number.isFinite(Number(msg.cl)) ? hold(Number(msg.cl), 0, 0.9999) : 0;
+    const nose = Number.isFinite(Number(msg.no)) ? hold(Number(msg.no), -0.8, 0.8) : 0;
+    const tilt = Number.isFinite(Number(msg.ti)) ? hold(Number(msg.ti), -0.8, 0.8) : 0;
+    const prev = this.parked.get(msg.id);
+    this.parked.set(msg.id, {
+      id: msg.id, gx, gy, x: lx, y: ly, h, face: f, kind, luck, nose, tilt,
+      carProxy: prev?.carProxy || null,
+    });
+  }
+
+  onDriverDrop(car) {
+    if (this.status !== "on" || this.ws?.readyState !== 1 || !car || car.kind < 0 || car.kind >= SHAPE.length || car.h < -7.5) return false;
+    const [gx, gy] = this.toGlobal(car.x, car.y);
+    const f = Math.round(Math.atan2(car.ux, car.uy) * 1000) / 1000;
+    this.sendState(true);
+    this.ws.send(JSON.stringify({
+      t: "park",
+      x: Math.round(gx * 100) / 100,
+      y: Math.round(gy * 100) / 100,
+      h: Math.round(car.h * 100) / 100,
+      f,
+      c: car.kind,
+      cl: Math.round(hold(car.luck ?? 0, 0, 0.999) * 1000) / 1000,
+      no: Math.round(hold(car.nose || 0, -0.8, 0.8) * 1000) / 1000,
+      ti: Math.round(hold(car.tilt || 0, -0.8, 0.8) * 1000) / 1000,
+    }));
+    return true;
+  }
+
+  onClaimReply(msg) {
+    const { tour } = this, { hud } = tour;
+    if (!msg.ok) {
+      const say = {
+        taken: "다른 친구가 먼저 탔어요",
+        too_far: "차에 더 가까이 다가가 주세요",
+      }[msg.reason] || "지금은 탈 수 없어요";
+      hud.say(say, 2200);
+      return;
+    }
+    this.parked.delete(msg.car);
+    if (this.nearPark?.id === msg.car) this.nearPark = null;
+    if (tour.wheel.car || this.riding || tour.mode !== "walk" || tour.inside?.now) return;
+    const [lx, ly] = this.toLocal(Number(msg.x), Number(msg.y));
+    const kind = Number(msg.c);
+    if (!Number.isInteger(kind) || kind < 0 || kind >= SHAPE.length) return;
+    const car = tour.cars.bring(kind, lx, ly, Number(msg.h), Number(msg.f));
+    const luck = Number.isFinite(Number(msg.cl)) ? hold(Number(msg.cl), 0, 0.9999) : 0;
+    const nose = Number.isFinite(Number(msg.no)) ? hold(Number(msg.no), -0.8, 0.8) : 0;
+    const tilt = Number.isFinite(Number(msg.ti)) ? hold(Number(msg.ti), -0.8, 0.8) : 0;
+    Object.assign(car, { luck, nose, tilt, lean: kind === BIKE ? -0.17 : tilt, empty: true, bare: kind === BIKE, claimed: true });
+    if (!tour.wheel.take(car)) {
+      if (this.onDriverDrop(car)) tour.cars.leave(car);
+    }
+  }
+
+  // ── 같이 타기 · 공유 주차 차량 타기 (서버 권위) ────────────
 
   offer() {
-    if (this.riding) return "내리기";
+    if (this.riding) { this.nearRide = this.nearPark = null; return "내리기"; }
     const { tour } = this, { me, wheel } = tour;
-    if (!this.active || !me || wheel.car || tour.inside?.now || tour.mode !== "walk") { this.nearRide = null; return null; }
+    if (!this.active || !me || wheel.car || tour.inside?.now || tour.mode !== "walk") { this.nearRide = this.nearPark = null; return null; }
     let best = GRAB_PEER, found = null;
     for (const p of this.peers.values()) {
-      if (p.act !== "drive" || p.car < 0 || p.car >= SHAPE.length || p.hasPassenger || p.carSpeed > 11.5) continue;
+      if (p.room || p.act !== "drive" || p.car < 0 || p.car >= SHAPE.length || p.hasPassenger || p.carSpeed > 11.5) continue;
       if (Math.abs(p.h - me.h) > 2.2) continue;
       const body = SHAPE[p.car], ux = Math.sin(p.face), uy = Math.cos(p.face);
       const { d } = brush({ x: p.x, y: p.y, ux, uy, long: body.long / 2, wide: body.wide / 2 }, me.x, me.y);
       if (d - (p === this.nearRide ? 0.35 : 0) < best) { best = d; found = p; }
     }
     this.nearRide = found;
-    return found ? "같이 타기" : null;
+    if (found) { this.nearPark = null; return "같이 타기"; }
+
+    let bestPark = GRAB_PARK, foundPark = null;
+    for (const c of this.parked.values()) {
+      if (Math.abs(c.h - me.h) > 2.0) continue;
+      const [lx, ly] = this.toLocal(c.gx, c.gy);
+      c.x = lx; c.y = ly;
+      const body = SHAPE[c.kind], ux = Math.sin(c.face), uy = Math.cos(c.face);
+      const { d } = brush({ x: lx, y: ly, ux, uy, long: body.long / 2, wide: body.wide / 2 }, me.x, me.y);
+      if (d - (c === this.nearPark ? 0.3 : 0) < bestPark) { bestPark = d; foundPark = c; }
+    }
+    this.nearPark = foundPark;
+    return foundPark ? `${RIDES[foundPark.kind].name} 타기` : null;
   }
 
   board() {
-    const p = this.nearRide;
-    if (!p || this.riding || this.ws?.readyState !== 1) return false;
+    if (this.riding || this.ws?.readyState !== 1) return false;
     const now = performance.now();
     if (now - this.boardWait < 450) return false;
-    this.boardWait = now;
-    this.sendState(true);
-    this.ws.send(JSON.stringify({ t: "ride", driver: p.id }));
-    return true;
+    if (this.nearRide) {
+      this.boardWait = now;
+      this.sendState(true);
+      this.ws.send(JSON.stringify({ t: "ride", driver: this.nearRide.id }));
+      return true;
+    }
+    if (this.nearPark) {
+      this.boardWait = now;
+      this.sendState(true);
+      this.ws.send(JSON.stringify({ t: "claim", car: this.nearPark.id }));
+      return true;
+    }
+    return false;
   }
 
   onRideReply(msg) {
@@ -877,6 +1029,24 @@ export class Multi {
 
   // ── 송신 · 매 프레임 보간 ─────────────────────────────────
 
+  // 현재 들어와 있는 실내 칸의 짧은 고유 이름 (밖이면 ""). 랜드마크(21곳)와 아파트(로비·승강기·호수) 모두 건물마다 겹치지 않는다
+  currentRoom() {
+    const inside = this.tour.inside, s = inside?.now;
+    if (!s) return "";
+    if (s.kind === "site" && s.site?.file) {
+      const slug = s.site.file.replace(/^tour-in-/, "");
+      return inside.trip ? `s:${slug}:lift` : `s:${slug}:${s.level || 0}`;
+    }
+    if (s.door?.at) {
+      const [gx, gy] = this.toGlobal(s.door.at[0], s.door.at[1]);
+      const base = `a:${Math.round(gx)},${Math.round(gy)}`;
+      if (inside.trip) return `${base}:lift`;
+      if (s.kind === "home") return `${base}:${s.no || 0}:${s.pick?.unit ?? 0}`;
+      return `${base}:0`;
+    }
+    return "";
+  }
+
   currentAction() {
     const { tour } = this;
     if (tour.mode === "drone") return "drone";
@@ -899,6 +1069,7 @@ export class Multi {
     const { me, wheel } = this.tour;
     const [gx, gy] = this.toGlobal(me.x, me.y);
     const a = this.currentAction();
+    const rm = this.currentRoom();
     const driving = a === "drive" && wheel?.car;
     const c = driving ? wheel.car.kind : this.riding ? this.riding.carKind : -1;
     const x = Math.round(gx * 100) / 100;
@@ -907,7 +1078,8 @@ export class Multi {
     const f = Math.round(Math.atan2(Math.sin(me.face), Math.cos(me.face)) * 1000) / 1000;
     const v = Math.round(hold(me.speed || 0, 0, 85) * 100) / 100;
     const payload = { t: "u", x, y, h, f, v, a, c, k: this.ackSeq, ts: Math.round(performance.now()) % 2147483647 };
-    let key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c}`;
+    if (rm) payload.rm = rm;
+    let key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c},${rm}`;
     if (driving) {
       const car = wheel.car;
       payload.cl = Math.round(hold(car.luck ?? 0, 0, 0.999) * 1000) / 1000;
@@ -936,10 +1108,16 @@ export class Multi {
       this.retryStep = 1;
       this.connect(true);
     }
+    if (this.staleVersion && !this.reloading && !this.tour.wheel?.car && !this.riding) {
+      this.startVersionReload();
+    }
     if (this.status === "on") this.sendState(false);
-    else if (this.status === "reconnecting" && this.dropAt && now - this.dropAt > STALE_CLEAR && this.peers.size) {
+    else if (this.status === "reconnecting" && this.dropAt && now - this.dropAt > STALE_CLEAR && (this.peers.size || this.parked.size)) {
       this.peers.clear();
+      this.parked.clear();
+      this.nearPark = null;
       this.rendered = [];
+      this.indoorRows = [];
       this.carList = [];
       this.syncBadge();
     }
@@ -1026,6 +1204,8 @@ export class Multi {
       p.aim = drift(p.aim, p.act === "aim" ? 0.9 : 0, 12, dt);
       p.brace = p.aim;
       p.kick = drift(p.kick, p.act === "hit" ? 0.85 : 0, 16, dt);
+      // 비 오는 날 야외 도보 친구만 우산을 쓰고 실내·퀵보드·오토바이·조준 중에는 접는다
+      p.luck[1] = (p.room || isCar || p.act === "ride" || p.act === "board" || p.act === "aim" || p.act === "hit") ? 0.95 : ((p.slot * 0.23) % 0.85);
       if (isCar && p.car === BIKE) {
         const pose = bikePose(p.nose, p.lean, p.carSpeed, 0);
         p.sit = pose.sit;
@@ -1044,22 +1224,22 @@ export class Multi {
 
   // ── 경량 렌더링 (실제 차는 Garage, 사람은 People 공유 · 텍스처 0) ──
 
-  // tour-drive.js의 Cars.paint(eye, dt, extra)에 넘길 친구 차 목록
+  // tour-drive.js의 Cars.move(..., extra)와 Cars.paint(eye, dt, extra)에 넘길 친구 차 + 공유 주차 차량 목록
   cars(eye) {
     this.carList.length = 0;
-    if (!this.peers.size) return null;
+    if (!this.peers.size && !this.parked.size) return null;
     const cap = this.cap;
     const ranked = [...this.peers.values()]
-      .filter((p) => p.act === "drive" && p.car >= 0 && p.car < SHAPE.length)
+      .filter((p) => !p.room && p.act === "drive" && p.car >= 0 && p.car < SHAPE.length)
       .map((p) => [Math.hypot(p.x - eye.x, p.y - eye.y), p])
       .sort((a, b) => a[0] - b[0]);
 
     for (const [far, p] of ranked) {
       if (this.carList.length >= cap) break;
       if (far > 360) continue;
-      const ux = Math.sin(p.face), uy = Math.cos(p.face);
+      const ux = Math.sin(p.face), uy = Math.cos(p.face), body = SHAPE[p.car];
       const car = (p.carProxy ||= {
-        lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: [], harm: 0, dwell: 0, rock: null, empty: false,
+        lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: [], harm: 0, dwell: 0, rock: null, empty: false, peer: true, shared: null,
       });
       car.kind = p.car;
       car.x = p.x;
@@ -1067,6 +1247,9 @@ export class Multi {
       car.h = p.h;
       car.ux = ux;
       car.uy = uy;
+      car.go = p.carRev ? -p.carSpeed : p.carSpeed;
+      car.long = body.long;
+      car.wide = body.wide;
       car.far = far;
       car.luck = p.carLuck;
       car.rolled = p.rolled;
@@ -1076,18 +1259,67 @@ export class Multi {
       car.lean = p.lean;
       car.tilt = p.tilt;
       car.bare = p.car === BIKE;
+      car.empty = false;
+      car.peer = true;
+      car.shared = null;
       car.seen = true;
       this.carList.push(car);
+    }
+
+    if (this.parked.size) {
+      const parkedList = [...this.parked.values()]
+        .map((c) => {
+          const [lx, ly] = this.toLocal(c.gx, c.gy);
+          c.x = lx; c.y = ly;
+          return [Math.hypot(lx - eye.x, ly - eye.y), c];
+        })
+        .filter(([far]) => far <= PARK_FAR)
+        .sort((a, b) => a[0] - b[0]);
+      let added = 0;
+      for (const [far, c] of parkedList) {
+        if (added >= cap) break;
+        const ux = Math.sin(c.face), uy = Math.cos(c.face), body = SHAPE[c.kind];
+        const car = (c.carProxy ||= {
+          lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: [], harm: 0, dwell: 0, rock: null, empty: true, peer: false, shared: c.id,
+        });
+        car.kind = c.kind;
+        car.x = c.x;
+        car.y = c.y;
+        car.h = c.h;
+        car.ux = ux;
+        car.uy = uy;
+        car.go = 0;
+        car.long = body.long;
+        car.wide = body.wide;
+        car.far = far;
+        car.luck = c.luck;
+        car.rolled = (c.luck * 9) % 100;
+        car.steer = 0;
+        car.brake = 0;
+        car.nose = c.nose;
+        car.lean = c.kind === BIKE ? -0.17 : c.tilt;
+        car.tilt = c.kind === BIKE ? 0 : c.tilt;
+        car.bare = c.kind === BIKE;
+        car.empty = true;
+        car.peer = false;
+        car.shared = c.id;
+        car.seen = true;
+        this.carList.push(car);
+        added++;
+      }
     }
     return this.carList.length ? this.carList : null;
   }
 
   // tour.js의 paint()에서 People.draw(rows) 앞에 호출: 가까운 친구부터 최대 cap명만 넣는다
+  // 같은 실내 칸(로비·승강기·호수·랜드마크 층)에 있는 친구만 실내 패스(indoorRows)로 따로 모아 벽 너머로 비치지 않게 한다
   collect(rows, eye, ahead, zoom) {
     this.rendered = [];
+    this.indoorRows = [];
     if (!this.peers.size) return;
     const lowMem = tier.level <= 1; // tier 0 또는 카카오톡 인앱(tier 1)
     const cap = this.cap;
+    const myRoom = this.currentRoom();
     const ranked = [...this.peers.values()]
       .map((p) => [Math.hypot(p.x - eye.x, p.y - eye.y), p])
       .sort((a, b) => a[0] - b[0]);
@@ -1095,6 +1327,28 @@ export class Multi {
     for (const [far, p] of ranked) {
       if (this.rendered.length >= cap) break;
       if (far > 360 || p.act === "home") continue;
+      const peerRoom = p.room || "";
+      if (myRoom) {
+        if (peerRoom === myRoom) {
+          this.rendered.push([far, p]);
+          if (far < 0.8 && !this.tour.first && Math.abs(eye.h - p.h - 1.2) < 1.2) continue;
+          const near = far * zoom;
+          const level = tier.level === 0 ? 2 : lowMem ? (near < 20 ? 1 : 2) : (near < 14 ? 0 : near < 45 ? 1 : 2);
+          this.indoorRows.push([p, level, false]);
+        } else if (!peerRoom) {
+          // 내가 실내에 있을 때 창밖의 야외 친구는 바깥 패스(rows)에만 넣어 창문 너머로만 보이게 한다
+          const inFront = (p.x - eye.x) * ahead[0] + (p.y - eye.y) * ahead[1] >= -5;
+          if (!inFront) continue;
+          if ((p.act === "drive" || p.act === "ride") && p.car >= 0 && p.car !== BIKE) continue;
+          const near = far * zoom;
+          const level = tier.level === 0 ? 2 : lowMem ? (near < 20 ? 1 : 2) : (near < 14 ? 0 : near < 45 ? 1 : 2);
+          rows.push([p, level, tier.level > 0 && far < (lowMem ? 25 : 70)]);
+        }
+        continue;
+      }
+      // 내가 야외에 있을 때 실내에 들어간 친구는 벽 너머로 그리지 않는다
+      if (peerRoom) continue;
+
       const inFront = (p.x - eye.x) * ahead[0] + (p.y - eye.y) * ahead[1] >= -5;
       this.rendered.push([far, p]);
       if (!inFront) continue;
@@ -1106,6 +1360,29 @@ export class Multi {
       const level = tier.level === 0 ? 2 : lowMem ? (near < 20 ? 1 : 2) : (near < 14 ? 0 : near < 45 ? 1 : 2);
       const shade = tier.level > 0 && far < (lowMem ? 25 : 70);
       rows.push([p, level, shade]);
+    }
+  }
+
+  keepOutdoor(rows) {
+    this.outdoorRows = rows;
+  }
+
+  // tour-inside.js의 figure()에서 호출: 같은 실내 칸 친구를 기존 People로 추가 텍스처 0개로 그린다
+  indoorDraw(on, mirror = false) {
+    if (!this.indoorRows.length) return;
+    const { people } = this.tour;
+    if (!people) return;
+    if (on) {
+      for (const [p] of this.indoorRows) p.brolly = false;
+      people.draw(this.indoorRows);
+      for (const [key, l] of people.lumps) {
+        if (key[0] !== "3") l.mesh.layers.enable(HERO_LAYER);
+      }
+      if (!mirror) people.under.mesh.layers.enable(HERO_LAYER);
+    } else {
+      for (const l of people.lumps.values()) l.mesh.layers.disable(HERO_LAYER);
+      people.under.mesh.layers.disable(HERO_LAYER);
+      people.draw(this.outdoorRows || []);
     }
   }
 
@@ -1133,15 +1410,20 @@ export class Multi {
   dispose() {
     this.disposed = true;
     clearTimeout(this.retryTimer);
+    clearTimeout(this.reloadTimer);
     this.stop.abort();
     this.riding = null;
     this.nearRide = null;
+    this.nearPark = null;
     this.passenger = null;
     const ws = this.ws;
     this.ws = null;
     if (ws) { try { ws.close(1000, "dispose"); } catch { /* noop */ } }
     this.peers.clear();
+    this.parked.clear();
     this.rendered = [];
+    this.indoorRows = [];
+    this.outdoorRows = [];
     this.carList = [];
   }
 }

@@ -454,7 +454,9 @@ export class Inside {
     const { renderer, scene, sky, me } = this.tour, { sun, fill } = sky, [x, y] = s.to(me.x, me.y), room = s.roomAt(x, y, me.h - s.put.h) || s.rooms[0], u = s.uniforms, on = Math.max(u.uLamp.value, room.dark ? 1 : 0), k = u.uSkyTint.value, l = u.uLampTint.value, g = u.uGain.value * 2.4;
     const kept = [sun.intensity, fill.intensity, fill.color.clone(), fill.groundColor.clone(), air.uSunColor.value.clone(), air.uNight.value, camera.layers.mask], tone = (c) => (k[c] * room.light[0] * 1.4 + l[c] * (room.light[1] + 0.18) * on * 1.25) * g;
     sun.intensity = 0; fill.intensity = 1; fill.color.setRGB(tone("r"), tone("g"), tone("b")); fill.groundColor.copy(fill.color).multiplyScalar(0.55); air.uSunColor.value.multiplyScalar(0.05); camera.layers.set(HERO);
+    this.tour.multi?.indoorDraw(true, camera !== this.tour.camera);
     renderer.render(scene, camera);
+    this.tour.multi?.indoorDraw(false, camera !== this.tour.camera);
     [sun.intensity, fill.intensity] = kept; fill.color.copy(kept[2]); fill.groundColor.copy(kept[3]); air.uSunColor.value.copy(kept[4]); camera.layers.mask = kept[6];
   }
 
