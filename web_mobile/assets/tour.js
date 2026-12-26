@@ -566,7 +566,7 @@ class Tour {
     this.pad = new Pad(this.hud.view, this.hud.$(".tour-stick"), this.hud.$('[data-do="hit"]'), { onTap: (px, py, touch) => this.tap(px, py, touch), onKey: (code) => this.key(code) });
     this.gaze = new Gaze(this.hud.view, this.pad, { freed: () => this.hud.say("화면을 누르면 다시 마우스로 둘러봐요. Esc를 한 번 더 누르면 나가요.", 4200), middle: () => this.act("info") });
     this.hud.desk(this.gaze.desk);
-    if (this.back ? this.back.first : this.gaze.desk) { this.first = true; this.hud.first(true); } // PC에서는 1인칭 게임처럼 시작한다
+    if (this.back?.first) { this.first = true; this.hud.first(true); } // 어디서나 3인칭으로 시작하고, 이어서 걸을 때만 보던 대로 둔다
     if (this.back?.riding) { this.riding = true; this.hud.pressed("board", true); }
     this.folk.gather([x, y], () => false, true);
     this.places = this.placeList();
@@ -851,8 +851,8 @@ class Tour {
   walk(dt) {
     this.indoors(dt);
     const { me, view, pad, pivot } = this, footing = this.inside?.footing || this.footing, want = pad.want(), look = pad.take("moved"), tilt = pad.take("turned"), at = performance.now(), pinch = pad.take("pinch"), armed = this.fight.armed;
-    view.near = drift(view.near, pad.sight && this.first ? (armed ? 1.5 : 2.6) : 1, 13, dt);
-    const zoom = this.first ? view.zoom * view.near : 1; // 당겨 볼수록 시선도 천천히 돈다
+    view.near = drift(view.near, pad.sight ? (armed ? 1.5 : this.first ? 2.6 : 1.9) : 1, 13, dt);
+    const zoom = this.first ? view.zoom * view.near : view.near; // 당겨 볼수록 시선도 천천히 돈다
     view.heading += (look.x * 0.0042) / zoom + tilt.x;
     view.pitch = hold(view.pitch - (look.y * (pad.caught ? 0.0042 : 0.0034)) / zoom + tilt.y, this.first ? -1.45 : -1.15, this.first ? 1.45 : 1.1);
     if (this.first) view.zoom = hold(view.zoom / pinch, 1, 6); else view.far = hold(view.far * pinch, 1.9, 8);
@@ -930,9 +930,9 @@ class Tour {
         if (count) this.dodge = { side: count % 2 ? 1 : -1, left: 0.35 + count * 0.15 };
       }
     }
-    // 손을 떼고 걸으면 눈이 천천히 등 뒤로 돌아온다
+    // 손을 떼고 걸으면 눈이 천천히 등 뒤로 돌아온다. 마우스를 붙잡고 걸을 때는 사람이 보는 쪽을 그대로 둔다
     const fast = hold((me.speed - 8) / 12, 0, 1), aiming = this.fight.armed && this.fight.heat > 0; // 퀵보드로 달리는 정도
-    if (!this.first && !aiming && at - pad.looking > (this.auto ? 1400 : 800) && me.speed > 0.5) {
+    if (!this.first && !aiming && !(pad.caught && !this.auto && !this.riding) && at - pad.looking > (this.auto ? 1400 : 800) && me.speed > 0.5) {
       view.heading += Math.sin(gap(view.heading, me.face)) * mix(this.auto ? 1.9 : 1.15, 3, fast) * Math.min(1, me.speed / 3) * dt;
       view.pitch = drift(view.pitch, 0.02, 0.6, dt);
     } else if (this.first && this.auto && at - pad.looking > 1400) view.heading += gap(view.heading, me.face) * (1 - Math.exp(-2.2 * dt));
@@ -974,7 +974,7 @@ class Tour {
     const x = mix(px, tx, b) + cos * aside, y = mix(py, ty, b) - sin * aside, low = footing.floor(x, y, me.h);
     this.hidden = far * b < (tight ? 1.25 : 0.85);
     view.gap = far * b;
-    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.3), low.roof - 0.22), heading: H, pitch: P, fov: (this.wide ? 52 : 70) + 17 * fast - 5 * this.fight.raise };
+    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.3), low.roof - 0.22), heading: H, pitch: P, fov: (2 / RAD) * Math.atan(Math.tan((((this.wide ? 52 : 70) + 17 * fast - 5 * this.fight.raise) * RAD) / 2) / view.near) };
   }
 
   // 길을 따라갈 때 앞을 막을 차가 있으면 그 앞에서 기다린다. 서 있는 차는 가까운 끝으로 돌아간다
