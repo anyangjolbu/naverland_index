@@ -1,24 +1,14 @@
 // 상세 화면의 "2020~" 차트: 2020년부터의 실거래 전부(점)와 분기별 중위값(선)을 지금 호가, 코로나 고점과 견준다.
 
+import { loadDetail } from "./detail.js?v=20261226tax1";
 import { median } from "./gap.js?v=20261222c";
 
 const SINCE = 2020, COVID_END = 2023; // 코로나 시기는 2020~2022년
 const W = 376, H = 212, LEFT = 10, RIGHT = 46, TOP = 26, BOTTOM = 188;
 const YEAR_MS = 365.25 * 86400000;
 
-const answers = new Map(); // "단지/면적" → 거래 목록을 담은 Promise
-
-function loadDeals(no, area) {
-  const key = `${no}/${area}`;
-  if (!answers.has(key)) {
-    answers.set(key, fetch(`/api/complexes/${encodeURIComponent(no)}?area=${area}`).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    }).then(({ deals }) => deals.filter((d) => d.date >= `${SINCE}`).map((d) => ({ price: d.price / 10000, year: toYear(d.date) }))));
-    answers.get(key).catch(() => answers.delete(key)); // 다음에 다시 시도할 수 있게
-  }
-  return answers.get(key);
-}
+const loadDeals = async (no, area) => (await loadDetail(no, area)).deals
+  .filter((d) => d.date >= `${SINCE}`).map((d) => ({ price: d.price / 10000, year: toYear(d.date) }));
 
 /** "2021-10-05" → 2021.76 */
 const toYear = (date) => SINCE + (Date.parse(date) - Date.parse(`${SINCE}-01-01`)) / YEAR_MS;

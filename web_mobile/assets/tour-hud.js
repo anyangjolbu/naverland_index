@@ -600,8 +600,10 @@ export function creditsHtml() {
 const POSTER = { img: "load-1-m.webp", wide: "load-1-w.webp", v: "20261225art", cls: "poster", tag: "GRAND TREND APARTMENT" };
 const CUTS = [
   { img: "load-lotte-m.webp", wide: "load-lotte-w.webp", v: "20261226cuts", cls: "cut tall", tag: "롯데월드타워 · 석촌호수" },
+  { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261227day", cls: "cut", tag: "아크로리버파크 · 반포동" },
+  { img: "load-one-m.webp", wide: "load-one-w.webp", v: "20261227day", cls: "cut", tag: "래미안 원베일리 · 반포동" },
+  { img: "load-han-m.webp", wide: "load-han-w.webp", v: "20261227day", cls: "cut", tag: "한강 전망 · 성수동 트리마제" },
   { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
-  { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261226cuts", cls: "cut", tag: "아크로리버파크 · 반포동" },
   { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },
   { img: "load-geunjeong-m.webp", wide: "load-geunjeong-w.webp", v: "20261226cuts", cls: "cut", tag: "경복궁 근정전" },
 ];
