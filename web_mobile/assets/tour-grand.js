@@ -11,7 +11,7 @@ import { PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=2026122
 
 const HOME = 0, SHOP = 2, WORK = 3, HALL = 8; // 창 안쪽. HALL은 밤에 환한 로비
 const STONE = -1, METAL = -2, PAINT = -3, COPPER = -4, CAST = -5; // 그림을 쓰지 않는 벽: 화강석, 금속판, 칠, 녹슨 동판, 노출 콘크리트
-const LINE = 1, POST = 2, TILE = 3, SLAT = 4, POSTER = 5, DOTS = 6, SEAM = 7, SCREEN = 8, BRACKET = 9, LATTICE = 10, BEAM = 11, GLINT = 12; // 덧무늬: 가로줄, 세로줄, 기와, 가로살, 걸개그림, 뚫린 구멍, 거멀접기, 움직이는 전광판, 공포, 문살, 창방의 단청
+const LINE = 1, POST = 2, TILE = 3, SLAT = 4, POSTER = 5, DOTS = 6, SEAM = 7, SCREEN = 8, BRACKET = 9, LATTICE = 10, BEAM = 11, GLINT = 12, LEAFY = 13; // 덧무늬: 산울타리의 잎, 가로줄, 세로줄, 기와, 가로살, 걸개그림, 뚫린 구멍, 거멀접기, 움직이는 전광판, 공포, 문살, 창방의 단청
 
 // wall 벽의 색, made 재질, cell 창 한 칸 [폭, 높이], hole 창 [왼쪽, 오른쪽, 아래, 위], deep 들어간 깊이, inner 안쪽, panes 창살로 나눈 칸 [가로, 세로], bar 창살, rim 창틀의 두께,
 // frame 창틀의 색, shine 유리가 비치는 정도, tint 유리의 빛깔, lit 밤에 안이 환한 정도, joint 판 [폭, 높이, 줄눈, 엇갈림], gloss 벽의 윤, wear 때, groove 줄눈의 밝기, lean 유리마다 기운 정도,
@@ -1260,6 +1260,17 @@ const RECIPES = {
   fortBlock: { wall: "#B9B2A5", made: STONE, joint: [0.42, 0.24, 0.022, 0.5], gloss: 0.03, wear: 0.45, groove: 0.5 },
   deckWood: { wall: "#7A5E46", made: PAINT, joint: [0.24, 3.6, 0.01, 0.5], groove: 0.5, wear: 0.4 },
   bell: { wall: "#4B4538", made: COPPER, gloss: 0.3, wear: 0.4 },
+  // ── 방배동
+  bbPanel: { wall: "#B9AFA6", made: STONE, joint: [1.2, 0.9, 0.014, 0], gloss: 0.1, wear: 0.4, groove: 0.72 },
+  bbPier: { wall: "#4B4F53", made: STONE, joint: [0.65, 1.2, 0.012, 0], gloss: 0.14, wear: 0.3, groove: 0.7 },
+  bbGlass: { wall: "#454B4C", made: METAL, cell: [2.1, 3.5], hole: [0.03, 2.07, 0.12, 3.42], deep: 0.1, inner: WORK, panes: [1, 2], bar: 0.06, rim: 0.04, frame: "#4C5455", shine: 0.24, tint: "#5FA592", lit: 0.3, gloss: 0.3, lean: 0.5 },
+  bbShop: { wall: "#3C3F41", made: METAL, cell: [3.7, 3.7], hole: [0.2, 3.5, 0.1, 3.1], deep: 0.16, inner: SHOP, panes: [3, 1], bar: 0.06, rim: 0.05, frame: "#3A3D3F", shine: 0.12, tint: "#B9CCC6", lit: 0.75, gloss: 0.2 },
+  bbRib: { wall: "#2F3234", made: METAL, gloss: 0.2, wear: 0.2, extra: [POST, "#1D1F20", 0, 0.05, 0.16] },
+  bbWall: { wall: "#B4917F", made: STONE, joint: [1.1, 0.55, 0.014, 0.5], gloss: 0.08, wear: 0.45, groove: 0.72 },
+  bbGate: { wall: "#A89A90", made: STONE, joint: [1, 0.7, 0.014, 0], gloss: 0.1, wear: 0.35, groove: 0.72, flood: 0.05 },
+  bbRock: { wall: "#8F887C", made: CAST, gloss: 0.02, wear: 1 },
+  bbHedge: { wall: "#46622F", made: PAINT, wear: 0, extra: [LEAFY, "#86A24F", 0, 0, 0.05] },
+  bbBrick: { wall: "#97594A", made: STONE, joint: [0.22, 0.11, 0.008, 0.5], wear: 0.5, groove: 0.62 },
   oldStone: { wall: "#A39A89", made: STONE, joint: [0.95, 0.5, 0.03, 0.5], gloss: 0.03, wear: 0.75, groove: 0.42, flood: -0.6 },
 };
 
@@ -1395,6 +1406,13 @@ else if (extra == ${GLINT}) { // 판마다 빛깔이 조금씩 다르고, 뚫린
   vec2 q = m / g9.xy, w = fwidth(q), id = floor(q), at = fract(q) - .5; float close = 1. - smoothstep(.4, 1.1, max(w.x, w.y)), crowd = clamp((texture2D(uNoise, id * vec2(.0061, .0085) + seed).r - .38) * 4., 0., .85), on = step(hash(id * .37 + seed), crowd);
   skin *= mix(1., (.93 + .12 * hash(id * .71 + 3.)) * (1. - .13 * on), close);
   spill += vec3(1., .84, .58) * uNight * mix(crowd * .3, on * (.25 + .75 * hash(id * 1.3)) * (.35 + .9 * exp(-dot(at, at) * 9.)), close);
+}
+else if (extra == ${LEAFY}) { // 산울타리: 잔잎이 겹쳐 밝고 어두운 점이 되고, 멀어지면 고운 결로 이어진다
+  float n = texture2D(uNoise, m * 1.9 + seed).r, tuft = texture2D(uNoise, m * .47 + seed).g;
+  vec2 q = m / g9.z + (vec2(n, texture2D(uNoise, m * 2.3).b) - .5) * 5., id = floor(q);
+  float close = 1. - smoothstep(.25, .9, max(fwidth(m.x), fwidth(m.y)) / g9.z), a = hash(id + seed), b = hash(id * 1.7 + 9.);
+  skin = mix(skin, g8.rgb, .22 + (.45 * smoothstep(.5, .95, a) - .12) * close) * mix(.62, 1.22, tuft) * mix(1., mix(.42, 1.12, smoothstep(.05, .55, b)), close) * mix(.8, 1.1, n);
+  bent = normalize(face + (along * (a - .5) + up * (b - .5)) * 1.1 * close);
 }
 else if (extra == ${DOTS}) {
   vec2 q = m / g9.z, w = fwidth(q);

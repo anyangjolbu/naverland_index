@@ -145,18 +145,24 @@ def main() -> None:
     plots, roads, built, wet = read(work)
     road_tree, house_tree, wet_tree = shapely.STRtree([r[2] for r in roads]), shapely.STRtree(built), shapely.STRtree(wet)
     gates, spots, mine = [], [], complexes(homes, plots)
+    own, laid = set(), set()
     for new in FRESH:  # these are written down with the complex
         name, to = homes["names"].index([new.name, new.year]), metres(new.marks)
         for at, ahead, wide in new.gates:
             (x, y), (a, b) = to([at, ahead])
             gates.append([round(x, 1), round(y, 1), round(math.degrees(math.atan2(a - x, b - y))) % 360, wide, name, len(new.blocks)])
+        for what, at, turn in new.spots:
+            spots.append([what, *(round(v, 1) for v in to([at])[0]), turn])
+            laid.add(name)
+        if new.own_gates:
+            own.add(name)
     for name, ground, blocks in mine:
         near = [roads[k] for k in road_tree.query(ground.buffer(45))]
         inner = [line for kind, service, line, high in near if kind in WAY and service != "parking_aisle" and not high and line.intersects(ground)]
         outer = [(STREET[kind], line) for kind, _, line, high in near if kind in STREET and not high and line.intersection(ground).length < line.length * 0.5]
         houses = shapely.union_all([built[k] for k in house_tree.query(ground.buffer(5))])
         kept: list = []
-        for score, x, y, heading in crossings(ground, inner, outer):
+        for score, x, y, heading in [] if name in own else crossings(ground, inner, outer):
             if len(kept) >= (1 if blocks < 8 else 2 if blocks < 25 else 3):
                 break
             if any(math.hypot(x - a, y - b) < 90 for a, b, *_ in kept) or any(math.hypot(x - a, y - b) < 45 for a, b, *_ in gates):
@@ -168,7 +174,8 @@ def main() -> None:
         gates += kept
         ways = shapely.union_all([line.buffer(3.5 if kind in WAY else 9 if kind in STREET else 1.2) for kind, _, line, _ in near])
         busy = shapely.union_all([houses, ways, *(wet[k] for k in wet_tree.query(ground)), *(Point(g[0], g[1]).buffer(14) for g in kept)])
-        spots += lawns(ground, busy, blocks)
+        if name not in laid:
+            spots += lawns(ground, busy, blocks)
     (work / "yards.json").write_text(json.dumps({"gates": gates, "spots": spots}, separators=(",", ":")), encoding="utf-8")
     print(len(mine), "complexes,", len(gates), "gates,", len(spots), "spots")
 

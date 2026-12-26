@@ -36,6 +36,7 @@ export const SITES = [
   { name: "현대자동차그룹 본사", short: "현대차 본사", gu: "서초구", book: "yangjae", at: [4301, -4653, 112], stand: [4401, -4551], drops: [[4271.4, -4681.2, 6], [4330.1, -4625.9, 6]], parts: [["hyundai", 4301, -4653, true]] },
   { name: "LG전자 서초R&D캠퍼스", gu: "서초구", book: "yangjae", at: [3619, -5046, 130], stand: [3636, -4997], drops: [[3569.7, -5016.5, 8]], parts: [["lg", 3590, -5030, true]] },
   { name: "aT센터", gu: "서초구", book: "yangjae", at: [4022, -4245, 66], stand: [4076, -4186], drops: [[3984, -4224.6, 8]], parts: [["at", 4000, -4225, true]] },
+  { name: "방배롯데캐슬아르떼", gu: "서초구", book: "bangbae", at: [-860, -2540, 70], drops: [[-916.1, -2605.3, 5], [-825.6, -2610.4, 5], [-897.7, -2502.1, 5]], calm: [[-990, -2616, -698, -2392]], parts: [["arteShops", -880, -2560, false, 90], ["arteGates", -870, -2550, false, 90], ["arteWest", -900, -2520, false, 130], ["arteNorth", -815, -2396, false, 50], ["arteEast", -750, -2490, false, 130]] },
   { name: "트레이드타워", short: "코엑스", gu: "강남구", book: "coex", at: [5911, 442, 238], stand: [5991, 446], drops: [[5911, 442.2, 6]], parts: [["trade", 5911, 442, true]] },
   { name: "파르나스타워", gu: "강남구", book: "coex", at: [5926, 352, 192], stand: [5978, 296], drops: [[5894.5, 325.7, 6]], parts: [["parnas", 5895, 326, true]] },
   { name: "그랜드 인터컨티넨탈 서울 파르나스", gu: "강남구", book: "coex", at: [5895, 288, 118], drops: [], parts: [] },
@@ -309,6 +310,7 @@ export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu
 for (const { file, name, short = name, at: [x, y], n: [a, b], porch = 0 } of SITES_IN) { const far = porch + 7, gu = SITES.reduce((m, s) => (Math.hypot(s.at[0] - x, s.at[1] - y) < Math.hypot(m.at[0] - x, m.at[1] - y) ? s : m)).gu; VISITS.push({ id: `site:in:${file.slice(8)}`, name: `${name} 문 앞`, short, inner: true, gu, x: x + a * far, y: y + b * far, turn: (Math.atan2(-a, -b) * 180) / Math.PI }); }
 
 const BOOKS = {
+  bangbae: () => import("./tour-site-bangbae.js?v=20261226inside10"),
   arts: () => import("./tour-site-arts.js?v=20261226inside10"),
   banpo: () => import("./tour-site-banpo.js?v=20261226inside10"),
   coex: () => import("./tour-site-coex.js?v=20261226inside10"),
