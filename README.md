@@ -202,6 +202,7 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
 `107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다.
 
 - **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 세 단지(아크로리버파크, 원펜타스, 원베일리)의 집과 정원은 `scripts/tour_core.py`가 단지마다 `tour/t/c/<번호>.json.br`로 뽑고, 그 땅의 조각이 필요해질 때 워커가 함께 지어 얹는다(`tour-core.js`). 다른 단지를 이렇게 다듬을 때는 `tour_core.py`의 `GROUNDS`에 한 줄, `tour-core.js`의 `STYLES`에 생김새를 더하고, 그 땅이 든 구역만 `tour_pieces.py --only`로 다시 자르면 된다. 구를 다시 만들지 않는다.
+- **끊기지 않게 하는 규칙**: 조각이 서는 동안에도 차는 달린다. 화면을 그리는 쪽의 일 하나는 몇 ms를 넘지 않게 `tray`에 잘게 나눠 넣고, 글자를 그리는 것 같은 셈은 일꾼(`tour-maker.js`)에 맡긴다. 숫자로 된 큰 그림은 `slices`(`tour-feed.js`)로 0.5MB씩 올린다. 셰이더는 마지막 재료가 버려질 때 함께 사라지고 다음에 다시 지어지므로(PC에서 0.1~0.9초), 생겼다 없어지는 것의 재료는 종류마다 하나를 쥐고 있는다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
 땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.

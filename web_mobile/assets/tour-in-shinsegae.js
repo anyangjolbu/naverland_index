@@ -1,8 +1,8 @@
 // 신세계백화점 강남점의 안: 북쪽 정문에서 들어선 1층과 가운데 트인 보이드, 에스컬레이터로 오르는 2층.
 // 아이보리빛 홈 기둥과 소용돌이 주두, 흰 우물천장, 둥근 발코니와 유리 난간, 청동 아치 줄은 2021~2026년에 신문에 실린 사진의 모습을 따랐다.
 // 매장 이름은 상표 대신 무엇을 파는지로 적는다.
-import { box4, skin, tint } from "./tour-nook.js?v=20261226inside15";
-import * as D from "./tour-decor.js?v=20261226inside15";
+import { box4, skin, tint } from "./tour-nook.js?v=20261226mark11";
+import * as D from "./tour-decor.js?v=20261226mark11";
 
 // 문은 겉모습(tour-site-banpo.js의 shinsegae)의 북쪽 검은 유리문 한가운데 [a 30, b -8.2]
 export const SITE = {

@@ -3,12 +3,12 @@
 // 세워 둔 차(tour-park.js)는 가까운 것만 같은 몸으로 그린다. 건드리거나 올라타면 그때부터 달리는 차의 하나가 된다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261226inside15";
-import { flatShadow } from "./tour-body.js?v=20261226inside15";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226inside15";
-import { bend, weave } from "./tour-lane.js?v=20261226inside15";
-import { dice, Herd } from "./tour-mold.js?v=20261226inside15";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226inside15";
+import { AIR, air } from "./tour-air.js?v=20261226mark11";
+import { flatShadow } from "./tour-body.js?v=20261226mark11";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226mark11";
+import { bend, weave } from "./tour-lane.js?v=20261226mark11";
+import { dice, Herd } from "./tour-mold.js?v=20261226mark11";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226mark11";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
@@ -212,10 +212,11 @@ export class Cars {
 
   // 신호 없는 횡단보도 zebras(tour-folk.js의 Folk)를 길마다 적어 둔다. 사람이 있으면 그 앞에서 선다
   mind(zebras) {
+    const all = [...this.lanes, ...this.links].map((lane) => { const xs = lane.pts.map((p) => p[0]), ys = lane.pts.map((p) => p[1]); return [lane, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
     for (const zebra of zebras) {
       if (zebra.cross.light >= 0) continue;
-      const [a, b] = zebra.pts, ex = b[0] - a[0], ey = b[1] - a[1];
-      for (const lane of [...this.lanes, ...this.links]) lane.pts.slice(1).forEach((q, i) => {
+      const [a, b] = zebra.pts, ex = b[0] - a[0], ey = b[1] - a[1], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      for (const [lane, left, low, right, high] of all) if (left <= x1 && right >= x0 && low <= y1 && high >= y0) lane.pts.slice(1).forEach((q, i) => { // 멀리 있는 길은 재 보지 않는다
         const p = lane.pts[i], fx = q[0] - p[0], fy = q[1] - p[1], cross = ex * fy - ey * fx, t = ((p[0] - a[0]) * fy - (p[1] - a[1]) * fx) / cross, u = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / cross;
         if (Math.abs(cross) > 1e-6 && t >= 0 && t <= 1 && u >= 0 && u < 1) lane.zebras.push({ at: lane.at[i] + (lane.at[i + 1] - lane.at[i]) * u - zebra.width / 2 - 1.6, zebra });
       });

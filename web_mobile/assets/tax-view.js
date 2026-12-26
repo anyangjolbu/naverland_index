@@ -4,7 +4,6 @@
 // 조건과 가정은 이 기기(localStorage)에만 남고 모든 단지에 똑같이 쓴다. 직접 적은 공시가격만 단지와 면적마다 따로 남는다.
 
 import { loadDetail } from "./detail.js?v=20261226tax1";
-import { manwon } from "./offers.js?v=20261226tax1";
 import { FIRST_YEAR, LAST_YEAR, guessPrice, plan, pricePath } from "./tax.js?v=20261226tax1";
 
 const KEY = "tax", MOST_OWN = 3, MOST_OTHERS = 4;
@@ -47,7 +46,7 @@ export function taxPanel(l, ctx) {
   return el;
 }
 
-function createPanel(l, key, { area, esc }) {
+function createPanel(l, key, { area, esc, manwon }) {
   const el = document.createElement("section");
   el.className = "card-soft tax";
   el.innerHTML = `<div class="tax-head"><h3>보유세</h3><span>재산세와 종합부동산세 · 한 해, ${area}㎡</span></div><div class="tax-body"><div class="empty-box">세금을 셈하는 중입니다...</div></div>`;

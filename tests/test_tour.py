@@ -683,11 +683,53 @@ def test_no_shader_is_written_before_the_quality_is_known():
 
 def test_every_picture_goes_to_the_graphics_card_at_once():
     """What waits for the first frame goes up together with everything else, and a phone gives up."""
-    small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
+    small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 3, "tour-land.js": 1}  # poses, marks on windows, places of letters and the strip they are baked from; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
         handed = len(re.findall(r"\b(?:soon|still|finish|initTexture)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
         assert made <= handed + small.get(name, 0), name
+
+
+def test_nothing_stops_the_picture_while_driving():
+    """New tiles stand while the car goes on: big pictures go up in slices, the worker draws the letters of the signs, and shaders are not built again for each tile or door."""
+    stream, signs, inside, tour = CODE["tour-stream.js"], CODE["tour-signs.js"], CODE["tour-inside.js"], CODE["tour.js"]
+    assert not re.search(r"tray\.push\([^\n]*this\.load\(", stream) and "bakeLetters" not in stream
+    assert "this.tray.shift()()" not in stream.replace(stream[stream.index("  tick() {"):stream.index("  // 그 자리를 먼저 짓는다")], "")  # everything at once only through empty(), which waits for the worker
+    baker = signs[signs.index("export class Baker {"):signs.index("export function bakeLetters(")]
+    assert "new ShaderMaterial(" not in baker and "ovenOf(renderer)" in baker
+    build = inside[inside.index("export class Inside {"):]
+    assert "compileAsync(" in build and "this.passing()" in build and not re.search(r"\bcompile\(", build)
+    assert "s.dispose(this.kept)" in CODE["tour-shops.js"] and "this.kept = s.mesh.material" in CODE["tour-shops.js"]  # one shop's shader stays when all shops are left behind
+    idle = re.search(r"const idle = (.+);", tour)[1]
+    assert "!this.wheel?.driving" in idle and "!this.multi?.riding" in idle  # a held pedal is not an idle screen
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_a_sliced_picture_arrives_whole():
+    """Every row of every level goes up once, in small parts, and the source is let go afterwards."""
+    code = """
+      import { slices } from "./tour-feed.js"; import { RedFormat, RGFormat, UnsignedShort5551Type } from "./vendor/three.js";
+      const gl = { RED: 1, RG: 2, RGBA: 4 };
+      for (const [wide, format, type, levels, mips] of [[2048, null, null, 1, true], [2048, RGFormat, null, 1, false], [1024, null, null, 6, false], [2048, null, UnsignedShort5551Type, 1, false], [2048, RedFormat, null, 1, true], [256, null, null, 1, true]]) {
+        const each = type ? 1 : format === RedFormat ? 1 : format === RGFormat ? 2 : 4, kind = type ? Uint16Array : Uint8Array;
+        const steps = Array.from({ length: levels }, (_, i) => ({ data: new kind((wide >> i) ** 2 * each), width: wide >> i, height: wide >> i }));
+        const t = { image: steps[0], mipmaps: levels > 1 ? [...steps] : [], format: format ?? 1023, type, generateMipmaps: mips, source: { dataReady: true } }, rows = steps.map(({ height }) => new Uint8Array(height));
+        let whole = 0, made = 0, most = 0;
+        const state = { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {}, texSubImage2D(target, level, x, y, w, h, f, ty, data, from) {
+          if (w !== steps[level].width || data !== steps[level].data || from !== y * w * each || from + w * h * each > data.length) throw new Error("wrong place");
+          for (let i = y; i < y + h; i++) rows[level][i]++; sent += w * h * each * data.BYTES_PER_ELEMENT;
+        } };
+        let sent = 0;
+        const jobs = slices({ getContext: () => ({ ...gl, generateMipmap() { made++; } }), state, properties: { get: () => ({ __webglTexture: 1 }) }, initTexture() { if (t.source.dataReady) whole++; } }, t);
+        for (const job of jobs) { sent = 0; job(); most = Math.max(most, sent); }
+        const cut = wide > 256;
+        if (cut ? whole || rows.some((r) => r.some((n) => n !== 1)) || made !== +mips || jobs.length < 4 : whole !== 1 || jobs.length !== 1) throw new Error(`${wide} ${format} ${whole} ${made} ${jobs.length}`);
+        if (most > 1 << 19 || t.image.data || t.mipmaps.length || !t.source.dataReady) throw new Error("not let go");
+      }
+      console.log("whole");
+    """
+    done = subprocess.run([NODE, "--input-type=module", "-e", code], cwd=ASSETS, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0 and "whole" in done.stdout, done.stderr[-1500:]
 
 
 def test_a_lost_picture_is_noticed_from_the_first_moment():
