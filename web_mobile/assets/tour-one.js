@@ -7,7 +7,7 @@ import { oneBridge } from "./tour-mark.js?v=20261226yard1";
 import { paint, sides } from "./tour-world.js?v=20261226yard1";
 
 const T = 3.05, P = 5.6, LOW = 0.46, HIGH = 2.56;
-const clear = paint("#9FB4BE"), railTint = paint("#7B97A4");
+const clear = paint("#9FB4BE"), railTint = paint("#7B97A4"), clearRail = paint("#A9C3C4");
 
 const W = (x0, x1, bars = "v55", look = {}) => win(x0, x1, LOW, HIGH, bars, { deep: 0.22, frame: 0.055, bar: 0.048, ...look });
 const SQ = (x0, x1, y0 = 1.05, y1 = 2.15) => win(x0, x1, y0, y1, "", { panes: 1, inner: STAIR, deep: 0.16, frame: 0.05 });
@@ -25,12 +25,12 @@ function balcAt(kit, f, s0, s1, y, deep = 1.02, color = "slab", railTop = false)
 }
 
 // 지그재그 발코니(한 층씩 좌우 교대)
-const zigBalc = (padL = 0.25, padR = 0.25, deep = 1.0, color = "slab") => (kit, f, from, to, floor, y) => {
+const zigBalc = (padL = 0.25, padR = 0.25, deep = 1.0) => (kit, f, from, to, floor, y, turn, color) => { // 바닥판은 붙은 벽과 같은 색이다
   if (floor < 2) return;
   const w = to - from, half = w / 2;
   const a = floor % 2 === 0 ? from + padL : from + half + padL * 0.5;
   const b = floor % 2 === 0 ? from + half - padR * 0.5 : to - padR;
-  if (b - a > 1.0) balcAt(kit, f, a, b, y, deep, color, true);
+  if (b - a > 1.0) kit.balcony(f, a, b, deep, y, color, clearRail, "lgrey");
 };
 
 // ── 1층: 현관의 흰 띠 문틀과 길가 벽을 따라 흐르는 흰 띠(사진 06, 07) ──
@@ -104,17 +104,17 @@ const cells = {
   tgridt: { wide: 6.4, tall: T, tile: true, cap: "tgridt", alt: [[0, 6.4, 0, 0.3], [0, 6.4, 2.76, T]], holes: [CW(0.3, 2.88, "v50 h38"), CW(3.5, 6.08, "v50 h38")] },
   tnotch: { wide: 4.5, tall: T * 2, tile: true, alt: [[0, 0.56, 0, T * 2], [0, 4.5, 0, 0.45], [0, 4.5, T * 2 - 0.55, T * 2]], seams: [[0.56], [0.45, T * 2 - 0.55]] },
   // 사) 122·123·102·101 저층동 + 다리 밑 밤색 유리벽
-  nbalc: { wide: 6.5, tall: T, seams: [[0], [0]], holes: [W(0.45, 2.6, "v50"), W(3.7, 5.9, "v50")], out: zigBalc(0.25, 0.25, 1.02, "slab") },
+  nbalc: { wide: 6.5, tall: T, seams: [[0], [0]], holes: [W(0.45, 2.6, "v50"), W(3.7, 5.9, "v50")], out: zigBalc(0.25, 0.25, 1.2) },
   nwide: { wide: 8.5, tall: T, seams: [[0], [0]], holes: [W(0.6, 4.1, "v50 h36"), W(5.1, 7.6, "v50")] },
   och2: { wide: 6.5, tall: T * 2, seams: [[0], [0, T]], alt: [[0.55, 2.9, 0.16, T * 1.85], [3.6, 5.95, T + 0.16, T * 2 - 0.14], [3.6, 5.95, 0.2, T - 0.2]], holes: [W(0.75, 2.7, "v50", { deep: 0.75 }), W(3.8, 5.75, "v50", { y0: T + LOW, y1: T + HIGH, deep: 0.75 })] },
   bgrid: { wide: 3.2, tall: T, tile: true, cap: "bgrid", alt: [[0, 0.14, 0, T], [0, 3.2, 0, 0.22], [0, 3.2, 2.84, T]], holes: [CW(0.18, 3.02, "v50 h38")] },
   // 마·아) 105·108 지그재그 발코니 + 107·110·111·113 2층 흰 액자 격자
-  zbalc: { wide: 7.4, tall: T, seams: [[0], [0]], holes: [W(0.5, 3.2, "v50 h36"), W(4.2, 6.9, "v50 h36")], out: zigBalc(0.3, 0.3, 1.15, "slab") },
+  zbalc: { wide: 7.4, tall: T, seams: [[0], [0]], holes: [W(0.5, 3.2, "v50 h36"), W(4.2, 6.9, "v50 h36")], out: zigBalc(0.3, 0.3, 1.3) },
   wframe2: { wide: 6.4, tall: T * 2, tile: true, seams: [[0], [0, T]], alt: [[0.32, 2.98, 0.28, T * 2 - 0.28], [3.42, 6.08, 0.28, T * 2 - 0.28]], holes: [W(0.52, 2.78, "v50"), W(0.52, 2.78, "v50", { y0: T + LOW, y1: T + HIGH }), W(3.62, 5.88, "v50"), W(3.62, 5.88, "v50", { y0: T + LOW, y1: T + HIGH })] },
   // 옥상 푸른 유리 발광 상자 격자 + mass 단차 벽면용 반복 칸
   cgrid: { wide: 2.2, tall: T, tile: true, cap: "cgrid", alt: [[0, 0.1, 0, T], [0, 2.2, 0, 0.12], [0, 2.2, 1.0, 1.09], [0, 2.2, 2.02, 2.11]] },
   w2t: { wide: 6.1, tall: T, tile: true, seams: [[0], [0]], holes: [W(0.55, 2.15, "v55"), W(3.35, 4.95, "v55")] },
-  zbalct: { wide: 7.4, tall: T, tile: true, seams: [[0], [0]], holes: [W(0.5, 3.2, "v50 h36"), W(4.2, 6.9, "v50 h36")], out: zigBalc(0.3, 0.3, 1.15, "slab") },
+  zbalct: { wide: 7.4, tall: T, tile: true, seams: [[0], [0]], holes: [W(0.5, 3.2, "v50 h36"), W(4.2, 6.9, "v50 h36")], out: zigBalc(0.3, 0.3, 1.3) },
   stair: { wide: 2.4, tall: T, seams: [[0], [0]], holes: [SQ(0.65, 1.75, 0.95, 2.0)] },
   // 땅에서 1층 바닥까지: 검은 격자창, 넓은 유리, 살창, 유리문 반쪽(뒤집은 것과 짝)
   gwin: { wide: 3.7, tall: P, seams: [[0], [0.9, 3.74, 4.67]], holes: [LB(0.8, 2.9, 0.12, 2.96, "v50 h20 h40 h60 h80")] },
