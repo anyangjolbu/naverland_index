@@ -328,6 +328,8 @@ def create_app(
 
     @app.post("/api/sweep", status_code=202)
     def api_sweep(payload: dict[str, Any] | None = None) -> dict[str, bool]:
+        if not config.COLLECT:
+            raise HTTPException(status_code=409, detail="리치고가 자동 수집을 허용하지 않아 수집을 멈췄습니다")
         if not sched.trigger_manual():
             raise HTTPException(status_code=409, detail="이미 수집 중입니다")
         return {"started": True}

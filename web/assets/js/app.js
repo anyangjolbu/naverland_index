@@ -80,7 +80,7 @@ function drawStatus() {
     s.updated_at && `마지막 변동 ${dayName(s.updated_at)} ${clock(s.updated_at)}`,
     s.next_check_at && `다음 확인 ${clock(s.next_check_at)}`,
   ].filter(Boolean).join("\n") : "";
-  $("refresh").disabled = !live.connected || !!s?.sweep?.running;
+  $("refresh").disabled = !live.connected || !!s?.sweep?.running || !!s?.sweep?.paused;
   $("refresh").classList.toggle("spin", !!s?.sweep?.running);
   for (const badge of document.querySelectorAll("[data-unread]")) {
     badge.hidden = !s?.unread;

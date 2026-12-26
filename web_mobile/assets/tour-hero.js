@@ -1,23 +1,30 @@
-// 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 티에 짧은 재킷, 카고바지, 목이 높은 운동화.
-// 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
-// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
-import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261226jong2";
-import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226jong2";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226roof4";
-import { soon } from "./tour-tier.js?v=20261226roof4";
-import { rgb } from "./tour-world.js?v=20261226jong2";
+// 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 서른 살 안팎 한국 남자. 몸에 붙는 티에 청바지, 목이 짧은 구두.
+// 몸과 살갗과 옷은 scripts/build_man.py 가 MakeHuman의 CC0 자료로 빚어 tour/hero.bin 과 그림 두 장에 담는다. 동작은 Quaternius의 CC0 동작이다. 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
+// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
+import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261226mark9";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226mark9";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226mark9";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226mark9";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
-export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
+export const HERO = { rig: rigOf([0.222, 1.498, -0.0284], [0.3147, 1.2305, -0.0416], [0.401, 0.9711, 0.0024]) };
+
+// 퀵보드 손잡이를 쥔 손(s: 왼쪽 1, 오른쪽 -1). 탈것이 기울면 같이 기운다
+const BAR = [0.21, 1.082, 0.372];
+export function handlebar({ bank = 0 }, s, want) {
+  const c = Math.cos(bank), n = Math.sin(bank);
+  return { at: [BAR[0] * s * c - BAR[1] * n, BAR[1] * c + BAR[0] * s * n, BAR[2]], want, fist: true };
+}
 
 // ── 자료 ────────────────────────────────────────────────────
 
 let kept = null;
+const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261226man1`, import.meta.url).href; });
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261225y", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225y", import.meta.url).href; }),
-]).then(([raw, picture]) => ({ ...unpack(raw), picture })).catch((e) => { kept = null; throw e; }));
+  fetch(new URL("./tour/hero.bin?v=20261226man1", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  picture("hero.webp"), picture("hero-fine.webp"),
+]).then(([raw, picture, fine]) => ({ ...unpack(raw), picture, fine })).catch((e) => { kept = null; throw e; }));
 
 function unpack(raw) {
   const long = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))), base = 4 + long, KIND = { i2: Int16Array, i1: Int8Array, u2: Uint16Array, u1: Uint8Array, u4: Uint32Array };
@@ -60,124 +67,123 @@ const share = (speed) => { const run = ease(1.5, 3.4, speed), dash = ease(4.6, 7
 
 // ── 색 ──────────────────────────────────────────────────────
 
-const BONES_HEAD = (n) => /* glsl */ `
-attribute vec4 aJoint, aWeight, aTag; attribute vec2 aUv;
-uniform sampler2D uBones; uniform vec4 uHide, uMood; uniform vec3 uSway; // uMood: 감은 눈, 찌푸림, 미소, 곁눈질
-varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
+// 겉면의 갈래: 0 살, 1 눈, 2 눈썹, 3 머리카락, 4 속눈썹, 5 옷, 6 구두. aTag는 갈래, 손인 정도, 그늘, 팔인 정도
+const BONES_HEAD = (eyes, far) => /* glsl */ `
+attribute vec4 aJoint, aWeight, aTag; attribute vec3 aBlink, aFrown, aSmile; attribute vec2 aUv;
+uniform sampler2D uBones; uniform vec4 uHide, uMood; // uMood: 감은 눈, 찌푸림, 미소, 곁눈질
+varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm, vHand;
 mat4x3 boneAt(float b) { int o = int(b + .5) * 3; vec4 r0 = texelFetch(uBones, ivec2(o, 0), 0), r1 = texelFetch(uBones, ivec2(o + 1, 0), 0), r2 = texelFetch(uBones, ivec2(o + 2, 0), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
 mat4x3 skinAt() { return boneAt(aJoint.x) * aWeight.x + boneAt(aJoint.y) * aWeight.y + boneAt(aJoint.z) * aWeight.z + boneAt(aJoint.w) * aWeight.w; }
-uniform float uTime;`;
+vec3 restAt() {
+  vec3 r = position * ${(32767 / 16000).toFixed(6)} + (aBlink * uMood.x + aFrown * uMood.y + aSmile * uMood.z) * ${far.toFixed(6)};
+  if (aTag.x * 255. > .5 && aTag.x * 255. < 1.5) { vec3 e = r.x > 0. ? vec3(${eyes[0]}) : vec3(${eyes[1]}); r -= e; float c = cos(uMood.w), s = sin(uMood.w); r = vec3(c * r.x + s * r.z, r.y, c * r.z - s * r.x) + e; } // 눈알은 제자리에서 돈다
+  return r;
+}`;
 const MOVE = /* glsl */ `
-vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
-if (rest_.z > .03 && rest_.y > 1.6 && rest_.y < 1.78) { // 눈썹과 입가의 표정
-  float s = sign(rest_.x), b = abs(rest_.x), brow = aTag.x * 255. > 1.5 && aTag.x * 255. < 2.5 ? 1. : 0.;
-  rest_.y += brow * uMood.y * mix(-.0055, .0015, smoothstep(.008, .055, b)); rest_.x -= brow * s * uMood.y * .002;
-  if (aTag.x < .002) { vec2 m = vec2(b - .026, rest_.y - 1.638) / vec2(.014, .01); float k = exp(-dot(m, m)) * uMood.z; rest_ += vec3(s * .0015, .0034, -.0008) * k; }
-}
-mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.); vRest = rest_; vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vArm = smoothstep(.2, .3, abs(rest_.x));
-{ float k = aTag.y; k *= k; transformed += uSway * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(uSway) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`; // 옷자락과 머리카락은 늦게 따라온다
+vec3 rest_ = restAt(); mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.);
+vRest = rest_; vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vHand = aTag.y; vArm = aTag.w;`;
 
 const HEAD = /* glsl */ `
-varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
-uniform sampler2D uSkin; uniform vec4 uHide, uMood; float hairy = 0., gloss = 0., flesh = 0., still = 0.;
-float seam(float d, float w, float px) { return 1. - smoothstep(w, w + px, abs(d)); }`;
+varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm, vHand;
+uniform sampler2D uSkin, uFine; uniform vec4 uHide, uMood; int part; vec3 grain;`;
 const hide = (gone) => /* glsl */ `
-int part = int(vPart + .5);
+part = int(vPart + .5);
 if (${gone}) discard;
-if ((part == 0 || part == 9) && abs(vRest.x) > .712 && (vRest.x > 0. ? uHide.x : uHide.y) > .5) discard; // 총을 쥔 손은 따로 그린다`;
+if (part == 0 && vHand > .5 && (vRest.x > 0. ? uHide.x : uHide.y) > .5) discard; // 총을 쥔 손은 따로 그린다`;
 const COLOR = /* glsl */ `${hide("uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)")} // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
-vec3 p = vRest, c; p.y -= .02;
-float a = abs(p.x), px = length(fwidth(p)) * .6;
-if (part == 0) {
-  c = texture2D(uSkin, vUv2).rgb;
-  c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .82) * vec3(1.5, 1.42, 1.4);
-  c = min(c, vec3(.86, .66, .55));
-  if (p.y > 1.7 && a < .1) c = mix(c, ${rgb("#2A1E1A")}, smoothstep(1.735, 1.755, p.y + .35 * max(0., -p.z)) * .85); // 머리카락 밑의 두피
-  flesh = 1.; gloss = 1.;
-} else if (part == 1) {
-  vec2 e = vUv2 - .5, o = e; e.x -= uMood.w; float r = length(e);
-  c = mix(vec3(.80, .78, .76), vec3(.52, .47, .47), smoothstep(.1, .24, r));
-  vec3 iris = mix(${rgb("#8A5327")}, ${rgb("#2E160B")}, smoothstep(-.09, .08, e.y * -1.)); // 위는 그늘지고 아래는 맑다
-  c = mix(c, iris, smoothstep(.112, .104, r));
-  c = mix(c, vec3(.02, .012, .01), max(smoothstep(.048, .042, r), smoothstep(.09, .1, r) * smoothstep(.116, .108, r)));
-  c = mix(c, vec3(1.3), smoothstep(.026, .02, length(e - vec2(.035, -.042))));
-  c *= mix(.55, 1., smoothstep(-.11, -.05, o.y));
-  float lid = o.y - mix(-.2, .1, uMood.x) - .9 * o.x * o.x; // 눈꺼풀이 위에서 내려온다
-  float shut = smoothstep(.006, -.006, lid); c = mix(c, vec3(.40, .22, .15), shut); flesh = shut; c = mix(c, vec3(.03, .015, .012), smoothstep(.022, .014, abs(lid)) * step(.02, uMood.x));
-  still = 1. - shut;
-} else if (part == 2) { c = ${rgb("#1C1310")}; still = .6; }
-else if (part == 3) { c = mix(${rgb("#100C0B")}, ${rgb("#34261F")}, smoothstep(.35, .8, vUv2.x)); hairy = 1.; }
-else if (part == 4) {
-  c = ${rgb("#2A2D34")};
-  float neck = length((p.xz - vec2(0., .0)) * vec2(1., .8));
-}
-else if (part == 5) {
-  c = ${rgb("#454B59")};
-  float out_ = a - .115; // 바깥 옆선과 주머니
-  c = mix(c, ${rgb("#1D2028")}, .75 * seam(p.z + .036, .0012, px) * step(.13, a) * step(.1, p.y));
-  if (a > .128 && p.y > .585 && p.y < .79) { vec2 q = abs(vec2(p.z + .035, p.y - .688)) - vec2(.05, .087); float box = max(q.x, q.y); c = mix(c, ${rgb("#1D2028")}, .8 * seam(box, .0014, px)); c = mix(c, ${rgb("#1D2028")}, .8 * seam(p.y - .742, .0014, px) * step(box, 0.)); c = mix(c, ${rgb("#C8923C")}, step(length(vec2(p.z + .035, p.y - .752)), .006)); }
-  c *= mix(.72, 1., smoothstep(.105, .15, p.y));
-}
-else if (part == 6) {
-  float raglan = a - .238 + .6 * (p.y - 1.29); // 목에서 겨드랑이로 비스듬히 달린 소매
-  c = mix(${rgb("#ECE8DF")}, ${rgb("#222D48")}, smoothstep(-px, px, raglan) * step(1.29, p.y));
-  c = mix(c, ${rgb("#D09A3E")}, step(1.29, p.y) * smoothstep(.004 + px, .004, abs(raglan)));
-  if (p.z < -.02 && p.y > 1.12 && p.y < 1.34) { float v_ = p.y - 1.17 - a * .75; c = mix(c, ${rgb("#222D48")}, smoothstep(px, -px, abs(v_ - .05) - .011) * step(a, .115)); c = mix(c, ${rgb("#D09A3E")}, smoothstep(px, -px, abs(v_ - .02) - .0045) * step(a, .115)); } // 등판의 꺾인 두 줄
-  float rib = .82 + .18 * smoothstep(.2, .5, abs(fract((a > .3 ? atan(p.y - 1.455, p.z + .07) * 14. : (atan(p.x, p.z) * 26.))) - .5) * 2.);
-  if (a > .386 || p.y < .945 || (p.y > 1.512 && a < .13)) c = ${rgb("#1B2338")} * mix(1., rib, smoothstep(.004, .001, px)); // 시보리
-  c = mix(c, ${rgb("#D09A3E")}, max(seam(a - .386, .0022, px) * step(.3, a), seam(p.y - .945, .0022, px) * step(a, .3)));
-  if (!gl_FrontFacing) c = ${rgb("#A94A26")}; // 안감
-}
-else if (part == 7) {
-  float top = .033 + .008 * smoothstep(.09, .14, p.z);
-  float y = vRest.y;
-  c = ${rgb("#ECE8DF")};
-  if (y > top) c = y > .15 ? ${rgb("#22304F")} : ${rgb("#2A2D34")};
-  if (y > top && p.z > .085) c = ${rgb("#ECE8DF")};
-  c = mix(c, ${rgb("#D09A3E")}, seam(y - .15, .0035, px));
-  if (y > .07 && p.z > -.06 && p.z < .07 && abs(a - .122) < .024) c = mix(c, ${rgb("#ECE8DF")}, smoothstep(.34, .22, abs(fract((p.z - y * .8) * 48.) - .5))); // 끈
-  if (y < .011) c = ${rgb("#22304F")};
-}
-else if (part == 8) { c = ${rgb("#4A2E1E")}; if (p.z > .06 && a < .026) { c = ${rgb("#D8B25A")}; gloss = 2.; if (a < .017 && abs(p.y - .985) < .009) c = ${rgb("#4A2E1E")}; } }
-else { c = ${rgb("#1E2026")}; c = mix(c, ${rgb("#D09A3E")}, seam(a - .722, .003, px)); }
-diffuseColor.rgb = c;`;
+vec4 ink = texture2D(uSkin, vUv2); grain = texture2D(uFine, vUv2).rgb;
+if (part == 2 || part == 3 || part == 4) { float sharp = (ink.a - .42) / max(fwidth(ink.a), .02) + .5; if (sharp < .5) discard; }
+vec3 c = ink.rgb;
+c *= c * (c * .305306011 + .682171111) + .012522878; // 그림은 눈에 보이는 밝기로 적혀 있다
+if (part == 0) c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .86) * vec3(.9, .9, .92);
+else if (part == 1) c = mix(vec3(dot(c, vec3(.4, .5, .1))), c, .55) * .9;
+else if (part == 2) c = c * .5;
+else if (part == 3) c = c * vec3(1.15, 1., .9);
+else if (part == 4) c = vec3(.012, .009, .008);
+diffuseColor.rgb = c;
+open = grain.b * mix(.35, 1., smoothstep(.1, .85, vShine));
+sunny = mix(.8, 1., smoothstep(.0, .5, vShine));
+{ // 땀구멍과 천의 올을 겉면의 기울기로
+  vec3 face_ = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.);
+  vec3 px = dFdx(vAt), py = dFdy(vAt); vec2 ux = dFdx(vUv2), uy = dFdy(vUv2);
+  vec3 r1 = cross(py, face_), r2 = cross(face_, px), T = r1 * ux.x + r2 * uy.x, B = r1 * ux.y + r2 * uy.y;
+  float l = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+  vec2 g = (grain.xy * 2. - 1.) * (part == 0 ? .5 : part == 5 ? 1. : 0.);
+  bent = normalize(face_ + (T * g.x - B * g.y) * l);
+}`;
 
-const LIGHT = cel("(vUv2.x - .6) * .12"); // 시민과 같은 명암
-
-const INK = /* glsl */ `part == 0 ? vec3(.10, .032, .02) : part == 3 || part == 2 ? vec3(.008, .005, .004) : part == 6 ? vec3(.035, .036, .05) : part == 7 ? vec3(.02, .02, .026) : vec3(.008, .009, .014)`;
+// 사람다운 빛: 살은 그늘의 가장자리로 붉은빛이 번지고 기름기가 돌며, 머리카락은 결을 따라, 구두와 눈은 또렷하게 빛난다
+const LIGHT = (eyes) => /* glsl */ `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), h = normalize(v + uSun);
+  float facing = dot(n, uSun), nv = max(dot(n, v), 0.), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.), whole = max(dot(uSunColor, vec3(.333)), 1e-3);
+  float shade = facing > .02 ? clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .02)), 0., 1.) : 0., skim = pow(1. - nv, 5.);
+  outgoingLight *= mix(1.3, 1., max(smoothstep(0., .3, facing) * shade, uNight)); // 그늘에서도 사람은 배경보다 조금 밝게 선다
+  outgoingLight *= mix(1., .82 + .28 * n.y, uNight); outgoingLight /= 1. + .9 * uNight * dot(outgoingLight, vec3(.333)); // 가로등은 위에서 비추고, 바로 밑에서도 살이 하얗게 날아가지 않는다
+  vec3 sky = mix(uHorizon * .5, uHorizon, clamp(n.y * .5 + .5, 0., 1.));
+  if (part == 0) {
+    outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * uSunColor * shade * smoothstep(.02, .1, facing) * vec3(.34, .09, .04) * exp(-3.5 * max(facing, 0.));
+    float f = .028 + .97 * pow(1. - vh, 5.);
+    outgoingLight += uSunColor * shade * max(facing, 0.) * f * (pow(nh, 22.) * 1.1 + pow(nh, 90.) * 1.6) * grain.b;
+    outgoingLight += sky * (.012 + .16 * skim) * open;
+  } else if (part == 1) {
+    outgoingLight *= mix(.5, 1., smoothstep(.0065, -.001, vRest.y - (vRest.x > 0. ? vec3(${eyes[0]}) : vec3(${eyes[1]})).y));
+    outgoingLight += uSunColor * shade * pow(nh, 420.) * 1.2 + sky * (.03 + .25 * skim);
+  } else if (part == 3 || part == 2) {
+    vec3 along = normalize(vec3(0., .5, 1.) - n * dot(n, vec3(0., .5, 1.))); float s = dot(along, h), t = dot(along, normalize(h + n * .25));
+    outgoingLight += (uSunColor * shade * max(facing + .2, 0.) * (pow(max(1. - s * s, 0.), 70.) * .012 + vec3(1., .85, .75) * pow(max(1. - t * t, 0.), 16.) * .008) + sky * .012) * (part == 3 ? 1. : .2) * smoothstep(.0, .1, ink.g);
+  } else if (part == 5) outgoingLight += (diffuseColor.rgb * .5 + .02) * sky * skim * open * smoothstep(.3, .9, vShine); // 천의 보풀에 걸리는 빛
+  else if (part == 6) outgoingLight += uSunColor * shade * max(facing, 0.) * pow(nh, 40.) * .12 + sky * (.015 + .12 * skim);
+}`;
 
 // ── 사람 ────────────────────────────────────────────────────
 
 const PROC = { pelvis: 0, spine_03: 1, Head: 2, clavicle_l: 1, clavicle_r: 1, upperarm_l: 3, lowerarm_l: 4, hand_l: 4, upperarm_r: 5, lowerarm_r: 6, hand_r: 6, thigh_l: 7, calf_l: 8, foot_l: 9, ball_l: 13, thigh_r: 10, calf_r: 11, foot_r: 12, ball_r: 14 };
 
+// 기기가 버틸 만큼 줄인 그림
+function fitted(picture, wide) {
+  if (picture.width <= wide) return picture;
+  const c = easel();
+  c.width = c.height = wide;
+  const x = c.getContext("2d");
+  x.imageSmoothingQuality = "high";
+  x.drawImage(picture, 0, 0, wide, wide);
+  return c;
+}
+
 export class Hero {
   constructor(data) {
-    const { bones, parent, bind, rest, lower, mesh, clips, picture } = data, n = bones.length;
+    const { bones, parent, bind, rest, lower, mesh, clips, picture, fine, eye, mood } = data, n = bones.length;
     Object.assign(this, { names: bones, parent, bind, rest, lower, clips, n, frames: [] });
     this.at = Object.fromEntries(bones.map((name, i) => [name, i]));
     this.offset = rest.map((v, i) => (parent[i] < 0 ? v : less(v, rest[parent[i]])));
     this.finger = bones.map((name) => /^(index|middle|ring|pinky|thumb)/.test(name));
     this.fist = Array.from({ length: n }, (_, b) => this.key(clips.fist, 0, b));
+    // 주먹을 쥐었을 때 손아귀의 가운데가 손목에서 어디인지. 손잡이와 운전대는 손목이 아니라 여기로 쥔다
+    this.palm = ["l", "r"].map((s) => {
+      const wrist = this.at[`hand_${s}`], turned = { [wrist]: ONE }, put = { [wrist]: [0, 0, 0] };
+      for (let b = wrist + 1; b < n && this.finger[b]; b++) { const up = parent[b]; turned[b] = times(turned[up], this.fist[b]); put[b] = plus(put[up], spun(turned[up], this.offset[b])); }
+      const hold_ = ["index_01", "index_03", "middle_01", "middle_03", "ring_01", "ring_03"].map((k) => put[this.at[`${k}_${s}`]]);
+      return [0, 1, 2].map((j) => hold_.reduce((sum, v) => sum + v[j], 0) / hold_.length);
+    });
     this.limb = this.names.map((name) => /pelvis|thigh|calf|foot|ball/.test(name));
     this.wide = n * 3;
     this.values = new Float32Array(this.wide * 4);
     this.bones = new DataTexture(this.values, this.wide, 1, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    this.skin = soon(new CanvasTexture(picture));
-    Object.assign(this.skin, { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
-    this.sway = new Vector3();
+    const paint = (picture, wide) => Object.assign(soon(new CanvasTexture(fitted(picture, wide))), { flipY: false, anisotropy: 4, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+    this.skin = paint(picture, tier.body);
+    this.fine = paint(fine, tier.body / 2);
     this.reset();
 
     const geometry = () => {
       const g = new BufferGeometry(), put = (name, key, size, norm) => g.setAttribute(name, new BufferAttribute(mesh[key], size, norm));
-      put("position", "at", 4, true); put("normal", "normal", 4, true); put("aUv", "uv", 2, true); put("aJoint", "joint", 4, false); put("aWeight", "weight", 4, true); put("aTag", "tag", 4, true);
+      put("position", "at", 4, true); put("normal", "normal", 4, true); put("aUv", "uv", 2, true); put("aJoint", "joint", 4, false); put("aWeight", "weight", 4, true); put("aTag", "tag", 4, true); put("aBlink", "blink", 4, true); put("aFrown", "frown", 4, true); put("aSmile", "smile", 4, true);
       g.setIndex(new BufferAttribute(mesh.index, 1));
       return g;
     };
     this.hide = { value: [0, 0, 0, 0] };
     this.mood = { value: [0, 0, 0, 0] };
-    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin } }, head = BONES_HEAD(n);
-    const material = dress(new MeshLambertMaterial(), "hero", { uniforms, vertexHead: head, vertex: MOVE, head: HEAD, color: COLOR, light: LIGHT }), move = material.onBeforeCompile;
+    const uniforms = { uBones: { value: this.bones }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin }, uFine: { value: this.fine } }, eyes = eye.map((e) => e.map((v) => v.toFixed(5)).join(", ")), head = BONES_HEAD(eyes, mood);
+    const material = dress(new MeshLambertMaterial(), "hero", { uniforms, vertexHead: head, vertex: MOVE, head: HEAD, color: COLOR, light: LIGHT(eyes) }), move = material.onBeforeCompile;
     material.side = 2;
     material.onBeforeCompile = (s) => {
       move(s);
@@ -188,30 +194,10 @@ export class Hero {
     this.shadow = own(new InstancedMesh(this.herd.mesh.geometry, flatShadow("hero-shadow", uniforms, head, MOVE), 1), 8);
     this.shadow.receiveShadow = true;
     this.blob = own(blob(1), 7);
-    // 외곽선: 같은 몸을 조금 부풀려 뒷면만 그린다. 멀어져도 화면에서 비슷한 굵기로 보인다. side 1은 뒷면(BackSide)이다
-    this.line = own(new InstancedMesh(this.herd.mesh.geometry, new ShaderMaterial({
-      side: 1, uniforms: { ...uniforms, uTime: air.uTime, uNight: air.uNight },
-      vertexShader: `${head}
-        void main() {
-          vec3 transformed; ${MOVE}
-          vec3 out_ = normalize(mat3(instanceMatrix) * (mat3(skin) * normal)), at = (instanceMatrix * vec4(transformed, 1.)).xyz;
-          float far = -(viewMatrix * vec4(at, 1.)).z, thin = vPart < .5 && rest_.z > .03 && rest_.y > 1.58 ? .35 : vPart > .5 && vPart < 1.5 ? 0. : vPart > 1.5 && vPart < 2.5 ? .2 : 1.; // 얼굴 안쪽에는 선이 서지 않게
-          at += out_ * .0019 * clamp(far / 3., .35, 4.) * thin;
-          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
-          gl_Position.z += .0011 * gl_Position.w * clamp(3. / far, .2, 2.); // 살짝 뒤로 물려 안쪽의 잔선을 숨긴다
-        }`,
-      fragmentShader: `uniform float uNight; uniform vec4 uHide; varying vec3 vRest; flat varying float vPart; varying float vArm;
-        void main() { ${hide("uHide.z > .5")}
-          if (part == 1) discard;
-          gl_FragColor = vec4((${INK}) * (1. - .7 * uNight), 1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    }), 1));
-    this.group = [this.herd.mesh, this.line, this.shadow, this.blob];
+    this.group = [this.herd.mesh, this.shadow, this.blob];
   }
 
-  reset() { Object.assign(this, { act: null, acting: 0, plant: 0, acted: null, from: null, done: "", since: 1, tick: 0, look: { wait: 2, shut: 0, turn: 1, to: 0 }, own: 0, clock: 0, up: 0, flown: 0, gone: 9, grip: 0, pace: 0, stand: 1, pins: [0, 1].map(() => ({ on: false, x: 0, y: 0, off: [0, 0] })), drag: [0, 0, 0], pull: [0, 0, 0], was: null }); this.sway?.set(0, 0, 0); }
+  reset() { Object.assign(this, { act: null, acting: 0, plant: 0, acted: null, from: null, done: "", since: 1, tick: 0, look: { wait: 2, shut: 0, turn: 1, to: 0 }, own: 0, clock: 0, up: 0, flown: 0, gone: 9, grip: 0, pace: 0, stand: 1, pins: [0, 1].map(() => ({ on: false, x: 0, y: 0, off: [0, 0] })), was: null }); }
 
   key({ spin, frames }, f, b) { const o = (hold(f, 0, frames - 1) * this.n + b) * 4; return [spin[o] / 32767, spin[o + 1] / 32767, spin[o + 2] / 32767, spin[o + 3] / 32767]; }
 
@@ -247,16 +233,7 @@ export class Hero {
     this.flown = me.up ? this.flown + dt : 0;
     this.gone = me.up ? 0 : this.gone + dt;
     this.up = drift(this.up, me.up ? 1 : 0, me.up ? 22 : 11, dt);
-    // 옷자락과 머리카락은 몸을 늦게 따라온다: 빨라지는 쪽의 반대로 쏠리고, 달리면 뒤로 날린다
-    const was = this.was || { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, face: me.face }, sin = Math.sin(me.turn), cos = Math.cos(me.turn), into = (x, y) => [cos * x + sin * y, sin * x - cos * y];
-    if (dt > 0) {
-      const [ax, az] = into((me.vx - was.vx) / dt, (me.vy - was.vy) / dt), [vx, vz] = into(me.vx, me.vy), turn = Math.atan2(Math.sin(me.face - was.face), Math.cos(me.face - was.face)) / dt, beat = Math.sin(me.step * 2), go = Math.min(1, me.speed / 5);
-      const want = [hold(-ax * 0.006 - vx * 0.008 + turn * 0.012, -0.075, 0.075), hold(-(me.vh || 0) * 0.012 + beat * 0.012 * go, -0.05, 0.05), hold(-az * 0.006 - vz * 0.011, -0.085, 0.05)];
-      const h = Math.min(dt, 0.05) / 3;
-      for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) { this.pull[i] += (140 * (want[i] - this.drag[i]) - 11 * this.pull[i]) * h; this.drag[i] += this.pull[i] * h; }
-      this.sway.set(...this.drag);
-    }
-    this.was = { x: me.x, y: me.y, vx: me.vx, vy: me.vy, vh: me.vh, face: me.face };
+    this.was = { x: me.x, y: me.y };
     this.fresh = this.tick = dt;
   }
 
@@ -268,7 +245,7 @@ export class Hero {
     f.shut = Math.max(0, f.shut - dt);
     m[0] = Math.max(0.12 * hard, Math.min(1, Math.sin((f.shut / 0.16) * Math.PI) * 1.6));
     m[1] = drift(m[1], Math.max(hard, busy * 0.45), 9, dt);
-    m[2] = drift(m[2], hard ? -0.9 : 0.75 * (1 - busy), 5, dt);
+    m[2] = drift(m[2], hard ? -0.5 : 0.22 * (1 - busy), 5, dt);
     m[3] = drift(m[3], f.to, 26, dt);
   }
 
@@ -317,7 +294,7 @@ export class Hero {
       this.herd.add(p.x, p.h, p.y, p.size || 1, p.turn);
     }
     this.herd.done();
-    this.blob.count = this.shadow.count = this.line.count = this.herd.mesh.count;
+    this.blob.count = this.shadow.count = this.herd.mesh.count;
     this.bones.needsUpdate = true;
   }
 
@@ -329,6 +306,10 @@ export class Hero {
     const [ahead, side] = p.lean || [0, 0], sink = p.sink || 0, look = p.glance || 0, add = (name, x, y, z) => { local[at[name]] = times(about(x, y, z), local[at[name]]); };
     const sway = (p.side || 0) * (1 - this.stand) * free, [tx, ty, tz] = p.twist || [0, 0, 0], tilt = (p.tilt || 0) * (p.aim || 0); // 겨눈 채 옆으로 걸으면 골반만 가는 쪽으로 돈다
     add("pelvis", 0, sway, 0);
+    const chest = mix(0.06, mix(0.18, 0.24, ease(1.5, 4, this.pace)), 1 - this.stand) * free * (1 - this.up) * (1 - this.acting) * (1 - (p.aim || 0)); // 동작에 밴 구부정한 등을 편다
+    add("spine_01", -chest * 0.5, 0, 0);
+    add("spine_02", -chest * 0.5, 0, 0);
+    add("neck_01", chest * 0.45, 0, 0);
     add("spine_01", -0.42 * (p.aim || 0) * (1 - this.stand) * Math.min(1, this.pace / 4), -sway * 0.5, 0); // 뛰면서 겨눌 때는 가슴을 세운다
     add("spine_02", -tilt * 0.3 + tz * own, -sway * 0.5 + (tx + ty) * own * 0.5, 0);
     add("pelvis", ahead * 0.8 - sink * 0.5, 0, side * 0.9);
@@ -388,10 +369,13 @@ export class Hero {
     }
     // 두 손: 옮겨 온 자세의 손목이 있던 자리로 가져간다
     if (p.hands || frames) ["l", "r"].forEach((s_, i) => {
-      const w = HERO.rig.wrist, hand = p.hands?.[i] || (frames && p.ride > 0.02 ? { at: spot(frames[i ? 6 : 4], [i ? -w[0] : w[0], w[1], w[2]]), want: p.ride } : null);
+      const hand = p.hands?.[i] || (frames && p.ride > 0.02 ? handlebar(p, i ? -1 : 1, p.ride) : null);
       if (!hand) return;
       const goal = hand.at, k = Math.min(1, hand.want), wrist = at[`hand_${s_}`], was = joint[wrist];
-      this.bend(at[`upperarm_${s_}`], at[`lowerarm_${s_}`], wrist, was.map((v, j) => mix(v, goal[j], k)));
+      for (let t = hand.fist ? 3 : 1; t > 0; t--) {
+        const palm = hand.fist ? spun(spin[at[`lowerarm_${s_}`]], this.palm[i]) : [0, 0, 0];
+        this.bend(at[`upperarm_${s_}`], at[`lowerarm_${s_}`], wrist, was.map((v, j) => mix(v, goal[j] - palm[j], k)));
+      }
       const first = wrist + 1, q = spin[at[`lowerarm_${s_}`]];
       spin[wrist] = blend(spin[wrist], q, k);
       for (let b = first; b < n && this.finger[b]; b++) { spin[b] = times(spin[parent[b]], local[b]); joint[b] = plus(joint[parent[b]], spun(spin[parent[b]], this.offset[b])); }
