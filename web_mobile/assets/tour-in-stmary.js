@@ -1,7 +1,7 @@
 // 서울성모병원 본관의 안: 서쪽 유리벽을 따라 세 층이 트인 로비, 그 안쪽의 접수·수납 창구와 대기 의자, 2층으로 오르는 에스컬레이터.
 // 겉의 자리와 유리벽은 겉모습(tour-site-seocho.js의 stmary)에 맞추고, 안은 큰 병원 로비의 흔한 꼴로 지었다. 사람은 그리지 않는다.
-import { box4, skin } from "./tour-nook.js?v=20261227shops3";
-import * as D from "./tour-decor.js?v=20261227shops3";
+import { box4, skin } from "./tour-nook.js?v=20261227hem2";
+import * as D from "./tour-decor.js?v=20261227hem2";
 
 // 문은 서쪽 유리벽 [a -55.55, b 0]. 남쪽 큰 문은 땅이 바닥보다 높아 쓰지 못했다. 바닥은 문 앞 땅과 같다
 export const SITE = {

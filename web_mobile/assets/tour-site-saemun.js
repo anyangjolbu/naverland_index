@@ -1,10 +1,10 @@
 // 새문안로와 세종로, 태평로의 큰 건물: 흥국생명빌딩과 해머링 맨, 콘코디언, 포시즌스 호텔, KT 광화문빌딩, 일민미술관과 동아미디어센터, 청계광장 스프링,
 // 서울경찰청, 현대건설 계동사옥, 삼성본관과 부영태평빌딩, CJ제일제당센터
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261227shops3";
-import { awning, DARK, helipad, inset, mass, mix, out, plant, rounded, sheet, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops3";
-import { put } from "./tour-site-hanok.js?v=20261227shops3";
-import { MADE, paint } from "./tour-world.js?v=20261227shops3";
+import { rect } from "./tour-mason.js?v=20261227hem2";
+import { awning, DARK, helipad, inset, mass, mix, out, plant, rounded, sheet, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227hem2";
+import { put } from "./tour-site-hanok.js?v=20261227hem2";
+import { MADE, paint } from "./tour-world.js?v=20261227hem2";
 
 const near = (m) => m.lod < 2, SOOT = paint("#26282A", MADE.metal), PLUM = paint("#8E3560", 0.35), BASALT = paint("#4A4B4A", MADE.stone), HONEY = paint("#8A7353", 0.25);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
