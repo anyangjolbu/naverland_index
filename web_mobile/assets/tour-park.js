@@ -1,12 +1,12 @@
 // 3D 임장의 세워 둔 차와 골목 바닥: 주차장과 건물 앞, 골목 가장자리의 주차 자리와 거기 선 차, 가장자리 선, 과속방지턱, 맨홀.
 // 자료에는 차가 어디 서 있는지가 없다. 차 한 대가 들어갈 만한 빈 자리를 찾아 세운다. 달리는 차의 길(drives)과 사람이 다니는 길(strolls, paths), 문 앞은 비워 둔다.
 // 차의 몸은 달리는 차의 것(tour-drive.js의 Garage)을 나눠 쓰므로, 여기서는 자리만 셈해 화면 쪽으로 넘긴다.
-import { apart, Grid } from "./tour-alley.js?v=20261226roof4";
-import { raiseFences } from "./tour-fence.js?v=20261226roof4";
-import { dice } from "./tour-mold.js?v=20261226roof4";
-import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226roof4";
-import { strew } from "./tour-strew.js?v=20261226roof4";
-import { inside } from "./tour-world.js?v=20261226roof4";
+import { apart, Grid } from "./tour-alley.js?v=20261226mp4";
+import { raiseFences } from "./tour-fence.js?v=20261226mp4";
+import { dice } from "./tour-mold.js?v=20261226mp4";
+import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226mp4";
+import { strew } from "./tour-strew.js?v=20261226mp4";
+import { inside } from "./tour-world.js?v=20261226mp4";
 
 export const SAID = ["30", "천천히", "주차금지"]; // 골목 바닥에 쓰는 글자
 const HALF = 200, MOST = 110; // 조각의 반쪽(m), 조각 하나에 세우는 차의 수
