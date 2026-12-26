@@ -2,8 +2,8 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261227cars1";
-import { cutsOf, paint, Pile, stuffMaterial } from "./tour-world.js?v=20261227cars1";
+import { AIR, air } from "./tour-air.js?v=20261227cuts5";
+import { cutsOf, paint, Pile, stuffMaterial } from "./tour-world.js?v=20261227cuts5";
 
 export const ISLET = -5.16; // 세빛섬 바닥의 높이. 섬으로 건너는 다리와 이어진다
 
