@@ -36,6 +36,9 @@ function worthOf(monthly) {
   return { worth: { 2025: about(2025), 2026: about(2026), 2027: about(2027) || last("sise") }, now: last("sise"), jeonse: last("jeonse") };
 }
 
+/** 아직 지어지지 않은 해. 보유세는 6월 1일에 서 있는 집에만 매긴다 */
+const UNBUILT = { total: 0, count: 1, parts: { main: 0, city: 0, education: 0, state: 0, rural: 0 }, state: { minus: 0, times: 1, rate: 0, cut: 0, held: 0 } };
+
 const panels = new Map(); // "단지/면적" → 한 번 만든 상자. 단지 창이 다시 그려져도 적던 것이 남는다
 
 export function taxPanel(l, ctx) {
@@ -51,7 +54,8 @@ function createPanel(l, key, { area, esc, manwon }) {
   el.className = "card-soft tax";
   el.innerHTML = `<div class="tax-head"><h3>보유세</h3><span>재산세와 종합부동산세 · 한 해, ${area}㎡</span></div><div class="tax-body"><div class="empty-box">세금을 셈하는 중입니다...</div></div>`;
   const body = el.querySelector(".tax-body"), $ = (q) => body.querySelector(q);
-  let base = null, year = FIRST_YEAR + 1, editing = null;
+  const built = Math.min(l.build_year || 0, LAST_YEAR), head = Math.max(FIRST_YEAR + 1, built); // 위에 크게 적는 해
+  let base = null, year = head, editing = null;
 
   const cases = () => [...BASIC, ...store.own];
   const known = () => ({ 2026: store.prices[key] || base.guess });
@@ -79,7 +83,7 @@ function createPanel(l, key, { area, esc, manwon }) {
 
   function frame() {
     body.innerHTML = `
-      <div class="tax-when num">${FIRST_YEAR + 1}년 예상</div>
+      <div class="tax-when num">${head}년 예상</div>
       <div class="tax-tops num"></div>
       <div class="tax-chart"></div>
       <div class="tax-table num"></div>
@@ -158,24 +162,24 @@ function createPanel(l, key, { area, esc, manwon }) {
 
   function paint() {
     if (!base) return;
-    const h = home(), all = cases().map((c) => ({ ...c, label: nameOf(c), years: plan(c, h, { keep: store.keep }) }));
-    const next = YEARS.indexOf(FIRST_YEAR + 1), mine = store.prices[key];
+    const h = home(), all = cases().map((c) => ({ ...c, label: nameOf(c), years: plan(c, h, { keep: store.keep }).map((r) => (r.year < built ? { ...r, ...UNBUILT } : r)) }));
+    const next = YEARS.indexOf(head), mine = store.prices[key];
 
     $(".tax-tops").innerHTML = all.slice(0, 2).map((c) => {
-      const now = c.years[0].total, then = c.years[next].total, up = (then / now - 1) * 100;
+      const now = c.years[next - 1].total, then = c.years[next].total, up = (then / now - 1) * 100;
       return `<div class="metric-box"><div class="metric-lbl">${dot(c)}${esc(c.label)}</div><div class="metric-val">${money(then)}원</div>
-        <div class="metric-sub">올해 ${money(now)} <b class="${up < 0 ? "gap-down" : "gap-up"}">${Math.abs(up) < 0.5 ? "비슷" : `${up < 0 ? "▼" : "▲"}${Math.abs(up).toFixed(0)}%`}</b></div></div>`;
+        <div class="metric-sub">${now ? `올해 ${money(now)} <b class="${up < 0 ? "gap-down" : "gap-up"}">${Math.abs(up) < 0.5 ? "비슷" : `${up < 0 ? "▼" : "▲"}${Math.abs(up).toFixed(0)}%`}</b>` : "처음 내는 해"}</div></div>`;
     }).join("");
     $(".tax-chart").innerHTML = chart(all, year, esc);
     $(".tax-table").innerHTML = `<table><caption>해마다 내는 보유세(만원). 해를 누르면 내역이 펼쳐집니다.</caption>
       <thead><tr><th scope="col">해</th><th scope="col">공시가격</th>${all.map((c) => `<th scope="col">${dot(c)}${esc(c.label)}</th>`).join("")}</tr></thead>
-      <tbody>${YEARS.map((y, i) => `<tr data-year="${y}" class="${y === year ? "on" : ""}"><th scope="row"><button type="button" aria-pressed="${y === year}">${y}</button></th><td>${eokShort(h.prices[y])}</td>${all.map((c) => `<td><b>${won(c.years[i].total)}</b></td>`).join("")}</tr>`).join("")}
-      <tr class="sum"><th scope="row">합계</th><td>${YEARS.length}년</td>${all.map((c) => `<td>${won(c.years.reduce((a, r) => a + r.total, 0))}</td>`).join("")}</tr></tbody></table>`;
+      <tbody>${YEARS.map((y, i) => `<tr data-year="${y}" class="${y === year ? "on" : ""}"><th scope="row"><button type="button" aria-pressed="${y === year}">${y}</button></th><td>${y < built ? "–" : eokShort(h.prices[y])}</td>${all.map((c) => `<td><b>${y < built ? "–" : won(c.years[i].total)}</b></td>`).join("")}</tr>`).join("")}
+      <tr class="sum"><th scope="row">합계</th><td>${YEARS.filter((y) => y >= built).length}년</td>${all.map((c) => `<td>${won(c.years.reduce((a, r) => a + r.total, 0))}</td>`).join("")}</tr></tbody></table>`;
     $(".tax-parts summary").textContent = `${year}년 내역`;
     $(".tax-parts div").innerHTML = parts(all);
     const gap = base.jeonse && base.now > base.jeonse ? base.now - base.jeonse : null, at = YEARS.indexOf(year);
-    $(".tax-note").innerHTML = `두 기본 조건은 단독명의에 60세 미만, 산 지 5년이 안 된 경우입니다.${store.own.some((c) => c.others.length) ? " 여러 채면 모든 집의 세금을 더한 값입니다." : ""}
-      ${gap ? `<br>갭투자로 들어간 돈은 시세 ${eokShort(base.now)}원에서 전세 ${eokShort(base.jeonse)}원을 뺀 ${eokShort(gap)}원이고, ${year}년 보유세는 그 ${((all[1].years[at].total / gap) * 100).toFixed(1)}%입니다.` : ""}`;
+    $(".tax-note").innerHTML = `${l.build_year >= FIRST_YEAR ? `${l.build_year}년에 입주하는 단지입니다. 그 전에는 보유세가 없고, 입주하는 해에는 6월 1일 전에 완공되어야 냅니다.<br>` : ""}두 기본 조건은 단독명의에 60세 미만, 산 지 5년이 안 된 경우입니다.${all[0].years.every((r, i) => r.total === all[1].years[i].total) ? " 1주택은 공시가격이 14억을 넘어야 종부세를 내므로 이 단지에서는 둘이 같습니다." : ""}${store.own.some((c) => c.others.length) ? " 여러 채면 모든 집의 세금을 더한 값입니다." : ""}
+      ${gap && year >= built ? `<br>갭투자로 들어간 돈은 시세 ${eokShort(base.now)}원에서 전세 ${eokShort(base.jeonse)}원을 뺀 ${eokShort(gap)}원이고, ${year}년 보유세는 그 ${((all[1].years[at].total / gap) * 100).toFixed(1)}%입니다.` : ""}`;
 
     $(".tax-cases").innerHTML = `${store.own.map((c) => `<button type="button" class="tax-case ${editing === c.id ? "on" : ""}" data-case="${esc(c.id)}" aria-expanded="${editing === c.id}">${dot(c)}${esc(nameOf(c))} <span>${editing === c.id ? "닫기" : "고치기"}</span></button>`).join("")}
       ${store.own.length < MOST_OWN ? `<button type="button" class="tax-add">+ 내 조건 추가</button>` : ""}`;
@@ -196,7 +200,7 @@ function createPanel(l, key, { area, esc, manwon }) {
       ${line("재산세", (r) => r.parts.main)}${line("도시지역분", (r) => r.parts.city)}${line("지방교육세", (r) => r.parts.education)}
       ${line("종합부동산세", (r) => r.parts.state)}${line("농어촌특별세", (r) => r.parts.rural)}
       <tr class="sum"><th scope="row">합계</th>${rows.map((r) => `<td>${won(r.total)}</td>`).join("")}</tr>
-      <tr class="soft"><th scope="row">종부세 전에 빼는 값</th>${rows.map((r) => `<td>${eokShort(r.state.minus * r.state.times)}</td>`).join("")}</tr>
+      <tr class="soft"><th scope="row">종부세 전에 빼는 값</th>${rows.map((r) => `<td>${r.state.minus ? eokShort(r.state.minus * r.state.times) : "–"}</td>`).join("")}</tr>
       ${rows.some((r) => r.state.rate) ? `<tr class="soft"><th scope="row">나이·햇수 공제</th>${rows.map((r) => `<td>${r.state.rate ? `${Math.round(r.state.rate * 100)}% <small>(${won(r.state.cut)})</small>` : "–"}</td>`).join("")}</tr>` : ""}
       ${rows.some((r) => r.state.held > 0.5) ? `<tr class="soft"><th scope="row">상한에 걸려 안 내는 값</th>${rows.map((r) => `<td>${r.state.held > 0.5 ? won(r.state.held * r.state.times * 1.2) : "–"}</td>`).join("")}</tr>` : ""}
       </tbody></table>`;
@@ -266,6 +270,7 @@ function chart(all, year, esc) {
     return `<g data-year="${y}" class="tax-year">
       <rect x="${from.toFixed(1)}" y="2" width="${slot.toFixed(1)}" height="${H - 4}" rx="8" fill="${on ? "#F1F5F9" : "transparent"}" />
       ${all.map((c, k) => {
+        if (!c.years[i].total) return "";
         const v = c.years[i].total, h = high(v), x = start + k * (wide + 2), r = Math.min(4, h, wide / 2);
         return `<path d="M${x.toFixed(1)},${FLOOR}v${(-(h - r)).toFixed(1)}q0,${-r} ${r},${-r}h${(wide - 2 * r).toFixed(1)}q${r},0 ${r},${r}v${(h - r).toFixed(1)}z" fill="${COLORS[c.slot]}"><title>${y}년 ${esc(c.label)} ${won(v)}만원</title></path>
           ${on && all.length <= 2 ? `<text x="${(x + wide / 2 + (all.length === 2 ? (k ? 3 : -3) : 0)).toFixed(1)}" y="${(FLOOR - h - 5).toFixed(1)}" text-anchor="${k ? "start" : "end"}" dx="${k ? -wide / 2 : wide / 2}" font-size="11" font-weight="800" fill="#0F172A" class="num">${won(v)}</text>` : ""}`;
