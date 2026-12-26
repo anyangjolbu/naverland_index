@@ -207,7 +207,7 @@ class Shop {
   }
 
   eye(eye) { const { one: { at: [x, y], way: [ux, uy] }, n } = this, dx = eye.x - x, dy = eye.y - y; return [dx * ux + dy * uy, eye.h - this.h, dx * n[0] + dy * n[1]]; }
-  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+  dispose(kept) { this.mesh.geometry.dispose(); if (this.mesh.material !== kept) this.mesh.material.dispose(); this.mesh.removeFromParent(); }
 }
 const spread = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v); };
 
@@ -249,7 +249,7 @@ export class Shops {
     if (this.clock > this.looked) {
       this.looked = this.clock + 0.3;
       const above = eye.h - tour.ground.at(eye.x, eye.y), idle = tour.mode === "fly" || tour.inside?.now, want = above < HIGH && !idle ? this.near() : [], wanted = new Set(want.map((s) => s.one)), pace = tour.mode === "walk" ? me.speed || 0 : 0;
-      for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(); this.all.delete(one); } }
+      for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(this.kept); this.all.delete(one); } }
       const next = pace < FAST && this.all.size < MOST[tier.level] + 1 && want.find((s) => !this.all.has(s.one) && (this.late.get(s.one) || 0) < this.clock);
       if (!next) this.since = this.clock;
       if (next && !this.making && ((!stream.making && !stream.tray.length) || (next.far < 14 && this.clock - this.since > 1.5))) { // 동네를 짓는 일이 먼저다. 코앞의 가게만 그 사이에 끼어든다
@@ -282,7 +282,7 @@ export class Shops {
     if (!this.warm) { // 첫 가게는 셰이더가 다 지어진 뒤에 보인다. 그동안은 앞면의 어림이 그대로 보인다
       const trial = s.folk.slice(0, 1).map((p) => { ACTS[p.act](p, 0, 0); return [p, 1, false]; }); s.mesh.visible = true; this.people.draw(trial);
       await this.tour.renderer.compileAsync(this.group, this.tour.camera, this.tour.scene).catch(() => {});
-      this.warm = true;
+      this.warm = true; this.kept = s.mesh.material; // 첫 가게의 재료는 버리지 않는다. 가게가 모두 치워진 뒤에 셰이더를 다시 짓느라 화면이 멈추지 않게
     }
     s.ready = true;
   }
@@ -305,5 +305,5 @@ export class Shops {
     this.people.draw(rows.sort((a, b) => a[0] - b[0]).slice(0, CROWD[tier.level]).map(([far, p], i) => [p, far * zoom < 7 && i < (tier.level > 1 ? 4 : 2) ? 0 : far * zoom < 20 ? 1 : 2, false]));
   }
 
-  dispose() { for (const s of this.all.values()) s.dispose(); this.all.clear(); this.shared.uPrint.value?.dispose(); this.people.bones.dispose(); this.people.material.dispose(); this.people.dark.dispose(); for (const l of this.people.lumps.values()) l.mesh.geometry.dispose(); }
+  dispose() { for (const s of this.all.values()) s.dispose(); this.kept?.dispose(); this.all.clear(); this.shared.uPrint.value?.dispose(); this.people.bones.dispose(); this.people.material.dispose(); this.people.dark.dispose(); for (const l of this.people.lumps.values()) l.mesh.geometry.dispose(); }
 }

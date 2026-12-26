@@ -23,7 +23,7 @@ import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226
 import { sheetOf } from "./tour-homes.js?v=20261226mark11";
 import { boardsOf } from "./tour-sight.js?v=20261226mark11";
 import { Mason } from "./tour-mason.js?v=20261226mark11";
-import { hangSigns } from "./tour-signs.js?v=20261226mark11";
+import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261226mark11";
 import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226mark11";
 import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mark11";
 import { bare, steps } from "./tour-tiles.js?v=20261226mark11";
@@ -46,6 +46,7 @@ const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: []
 const BARE = { bands: [], isles: [], flyovers: [] };
 
 let base = null, origin = [0, 0]; // 어느 조각에나 같은 표, 세상의 원점
+const inks = new Map(); // 아직 다 굽지 않은 간판 글자
 const nets = new Map(), mids = new Map(), fars = new Map(); // 다시 쓰려고 들고 있는 것
 
 // 파일을 받는다. 앞일이 끝나기 전에 미리 받아 둘 수도 있다
@@ -304,12 +305,13 @@ async function near(name, model, ox, oy) {
   });
   const kept = firmGround(grids[0].slice(), side, size); // 원본은 화면 쪽으로 넘어간다
   Object.assign(nets.get(name), { at: (x, y) => kept.at(x - ox, y - oy), lamps: [...props.lamps, ...glow.pools].map(({ x, y, reach, power }) => ({ x: x + ox, y: y + oy, reach, power })), glows: signs.glows.map(([x, y, ...more]) => [x + ox, y + oy, ...more]) });
+  if (signs.letters.cells.length) inks.set(name, signs.letters);
   const plan = paintPlan(shape, [-HALF, -HALF, HALF * 2], 512).transferToImageBitmap();
   out.given.push(plan);
   return [{
     name, at: [ox, oy], parts: out.parts, plan,
     land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
-    words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
+    words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: { rows: signs.letters.rows, count: signs.letters.cells.length }, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
     parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), pave: pave?.map(([key, high]) => [key, out.give(high)]), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
@@ -551,6 +553,11 @@ const JOBS = {
   async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261226mark11"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
   async sheet(ask) { return sheet(ask); },
   async light(ask) { return light(ask); },
+  async ink({ name, first }) { // 간판 글자 여덟 줄
+    const { rows, cells } = inks.get(name), last = first + STRIP >= rows, ink = inkOf(cells, first, last);
+    if (last) inks.delete(name);
+    return [ink, [ink.buffer]];
+  },
   async net({ names }) { return net(names); },
 };
 

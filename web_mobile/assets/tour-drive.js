@@ -212,10 +212,11 @@ export class Cars {
 
   // 신호 없는 횡단보도 zebras(tour-folk.js의 Folk)를 길마다 적어 둔다. 사람이 있으면 그 앞에서 선다
   mind(zebras) {
+    const all = [...this.lanes, ...this.links].map((lane) => { const xs = lane.pts.map((p) => p[0]), ys = lane.pts.map((p) => p[1]); return [lane, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
     for (const zebra of zebras) {
       if (zebra.cross.light >= 0) continue;
-      const [a, b] = zebra.pts, ex = b[0] - a[0], ey = b[1] - a[1];
-      for (const lane of [...this.lanes, ...this.links]) lane.pts.slice(1).forEach((q, i) => {
+      const [a, b] = zebra.pts, ex = b[0] - a[0], ey = b[1] - a[1], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      for (const [lane, left, low, right, high] of all) if (left <= x1 && right >= x0 && low <= y1 && high >= y0) lane.pts.slice(1).forEach((q, i) => { // 멀리 있는 길은 재 보지 않는다
         const p = lane.pts[i], fx = q[0] - p[0], fy = q[1] - p[1], cross = ex * fy - ey * fx, t = ((p[0] - a[0]) * fy - (p[1] - a[1]) * fx) / cross, u = ((p[0] - a[0]) * ey - (p[1] - a[1]) * ex) / cross;
         if (Math.abs(cross) > 1e-6 && t >= 0 && t <= 1 && u >= 0 && u < 1) lane.zebras.push({ at: lane.at[i] + (lane.at[i + 1] - lane.at[i]) * u - zebra.width / 2 - 1.6, zebra });
       });
