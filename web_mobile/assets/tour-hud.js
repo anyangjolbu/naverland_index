@@ -542,13 +542,14 @@ export function townsHtml(towns, picked) {
 
 export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"], ["fall", "가을"], ["winter", "겨울"]];
 
-export function timeHtml({ day, minute, playing, note }) {
+export function timeHtml({ day, minute, playing, note, rain }) {
   return `<header><h2>날짜와 시간</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
   <div class="tour-chips">${DAYS.map(([key, name]) => `<button data-day="${key}" class="${key === day ? "on" : ""}">${name}</button>`).join("")}</div>
+  <div class="tour-chips" style="grid-template-columns:1fr 1fr;margin-top:6px"><button data-do="dry" class="${rain ? "" : "on"}">맑음</button><button data-do="rain" class="${rain ? "on" : ""}">비</button></div>
   <p class="tour-hour num"><b>${clock(minute)}</b><span>${safe(note)}</span></p>
   <input type="range" data-slide="hour" min="300" max="1430" step="5" value="${minute}" aria-label="시각" />
   <div class="tour-ticks num"><span>5시</span><span>9시</span><span>13시</span><span>17시</span><span>21시</span></div>
-  <div class="tour-chips slim"><button data-do="noon">맑은 낮</button><button data-do="dusk">해 질 녘</button><button data-do="night">야경</button></div>
+  <div class="tour-chips slim"><button data-do="noon">한낮</button><button data-do="dusk">해 질 녘</button><button data-do="night">야경</button></div>
   <button class="tour-play" data-do="play">${playing ? `${ICON.stop}<span>멈추기</span>` : `${ICON.play}<span>하루 빠르게 보기</span>`}</button>`;
 }
 
