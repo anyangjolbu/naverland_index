@@ -1,9 +1,9 @@
 // 비 오는 날: 눈 둘레에 떨어지는 빗줄기와 바닥에 튀는 물방울. 젖은 길에 비치는 빛은 tour-air.js의 rained가, 흐린 하늘은 Air.set이 맡는다.
 // 빗줄기의 자리는 그래픽 장치가 시각만 보고 셈하므로 프로세서는 거의 하는 일이 없다. 비는 눈을 따라다니는 상자 안에만 있고, 상자를 나간 줄기는 맞은편에서 다시 들어온다.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, Mesh, MeshLambertMaterial, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air, dress, roofs } from "./tour-air.js?v=20261227cuts4";
-import { Herd } from "./tour-mold.js?v=20261227cuts4";
-import { tier } from "./tour-tier.js?v=20261227cuts4";
+import { AIR, air, dress, roofs } from "./tour-air.js?v=20261227mark12";
+import { Herd } from "./tour-mold.js?v=20261227mark12";
+import { tier } from "./tour-tier.js?v=20261227mark12";
 
 const STREAKS = [1200, 2600, 4000, 9000], DROPS = [0, 260, 420, 1000]; // 기기 단계마다 빗줄기와 물방울의 수
 const LIFE = 0.24, REACH = 15; // 물방울이 튀는 시간(초), 물방울을 놓는 거리(m)
