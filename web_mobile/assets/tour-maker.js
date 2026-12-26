@@ -5,6 +5,7 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
+import { crossless } from "./tour-faith.js?v=20261226east3";
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
 import { stringAlleys } from "./tour-alley.js?v=20261226yard1";
 import { paintBeds } from "./tour-bed.js?v=20261226yard1";
@@ -207,6 +208,7 @@ async function near(name, model, ox, oy) {
   const [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, SIDE / 2);
   const out = new Crate(ox, oy), data = { ...NONE, ...base, ...model, street: { ...BARE, ...model.street }, yard: null };
   const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
+  for (const b of shape.around) if (b.style === 5 && crossless(b.ring, px, py)) b.style = 0; // 절과 이슬람 사원에는 교회 종탑을 세우지 않는다
   const lost = new Set(shape.around.flatMap(({ ring }, i) => (sites.gone(ring, px, py) ? [i] : []))); // 큰 건물이 대신 서는 집
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   if (own) {
