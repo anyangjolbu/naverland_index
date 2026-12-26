@@ -1,50 +1,50 @@
 // 3D 임장의 본체: 세상을 세우고, 사람을 움직이고, 눈을 옮긴다.
 // 모드는 넷이다. walk: 사람을 조종해 걷는다, home: 집 안에서 창밖을 본다, drone: 하늘에서 돈다, fly: 다음 자리로 날아가는 중.
 import { DynamicDrawUsage, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { Air, air, TONE } from "./tour-air.js?v=20261226mp5";
-import { VISITS } from "./tour-sites.js?v=20261226mp5";
-import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261226mp5";
-import { People } from "./tour-body.js?v=20261226mp5";
-import { Feet } from "./tour-gait.js?v=20261226mp5";
-import { Glow } from "./tour-glow.js?v=20261226mp5";
-import { fetchHero, Hero } from "./tour-hero.js?v=20261226mp5";
-import { Fight } from "./tour-fight.js?v=20261226mp5";
-import { Folk } from "./tour-folk.js?v=20261226mp5";
-import { fetchFolk } from "./tour-look.js?v=20261226mp5";
-import { Gaze } from "./tour-gaze.js?v=20261226mp5";
-import { groundOf, layLand } from "./tour-land.js?v=20261226mp5";
-import { Clutter } from "./tour-clutter.js?v=20261226mp5";
-import { Rain } from "./tour-rain.js?v=20261226mp5";
-import { Cars, Garage, Signals } from "./tour-drive.js?v=20261226mp5";
-import { fetchExotics } from "./tour-car.js?v=20261226mp5";
-import { Lamps, pourLight } from "./tour-life.js?v=20261226mp5";
-import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261226mp5";
-import { furnish, Kits } from "./tour-props.js?v=20261226mp5";
-import { Board } from "./tour-ride.js?v=20261226mp5";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226mp5";
-import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261226mp5";
-import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261226mp5";
-import { Shrubs } from "./tour-shrub.js?v=20261226mp5";
-import { hangSigns } from "./tour-signs.js?v=20261226mp5";
-import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261226mp5";
-import { able, HOME, Tiles, unfold } from "./tour-tiles.js?v=20261226mp5";
-import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mp5";
-import { Stream } from "./tour-stream.js?v=20261226mp5";
-import { buildTown } from "./tour-town.js?v=20261226mp5";
-import { Trace } from "./tour-trace.js?v=20261226mp5";
-import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261226mp5";
-import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261226mp5";
-import { Wheel } from "./tour-wheel.js?v=20261226mp5";
-import { Multi, parseInvite } from "./tour-multi.js?v=20261226mp5";
-import { Words } from "./tour-word.js?v=20261226mp5";
-import { layYard } from "./tour-yard.js?v=20261226mp5";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226mp5";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226mp5";
-import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261226mp5";
-import { acro } from "./tour-acro.js?v=20261226mp5";
-import { bedsOf, paintBeds } from "./tour-bed.js?v=20261226mp5";
-import { one } from "./tour-one.js?v=20261226mp5";
-import { pentas } from "./tour-pentas.js?v=20261226mp5";
+import { Air, air, TONE } from "./tour-air.js?v=20261226inside10";
+import { VISITS } from "./tour-sites.js?v=20261226inside10";
+import { clock, creditsHtml, curtain, homeHtml, Hud, metres, Pad, placesHtml, timeHtml, townsHtml } from "./tour-hud.js?v=20261226inside10";
+import { People } from "./tour-body.js?v=20261226inside10";
+import { Feet } from "./tour-gait.js?v=20261226inside10";
+import { Glow } from "./tour-glow.js?v=20261226inside10";
+import { fetchHero, Hero } from "./tour-hero.js?v=20261226inside10";
+import { Fight } from "./tour-fight.js?v=20261226inside10";
+import { Folk } from "./tour-folk.js?v=20261226inside10";
+import { fetchFolk } from "./tour-look.js?v=20261226inside10";
+import { Gaze } from "./tour-gaze.js?v=20261226inside10";
+import { groundOf, layLand } from "./tour-land.js?v=20261226inside10";
+import { Clutter } from "./tour-clutter.js?v=20261226inside10";
+import { Rain } from "./tour-rain.js?v=20261226inside10";
+import { Cars, Garage, Signals } from "./tour-drive.js?v=20261226inside10";
+import { fetchExotics } from "./tour-car.js?v=20261226inside10";
+import { Lamps, pourLight } from "./tour-life.js?v=20261226inside10";
+import { paintPlan, shapes, unpack } from "./tour-paint.js?v=20261226inside10";
+import { furnish, Kits } from "./tour-props.js?v=20261226inside10";
+import { Board } from "./tour-ride.js?v=20261226inside10";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226inside10";
+import { boardsOf, buildFar, buildRoom, Jets, Marks } from "./tour-sight.js?v=20261226inside10";
+import { fetchMatter, loadMatter } from "./tour-matter.js?v=20261226inside10";
+import { Shrubs } from "./tour-shrub.js?v=20261226inside10";
+import { hangSigns } from "./tour-signs.js?v=20261226inside10";
+import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261226inside10";
+import { able, HOME, Tiles, unfold } from "./tour-tiles.js?v=20261226inside10";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226inside10";
+import { Stream } from "./tour-stream.js?v=20261226inside10";
+import { buildTown } from "./tour-town.js?v=20261226inside10";
+import { Trace } from "./tour-trace.js?v=20261226inside10";
+import { Grass, SCULPT, season, Trees } from "./tour-tree.js?v=20261226inside10";
+import { BODY, Footing, namer, Paths } from "./tour-walk.js?v=20261226inside10";
+import { Wheel } from "./tour-wheel.js?v=20261226inside10";
+import { Multi, parseInvite } from "./tour-multi.js?v=20261226inside10";
+import { Words } from "./tour-word.js?v=20261226inside10";
+import { layYard } from "./tour-yard.js?v=20261226inside10";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226inside10";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226inside10";
+import { buildRails, buildTunnels, inside, Pile, stuffMaterial } from "./tour-world.js?v=20261226inside10";
+import { acro } from "./tour-acro.js?v=20261226inside10";
+import { bedsOf, paintBeds } from "./tour-bed.js?v=20261226inside10";
+import { one } from "./tour-one.js?v=20261226inside10";
+import { pentas } from "./tour-pentas.js?v=20261226inside10";
 
 const NEIGHBOURS = [pentas, one]; // 둘레에서 공들여 짓는 단지
 
@@ -202,7 +202,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261226mp5", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261226inside10", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -934,7 +934,7 @@ class Tour {
   // 건물 안(tour-inside.js). 걷기 시작하고 조금 뒤에 받는다
   indoors(dt) {
     if (this.inside) this.inside.tick(dt);
-    else if (!this.inward && this.walked > 1) this.inward = import("./tour-inside.js?v=20261226mp5").then(({ Inside }) => { if (this.scene) this.inside = new Inside(this); }, (e) => console.warn("건물 안을 받지 못했다", e));
+    else if (!this.inward && this.walked > 1) this.inward = import("./tour-inside.js?v=20261226inside10").then(({ Inside }) => { if (this.scene) this.inside = new Inside(this); }, (e) => console.warn("건물 안을 받지 못했다", e));
   }
 
   // 내 눈의 자리: 1인칭이면 얼굴에, 아니면 어깨 뒤에 둔다. fast는 퀵보드로 달리는 정도
