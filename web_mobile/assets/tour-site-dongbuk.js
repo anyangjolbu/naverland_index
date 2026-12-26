@@ -47,7 +47,7 @@ export function cheongnyangni(m) {
   m.sign("청량리역", -41.5, 56, 24, 90, 2.3, { ink: "#27427F", glow: 2.6, most: 12 }); m.sign("Cheongnyangni Station 淸凉里驛", -41.5, 56, 22.2, 90, 1.05, { ink: "#27427F", glow: 2.2, most: 16 });
   // 기단 위의 풀밭과 광장의 돌기둥, 돌공
   m.cap([[-98, -66], [-63, -66], [-63, 26], [-84, 24], [-98, 8]], D + 0.06, "lawn"); m.ring(inset(base, 0.2), D, D + 1, "dbLtBase", (i) => (i === 2 || i === 3 ? null : { blank: true })); if (!m.lod) { for (const a of [-18, -26]) m.column(a, 94, 0.9, -1, 6.4, INK); m.lathe(-10, 95, [[0.6, -0.4], [1.5, 0.4], [1.8, 1.4], [1.5, 2.4], [0.8, 3], [0, 3.2]], paint("#8B8782", MADE.stone), { n: 16, smooth: true }); }
-  m.wash([a1, F], [a0, F], 9, t0, "cool", { power: 0.2 }); m.wash([-29, 56], [-55, 56], D + 3, 28, "cool", { power: 0.22 });
+  m.wash([a1, F], [a0, F], 9, t0, "white", { power: 0.2 }); m.wash([-29, 56], [-55, 56], D + 3, 28, "white", { power: 0.22 });
 }
 
 // 휘어진 살: 왼쪽 줄 L과 오른쪽 줄 R 사이의 띠를 N쪽으로 deep만큼 내민다. 줄은 [[a, b, 높이], ...], N은 점마다의 방향
@@ -132,7 +132,7 @@ export function seoulmc(m) {
   // 들머리의 유리 차양과 글자
   for (let i = 0; i < 4; i++) { const b = 17 - i * 10; m.box(-53, b, 13, 8.6, 5.6 + (i % 2) * 0.5, 5.85 + (i % 2) * 0.5, TEALGLASS, { under: TEALGLASS }); if (!m.lod) { for (const [p, q] of [[-59, -3], [-47, -3]]) m.column(p, b + q, 0.24, -1, 9.4, WHITE); m.rod([-59, b - 3, 8.8], [-47, b - 3, 8.8], 0.12, WHITE, { sides: 4 }); } }
   m.wall([-37.35, 6], [-37.35, -5], 0, 4.6, "door"); m.sign("서울의료원", -66.4, -33.4, T - 4.4, 155.5, 2.5, { ink: "#2C4A6E", glow: 2.6, most: 14, out: 0.3 }); m.sign("서울의료원", -50, 45.5, 64.6, 180, 3, { ink: "#2C4A6E", glow: 2.8, most: 18 }); m.sign("SEOUL MEDICAL CENTER", -39.5, 35, 64.8, -90, 1.5, { ink: "#2C4A6E", glow: 2.4, most: 19 });
-  if (!m.lod) { for (const b of [16, 2, -12]) m.pool(-55, b, 10, 0.9); m.wash(N[5], N[0], L, H, "cool", { power: 0.16 }); }
+  if (!m.lod) { for (const b of [16, 2, -12]) m.pool(-55, b, 10, 0.9); m.wash(N[5], N[0], L, H, "white", { power: 0.16 }); }
 }
 
 // ── 국립정신건강센터: 잔살을 낀 격자 벽에 빨간 액자 둘을 건 열두 층 탑, 두 겹으로 어긋난 흰 머리, 양옆의 유리 날개와 둥근 선큰 마당 ──
