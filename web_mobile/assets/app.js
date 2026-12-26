@@ -1815,7 +1815,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261226yard1").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261226mp3").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1834,7 +1834,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261226east3");
+    const { openTour } = await import("./tour.js?v=20261226hill1");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
@@ -2058,3 +2058,12 @@ resetMapView(false);
 loadDashboard(true);
 initSubway();
 connectSSE();
+(() => {
+  const q = new URLSearchParams(location.search), room = q.get("room") || "";
+  if (!/^[A-Za-z0-9_-]{8,32}$/.test(room)) return;
+  const tile = q.get("t") || "", x = Number(q.get("x")), y = Number(q.get("y"));
+  const town = /^-?\d{1,2}_-?\d{1,2}$/.test(tile) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1000 && Math.abs(y) <= 1000
+    ? { name: "함께 임장", place: "초대 링크", tile, at: [x, y] }
+    : null;
+  openVisit(VISITS[0].no, town);
+})();
