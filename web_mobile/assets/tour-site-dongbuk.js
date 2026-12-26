@@ -1,10 +1,10 @@
 // 서울 동북쪽(동대문구, 성북구, 광진구, 중랑구, 성동구)의 큰 건물: 청량리역과 롯데백화점, 큰 병원들, 대학의 옛 건물
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227shops4";
-import { awning, helipad, inset, long, mass as body, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops4";
-import { put } from "./tour-site-hanok.js?v=20261227shops4";
-import { gable, pediment, pillar, stairs } from "./tour-site-stone.js?v=20261227shops4";
-import { MADE, paint } from "./tour-world.js?v=20261227shops4";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227bangbae2";
+import { awning, helipad, inset, long, mass as body, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227bangbae2";
+import { put } from "./tour-site-hanok.js?v=20261227bangbae2";
+import { gable, pediment, pillar, stairs } from "./tour-site-stone.js?v=20261227bangbae2";
+import { MADE, paint } from "./tour-world.js?v=20261227bangbae2";
 
 const near = (m) => m.lod < 2, INK = paint("#3B3E3F"), TEALGLASS = paint("#6E9C97", MADE.glass), LEAF = paint("#59683F");
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

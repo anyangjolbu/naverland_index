@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261227shops4";
-import { dress } from "./tour-air.js?v=20261227shops4";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261227shops4";
-import { CURB, paintGround } from "./tour-paint.js?v=20261227shops4";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261227shops4";
-import { season } from "./tour-tree.js?v=20261227shops4";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261227shops4";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261227bangbae2";
+import { dress } from "./tour-air.js?v=20261227bangbae2";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261227bangbae2";
+import { CURB, paintGround } from "./tour-paint.js?v=20261227bangbae2";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261227bangbae2";
+import { season } from "./tour-tree.js?v=20261227bangbae2";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261227bangbae2";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -99,7 +99,35 @@ uniform vec3 uBox0, uBox1, uBox2, uSeason;
 uniform vec4 uYard, uCutA[CUTS], uCutB[CUTS];
 uniform float uLow;
 varying vec3 vUp;
-float water = 0., lawn = 0.;
+float water = 0., lawn = 0., wild = 0.;
+// 멀어서 세우지 않은 낮은 집들. 지붕 그림을 집의 높이만큼 띄워, 시선이 먼저 닿는 지붕이나 벽의 색을 돌려준다. back: 시선이 1m 내려올 때 옮겨 가는 자리
+vec4 huddle(vec2 q, vec2 back, vec2 dx, vec2 dy) {
+  const float HIGH = 7.5;
+  for (int i = 0; i < 6; i++) {
+    vec2 at = q + back * HIGH * (1. - float(i) / 6.) / uBox1.z;
+    vec4 sort = textureGrad(uKind1, at, dx, dy);
+    float roof = smoothstep(.35, .6, sort.a * sort.g);
+    if (roof < .02) continue;
+    vec3 tone = textureGrad(uLand1, at, dx, dy).rgb;
+    if (i > 0) { // 벽: 벽돌집, 흰 집, 회색 집
+      float h = hash(floor((at * uBox1.z + uBox1.xy) / 11.));
+      tone = (h < .2 ? ${rgb("#7E5344")} : h < .68 ? ${rgb("#A79F93")} : ${rgb("#85857F")}) * (.58 + .1 * float(i & 1)); // 층마다 창이 늘어선 그늘
+    }
+    return vec4(tone * .94, roof);
+  }
+  return vec4(0.);
+}
+// 먼 숲의 우듬지. 나무 하나만 한 동그라미를 두 겹으로 흩어 놓는다. 0은 나무 사이의 그늘, 1은 해를 받는 꼭대기
+float puffs(vec2 p) {
+  float top = 0.;
+  for (int i = 0; i < 2; i++) {
+    vec2 g = (i == 0 ? p : mat2(.8, .6, -.6, .8) * p + 3.7) / (i == 0 ? 8.5 : 10.3), c = floor(g), f = fract(g) - .5;
+    float h = hash(c + float(i) * 31.), h2 = fract(h * 57.3);
+    f -= (vec2(h, h2) - .5) * .56;
+    top = max(top, smoothstep(.56, .1, length(f + uSun.xz * vec2(-.12, .12))) * mix(.62, 1., fract(h * 91.7)));
+  }
+  return top;
+}
 float rim(vec2 q) { vec2 e = min(q, 1. - q); return min(e.x, e.y); }
 float tarOf(vec3 k) { return 1. - min(k.r * 2.83 + k.g + k.b, 1.); }
 // 재료의 무늬만. 1이 그 재료의 평균 밝기다
@@ -119,25 +147,43 @@ float in0 = smoothstep(.001, .012, rim(q0)), in1 = smoothstep(0., .02, rim(q1)),
 vec3 land = ${rgb("#9C978E")}, k = vec3(0., 1., 0.);
 if (in1 < 1. && in2 > 0.) {
   land = mix(land, textureGrad(uLand2, q2, gx / uBox2.z, gy / uBox2.z).rgb, in2);
-  k = mix(k, textureGrad(uKind2, q2, gx / uBox2.z, gy / uBox2.z).rgb, in2);
+  vec4 sort = textureGrad(uKind2, q2, gx / uBox2.z, gy / uBox2.z);
+  k = mix(k, sort.rgb, in2);
+  wild = sort.a * in2;
 }
 if (in0 < 1. && in1 > 0.) {
   land = mix(land, textureGrad(uLand1, q1, gx / uBox1.z, gy / uBox1.z).rgb, in1);
-  k = mix(k, textureGrad(uKind1, q1, gx / uBox1.z, gy / uBox1.z).rgb, in1);
+  vec4 sort = textureGrad(uKind1, q1, gx / uBox1.z, gy / uBox1.z);
+  k = mix(k, sort.rgb, in1);
+  wild = mix(wild, sort.a, in1);
 }
 if (in0 > 0.) {
-  vec3 fine = textureGrad(uKind0, q0, gx / uBox0.z, gy / uBox0.z).rgb;
+  vec4 fine = textureGrad(uKind0, q0, gx / uBox0.z, gy / uBox0.z);
+  wild = mix(wild, fine.a, in0);
   vec2 shift = vec2(0.);
   if (far < 70.) { // 그림의 흐린 가장자리를 피해 제 쪽 안의 색을 가져온다
     float s = .45 / uBox0.z;
     vec3 ex = textureLod(uKind0, q0 + vec2(s, 0.), 0.).rgb - textureLod(uKind0, q0 - vec2(s, 0.), 0.).rgb;
     vec3 ey = textureLod(uKind0, q0 + vec2(0., s), 0.).rgb - textureLod(uKind0, q0 - vec2(0., s), 0.).rgb;
-    float own = uLow > .5 ? tarOf(fine) : max(fine.g, fine.b);
+    float own = uLow > .5 ? tarOf(fine.rgb) : max(fine.g, fine.b);
     vec2 to = uLow > .5 ? -vec2(max(ex.g, ex.b), max(ey.g, ey.b)) : fine.b > fine.g ? vec2(ex.b, ey.b) : vec2(ex.g, ey.g);
     shift = to / max(length(to), .001) * smoothstep(1., .6, own) * .8 / uBox0.z * smoothstep(.02, .1, length(to));
   }
   land = mix(land, textureGrad(uLand0, q0 + shift, gx / uBox0.z, gy / uBox0.z).rgb, in0);
-  k = mix(k, fine, in0);
+  k = mix(k, fine.rgb, in0);
+}
+if (uLow < .5 && far > 700. && in0 < .5) {
+  vec2 back = vec2(cameraPosition.x - vAt.x, vAt.z - cameraPosition.z) / max(cameraPosition.y - vAt.y, 12.);
+  vec4 house = in1 > .5 ? huddle(q1, back, gx / uBox1.z, gy / uBox1.z) : vec4(0.);
+  if (in1 < .5 && k.g > .5) { // 지붕 그림도 없는 곳: 있을 법한 집들
+    vec2 cell = mat2(.94, .34, -.34, .94) * p / vec2(15., 12.), f = abs(fract(cell) - .5); float h = hash(floor(cell));
+    house = vec4(h < .22 ? ${rgb("#7E5344")} : h < .55 ? ${rgb("#A79F93")} : h < .75 ? ${rgb("#4C6E5E")} : ${rgb("#85857F")}, smoothstep(.5, .36, max(f.x, f.y)) * .8);
+    house.rgb = mix(house.rgb, ${rgb("#85807A")}, smoothstep(5., 16., max(length(gx), length(gy))));
+    land *= .72;
+  }
+  house.a *= smoothstep(700., 800., far);
+  land = mix(land, house.rgb, house.a);
+  k = mix(k, vec3(0., 1., 0.), house.a);
 }
 float other = min(k.r * 2.83, 1.), tar = tarOf(k);
 bool yard = p.x > uYard.x && p.y > uYard.y && p.x < uYard.z && p.y < uYard.w; // 찻길이 낮게 깔리는 곳
@@ -168,7 +214,30 @@ if (turf > .003) {
   vec3 straw = ${rgb("#A48C58")} * mix(.72, 1.12, patch0); // 잔디는 겨울에 누렇게 마른다
   green = mix(green, straw, max(uSeason.z * .92, uSeason.y * smoothstep(.35, .75, patch0) * .6));
   green *= mix(1., .62, smoothstep(.36, .5, max(k.g, max(other, tar))) * mid); // 흙이 드러난 가장자리
-  c += turf * green * mix(vec3(1.), g, .9);
+  green *= mix(vec3(1.), g, .9);
+  wild = smoothstep(.25, .75, wild + (n2.r - .5) * .7);
+  if (wild > .01) { // 숲 바닥: 흙 위에 낙엽이 덮이고, 군데군데 풀이 돋는다
+    float shade = clamp(dot(land, vec3(.2126, .7152, .0722)) / .108, .4, 1.25), sprout = smoothstep(.5, .66, n3.g * .5 + n2.b * .3 + n1.b * .2) * (1. - uSeason.z);
+    Skin earth = skinOf(${MATTER.soil}, p, gx, gy);
+    vec3 litter = mix(${rgb("#3A3229")}, ${rgb("#605342")}, patch0 * .7 + n2.r * .3) * mix(vec3(1.), mix(patternOf(${MATTER.soil}, earth.color), inkOf(${MATTER.soil}, o * .23, ox * .23, oy * .23), .4), .9);
+    if (far < 30.) for (int i = 0; i < 3; i++) { // 발 둘레에서는 잎 하나하나가 보인다
+      float t = float(i) * 1.1 + .3, size = .052 + float(i) * .016;
+      vec2 e = mat2(cos(t), sin(t), -sin(t), cos(t)) * p / size, f = fract(e) - .5; float h = hash(floor(e) + float(i) * 17.), h2 = fract(h * 57.31), a = h2 * 6.2832;
+      f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (f - (vec2(fract(h * 91.7), h2) - .5) * .4) * mix(.85, 1.7, fract(h * 13.9));
+      float w = (fwidth(e.x) + fwidth(e.y)) * .7, leaf = smoothstep(.36 + w, .36 - w, length(f * vec2(1., mix(1.35, 2.7, fract(h * 71.3)) + f.x * 1.6)) + sin(f.x * 46. + h * 9.) * .022) * step(.34, h); // 참나무 잎처럼 가장자리가 물결진다
+      litter = mix(litter, mix(mix(${rgb("#35291F")}, ${rgb("#85704F")}, pow(fract(h * 33.7), 1.5)), ${rgb("#7E5030")}, step(.9, h2) * .6) * (.9 + .16 * smoothstep(.0, .03, abs(f.y)) - .22 * smoothstep(-.1, .3, f.y)), leaf * smoothstep(30., 12., far) * .9);
+    }
+    float brush = smoothstep(50., 240., far) * .74 * (1. - uSeason.z) * (1. - .5 * uSeason.y); // 위에서 멀리 내려다보면 흙보다 나무 밑의 덤불이 더 보인다
+    green = mix(green, mix(mix(litter * shade, green * .8, sprout * .75), green * vec3(.64, .72, .58), brush), wild);
+    blade.slope = mix(blade.slope, earth.slope, wild * .7);
+  }
+  float crowns = smoothstep(420., 1000., far) * mix(.38, .85, wild); // 나무를 심지 않는 먼 산은 우듬지로 덮인 빛깔이고, 공원과 단지의 뜰에도 군데군데 나무 빛깔이 돈다
+  if (crowns > 0.) {
+    float puff = mix(puffs(p), .52, smoothstep(2.5, 9., max(length(gx), length(gy))));
+    vec3 leaf = mix(mix(${rgb("#4C5E2E")}, ${rgb("#66753A")}, n1.r), mix(${rgb("#A8702E")}, ${rgb("#A9552B")}, n1.g), uSeason.y * .9);
+    green = mix(green, mix(leaf, ${rgb("#5E5347")}, uSeason.z * .85) * mix(.42, 1.3, puff), crowns);
+  }
+  c += turf * green;
   slope += turf * blade.slope * near * 1.3;
 }
 if (paved > .003) {
@@ -207,6 +276,7 @@ if (rest > .003) {
     c += rest * land * mix(mix(vec3(1.), grit, .55), dirt, earth * .8) * mix(.86, 1.12, n2.r * .5 + n3.b * .5);
   }
 }
+lawn *= 1. - wild * .8;
 if (far < 60.) bent = normalize(vUp + vec3(slope.x, 0., -slope.y) * smoothstep(60., 30., far));
 diffuseColor.rgb = c;`;
 
@@ -289,9 +359,10 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { // 그림은 북쪽부터, 적는 것은 남쪽부터다
     const at = ((n - 1 - j) * n + i) * 4, r = d[at], g = d[at + 1], b = d[at + 2];
     const dark = tar[o] = 255 - Math.min(255, r * 2.83 + g + b), most = Math.max(dark, g, b, r * 2.83);
-    kinds[o] = r > 127 ? 3 : dark === most ? 0 : g === most ? 1 : b === most ? 2 : 4;
+    const wild = r > 10 && b > 240; // 숲 바닥(tour-paint.js의 WILD)
+    kinds[o] = r > 127 ? 3 : dark === most ? 0 : g === most ? 1 : b === most ? (wild ? 10 : 2) : 4;
     lawn[o] = b;
-    sheet[o] = (((r * 31 + 127) / 255) << 11) | (((g * 31 + 127) / 255) << 6) | (((b * 31 + 127) / 255) << 1); // 화소마다 두 바이트. 32단계면 가장자리의 자리가 3cm 안에서 맞는다
+    sheet[o] = (wild ? 0 : ((r * 31 + 127) / 255) << 11) | (((g * 31 + 127) / 255) << 6) | (((b * 31 + 127) / 255) << 1) | wild; // 화소마다 두 바이트. 32단계면 가장자리의 자리가 3cm 안에서 맞는다
   }
   const low = ground.low = new Float32Array(wide * wide), lies = ground.lies = new Uint8Array(side * side);
   for (let o = 0; o < low.length; o++) {
@@ -314,7 +385,8 @@ function sinkRoads(ground, canvas, [x0, y0, span], ramps) {
 export function feel(ground, { n, x0, y0, span, kinds, tar, ramps }) {
   const cell = span / n, { low, box, sizes: [size] } = ground;
   Object.assign(ground, { felt: { n, x0, y0, span, kinds, tar, ramps } });
-  ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i]; };
+  ground.kindAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i < 0 || j < 0 || i >= n || j >= n ? 1 : kinds[j * n + i] & 7; };
+  ground.wildAt = (x, y) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell); return i >= 0 && j >= 0 && i < n && j < n && kinds[j * n + i] > 7; }; // 숲 바닥인지
   const within = (x, y) => x > box[0] && y > box[1] && x < box[2] && y < box[3];
   ground.sink = (x, y) => (within(x, y) ? ground.read(low, size, x, y) : 0);
   const slopes = new Map();
