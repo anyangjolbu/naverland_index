@@ -28,6 +28,11 @@ const HERO_LAYER = 7; // tour-inside.js의 HERO 층과 같은 번호
 const GRAB_PEER = 2.8; // 친구 차 옆에서 "같이 타기"가 뜨는 거리(m)
 const GRAB_PARK = 2.0; // 방 공유 주차 차량 옆에서 "타기"가 뜨는 거리(m)
 const PARK_FAR = 260; // 이보다 먼 공유 주차 차량은 그리지 않아 메모리·부하를 아낀다(m)
+const CHAT_MAX_LEN = 60;
+const CHAT_HISTORY_MAX = 50; // 입장 후 받은 글 최대 50개 보관
+const CHAT_FEED_MAX = 4; // 화면 겹침 최근 글 4줄
+const CHAT_FADE_MS = 8000; // 8초 뒤 흐려짐
+const CHAT_BUBBLE_MS = 5000; // 이름표 위 말풍선 5초 유지
 const PEER_LANE = { loose: true, link: null };
 const CLIENT_VER = (() => { try { return new URL(import.meta.url).searchParams.get("v") || ""; } catch { return ""; } })();
 
@@ -154,6 +159,22 @@ export class Multi {
     this.passenger = null; // 내가 운전 중일 때 옆자리에 탄 친구 { id, name }
     this.boardWait = 0;
     this.spawnOffset = 0;
+    // 방 채팅 상태 (서버 미저장, 입장 후 최근 50개만 메모리에 보관)
+    this.chatLog = []; // { id, name, text, n, at, self }
+    this.bubbles = new Map(); // peerId -> { text, until }
+    this.muted = new Set(); // 이 친구 글 숨기기 (내 화면에서만)
+    this.chatSpeakers = new Map(); // peerId -> name (멀리 있는 화자도 목록에서 숨기기 가능)
+    this.chatOpen = false;
+    this.chatReady = false;
+    this.lockedW = 0;
+    this.lockedH = 0;
+    this.chatTickAt = 0;
+    this.chatBtn = null;
+    this.chatFeed = null;
+    this.chatBack = null;
+    this.chatBox = null;
+    this.chatList = null;
+    this.chatInput = null;
 
     const savedName = readStore(NAME_KEY);
     this.name = cleanName(savedName, `임장러${Math.floor(10 + Math.random() * 90)}`);
@@ -294,6 +315,7 @@ export class Multi {
 
   open() {
     this.tour.hud.sheet(this.sheetHtml(), "multi");
+    this.fillPeerList();
   }
 
   refreshSheet() {
@@ -301,17 +323,14 @@ export class Multi {
     const focused = document.activeElement?.classList.contains("tour-mp-input");
     if (focused) return;
     this.tour.hud.sheet(this.sheetHtml(), "multi");
+    this.fillPeerList();
   }
 
   sheetHtml() {
     const { status, room, roomCount, name, peers } = this;
     const stateText = { off: "혼자 걷는 중", connecting: "방에 연결 중…", on: "연결됨", reconnecting: "다시 연결 중 (혼자 계속 걷기)" }[status];
     const url = room ? this.inviteUrl() : "";
-    const me = this.tour.me;
-    const list = [...peers.values()]
-      .map((p) => ({ p, d: me ? Math.hypot(p.x - me.x, p.y - me.y) : 0 }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, this.cap);
+    const shownCount = Math.min(this.cap, peers.size);
 
     return `<header><h2>함께 임장</h2><button data-do="shut" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="tour-scroll tour-mp-body">
@@ -333,13 +352,8 @@ export class Multi {
             <button type="button" class="tour-mp-btn out" data-mp="leave">방 나가기</button>
           </div>
         </div>
-        <h3>근처 친구 (${list.length} / 최대 표시 ${this.cap}명)</h3>
-        ${list.length
-          ? `<ul class="tour-mp-list">${list.map(({ p, d }) => {
-              const carName = p.room ? "실내" : p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
-              return `<li><i style="background:${p.color}"></i><b>${safe(p.name)}</b><span>${safe(carName)}</span><em class="num">${metres(d)}</em></li>`;
-            }).join("")}</ul>`
-          : `<p class="tour-mp-empty">아직 320m 안에 있는 친구가 없어요. 링크를 공유해 불러 보세요.</p>`}
+        <h3>함께 있는 친구 (${shownCount} / 최대 표시 ${this.cap}명)</h3>
+        <div class="tour-mp-peers"></div>
       ` : `
         <div class="tour-mp-card">
           <p class="tour-mp-hint">초대 링크를 만들어 친구에게 보내면 같은 서울 지도에서 서로의 위치와 차를 보고 함께 탈 수 있어요.</p>
@@ -349,8 +363,85 @@ export class Multi {
     </div>`;
   }
 
-  async onAction(action) {
+  // 친구 목록과 "이 친구 글 숨기기" 단추를 textContent로만 안전하게 채운다
+  fillPeerList() {
+    const host = this.tour.root.querySelector(".tour-mp-peers");
+    if (!host) return;
+    host.replaceChildren();
+    const me = this.tour.me;
+    const rows = [...this.peers.values()]
+      .map((p) => ({ id: p.id, name: p.name, color: p.color, p, d: me ? Math.hypot(p.x - me.x, p.y - me.y) : 0 }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, this.cap);
+    const seen = new Set(rows.map((r) => r.id));
+    for (const [id, name] of this.chatSpeakers) {
+      if (id === this.selfId || seen.has(id)) continue;
+      rows.push({ id, name, color: "#94A3B8", p: null, d: null });
+    }
+    if (!rows.length) {
+      const p = document.createElement("p");
+      p.className = "tour-mp-empty";
+      p.textContent = "아직 320m 안에 있는 친구가 없어요. 링크를 공유해 불러 보세요.";
+      host.append(p);
+      return;
+    }
+    const ul = document.createElement("ul");
+    ul.className = "tour-mp-list";
+    for (const row of rows) {
+      const li = document.createElement("li");
+      const dot = document.createElement("i");
+      dot.style.background = row.color;
+      const b = document.createElement("b");
+      b.textContent = row.name;
+      const info = document.createElement("span");
+      if (row.p) {
+        const p = row.p;
+        info.textContent = p.room ? "실내" : p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
+      } else {
+        info.textContent = "멀리 있음";
+      }
+      const dist = document.createElement("em");
+      dist.className = "num";
+      dist.textContent = row.d === null ? "" : metres(row.d);
+      const muteBtn = document.createElement("button");
+      muteBtn.type = "button";
+      const isMuted = this.muted.has(row.id);
+      muteBtn.className = `tour-mp-mute${isMuted ? " on" : ""}`;
+      muteBtn.dataset.mp = "mute";
+      muteBtn.dataset.peer = row.id;
+      muteBtn.setAttribute("aria-pressed", String(isMuted));
+      muteBtn.textContent = isMuted ? "글 보기" : "글 숨기기";
+      li.append(dot, b, info);
+      if (dist.textContent) li.append(dist);
+      li.append(muteBtn);
+      ul.append(li);
+    }
+    host.append(ul);
+  }
+
+  async onAction(action, btn = null) {
     const { hud } = this.tour;
+    if (action === "chat") {
+      this.openChat();
+      return;
+    }
+    if (action === "chat-close") {
+      this.closeChat();
+      return;
+    }
+    if (action === "mute") {
+      const pid = btn?.dataset?.peer;
+      if (!pid) return;
+      if (this.muted.has(pid)) this.muted.delete(pid);
+      else {
+        this.muted.add(pid);
+        this.bubbles.delete(pid);
+      }
+      this.renderChatFeed();
+      if (this.chatOpen) this.renderChatLog();
+      this.fillPeerList();
+      return;
+    }
     if (action === "save") {
       const input = this.tour.root.querySelector(".tour-mp-input");
       if (!input) return;
@@ -506,6 +597,7 @@ export class Multi {
   }
 
   leave(clearUrl = true) {
+    this.closeChat();
     if (this.riding) this.exitRide("left", true);
     clearTimeout(this.retryTimer);
     this.retryTimer = 0;
@@ -522,6 +614,11 @@ export class Multi {
     if (ws) { try { ws.close(1000, "leave"); } catch { /* noop */ } }
     this.peers.clear();
     this.parked.clear();
+    this.chatLog = [];
+    this.bubbles.clear();
+    this.muted.clear();
+    this.chatSpeakers.clear();
+    this.renderChatFeed();
     this.rendered = [];
     this.indoorRows = [];
     this.carList = [];
@@ -537,7 +634,9 @@ export class Multi {
   syncBadge() {
     const { root } = this.tour;
     root.dataset.mp = this.status;
+    root.dataset.mpRoom = this.room ? "1" : "0";
     root.dataset.mpRide = this.riding ? "1" : "0";
+    if (this.room) this.ensureChatUi();
     const btn = root.querySelector('[data-do="multi"]');
     if (!btn) return;
     btn.classList.toggle("mp-on", this.status === "on");
@@ -545,6 +644,309 @@ export class Multi {
     btn.dataset.mpPeers = String(this.peers.size);
     const label = btn.lastElementChild;
     if (label) label.textContent = this.status === "on" ? `같이 ${Math.max(1, this.roomCount)}` : this.status === "reconnecting" ? "재연결" : "같이";
+  }
+
+  // ── 방 안 글 채팅 (혼자일 때는 DOM을 만들지 않는다) ─────────
+
+  ensureChatUi() {
+    if (this.chatReady || this.disposed) return;
+    const hud = this.tour.root.querySelector(".tour-hud");
+    if (!hud) return;
+    this.chatReady = true;
+    const { signal } = this.stop;
+
+    const feed = document.createElement("div");
+    feed.className = "tour-chat-feed";
+    feed.setAttribute("aria-live", "polite");
+    hud.append(feed);
+    this.chatFeed = feed;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tour-chat-btn";
+    btn.dataset.mp = "chat";
+    btn.dataset.key = "Enter";
+    btn.setAttribute("aria-label", "채팅 열기");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-7a8 8 0 1 1 18-4z"/></svg><span>채팅</span>';
+    hud.append(btn);
+    this.chatBtn = btn;
+
+    const back = document.createElement("div");
+    back.className = "tour-chat-back";
+    back.hidden = true;
+    back.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.closeChat();
+    }, { signal });
+    this.tour.root.append(back);
+    this.chatBack = back;
+
+    const box = document.createElement("section");
+    box.className = "tour-chat-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "방 채팅");
+    box.hidden = true;
+    box.addEventListener("pointerdown", (e) => e.stopPropagation(), { signal });
+
+    const head = document.createElement("header");
+    const title = document.createElement("b");
+    title.textContent = "방 채팅";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.dataset.mp = "chat-close";
+    closeBtn.setAttribute("aria-label", "닫기");
+    closeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    head.append(title, closeBtn);
+
+    const log = document.createElement("div");
+    log.className = "tour-chat-log";
+    this.chatList = log;
+
+    const form = document.createElement("form");
+    form.className = "tour-chat-form";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "tour-chat-input";
+    input.maxLength = CHAT_MAX_LEN;
+    input.placeholder = "메시지 입력 (최대 60자)";
+    input.autocomplete = "off";
+    input.enterKeyHint = "send";
+    const sendBtn = document.createElement("button");
+    sendBtn.type = "submit";
+    sendBtn.className = "tour-chat-send";
+    sendBtn.textContent = "전송";
+    form.append(input, sendBtn);
+    box.append(head, log, form);
+    this.tour.root.append(box);
+    this.chatBox = box;
+    this.chatInput = input;
+
+    let composing = false;
+    input.addEventListener("compositionstart", () => { composing = true; }, { signal });
+    input.addEventListener("compositionend", () => { composing = false; }, { signal });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.closeChat();
+        return;
+      }
+      if (e.key === "Enter") {
+        // 한글 등 조합 중 Enter로 마지막 글자가 잘리거나 두 번 가는 것을 막는다
+        if (e.isComposing || e.keyCode === 229 || composing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.sendChat();
+      }
+    }, { signal });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (composing) return;
+      this.sendChat();
+    }, { signal });
+
+    const onViewport = () => { if (this.chatOpen) this.positionChatBox(); };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", onViewport, { signal });
+      window.visualViewport.addEventListener("scroll", onViewport, { signal });
+    }
+    window.addEventListener("resize", onViewport, { signal });
+  }
+
+  openChat() {
+    if (!this.room || this.disposed) return;
+    this.ensureChatUi();
+    if (this.chatOpen) {
+      this.chatInput?.focus({ preventScroll: true });
+      return;
+    }
+    if (this.tour.hud.sheetName) this.tour.hud.sheet(null);
+    // 누르고 있던 스틱·페달·키를 모두 놓아 차가 혼자 달리지 않게 한다
+    this.tour.pad?.letGo();
+    const { root } = this.tour;
+    // 자판이 올라와 창 높이가 줄어도 WebGL 그림판을 다시 만들지 않도록 높이를 묶는다
+    this.lockedW = root.clientWidth || window.innerWidth;
+    this.lockedH = root.clientHeight || window.innerHeight;
+    root.style.height = `${this.lockedH}px`;
+    root.style.bottom = "auto";
+    this.chatOpen = true;
+    root.dataset.mpChat = "1";
+    this.chatBack.hidden = false;
+    this.chatBox.hidden = false;
+    this.renderChatLog();
+    this.positionChatBox();
+    this.chatInput?.focus({ preventScroll: true });
+    requestAnimationFrame(() => { if (this.chatOpen) this.positionChatBox(); });
+  }
+
+  closeChat() {
+    if (!this.chatOpen) return;
+    this.chatOpen = false;
+    const { root } = this.tour;
+    root.dataset.mpChat = "0";
+    if (this.chatBack) this.chatBack.hidden = true;
+    if (this.chatBox) this.chatBox.hidden = true;
+    if (document.activeElement === this.chatInput) this.chatInput.blur();
+    root.style.height = "";
+    root.style.bottom = "";
+    this.lockedW = 0;
+    this.lockedH = 0;
+    try { window.scrollTo(0, 0); } catch { /* noop */ }
+    this.tour.resize();
+    setTimeout(() => {
+      if (!this.chatOpen && !this.disposed) {
+        try { window.scrollTo(0, 0); } catch { /* noop */ }
+        this.tour.resize();
+      }
+    }, 100);
+  }
+
+  // tour.js의 resize() 맨 앞에서 호출: 자판으로 세로만 줄면 setSize를 건너뛰고, 가로가 바뀌면 맞춘다
+  chatResizeLocked() {
+    if (!this.chatOpen) return false;
+    const { root } = this.tour;
+    const w = root.clientWidth || window.innerWidth;
+    if (Math.abs(w - this.lockedW) <= 2) {
+      this.positionChatBox();
+      return true;
+    }
+    root.style.height = "";
+    root.style.bottom = "";
+    this.lockedW = root.clientWidth || window.innerWidth;
+    this.lockedH = root.clientHeight || window.innerHeight;
+    root.style.height = `${this.lockedH}px`;
+    root.style.bottom = "auto";
+    this.positionChatBox();
+    return false;
+  }
+
+  positionChatBox() {
+    if (!this.chatOpen || !this.chatBox) return;
+    const box = this.chatBox;
+    if (this.tour.root.classList.contains("desk")) {
+      box.style.top = "";
+      box.style.bottom = "";
+      box.style.transform = "";
+      box.style.maxHeight = "";
+      return;
+    }
+    const vv = window.visualViewport;
+    const top = vv ? vv.offsetTop : 0;
+    const height = vv ? vv.height : window.innerHeight;
+    const bottomY = Math.round(top + height - 10);
+    const maxH = Math.max(120, Math.min(260, Math.round(height - 24)));
+    box.style.top = `${bottomY}px`;
+    box.style.bottom = "auto";
+    box.style.transform = "translateY(-100%)";
+    box.style.maxHeight = `${maxH}px`;
+  }
+
+  sendChat() {
+    if (!this.chatInput) return;
+    const raw = this.chatInput.value;
+    const text = raw.replace(/[\r\n\t]+/g, "").trim().slice(0, CHAT_MAX_LEN);
+    if (!text) return;
+    if (this.status !== "on" || this.ws?.readyState !== 1) {
+      this.tour.hud.say("연결이 끊겨 보낼 수 없어요", 2200);
+      return;
+    }
+    this.ws.send(JSON.stringify({ t: "chat", m: text }));
+    this.chatInput.value = "";
+  }
+
+  onChat(msg) {
+    if (msg.ok === false) {
+      this.tour.hud.say("채팅을 너무 빨리 보내고 있어요. 잠시 뒤 다시 보내 주세요.", 2400);
+      return;
+    }
+    if (typeof msg.m !== "string" || !msg.m) return;
+    const id = typeof msg.id === "string" ? msg.id : "";
+    const name = typeof msg.name === "string" && msg.name ? msg.name : "친구";
+    const nowMs = performance.now();
+    const entry = {
+      id,
+      name,
+      text: msg.m,
+      n: Number.isInteger(msg.n) ? msg.n : 0,
+      at: nowMs,
+      self: !!id && id === this.selfId,
+    };
+    this.chatLog.push(entry);
+    if (this.chatLog.length > CHAT_HISTORY_MAX) this.chatLog.shift();
+    if (id && id !== this.selfId) {
+      this.chatSpeakers.set(id, name);
+      if (!this.muted.has(id)) {
+        this.bubbles.set(id, { text: entry.text, until: nowMs + CHAT_BUBBLE_MS });
+      }
+    }
+    this.renderChatFeed();
+    if (this.chatOpen) this.renderChatLog();
+    if (this.tour.hud.sheetName === "multi") this.fillPeerList();
+  }
+
+  renderChatFeed() {
+    if (!this.chatFeed) return;
+    const nowMs = performance.now();
+    const visible = [];
+    for (let i = this.chatLog.length - 1; i >= 0 && visible.length < CHAT_FEED_MAX; i--) {
+      const m = this.chatLog[i];
+      if (m.id && this.muted.has(m.id)) continue;
+      visible.push(m);
+    }
+    visible.reverse();
+    this.chatFeed.replaceChildren();
+    for (const m of visible) {
+      const row = document.createElement("p");
+      row.className = "tour-chat-line";
+      if (nowMs - m.at >= CHAT_FADE_MS) row.classList.add("dim");
+      row.dataset.at = String(Math.round(m.at));
+      const who = document.createElement("b");
+      who.textContent = m.name;
+      const body = document.createElement("span");
+      body.textContent = m.text;
+      row.append(who, body);
+      this.chatFeed.append(row);
+    }
+  }
+
+  renderChatLog() {
+    if (!this.chatList) return;
+    this.chatList.replaceChildren();
+    let count = 0;
+    for (const m of this.chatLog) {
+      if (m.id && this.muted.has(m.id)) continue;
+      const row = document.createElement("p");
+      row.className = `tour-chat-item${m.self ? " self" : ""}`;
+      const who = document.createElement("b");
+      who.textContent = m.name;
+      const body = document.createElement("span");
+      body.textContent = m.text;
+      row.append(who, body);
+      this.chatList.append(row);
+      count++;
+    }
+    if (!count) {
+      const empty = document.createElement("p");
+      empty.className = "tour-chat-empty";
+      empty.textContent = "방 친구들과 글을 나눠 보세요. 대화는 저장되지 않아요.";
+      this.chatList.append(empty);
+    }
+    this.chatList.scrollTop = this.chatList.scrollHeight;
+  }
+
+  updateChatTimers(nowMs) {
+    if (nowMs - this.chatTickAt < 250) return;
+    this.chatTickAt = nowMs;
+    if (this.chatFeed?.children.length) {
+      for (const el of this.chatFeed.children) {
+        const at = Number(el.dataset.at || 0);
+        if (at && nowMs - at >= CHAT_FADE_MS) el.classList.add("dim");
+      }
+    }
+    for (const [pid, b] of this.bubbles) {
+      if (nowMs >= b.until) this.bubbles.delete(pid);
+    }
   }
 
   // ── 수신 처리 (묶음 프레임 'b' 및 단건 모두 지원) ──────────
@@ -637,6 +1039,9 @@ export class Multi {
         break;
       case "claim":
         this.onClaimReply(msg);
+        break;
+      case "chat":
+        this.onChat(msg);
         break;
       default:
         break;
@@ -1101,7 +1506,9 @@ export class Multi {
 
   tick(dt) {
     if (!this.active) return;
-    const now = performance.now() * 0.001;
+    const nowMs = performance.now();
+    const now = nowMs * 0.001;
+    this.updateChatTimers(nowMs);
 
     if (this.status === "on" && now - this.heardAt > SILENT) {
       this.dropAt = now;
@@ -1386,16 +1793,19 @@ export class Multi {
     }
   }
 
-  // 이름표: 기존 tour.js DOM 풀에 얹는다
+  // 이름표: 기존 tour.js DOM 풀에 얹는다 (최근 5초 말풍선도 HTML로 함께 표시)
   tags(put, eye, mode) {
     if (!this.rendered.length || mode === "home") return;
+    const nowMs = performance.now();
     for (const [far, p] of this.rendered) {
       if (far > 260) continue;
       if (this.riding?.driverId === p.id && this.tour.first) continue; // 1인칭 동승 중 운전자 이름표가 시야를 가리지 않게
       const label = p.act === "drive" && p.car >= 0 && RIDES[p.car] ? RIDES[p.car].name : ACT_LABEL[p.act] || "";
       const note = label ? (far > 8 ? `${label} · ${metres(far)}` : label) : far > 18 ? metres(far) : "";
       const high = p.h + (p.act === "ride" ? 2.55 : p.act === "drive" && p.car >= 0 && SHAPE[p.car] ? SHAPE[p.car].tall + 0.65 : 2.12);
-      put(`mp_${p.id}`, p.x, p.y, high, p.name, note, "peer", -0.8 + far / 1e4);
+      const b = !this.muted.has(p.id) ? this.bubbles.get(p.id) : null;
+      const chat = b && nowMs < b.until ? b.text : "";
+      put(`mp_${p.id}`, p.x, p.y, high, p.name, note, "peer", -0.8 + far / 1e4, chat);
     }
   }
 
@@ -1409,9 +1819,12 @@ export class Multi {
 
   dispose() {
     this.disposed = true;
+    this.closeChat();
     clearTimeout(this.retryTimer);
     clearTimeout(this.reloadTimer);
     this.stop.abort();
+    for (const el of [this.chatBtn, this.chatFeed, this.chatBack, this.chatBox]) el?.remove();
+    this.chatBtn = this.chatFeed = this.chatBack = this.chatBox = this.chatList = this.chatInput = null;
     this.riding = null;
     this.nearRide = null;
     this.nearPark = null;
@@ -1421,6 +1834,10 @@ export class Multi {
     if (ws) { try { ws.close(1000, "dispose"); } catch { /* noop */ } }
     this.peers.clear();
     this.parked.clear();
+    this.chatLog = [];
+    this.bubbles.clear();
+    this.muted.clear();
+    this.chatSpeakers.clear();
     this.rendered = [];
     this.indoorRows = [];
     this.outdoorRows = [];

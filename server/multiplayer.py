@@ -25,6 +25,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -59,8 +60,13 @@ MAX_RATE_STRIKES = 40
 FLUSH_INTERVAL = 0.1  # per-recipient batch flush period (10 Hz)
 SLOW_SEND_TIMEOUT = 5.0  # only applies inside that slow peer's own writer task
 MAX_PENDING_EVENTS = 64
+MAX_PENDING_CHAT = 24  # cap queued chat events so control events always have headroom
 IN_FLIGHT_MAX = 6  # max unacked batches (0.6 s) before coalescing for a lagging reader; 2 would thin out every line over 100 ms
 IN_FLIGHT_GRACE = 0.75  # max hold (s) before sending a fresh snapshot even without ack
+
+CHAT_MAX_LEN = 60
+CHAT_LIMIT_COUNT = 5
+CHAT_LIMIT_WINDOW = 5.0
 
 PING_INTERVAL = 20.0
 SILENT_TIMEOUT = 45.0
@@ -123,6 +129,28 @@ def sanitize_name(raw: Any, fallback: str = "임장러") -> str:
     if not cleaned:
         return fallback
     return cleaned[:NAME_MAX_LEN]
+
+
+def sanitize_chat(raw: Any) -> str:
+    """Clean a room chat line: strip newlines, control & bidi chars, preserve quotes/&, <, ZWJ (U+200D), max 60 chars."""
+    if not isinstance(raw, str):
+        return ""
+    out: list[str] = []
+    for ch in raw:
+        if ch == "\u200d":
+            out.append(ch)
+            continue
+        if ch in "\r\n\t\u2028\u2029":
+            continue
+        if unicodedata.category(ch)[0] == "C":
+            continue
+        out.append(ch)
+    text = "".join(out).strip()
+    if len(text) > CHAT_MAX_LEN:
+        text = text[:CHAT_MAX_LEN].rstrip("\u200d").strip()
+    if not text.replace("\u200d", "").strip():
+        return ""
+    return text
 
 
 def _finite_float(val: Any, lo: float, hi: float, digits: int = 2) -> float | None:
@@ -342,6 +370,7 @@ class Peer:
     last_seen: float = field(default_factory=time.monotonic)
     tokens: float = RATE_BURST
     last_tok: float = field(default_factory=time.monotonic)
+    chat_times: deque[float] = field(default_factory=deque)
     bad_frames: int = 0
     rate_strikes: int = 0
     alive: bool = True
@@ -444,10 +473,34 @@ class Peer:
             jid = ev.get("id")
             if isinstance(jid, str):
                 self.pending_u.pop(jid, None)
+        elif t == "chat" and ev.get("ok") is False:
+            for item in self.pending_e:
+                if item.get("t") == "chat" and item.get("ok") is False:
+                    return
+        elif t == "chat":
+            # Chat must never displace join/gone/ride or disconnect a peer when pending_e fills
+            chat_idxs = [
+                i for i, item in enumerate(self.pending_e)
+                if item.get("t") == "chat" and item.get("ok") is not False
+            ]
+            if len(chat_idxs) >= MAX_PENDING_CHAT:
+                del self.pending_e[chat_idxs[0]]
+            elif len(self.pending_e) >= MAX_PENDING_EVENTS:
+                if chat_idxs:
+                    del self.pending_e[chat_idxs[0]]
+                else:
+                    return
         if len(self.pending_e) >= MAX_PENDING_EVENTS:
-            self.alive = False
-            self.urgent_ev.set()
-            return
+            evicted = False
+            for i, item in enumerate(self.pending_e):
+                if item.get("t") == "chat":
+                    del self.pending_e[i]
+                    evicted = True
+                    break
+            if not evicted:
+                self.alive = False
+                self.urgent_ev.set()
+                return
         self.pending_e.append(ev)
         if urgent:
             self.urgent_ev.set()
@@ -571,6 +624,7 @@ class Room:
         self.grid: dict[tuple[int, int], set[str]] = {}
         self.parked: dict[str, ParkedCar] = {}
         self._park_seq: int = 0
+        self.chat_seq: int = 0
 
     def _set_cell(self, peer: Peer, new_cell: tuple[int, int] | None) -> None:
         if peer.cell == new_cell:
@@ -859,6 +913,25 @@ class Room:
         for pid, p in self.peers.items():
             if pid != exclude_id:
                 p.enqueue_event(ev)
+
+    def relay_chat(self, peer: Peer, raw_msg: Any, now: float | None = None) -> bool:
+        """Relay a room-wide chat line (not persisted, not logged, independent 5/5s rate limit)."""
+        text = sanitize_chat(raw_msg)
+        if not text:
+            return False
+        now = time.monotonic() if now is None else now
+        cutoff = now - CHAT_LIMIT_WINDOW
+        while peer.chat_times and peer.chat_times[0] <= cutoff:
+            peer.chat_times.popleft()
+        if len(peer.chat_times) >= CHAT_LIMIT_COUNT:
+            peer.enqueue_event({"t": "chat", "ok": False}, urgent=True)
+            return False
+        peer.chat_times.append(now)
+        self.chat_seq += 1
+        ev = {"t": "chat", "id": peer.id, "name": peer.name, "m": text, "n": self.chat_seq}
+        for other in self.peers.values():
+            other.enqueue_event(ev)
+        return True
 
     def update_meta(self, peer: Peer) -> None:
         ev = peer.meta_payload()
@@ -1219,12 +1292,6 @@ def mount(
                         break
                     continue
 
-                if not peer.consume_rate(now):
-                    if peer.rate_strikes >= MAX_RATE_STRIKES:
-                        await ws.close(code=CLOSE_RATE_LIMIT, reason="rate limit exceeded")
-                        break
-                    continue
-
                 try:
                     msg = json.loads(raw)
                 except ValueError:
@@ -1244,6 +1311,17 @@ def mount(
                 kind = msg.get("t")
                 if "k" in msg:
                     peer.note_ack(msg.get("k"))
+
+                if kind == "chat":
+                    room.relay_chat(peer, msg.get("m"), now)
+                    continue
+
+                if not peer.consume_rate(now):
+                    if peer.rate_strikes >= MAX_RATE_STRIKES:
+                        await ws.close(code=CLOSE_RATE_LIMIT, reason="rate limit exceeded")
+                        break
+                    continue
+
                 if kind == "u":
                     state = validate_update(msg)
                     if state is None:
