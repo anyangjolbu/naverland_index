@@ -1,6 +1,6 @@
 // 경복궁 근정전의 안: 두 층으로 솟은 통칸 하나에 어좌가 놓인 임금의 정전.
 // 붉은 높은 기둥, 층층이 내민 초록 공포, 우물천장과 그 한가운데의 칠조룡, 닫집 밑의 어좌와 일월오봉도, 검은 전돌 바닥은 공개된 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261227cars1";
+import { box4, skin } from "./tour-nook.js?v=20261227cars2";
 
 // 문은 겉모습(tour-site-palace.js의 geunjeongjeon)의 앞면 가운데 칸 [a 0, b -10.5], 바닥은 두 겹 월대와 기단 위
 export const SITE = {

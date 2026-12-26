@@ -1,10 +1,10 @@
 // 남산과 용산, 한강 가의 큰 건물: 안중근의사기념관, 남산도서관, 용산구청, 반얀트리 서울, 제일기획, 국립한글박물관, 백범김구기념관, 효창운동장, 노들섬, 신라면세점, 남산골한옥마을, 노량진수산시장, 남산케이블카
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261227cars1";
-import { awning, inset, mass, mix, plant, sheet } from "./tour-site-kit.js?v=20261227cars1";
-import { court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261227cars1";
-import { stairs } from "./tour-site-stone.js?v=20261227cars1";
-import { MADE, paint } from "./tour-world.js?v=20261227cars1";
+import { rect } from "./tour-mason.js?v=20261227cars2";
+import { awning, inset, mass, mix, plant, sheet } from "./tour-site-kit.js?v=20261227cars2";
+import { court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261227cars2";
+import { stairs } from "./tour-site-stone.js?v=20261227cars2";
+import { MADE, paint } from "./tour-world.js?v=20261227cars2";
 
 const near = (m) => m.lod < 2, CONC = paint("#A3A19A", MADE.concrete), BRONZE = paint("#3E4A40", MADE.metal), ALU = paint("#B7BDBA", MADE.metal), DARKGLASS = paint("#26302E", MADE.metal), WHITEC = paint("#D3D0C6", MADE.concrete), VINE = "nyVine", PALE = paint("#CFCBC1", MADE.stone);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

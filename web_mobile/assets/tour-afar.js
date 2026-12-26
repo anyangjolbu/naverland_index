@@ -1,10 +1,10 @@
 // 3D 임장의 먼 아파트. 가까이에서 tour-homes.js가 칸마다 짓는 벽을 벽 하나에 한 장으로 붙이되,
 // 단지의 색(tour-cards.js), 벽마다의 구실, 층의 자리, 지붕 위의 기계실은 가까이에서 보는 것과 같게 둔다.
 // 그래야 드론으로 다가갈 때 단지가 다른 건물로 바뀌지 않는다. 창 무늬는 tour-facade.js에 HOMES로 적는다
-import { ACCENT, ALT, DARK, HAT, HATS, PAINT, PLAIN, ROOF, ROW, SHADE, spread, STONED } from "./tour-facade.js?v=20261227cars1";
-import { homeOf, roles } from "./tour-homes.js?v=20261227cars1";
-import { spine } from "./tour-town.js?v=20261227cars1";
-import { sides } from "./tour-world.js?v=20261227cars1";
+import { ACCENT, ALT, DARK, HAT, HATS, PAINT, PLAIN, ROOF, ROW, SHADE, spread, STONED } from "./tour-facade.js?v=20261227cars2";
+import { homeOf, roles } from "./tour-homes.js?v=20261227cars2";
+import { spine } from "./tour-town.js?v=20261227cars2";
+import { sides } from "./tour-world.js?v=20261227cars2";
 
 const TONE = { wall: 0, para: ALT, accent: ACCENT, dark: DARK, stone: STONED }; // 벽을 다른 색으로 칠할 때 쓰는 색의 자리
 const FRONT = { old: "homeOld", mid: "homeMid", new: "homeNew", lux: "homeLux" }, BACK = { old: "homeOldBack", mid: "homeMidBack", new: "homeNewBack", lux: "homeLuxBack" };
