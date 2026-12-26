@@ -606,9 +606,6 @@ const CUTS = [
   { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261227day", cls: "cut", tag: "아크로리버파크 · 반포동" },
   { img: "load-one-m.webp", wide: "load-one-w.webp", v: "20261227day", cls: "cut", tag: "래미안 원베일리 · 반포동" },
   { img: "load-han-m.webp", wide: "load-han-w.webp", v: "20261227day", cls: "cut", tag: "한강 전망 · 성수동 트리마제" },
-  { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
-  { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },
-  { img: "load-geunjeong-m.webp", wide: "load-geunjeong-w.webp", v: "20261226cuts", cls: "cut", tag: "경복궁 근정전" },
 ];
 const TURN = "tour-cut", HOLD = 4200; // 다음에 열 때 먼저 보일 컷을 적어 두는 이름, 한 컷을 보이는 시간(ms)
 function lineup() { // 여는 동안 두세 컷만 지나가므로, 열 때마다 다른 컷부터 보인다

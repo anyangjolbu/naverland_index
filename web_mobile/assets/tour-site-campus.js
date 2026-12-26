@@ -1,10 +1,10 @@
 // 대학과 병원, 건대입구의 큰 건물: 경희대 평화의전당, 연세대 언더우드관과 두 석조관, 고려대 본관과 옛 도서관, 서울대병원과 대한의원, 건대 스타시티, 이화여대 대강당과 파이퍼홀
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227cars1";
-import { awning, helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cars1";
-import { court, put } from "./tour-site-hanok.js?v=20261227cars1";
-import { cornice, gable, hip, IRON, spire, stairs } from "./tour-site-stone.js?v=20261227cars1";
-import { MADE, paint } from "./tour-world.js?v=20261227cars1";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227cuts5";
+import { awning, helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cuts5";
+import { court, put } from "./tour-site-hanok.js?v=20261227cuts5";
+import { cornice, gable, hip, IRON, spire, stairs } from "./tour-site-stone.js?v=20261227cuts5";
+import { MADE, paint } from "./tour-world.js?v=20261227cuts5";
 
 const TRIM = paint("#B9AC97", MADE.stone), PALE = paint("#C4BEB1", MADE.stone), BRONZE = paint("#4F4A3C", MADE.metal), DIM = paint("#1E1D1B"), HEDGE = paint("#46542F", 0.02), PINE = paint("#4C5B37", 0.02), BARK = paint("#5B4A3B", MADE.wood), NAVY = paint("#2B3F6B", 0.03), CRIMSON = paint("#7E2B33", 0.03), JET = paint("#38332F", MADE.metal), PLASTER = paint("#DBD8CF", MADE.stone), DIAL = paint("#EDEAE0", 0.7);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

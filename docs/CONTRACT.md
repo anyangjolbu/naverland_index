@@ -138,6 +138,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
                  "book": [{"price", "count", "delta"}]}],               // 가격 오름차순. delta = 직전 스냅샷 대비, 사라진 가격대는 count 0
  "prices": [{"date", "min_price"}], "counts": [{"date", "sale", "jeonse", "rent"}], "monthly": [{"ym", "sise", "jeonse", "offer_min"}],
  "deals": [{"date", "price", "floor", "dong", "area", "type"}], "events": [Event],
+ "gongsi": {"2026": [448400, 393500, 528200, 1147]},                   // 공시가격(만원) 가운데, 최저, 최고, 집 수. 자료에 없는 단지는 {}
  "links": {"naver": "https://fin.land.naver.com/complexes/{no}", "richgo": "https://m.richgo.ai/realty/danji/{richgo_id}"}}
 
 // GET /api/events?limit=50&before_id=&kind=&complex_no=&important=
@@ -159,6 +160,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 // /api/mobile/dashboard 의 listings: "by_hand": 직접 적은 날 | null, "seen_on": 호가를 본 날,
 //   "drop": {"date", "price", "floor", "usual", "count", "gap"} | null    최근 45일 실거래 가운데 앞선 180일 중간값보다 가장 싼 것(직거래와 4층 이하 제외)
 // GET /api/status 의 "deals_at": 서울시 실거래를 마지막으로 다 받은 날, "deals_error": {"at", "why"} 마지막 시도가 실패한 까닭 | null,
+//   "gongsi": {"asked_at": 새 공시가격 파일을 찾아본 때, "edition": 마지막으로 읽은 파일 "20260101" | null, "trouble": {"at", "why"} | null},
 //   "richgo": {"on": 무료 창구에서 받는지, "refused": {"permit", "at", "why"} | null}. 받은 값은 richgo_offers 에 기준일마다 하나씩 둔다
 //   sweep 의 "paused" 는 어디서도 호가를 받지 않는다는 뜻, "manual" 은 수집 단추를 쓸 수 있다는 뜻. listings 의 "bookless" 는 가격대별 건수를 모르는 값
 

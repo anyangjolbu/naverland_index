@@ -517,6 +517,12 @@ def brands():
     return rows
 
 
+def test_an_old_phone_has_the_rain_too():
+    """OffscreenCanvas가 없는 옛 폰은 이어 걷는 길(flow)이 아니라 build의 길로 연다. 비를 다루는 것이 없으면 3D가 아예 열리지 않는다"""
+    build, flow = (ASSETS / "tour.js").read_text(encoding="utf-8").split("  flow(step, load, gone) {")
+    assert build.count("this.shower = new Rain(") == 1 and flow.count("this.shower = new Rain(") == 1
+
+
 def test_every_brand_car_is_whole():
     """One row, one baked file and one set of measures each; the numbers of the kinds travel between players, so none may be missing."""
     rows, people = brands(), wardrobe()[0]
@@ -1035,7 +1041,7 @@ SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)"
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 4
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
     for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
         assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")

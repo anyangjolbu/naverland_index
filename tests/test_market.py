@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from server import config, db, market, market_data, repo, seoul_deals
+from server import config, db, gongsi, market, market_data, repo, seoul_deals
 from server.models import KST, Snapshot
 from server.scheduler import MonitorScheduler
 
@@ -468,6 +468,7 @@ def test_the_answers_are_prepared_even_if_the_statistics_fail(db_path, monkeypat
     prepared = []
     monkeypatch.setattr(market_data, "refresh", fail)
     monkeypatch.setattr(seoul_deals, "refresh", fail)
+    monkeypatch.setattr(gongsi, "refresh", fail)
     monkeypatch.setattr(market, "prepare", prepared.append)
     MonitorScheduler(db_path)._update_statistics()
     assert prepared == [db_path]
