@@ -5,42 +5,42 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { crossless } from "./tour-faith.js?v=20261226span7";
+import { crossless } from "./tour-faith.js?v=20261226mp4";
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { stringAlleys } from "./tour-alley.js?v=20261226span7";
-import { paintBeds } from "./tour-bed.js?v=20261226span7";
-import { STYLES } from "./tour-core.js?v=20261226span7";
-import { tread } from "./tour-folk.js?v=20261226span7";
-import { Glow } from "./tour-glow.js?v=20261226span7";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226span7";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226span7";
-import { weave } from "./tour-lane.js?v=20261226span7";
-import { drawLight } from "./tour-life.js?v=20261226span7";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226span7";
-import { furnish, Kits } from "./tour-props.js?v=20261226span7";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226span7";
-import { sheetOf } from "./tour-homes.js?v=20261226span7";
-import { boardsOf } from "./tour-sight.js?v=20261226span7";
-import { Mason } from "./tour-mason.js?v=20261226span7";
-import { hangSigns } from "./tour-signs.js?v=20261226span7";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226span7";
-import { buildSpans, Spans } from "./tour-span.js?v=20261226span7";
-import { bare, steps } from "./tour-tiles.js?v=20261226span7";
-import { forget, tier, use } from "./tour-tier.js?v=20261226span7";
-import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226span7";
-import { rowsOf } from "./tour-shrub.js?v=20261226span7";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226span7";
-import { Trees } from "./tour-tree.js?v=20261226span7";
-import { Footing } from "./tour-walk.js?v=20261226span7";
-import { hangWalls } from "./tour-wall.js?v=20261226span7";
-import { parkCars, SAID } from "./tour-park.js?v=20261226span7";
-import { Words } from "./tour-word.js?v=20261226span7";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226span7";
-import { layYard } from "./tour-yard.js?v=20261226span7";
+import { stringAlleys } from "./tour-alley.js?v=20261226mp4";
+import { paintBeds } from "./tour-bed.js?v=20261226mp4";
+import { STYLES } from "./tour-core.js?v=20261226mp4";
+import { tread } from "./tour-folk.js?v=20261226mp4";
+import { Glow } from "./tour-glow.js?v=20261226mp4";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226mp4";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226mp4";
+import { weave } from "./tour-lane.js?v=20261226mp4";
+import { drawLight } from "./tour-life.js?v=20261226mp4";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226mp4";
+import { furnish, Kits } from "./tour-props.js?v=20261226mp4";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261226mp4";
+import { sheetOf } from "./tour-homes.js?v=20261226mp4";
+import { boardsOf } from "./tour-sight.js?v=20261226mp4";
+import { Mason } from "./tour-mason.js?v=20261226mp4";
+import { hangSigns } from "./tour-signs.js?v=20261226mp4";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226mp4";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mp4";
+import { bare, steps } from "./tour-tiles.js?v=20261226mp4";
+import { forget, tier, use } from "./tour-tier.js?v=20261226mp4";
+import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226mp4";
+import { rowsOf } from "./tour-shrub.js?v=20261226mp4";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261226mp4";
+import { Trees } from "./tour-tree.js?v=20261226mp4";
+import { Footing } from "./tour-walk.js?v=20261226mp4";
+import { hangWalls } from "./tour-wall.js?v=20261226mp4";
+import { parkCars, SAID } from "./tour-park.js?v=20261226mp4";
+import { Words } from "./tour-word.js?v=20261226mp4";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226mp4";
+import { layYard } from "./tour-yard.js?v=20261226mp4";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 
-import { entries } from "./tour-homes.js?v=20261226span7"; // 걸어 들어갈 공동현관
+import { entries } from "./tour-homes.js?v=20261226mp4"; // 걸어 들어갈 공동현관
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
 const BARE = { bands: [], isles: [], flyovers: [] };
 
@@ -101,9 +101,9 @@ function parted(geometry) {
 
 // 벽을 세우는 대로 적어 두는 발판. 화면 쪽에서 다시 세운다
 class Ledger extends Footing {
-  wall(a, b, low, high, thick = 0, thin = false, top = high) {
-    (this.rows ||= []).push(a[0], a[1], b[0], b[1], low, high, thick, +thin, top);
-    super.wall(a, b, low, high, thick, thin, top);
+  wall(a, b, low, high, thick = 0, thin = false, top = high, rail = false) {
+    (this.rows ||= []).push(a[0], a[1], b[0], b[1], low, high, thick, thin + rail * 2, top);
+    super.wall(a, b, low, high, thick, thin, top, rail);
   }
 
   deck(ring, top) {
@@ -220,6 +220,8 @@ async function near(name, model, ox, oy) {
       tunnels: [...shape.tunnels, ...own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at), made: true })))],
     });
   }
+  Object.assign(shape, { flyovers: shape.street.flyovers.map((f) => new Flyover(f, ground)), spans: shape.decks.length ? new Spans(shape.decks, ground) : null });
+  clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   const land = layPiece({ ...shape, around: [...shape.around, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
   out.add("top", land.top);
@@ -245,11 +247,9 @@ async function near(name, model, ox, oy) {
   const named = [...boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff), ...grand.boards];
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
   buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
-  shape.flyovers = shape.street.flyovers.map((f) => new Flyover(f, ground));
-  shape.spans = shape.decks.length ? new Spans(shape.decks, ground) : null;
   if (shape.spans) buildSpans(shape.spans, stuff, ground);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
-  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py), props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || footing.blocked(x, y, pad), kits);
+  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
   const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy]);
@@ -373,7 +373,7 @@ function quarters(decks) {
   return out.map((list) => list.filter((d) => d.pts.length > 1));
 }
 
-const decksOf = (rows) => rows.map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 10) }));
+const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 10) }));
 
 async function mid(name, model, ox, oy) {
   const out = new Crate(ox, oy), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true), groups = model.houses.map((g) => housesOf(g, model.homes));
@@ -384,12 +384,14 @@ async function mid(name, model, ox, oy) {
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
-    if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
+    const spans = decks.length ? new Spans(decks, ground) : null;
+    if (spans) buildSpans(spans, pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
     if (parts.length) out.pile("grand", (await monuments(parts, ox, oy, 1, ground, { stuff: pile })).grand, spot);
     out.pile("stuff", pile, spot);
-    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]);
-    woods.push(Trees.prototype.plant.call(null, { trees: flat, roads, areas }, ground).map((t) => out.spot(t)));
+    const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: flat, spans };
+    clearUnder(wood, ground);
+    woods.push(Trees.prototype.plant.call(null, { trees: wood.trees, roads, areas }, ground).map((t) => out.spot(t)));
   }
   const apart = Object.entries(model.core || {}).flatMap(([id, rows]) => { const list = housesOf(rows, model.homes); out.pile("town", raiseFar(list, base.looks, [px, py]), { core: id }); return list; }); // 단지를 따로 세우면 감출 집들
   mids.set(name, keep(model, [...groups.flat(), ...apart], out));

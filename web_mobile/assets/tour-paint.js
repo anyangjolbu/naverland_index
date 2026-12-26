@@ -1,7 +1,7 @@
 // 3D 임장의 땅바닥 그림. 길, 잔디, 물을 위에서 본 지도로 그려 땅에 입힌다.
 // 좌표는 단지 가운데에서 동쪽과 북쪽으로 몇 m 인지다.
 
-import { behind, easel } from "./tour-tier.js?v=20261226span7";
+import { behind, easel } from "./tour-tier.js?v=20261226mp4";
 
 // 앞 점과의 차이로 적힌 줄을 푼다. unit은 1m가 몇인지: 길에 그리는 것은 cm(100), 나머지는 10cm(10)
 export function unpack(flat, unit = 10) {
@@ -86,7 +86,7 @@ export function shapes(data) {
     street: streetOf(data.street), yard: data.yard,
     around: data.around.map(([ring, height, style, base, luck], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look, luck: luck ?? i }; }),
     bridges: rings(data.bridges),
-    decks: (data.decks || []).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unpack(pts), high: high.map((h) => h / 10) })), // 다리와 고가: tour-span.js
+    decks: (data.decks || []).map(([kind, half, pts, high]) => ({ kind, half: half / 10, pts: unpack(pts), high: high.map((h) => h / (kind < 4 ? 10 : 100)) })), // 다리와 고가, 물가의 길: tour-span.js
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), clear: t.clear ?? (t.car ? 4.2 : 2.9), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor })), // 찻길은 보도보다 낮다
     rails: data.rails.map((line) => unpack(line)),

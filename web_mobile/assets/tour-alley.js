@@ -2,9 +2,9 @@
 // 자료에는 전봇대가 없다. 작은 건물이 늘어선 좁은 길을 찾아 그 가장자리에 세운다. 단지 안이나 큰길은 전선이 땅에 묻혀 있어 세우지 않는다.
 // 조각(400m)마다 따로 짓지만, 조각의 금을 넘는 길에는 양쪽이 같은 셈으로 같은 자리에 전봇대를 두어 줄이 끊기지 않는다.
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226span7";
-import { utilityPole } from "./tour-gear.js?v=20261226span7";
-import { inside } from "./tour-world.js?v=20261226span7";
+import { dress } from "./tour-air.js?v=20261226mp4";
+import { utilityPole } from "./tour-gear.js?v=20261226mp4";
+import { inside } from "./tour-world.js?v=20261226mp4";
 
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)
@@ -136,6 +136,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot) {
     }
     if (best < Math.max(1.35, road.width / 2 - 1.1)) return null;
     const px = x + nx * best, py = y + ny * best, by = homes.at(px, py);
+    if (shape.room?.(px, py, 1) < 12) return null; // 다리 밑
     if (Math.max(Math.abs(px), Math.abs(py)) > (blind ? 204 : HALF - 0.5) || !by.some((h) => h.small && about(h, px, py, 8) && (blind || h.high < 26))) return null;
     if (streets.at(px, py).some((s) => s.road !== road && apart(s.a, s.b, px, py)[0] < s.road.width / 2 - 0.1)) return null; // 길과 길이 만나는 한가운데
     if (!blind && (by.some((h) => h.high > 45 && !h.small) || busy.at(px, py).some((b) => apart(b.a, b.b, px, py)[0] < b.gap) || shape.tunnels.some((t) => t.pts.some((p) => far(p, [px, py]) < 12)))) return null;
@@ -143,7 +144,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot) {
   };
   const clear = (p, q) => { // 두 전봇대 사이를 막는 건물이 없는지
     const n = Math.ceil(far([p.x, p.y], [q.x, q.y]) / 2), low = Math.min(p.h, q.h) + 5;
-    for (let k = 1; k < n; k++) { const x = p.x + ((q.x - p.x) * k) / n, y = p.y + ((q.y - p.y) * k) / n; if (homes.at(x, y).some((h) => !h.open && h.top > low && about(h, x, y, 0) && inside(x, y, h.ring))) return false; }
+    for (let k = 1; k < n; k++) { const x = p.x + ((q.x - p.x) * k) / n, y = p.y + ((q.y - p.y) * k) / n; if (shape.room?.(x, y) < 12) return false; if (homes.at(x, y).some((h) => !h.open && h.top > low && about(h, x, y, 0) && inside(x, y, h.ring))) return false; }
     return true;
   };
   const stand = (at, own = false) => {

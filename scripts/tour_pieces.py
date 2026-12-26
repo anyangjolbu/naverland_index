@@ -182,12 +182,12 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
     cut = Knife(cx, cy, SIDE)
     street = model["street"]
     middles = [np.array([(r := out_of(row[0], 10)).min(axis=0), r.max(axis=0)]).mean(axis=0) for row in model["around"]]
-    mine = [i for i, m in enumerate(middles) if cut.has(*m)]
+    mine = [i for i, m in enumerate(middles) if cut.has(*m) and i not in model.get("gone", ())]
     number = {i: n for n, i in enumerate(mine)}
     move = lambda flat, unit: [flat[0] - round(cx * unit), flat[1] - round(cy * unit), *flat[2:]]
     beside = []  # houses next door whose shade falls on this ground
     for i, row in enumerate(model["around"]):
-        if i not in number and max(abs(middles[i] - cut.at)) < SIDE / 2 + MARGIN + 120 and Polygon(out_of(row[0], 10)).buffer(0).intersects(cut.wide):
+        if i not in number and i not in model.get("gone", ()) and max(abs(middles[i] - cut.at)) < SIDE / 2 + MARGIN + 120 and Polygon(out_of(row[0], 10)).buffer(0).intersects(cut.wide):
             beside.append(move(row[0], 10))
     rows = lambda key: [[number[i], *rest] for i, *rest in model[key] if i in number]
     at_spot = lambda list_: [[*cut.spot(x, y), *rest] for x, y, *rest in list_ if cut.has(x, y)]
@@ -317,7 +317,7 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: dict
     for i, (flat, height, style, base, *luck) in enumerate(model["around"]):
         at = out_of(flat, 10)
         x, y = (at.min(axis=0) + at.max(axis=0)) / 2
-        if cut.has(x, y):
+        if cut.has(x, y) and i not in model.get("gone", ()):
             use, look = uses.get(i, (0, 0))
             if i in known:
                 look = KNOWN + names.setdefault(tuple(known[i][:2]), len(names))
@@ -353,6 +353,50 @@ def _deck(cut: Knife, flat: list[int], high: list[int]) -> list[tuple[list[int],
         s = start + np.r_[0, np.cumsum(np.hypot(*np.diff(out_of(part, 10), axis=0).T))]
         out.append((part, np.round(np.interp(s, far, high)).astype(int).tolist()))
     return out
+
+
+THICK, HEAD = 1.1, 3.2  # metres of the slab of an elevated road, and the least that a house below it needs
+
+
+def pared(model: dict) -> dict:
+    """Without what stands in the way of the elevated roads: a house that a deck runs through ends below it, loses the part that lies in the way, or goes.
+    The numbers of the houses stay, those of the lost ones are in "gone"."""
+    slabs, unders = [], []
+    for kind, half, flat, high in model.get("decks", ()):
+        if kind:
+            continue
+        pts = out_of(flat, 10)
+        for a, b, h0, h1 in zip(pts, pts[1:], high, high[1:]):
+            long = math.dist(a, b)
+            if long < 0.05:
+                continue
+            for k in range(n := max(1, round(long / 8))):  # short enough for one height
+                p, q = a + (b - a) * k / n, a + (b - a) * (k + 1) / n
+                slabs.append(LineString([p, q]).buffer(half / 10 + 0.3, cap_style="square" if k in (0, n - 1) else "flat"))
+                unders.append((h0 + (h1 - h0) * (k + 0.5) / n) / 10 - THICK)
+    if not slabs:
+        return model
+    tree, around, gone = STRtree(slabs), list(model["around"]), set()
+    for i, row in enumerate(around):
+        ring = Polygon(out_of(row[0], 10))
+        ring = ring if ring.is_valid else ring.buffer(0)
+        tall, base = row[1] / 10, row[3] / 10
+        met = [k for k in tree.query(ring, "intersects") if unders[k] < base + tall + 0.2 and slabs[k].intersection(ring).area > 0.5]
+        if not met:
+            continue
+        over, room = unary_union([slabs[k] for k in met]), min(unders[k] for k in met) - base
+        share = over.intersection(ring).area / max(ring.area, 1)
+        if room >= HEAD and (share > 0.45 or tall - room < 4):
+            around[i] = [row[0], math.floor((room - 0.2) * 10), *row[2:]]
+            continue
+        left = max(parts(ring.difference(over.buffer(0.4, join_style="mitre")).simplify(0.15), "Polygon"), key=lambda p: p.area, default=None)
+        if left is not None and left.area > 25 and left.area > 0.35 * ring.area:
+            around[i] = [into(left.exterior.coords[:-1], 10), *row[1:]]
+        elif room >= HEAD:
+            around[i] = [row[0], math.floor((room - 0.2) * 10), *row[2:]]
+        else:
+            gone.add(i)
+    return {**model, "around": around, "gone": gone}
 
 
 class Ground:
@@ -401,7 +445,7 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
     import brotli
 
     i, j = map(int, name.split("_"))
-    model = load(folder, name)
+    model = pared(load(folder, name))
     model["homes"] = dwellings(model, i, j, step, folder.parent / "homes.json")
     ground, far, size = Ground(model), {}, 0
     from tour_core import GROUNDS, graft, held
@@ -428,7 +472,7 @@ def landing(model: dict) -> list[int]:
     points = np.frombuffer(base64.b64decode(model["paths"][0]), dtype="<i2").reshape(-1, 2) / 10
     pairs = np.frombuffer(base64.b64decode(model["paths"][1]), dtype="<u2").reshape(-1, 2)
     wet = [Polygon(out_of(p[0], 10), [h for r in p[1:] if len(h := out_of(r, 10)) > 2]).buffer(3) for p in (*model["water"], *model.get("pools", ())) if len(p[0]) > 5]
-    over = [LineString(line).buffer(half / 10 + 3) for _, half, flat, _ in model.get("decks", ()) if len(line := out_of(flat, 10)) > 1]
+    over = [LineString(line).buffer(half / 10 + 3) for kind, half, flat, _ in model.get("decks", ()) if kind < 4 and len(line := out_of(flat, 10)) > 1]  # not the paths by the water
     bad = unary_union(wet + over)
     order = np.argsort(np.hypot(*points[pairs[:, 0]].T) + np.hypot(*points[pairs[:, 1]].T)) if len(pairs) else []
     for a, b in pairs[order]:

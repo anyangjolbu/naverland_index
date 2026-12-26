@@ -1,9 +1,9 @@
 // 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러진다.
 // 일정 수준 이상 총이나 큰 충격을 맞은 사람은 다시 일어나지 않는다. 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
-import { dice, ease, mix } from "./tour-mold.js?v=20261226span7";
-import { stride } from "./tour-gait.js?v=20261226span7";
-import { dressed, passer } from "./tour-look.js?v=20261226span7";
-import { inside } from "./tour-world.js?v=20261226span7";
+import { dice, ease, mix } from "./tour-mold.js?v=20261226mp4";
+import { stride } from "./tour-gait.js?v=20261226mp4";
+import { dressed, passer } from "./tour-look.js?v=20261226mp4";
+import { inside } from "./tour-world.js?v=20261226mp4";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
@@ -98,7 +98,7 @@ export class Folk {
     this.cast(p);
     const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
     Object.assign(p, { way, s, back, lane, wait: 0, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, wound: 0, dead: false, bled: false, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
-    p.h = this.footing.ground.at(p.x, p.y);
+    p.h = this.footing.base(p.x, p.y);
   }
 
   // 멀어진 사람을 at 둘레의 길로 옮긴다. seen(x, y)이면 눈앞이라 세우지 않는다. all이면 한꺼번에 모두
@@ -264,7 +264,7 @@ export class Folk {
       p.x = px;
       p.y = py;
       p.step += stride(p.speed) * dt;
-      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.ground.at(p.x, p.y))).h;
+      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.base(p.x, p.y))).h;
     }
     for (const w of this.zebras) { // 차가 보고 선다. 나도 횡단보도에 다가서면 차가 서지만, 마냥 서 있으면 지나간다
       w.mine = me && over(w, me) ? (w.mine || 0) + dt : 0;

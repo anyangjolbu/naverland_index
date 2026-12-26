@@ -5,6 +5,7 @@
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
     python scripts/build_region.py ground work old-tiles [--only 1,-1] [--jobs 4]      after a change of the ground only: all tiles, 8 s each
+    python scripts/build_region.py decks work old-tiles [--only 1,-1] [--jobs 4]       after a change of the bridges or the paths by the water only
 
 The tiles are squares of STEP metres, counted from 아크로리버파크, which is tile 0,0 and stays the model that build_tour.py
 makes with its hand-written facades. A model reaches beyond its square on every side, so the one next door takes over
@@ -123,13 +124,18 @@ class Region:
         size = lambda o: abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(o[2][0][0], o[2][0][0][1:]))) / 2
         self.small = np.array([size(o) if o[1].get("building", "no") != "no" and len(o[2]) == 1 else 1e9 for o in found["areas"]])  # of the buildings
 
-    def around(self, x: float, y: float, reach: float = MARGIN) -> dict[str, list]:
-        """What lies within reach, in metres from x, y."""
+    def around(self, x: float, y: float, reach: float = MARGIN, light: bool = False) -> dict[str, list]:
+        """What lies within reach, in metres from x, y. light: without the houses and the single points further off, which no bridge asks for."""
         move = lambda line: [(a - x, b - y) for a, b in line]
         near = {k: np.flatnonzero((b[:, 0] < x + reach) & (b[:, 2] > x - reach) & (b[:, 1] < y + reach) & (b[:, 3] > y - reach)) for k, b in self.boxes.items()}
         x0, y0, x1, y1 = self.boxes["areas"][near["areas"]].T
         far, size = np.hypot(np.maximum(np.maximum(x0 - x, x - x1), 0), np.maximum(np.maximum(y0 - y, y - y1), 0)), self.small[near["areas"]]
-        near["areas"] = near["areas"][np.all([(far < metres) | (size >= least) for metres, least in SMALL], axis=0)]
+        seen = np.all([(far < metres) | (size >= least) for metres, least in SMALL], axis=0)
+        if light:
+            seen &= (far < 900) | (size == 1e9)
+            spots = self.boxes["points"][near["points"]]
+            near["points"] = near["points"][(abs(spots[:, 0] - x) < 2500) & (abs(spots[:, 1] - y) < 2500)]
+        near["areas"] = near["areas"][seen]
         return {
             "areas": [(i, t, [(move(outer), [move(h) for h in holes]) for outer, holes in p]) for i, t, p in (self.found["areas"][n] for n in near["areas"])],
             "lines": [(t, move(p), nodes) for t, p, nodes in (self.found["lines"][n] for n in near["lines"])],
@@ -208,19 +214,19 @@ def tile(found: bytes, i: int, j: int, district: str, work: Path) -> tuple[str, 
     return name, row_of(found, place, i, j), time.time() - start
 
 
-def lift(found: bytes, i: int, j: int, district: str, work: Path, old: Path) -> tuple[str, float]:
+def lift(found: bytes, i: int, j: int, district: str, work: Path, old: Path, again=one.lifted) -> tuple[str, float]:
     import brotli
 
     start, name = time.time(), f"{i}_{j}.json.br"
     found = pickle.loads(found)
     model = unfold(json.loads(brotli.decompress((old / name).read_bytes())))
-    (OUT / name).write_bytes(packed(one.lifted(model, found, place_of(found, i, j, district), work)))
+    (OUT / name).write_bytes(packed(again(model, found, place_of(found, i, j, district), work)))
     return name, time.time() - start
 
 
-def lift_all(argv: list[str]) -> None:
-    """Puts the tiles of another folder on new ground. A tile that is in OUT already is left alone unless --only names it."""
-    ask = argparse.ArgumentParser(prog="build_region.py ground")
+def lift_all(what: str, argv: list[str]) -> None:
+    """Puts the tiles of another folder on new ground, or gives them new bridges only. A tile that is in OUT already is left alone unless --only names it."""
+    ask = argparse.ArgumentParser(prog=f"build_region.py {what}")
     ask.add_argument("work", type=Path)
     ask.add_argument("old", type=Path)
     ask.add_argument("--only", nargs="*", default=[])
@@ -245,7 +251,7 @@ def lift_all(argv: list[str]) -> None:
             while jobs or names:
                 while names and len(jobs) < todo.jobs + 1:
                     i, j = map(int, names.pop().split("_"))
-                    jobs.add(pool.submit(lift, pickle.dumps(region.around(i * STEP, j * STEP)), i, j, district, todo.work, todo.old))
+                    jobs.add(pool.submit(lift, pickle.dumps(region.around(i * STEP, j * STEP, light=what == "decks")), i, j, district, todo.work, todo.old, one.relaid if what == "decks" else one.lifted))
                 done, jobs = wait(jobs, return_when=FIRST_COMPLETED)
                 for job in done:
                     print(*(f"{v:.0f} s" if isinstance(v, float) else v for v in job.result()), flush=True)
@@ -271,8 +277,8 @@ def main() -> None:
         reach = (*(edges[:, :2].min(axis=0) - MARGIN - STEP), *(edges[:, 2:].max(axis=0) + MARGIN + STEP))
         print(tour_register.collect([Path(p) for p in sys.argv[3:]], BASE, reach, Path(sys.argv[2]) / "register.pickle"), "buildings")
         return
-    if sys.argv[1:2] == ["ground"]:
-        lift_all(sys.argv[2:])
+    if sys.argv[1:2] in (["ground"], ["decks"]):
+        lift_all(*sys.argv[1:2], sys.argv[2:])
         return
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("district", choices=CODES)
