@@ -1,8 +1,8 @@
 // 삼성동 무역센터 일대: 트레이드타워, 파르나스타워와 그랜드 인터컨티넨탈, 코엑스(전시장, 동쪽의 유리 원통, 별마당도서관, 아티움), 아셈타워, 현대백화점, 도심공항, 오크우드, 웨스틴 파르나스, 세븐럭.
 // 윤곽은 건축물대장의 도형이고, 층과 어깨의 높이는 하늘과 거리에서 찍은 사진의 비율로 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226west";
-import { awning, BLACK, DARK, facade, helipad, inset, long, mass, mix, out, plant, sheet, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226west";
-import { MADE, paint } from "./tour-world.js?v=20261226cards13";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226cards15";
+import { awning, BLACK, DARK, facade, helipad, inset, long, mass, mix, out, plant, sheet, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cards15";
+import { MADE, paint } from "./tour-world.js?v=20261226cards15";
 
 const CX = [0.9281, 0.3723], GOLD = paint("#C9A24A", MADE.metal), YELLOW = paint("#E8C21E", MADE.metal), LAWN = "roofGreen", CREAM = paint("#D9D6CC", MADE.stone);
 
