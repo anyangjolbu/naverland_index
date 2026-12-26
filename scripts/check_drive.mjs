@@ -125,11 +125,12 @@ function track(road, lane, weave, wide) {
 }
 
 async function drive({ dir, roads }) {
-  const { stand, wheelOn, what, RIDES } = await world(dir, 90), { SHAPE } = await import(new URL((await import("node:fs")).readFileSync(new URL("tour-wheel.js", ROOT), "utf8").match(/\.\/(tour-drive\.js\?v=\w+)/)[1], ROOT));
+  const { piece, stand, wheelOn, what, RIDES } = await world(dir, 90), { SHAPE } = await import(new URL((await import("node:fs")).readFileSync(new URL("tour-wheel.js", ROOT), "utf8").match(/\.\/(tour-drive\.js\?v=\w+)/)[1], ROOT));
   const { grip, lock: turn, top } = RIDES[KIND], body = SHAPE[KIND], stands = new Map();
   const at = (x, y) => {
     const i = Math.floor(x / SIDE) + 1, j = Math.floor(y / SIDE) + 1, key = `${i}_${j}`;
     if (!stands.has(key)) {
+      if (!piece(i, j)) return null; // 자료가 끝나는 곳
       const s = stand(i, j), box = { hits: [] };
       s.wheel = wheelOn(s.footing);
       const { bounce, ride } = s.wheel;
@@ -150,6 +151,7 @@ async function drive({ dir, roads }) {
     const put = (i) => { // i번째 자리에 세우고 달리던 빠르기로 놓는다
       const [x, y] = line[i], [u, v] = [line[Math.min(n - 1, i + 2)][0] - line[i - 2][0], line[Math.min(n - 1, i + 2)][1] - line[i - 2][1]], l = Math.hypot(u, v) || 1;
       here = at(x, y);
+      if (!here) return false;
       let h = high[i];
       if (h === null) { const g = here.footing.ground.at(x - here.x, y - here.y); h = here.footing.floor(x - here.x, y - here.y, g + 0.3).h; }
       else { let best = null; here.footing.spans.over(x - here.x, y - here.y, (t, d) => { if (d.kind === 0 && (best === null || Math.abs(t - h) < Math.abs(best - h))) best = t; }); for (const t of here.footing.tunnels) { const f = here.footing.under(t, x - here.x, y - here.y); if (f !== null && (best === null || Math.abs(f - h) < Math.abs(best - h))) best = f; } h = best ?? h; }
@@ -157,8 +159,9 @@ async function drive({ dir, roads }) {
       car = { kind: KIND, x: x - here.x, y: y - here.y, ux: u / l, uy: v / l, h, go: kick, slip: 0, spin: 0, bend: 0, nose: 0, tilt: 0, lean: 0, sway: 0, brake: 0, fixed: 0, fall: 0, axle: null, harm: 0, rolled: 0, dents: [], open: [0, 0] };
       last = kink = null; quiet = 12; k = i;
       here.box.hits.length = 0; here.box.shut = false;
+      return true;
     };
-    put(2);
+    if (!put(2) && !put(Math.min(n - 5, 24))) return long;
     let lost = 0;
     for (let frame = 0; frame < 60 * 400 && k < n - 4; frame++) {
       // 달린 데까지의 자리와, 앞의 볼 자리
@@ -189,9 +192,9 @@ async function drive({ dir, roads }) {
       }
       quiet--;
       here.box.hits.length = 0; here.box.shut = false;
-      if (bad) { note(bad, x, y, car.h, was, lane, hit, { off: +off.toFixed(2), half: road[k][3], lanes: road[k][4], high: high[k], wall }); lost = 0; const next = k + 8; if (next >= n - 6) break; put(next); continue; }
+      if (bad) { note(bad, x, y, car.h, was, lane, hit, { off: +off.toFixed(2), half: road[k][3], lanes: road[k][4], high: high[k], wall }); lost = 0; const next = k + 8; if (next >= n - 6 || !put(next)) break; continue; }
       const i = Math.floor(x / SIDE) + 1, j = Math.floor(y / SIDE) + 1; // 다음 조각의 발판으로 옮겨 탄다. 금 언저리에서 왔다 갔다 하지 않게 5m를 더 간다
-      if (`${i}_${j}` !== here.key && Math.max(Math.abs(car.x), Math.abs(car.y)) > SIDE / 2 + 5) { const s = at(x, y); car.x = x - s.x; car.y = y - s.y; here = s; }
+      if (`${i}_${j}` !== here.key && Math.max(Math.abs(car.x), Math.abs(car.y)) > SIDE / 2 + 5) { const s = at(x, y); if (!s) break; car.x = x - s.x; car.y = y - s.y; here = s; }
     }
     return long;
   };
