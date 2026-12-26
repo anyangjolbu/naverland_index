@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, market, market_data, queries, report_store, settings, weekly_report
+from . import alerts, config, db, market, market_data, multiplayer, queries, report_store, settings, weekly_report
 from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
@@ -33,7 +33,7 @@ CSP_HEADER = (
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; "
     "font-src 'self' data:; "
-    "connect-src 'self'; "
+    "connect-src 'self' ws: wss:; "
     "frame-ancestors 'none'"
 )
 
@@ -325,6 +325,8 @@ def create_app(
         return {"started": True}
 
     # ── 3D walk ─────────────────────────────────────────────────────────────
+
+    multiplayer.mount(app, allowed_host=_allowed_host, norm_netloc=_norm_netloc)
 
     traces = TourTrace(Path(db_path or config.DB_PATH).parent / "tour_trace.json")
 

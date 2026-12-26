@@ -14,6 +14,7 @@ const ICON = {
   lean: svg('<rect x="7.500" y="3" width="9" height="18" rx="2.200"/><path d="M3.800 8.500a8 8 0 0 0 0 7M20.200 8.500a8 8 0 0 1 0 7"/>'),
   eye: svg('<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   person: svg('<circle cx="12" cy="6.2" r="3"/><path d="M5.6 20.4v-2.2a4.6 4.6 0 0 1 4.6-4.6h3.6a4.6 4.6 0 0 1 4.6 4.6v2.2"/>'),
+  peers: svg('<circle cx="9" cy="7.5" r="2.7"/><path d="M3.6 19.6v-1.8a4 4 0 0 1 4-4h2.8a4 4 0 0 1 4 4v1.8"/><circle cx="16.8" cy="8.5" r="2.1"/><path d="M16.5 13.8a3.4 3.4 0 0 1 3.9 3.4v2.4"/>'),
   lift: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.4 10L12 7.2l2.6 2.8M9.4 14l2.6 2.8 2.6-2.8"/>'),
   car: svg('<path d="M4.200 16.500v-3.600l1.900-5A2.200 2.200 0 0 1 8.200 6.500h7.600a2.200 2.200 0 0 1 2.100 1.400l1.900 5v3.600"/><path d="M3.400 12.900h17.200M3.400 12.900v5.200h3v-1.600h11.200v1.600h3v-5.200M6.800 14.900h1.600M15.600 14.900h1.600"/>'),
   bike: svg('<circle cx="5.200" cy="16.800" r="3"/><circle cx="18.800" cy="16.800" r="3"/><path d="M5.200 16.800l3.600-5.300h6l2 5.300h-5.200l-2.800-5.300M14.800 11.500l-1.300-4.300h-2.700M14.800 11.500l4 5.300"/>'),
@@ -227,6 +228,7 @@ const PAGE = `
     <button data-do="time" data-key="T">${ICON.sun}<span class="num" data-clock></span></button>
     <button data-do="places" data-key="M">${ICON.pin}<span>이동</span></button>
     <button data-do="drone" data-key="F">${ICON.drone}<span>드론</span></button>
+    <button data-do="multi">${ICON.peers}<span>같이</span></button>
     <button data-do="lean" aria-pressed="false" hidden>${ICON.lean}<span>자이로</span></button>
   </div>
   <div class="tour-route" hidden><div><b></b><span class="num"></span></div><button data-do="auto"></button><button data-do="unroute" aria-label="길 안내 끝내기">${ICON.close}</button></div>
@@ -383,7 +385,7 @@ export class Hud {
   fade(on) { this.$(".tour-fade").classList.toggle("on", on); }
 
   // 왼쪽 위 레이더. 보는 쪽이 늘 위다
-  radar({ plan, box: [x0, y0, span], me, heading, route, goal, blocks, range }) {
+  radar({ plan, box: [x0, y0, span], me, heading, route, goal, blocks, range, peers }) {
     const canvas = this.radarCanvas, S = canvas.clientWidth, dpr = Math.min(3, devicePixelRatio), side = Math.round(S * dpr);
     if (!S) return;
     if (canvas.width !== side || canvas.height !== side) canvas.width = canvas.height = side;
@@ -422,6 +424,20 @@ export class Hud {
       c.strokeText(b.name, x, y);
       c.fillStyle = "#2A2118";
       c.fillText(b.name, x, y);
+    }
+    if (peers?.length) {
+      for (const peer of peers) {
+        let [px, py] = at(peer.x, peer.y);
+        const far = Math.hypot(px - m, py - m), most = m - 7;
+        if (far > most) { px = m + ((px - m) * most) / far; py = m + ((py - m) * most) / far; }
+        c.beginPath();
+        c.arc(px, py, 4.2, 0, 7);
+        c.fillStyle = peer.color || "#38BDF8";
+        c.fill();
+        c.lineWidth = 1.8;
+        c.strokeStyle = "#10141A";
+        c.stroke();
+      }
     }
     if (goal) { // 도착점. 멀면 테두리에 붙는다
       let [x, y] = at(goal[0], goal[1]);
