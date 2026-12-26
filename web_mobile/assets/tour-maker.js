@@ -180,6 +180,19 @@ async function core(id) {
 
 const PLOT = ([ox, oy]) => [ox + origin[0], oy + origin[1]]; // 조각의 한가운데를 자리표(tour-sites.js)의 자리로
 
+// 조각의 땅은 가장자리에서 끊긴다. 큰 건물이 옆 조각까지 뻗으면(자리표의 reach) 그쪽의 높이도 읽어 이어 붙인다
+const lands = new Map();
+const landOf = (name) => {
+  if (!lands.has(name)) lands.set(name, text(JOBS.url("n", name)).then(({ ground: { side, size, unit, heights } }) => groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true)).catch(() => { lands.delete(name); return null; }));
+  return lands.get(name);
+};
+async function wideGround(parts, px, py, ground) {
+  const need = [-1, 0, 1].flatMap((u) => [-1, 0, 1].map((v) => [u, v])).filter(([u, v]) => (u || v) && parts.some(({ at: [x, y], reach }) => reach && Math.abs(x - px - u * SIDE) < SIDE / 2 + reach && Math.abs(y - py - v * SIDE) < SIDE / 2 + reach));
+  if (!need.length) return ground;
+  const i = Math.round(px / SIDE + 0.5), j = Math.round(py / SIDE + 0.5), found = new Map(await Promise.all(need.map(async ([u, v]) => [u * 3 + v, await landOf(`${i + u}_${j + v}`)]))), side = (a) => (a > SIDE / 2 ? 1 : a < -SIDE / 2 ? -1 : 0);
+  return { ...ground, at: (x, y) => { const u = side(x), v = side(y), land = found.get(u * 3 + v); return land ? land.at(x - u * SIDE, y - v * SIDE) : ground.at(x, y); } };
+}
+
 // 조각 [ox, oy] 안의 큰 건물을 짓는다. 모양 하나가 잘못되어도 동네는 그대로 선다
 async function monuments(parts, ox, oy, lod, ground, piles) {
   const mason = new Mason(...PLOT([ox, oy]), lod, ground, piles);
@@ -219,7 +232,7 @@ async function near(name, model, ox, oy) {
   out.pile("stores", signs.stores);
   out.pile("boards", signs.boards);
   out.pile("prints", signs.prints);
-  const grand = await monuments(sites.parts, ox, oy, 0, ground, { stuff, glow });
+  const grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
   if (lost.size || grand.solids.length) { // 몸이 막히는 자리도 새 건물의 것으로 바꾼다
     data.names = data.names.filter(([, x, y]) => ![...lost].some((i) => inside(x, y, shape.around[i].ring)));
     shape.around = [...shape.around.filter((_, i) => !lost.has(i)), ...grand.solids.map(({ ring, top }) => { const base = Math.min(...ring.map(([x, y]) => ground.at(x, y))); return { ring, base, height: top - base, look: 0, style: 0, luck: 0 }; })];
