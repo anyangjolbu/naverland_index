@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, ".."), MADE = join(HERE, "made"), PUBLIC = join(MADE, "public");
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(join(dir, f.name)) : [join(dir, f.name)]));
 
+if (process.env.IMJANG_TRIAL) process.exit(0); // test/ uses what is there
+
 rmSync(MADE, { recursive: true, force: true });
 mkdirSync(PUBLIC, { recursive: true });
 cpSync(join(REPO, "web_mobile/assets"), join(PUBLIC, "mobile/assets"), { recursive: true });

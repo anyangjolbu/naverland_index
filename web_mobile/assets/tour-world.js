@@ -218,6 +218,17 @@ export function spans(shape, ground) {
     return { half, a, b, dir, from: i ? -half : -reach(a, -1), to: i < pts.length - 2 ? l + half : l + reach(b, 1) };
   })).filter(Boolean);
 }
+// 보행교 난간이 서는 토막 [[부터, 까지]…]. 섬에 닿거나 다른 보행교와 만나는 데는 트여 있어 걸어서 드나든다
+export function railRuns(shape, gaps, gap, side, trim = 0) {
+  const { half, a, dir: [ux, uy], from, to } = gap, end = to - trim, o = side * half, out = [];
+  const over = (g, x, y) => { const dx = x - g.a[0], dy = y - g.a[1], s = dx * g.dir[0] + dy * g.dir[1]; return s > g.from && s < g.to && Math.abs(dy * g.dir[0] - dx * g.dir[1]) < g.half - 0.05; };
+  for (let s = from + trim; s < end - 0.01; s += 0.5) {
+    const e = Math.min(s + 0.5, end), m = (s + e) / 2, x = a[0] + ux * m - uy * o, y = a[1] + uy * m + ux * o, last = out[out.length - 1];
+    if (shape.floats.some(({ ring }) => inside(x, y, ring)) || gaps.some((g) => g !== gap && over(g, x, y))) continue;
+    if (last && s - last[1] < 0.01) last[1] = e; else out.push([s, e]);
+  }
+  return out;
+}
 
 // 지하로 내려가는 길에서 하늘이 보이는 토막들. 땅이 천장보다 넉넉히 높은 데서부터 덮인다
 export function cutsOf({ tunnels }, ground) {
