@@ -38,7 +38,8 @@ export class Kits {
 
 // solid(x, y, pad)는 건물 안이거나 pad보다 가까운지. 돌려주는 것: 불빛의 자리(lamps), 몸을 막는 기둥(posts)과 벽(walls),
 // 지하철 출구에 들어서는 자리(fronts), 신호등의 렌즈(lenses), 벤치의 자리와 앉아서 보는 쪽(seats)
-export function furnish(data, shape, ground, solid, kits) {
+// own(x, y)는 이 조각의 땅인지. 옆 조각과 함께 받은 산책로의 등이 두 번 서지 않게 한다
+export function furnish(data, shape, ground, solid, kits, own = () => true) {
   const { street } = shape, out = { lamps: [], posts: [], walls: [], fronts: {}, lenses: [] }, luck = dice(29);
   const at = (x, y, n, h = ground.at(x, y)) => ({ x, y, h, u: [n[1], -n[0]], n }); // 찻길 쪽 n이 u의 왼쪽이다
   const post = (x, y, thick, tall) => out.posts.push([x, y, thick, ground.at(x, y) + tall]);
@@ -80,7 +81,7 @@ export function furnish(data, shape, ground, solid, kits) {
       const a = pts[i], l = far(a, b), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l;
       for (; rest < l; rest += 22) {
         const side = luck() < 0.5 ? -1 : 1, spot = (s, off) => [a[0] + ux * s - uy * off * side, a[1] + uy * s + ux * off * side], [x, y] = spot(rest, wide + 0.45);
-        if (Math.hypot(x, y) > 640 || solid(x, y, 1) || sunk(x, y) || [0, 3, 4].includes(ground.kindAt(x, y)) || feet.some((o) => far(o, [x, y]) < 15) || street.lamps.some((o) => Math.hypot(o.x - x, o.y - y) < 14)) continue;
+        if (Math.hypot(x, y) > 640 || !own(x, y) || solid(x, y, 1) || sunk(x, y) || [0, 3, 4].includes(ground.kindAt(x, y)) || feet.some((o) => far(o, [x, y]) < 15) || street.lamps.some((o) => Math.hypot(o.x - x, o.y - y) < 14)) continue;
         feet.push([x, y]);
         let up = 0; // 길이 땅보다 높은 곳에서는 등도 그만큼 길다
         shape.spans?.over(...spot(rest, 0), (top, d) => { if (laid(d)) up = Math.max(up, top - ground.at(x, y)); });

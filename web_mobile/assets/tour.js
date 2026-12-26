@@ -14,6 +14,7 @@ import { fetchFolk } from "./tour-look.js?v=20261227afar3";
 import { Gaze } from "./tour-gaze.js?v=20261227afar3";
 import { groundOf, layLand } from "./tour-land.js?v=20261227afar3";
 import { Clutter } from "./tour-clutter.js?v=20261227afar3";
+import { Wild } from "./tour-wild.js?v=20261227afar3";
 import { Rain } from "./tour-rain.js?v=20261227afar3";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261227afar3";
 import { fetchExotics } from "./tour-car.js?v=20261227afar3";
@@ -202,7 +203,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261227afar3", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261227shops4", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -374,8 +375,9 @@ class Tour {
       Object.assign(this.sky.sun.shadow.boxes[1], { x: stream.spot[0], z: -stream.spot[1] });
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
       this.clutter = new Clutter();
+      this.wild = new Wild();
       this.shower = new Rain(this.scene, tier.folk);
-      scene.add(...this.garage.group, ...this.clutter.group, stream.group);
+      scene.add(...this.garage.group, ...this.clutter.group, ...this.wild.group, stream.group);
     });
     step("동네를 세우는 중", async () => {
       let drawn = false;
@@ -787,7 +789,9 @@ class Tour {
     sky.follow(at.x + (at.vx || 0) * 0.5, -at.y - (at.vy || 0) * 0.5); // 빠를 때는 곧 지나갈 앞쪽의 그림자를 미리 만든다
     sky.narrow(this.time, above < 7 && ((x, y) => this.footing.clear(at.x, at.y, eye.h + 2, at.x + x * 24, at.y + y * 24, eye.h + 2) * 24)); // 담장 위로 재서 집과 집 사이만 본다
     if (!this.sorted || Math.hypot(this.sorted.x - eye.x, this.sorted.y - eye.y) > 5 + pace * 0.12 || this.sorted.high !== above > 70) { this.sorted = { x: eye.x, y: eye.y, high: above > 70 }; trees.sort(eye.x, eye.y, above > 70); this.land.follow(eye.x, eye.y, above > 40); }
-    this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 9, (x, y) => this.yard.bare(x, y) || this.beds.has(x, y) || this.footing.sunk(x, y));
+    const bare = (x, y) => this.yard.bare(x, y) || this.beds.has(x, y) || this.footing.sunk(x, y);
+    this.grass.follow(eye.x, eye.y, this.ground, above < 9 && pace < 9, bare);
+    this.wild?.follow(eye.x, eye.y, { ground: this.ground, lots: this.stream.rocks(), on: above < 45, pace, bare: (x, y) => bare(x, y) || this.footing.blocked(x, y) });
     this.shrubs.sort(eye.x, eye.y, above > 70);
     const walk = this.mode === "walk", seen = walk ? !this.hidden : high, body = this.fight.pose();
     if (walk && this.hidden) this.me.hide[2] = body.hide[2] = this.first && (this.fight.armed || this.fight.up > 0.02 || this.wheel.driving) ? 1 : 2; // 내 눈으로 볼 때는 두 팔과 그림자만 남는다

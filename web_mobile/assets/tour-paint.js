@@ -48,6 +48,8 @@ const COLOR = {
   works: "#A08A6D", pitch: "#4F7E50", playground: "#B0704A", parking: "#68696B", walk: "#A29B8F", asphalt: "#4B4C4E", cycle: "#8B5847",
 };
 const SOFT = new Set(["site", "home", "park", "wood", "garden"]);
+const WILD = "rgb(20,0,255)"; // 숲 바닥. 풀이되, 옅은 빨강으로 가려 둔다
+const ROOFED = "rgb(20,255,0)"; // 집이 선 자리. 집을 세우지 않는 먼 동네에서는 땅의 셰이더가 여기에 지붕을 띄운다(tour-land.js)
 const DRIVE = { trunk: 2, motorway: 2, primary: 2, secondary: 2, tertiary: 1, residential: 1, unclassified: 1, trunk_link: 0, motorway_link: 0, primary_link: 0 };
 
 function trace(ctx, rings) {
@@ -116,10 +118,28 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const seen = (pts, extra = 10) => pts.some(([x, y]) => x > x0 - extra && x < x0 + span + extra && y > y0 - extra && y < y0 + span + extra);
   const fine = px > 1.5, level = "rgb(90,0,0)"; // 걸어 다니는 곳만 자세히 그린다
 
-  for (const [name, polygons] of shape.areas) {
-    const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
+  const lay = (name, polygons) => {
+    const sort = name === "wood" ? WILD : SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
     both((ctx, look) => { ctx.fillStyle = look; for (const p of polygons) { trace(ctx, p); ctx.fill("evenodd"); } }, COLOR[name], sort);
-  }
+  }, woods = shape.areas.filter(([name]) => name === "wood"), last = shape.areas.findLastIndex(([name]) => name === "park");
+  // 낮은 집의 자리를 모르는 먼 구역: 그 동네의 지붕 색으로 있을 법한 집들을 깔고, 공원과 길이 그 위를 덮게 한다
+  const guess = () => {
+    const { spots, hues } = shape.guess, paths = new Map(), U = [0.94, 0.34], W = [-0.34, 0.94];
+    for (const [cx, cy] of spots) for (let i = -38; i <= 38; i++) for (let j = -48; j <= 48; j++) {
+      const x = cx + U[0] * i * 15 + W[0] * j * 12, y = cy + U[1] * i * 15 + W[1] * j * 12, luck = Math.abs(Math.sin(Math.round(x) * 12.9898 + Math.round(y) * 78.233) * 43758.5453) % 1;
+      if (Math.abs(x - cx) > 400 || Math.abs(y - cy) > 400 || luck > 0.86 || !seen([[x, y]])) continue;
+      const hue = hues[Math.floor(luck * 7919) % hues.length], a = 4.6 + (luck * 31 % 1) * 1.8, b = 3.6 + (luck * 57 % 1) * 1.4;
+      if (!paths.has(hue)) paths.set(hue, []);
+      paths.get(hue).push([[-a, -b], [a, -b], [a, b], [-a, b]].map(([s, t]) => [x + U[0] * s + W[0] * t, y + U[1] * s + W[1] * t]));
+    }
+    for (const [hue, rings] of paths) both((ctx, look) => { ctx.fillStyle = look; trace(ctx, rings); ctx.fill(); }, hue, ROOFED);
+  }, bare = shape.areas.findIndex(([name]) => name !== "city" && name !== "works");
+  if (shape.guess?.spots.length && bare < 0) guess();
+  shape.areas.forEach(([name, polygons], i) => {
+    if (i === bare && shape.guess?.spots.length) guess();
+    lay(name, polygons);
+    if (i === last) for (const wood of woods) lay(...wood); // 산에 있는 공원은 숲이다
+  });
 
   const near = shape.around.filter(({ ring }) => seen(ring, 0)).map(({ ring }) => ring);
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));
@@ -149,12 +169,13 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   c.save();
   c.fillStyle = "#7D776C";
   trace(c, [...near, ...own].map((ring) => (ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0) > 0 ? ring : ring.slice().reverse()))); // 도는 쪽을 맞춰 두면 한 번에 칠해도 겹친 곳에 구멍이 나지 않는다
-  for (const [dim, blur] of px > 1 ? [[0.8, 7], [0.75, 2.6]] : [[0.7, 3.2]]) { // 넓고 옅은 그늘 위에, 벽 밑의 좁고 짙은 그늘
+  for (const [dim, blur] of px > 0.2 ? [[0.8, 7], [0.75, 2.6]] : [[0.7, 3.2]]) { // 넓고 옅은 그늘 위에, 벽 밑의 좁고 짙은 그늘
     c.shadowColor = `rgba(22,19,15,${dim})`;
     c.shadowBlur = Math.min(26, px * blur);
     c.fill();
   }
   c.restore();
+  if (shape.rough) for (const { ring, hue } of shape.around) if (hue && seen(ring, 0)) both((ctx, look) => { ctx.fillStyle = look; trace(ctx, [ring]); ctx.fill(); }, hue, ROOFED);
   if (px > 1) { // 나무 밑의 그늘
     for (let i = 0; i < shape.trees.length; i += 3) {
       const x = shape.trees[i], y = shape.trees[i + 1], r = shape.trees[i + 2] * 0.3;

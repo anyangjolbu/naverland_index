@@ -874,6 +874,38 @@ def test_ground_and_shade_use_values_that_were_free():
     assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
 
 
+def test_hills_have_a_forest_floor_bushes_and_rocks():
+    wild, maker, paint, land = CODE["tour-wild.js"], CODE["tour-maker.js"], CODE["tour-paint.js"], CODE["tour-land.js"]
+    # the wood is marked in the ground picture and read back by the shader and by the walker
+    assert 'const WILD = "rgb(20,0,255)"' in paint and "ground.wildAt = " in land
+    # rocks are placed once, when a piece is built, so that the big ones also stop bodies and cars
+    assert "rocksOf(ground, [ox, oy], SIDE / 2, shape.trees" in maker and "if (rocks[i + 4] > 0.6) footing.post(" in maker
+    assert "Math.random" not in wild  # the same spot always grows the same thing
+    # a city street costs nothing: whole blocks without a wood are passed over
+    assert "if (!AROUND.some(([u, v]) => ground.wildAt(" in wild and "if (!on) {" in wild
+
+
+def test_far_and_near_look_alike_and_change_softly():
+    afar, veil, stream, maker, paint, facade, land = (CODE[f"tour-{n}.js"] for n in ("afar", "veil", "stream", "maker", "paint", "facade", "land"))
+    # 먼 아파트는 가까이에서와 같은 색 카드와 벽의 구실을 쓴다
+    assert "import { homeOf, roles }" in afar and "raiseAfar(pile, b, whole)" in CODE["tour-town.js"]
+    assert "b.ring = slim(b.ring" in maker  # 먼 건물의 안 보이는 꺾임을 펴서 메모리를 되돌린다
+    # 새 모습을 겹쳐 올린 뒤에 있던 모습을 걷는다. 베낀 재료는 있던 재료와 셰이더가 같아야 해서 섞는 법을 미리 적어 둔다
+    assert "customProgramCacheKey: base.customProgramCacheKey" in veil and "export const ready" in veil
+    assert "ready(skin.material)" in stream and "ready(material)" in stream and "ready(m)" in stream
+    assert "this.veil.leave(p.group.children, () => this.clear(p))" in stream and "this.veil.dispose()" in stream
+    # 아직 다 짓지 않은 구역을 맨 포장으로 비워 두지 않는다
+    assert "!mids.has(tile) && here(o)" in maker and "shape.guess" in paint and "ROOFED" in paint
+    assert "homely" in facade and "HATS" in facade and "float brush" in land
+
+
+def test_a_lamp_stands_once_and_its_glow_keeps_its_size():
+    props, maker, life = CODE["tour-props.js"], CODE["tour-maker.js"], CODE["tour-life.js"]
+    # two neighbouring pieces both know the path that crosses their border; only one of them owns the lamp
+    assert "|| !own(x, y) ||" in props and "x >= -SIDE / 2 && x < SIDE / 2 && y >= -SIDE / 2 && y < SIDE / 2" in maker
+    assert ".14 + far * .046" in life
+
+
 def test_pictures_hold_no_more_memory_than_they_show():
     tree, word, hero = CODE["tour-tree.js"], CODE["tour-word.js"], CODE["tour-hero.js"]
     # the depth buffer of the far trees' picture is needed only while it is taken (4 MB on a phone)
@@ -945,7 +977,7 @@ def test_low_houses_are_not_all_alike():
         shares = [float(numbers.split(",")[column]) for _, _, numbers in picks[table]]
         assert max(shares) < sum(shares) * 0.25  # no wall takes over a street
     maker = CODE["tour-maker.js"]
-    assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
+    assert maker.count("raiseFar(") == maker.count("base.looks, [px, py]") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
 
 
 SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)[ \w]*", tag: "([^"]+)" \}', CODE["tour-hud.js"])

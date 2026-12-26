@@ -2,6 +2,7 @@
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
 import { ALL } from "./tour-cards.js?v=20261227afar3";
+import { HUE } from "./tour-glow.js?v=20261227afar3";
 import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261227afar3";
 import { soon, tier } from "./tour-tier.js?v=20261227afar3";
 
@@ -61,9 +62,45 @@ const ROWS = {
   frame: { wide: 7.8, story: 3, cuts: [0, 3.9, 7.8], trims: [], lines: [0, 2.68],
     holes: [w(0.35, 3.75, 0.2, 2.7, OPEN, 1.6, { bare: true }), w(4.15, 7.45, 0.2, 2.7, OPEN, 1.6, { bare: true })] },
 };
+// 멀리서 보는 아파트(tour-afar.js). tour-homes.js의 칸을 세대 하나의 차례대로 이어 붙인 것이라 창과 띠의 자리가 가까이에서 볼 때와 같다
+//   every  되풀이하는 폭. short  벽이 짧을 때 무늬의 어디(m)를 쓸지: [이 길이까지, 왼쪽, 오른쪽]
+//   low    아랫단 돌을 붙인 층수. dye  칠을 달리하는 곳의 색(PAINTS의 자리). shade  어둡게 깔리는 곳 [왼쪽, 오른쪽, 아래, 위, 밝기]. posts  창틀 색을 칠하는 곳
+const T = 2.9, bath = { panes: 1 }, pair = { panes: 2 };
+export const ALT = 1, STONED = 3, ACCENT = 6, DARK = 7, STAIRS = 8, STRIPE = 9, SHADE = 64, HAT = 10, HATS = Object.keys(HUE); // 팔레트에서의 자리. 무늬의 번호에 자리 x SHADE를 더하면 벽을 그 색으로 칠한다
+const HOMES = {
+  homeOld: { wide: 8.9, every: 8.9, short: [[4.6, 5, 8.4], [7, 0, 5]], trims: [[0, 8.4, 0.05, 0.44]], lines: [0], shade: [[0, 8.4, 2.64, T, 178]],
+    holes: [w(0.12, 4.88, 0.47, 2.62, HOME, 0.14, { panes: 4, frame: 0.045, bar: 0.045, rail: 0.78, transom: 0.8 }), w(5.12, 8.28, 0.47, 2.62, HOME, 0.14, { panes: 3, frame: 0.045, bar: 0.045, rail: 0.78, transom: 0.8 })] },
+  homeOldBack: { wide: 10.4, every: 10.6, short: [[7, 0, 3.8]], trims: [[3.85, 6.55, 0, T]], dye: STAIRS, lines: [0],
+    holes: [w(0.6, 2.1, 1, 2.35, HOME, 0.1, pair), w(2.75, 3.3, 1.45, 2.2, HOME, 0.1, bath), w(4.35, 6.05, 1.5, 2.72, STAIR, 0.12, pair), w(7.1, 7.65, 1.45, 2.2, HOME, 0.1, bath), w(8.3, 9.8, 1, 2.35, HOME, 0.1, pair)] },
+  homeHall: { wide: 6.4, every: 6.4, trims: [], lines: [0], shade: [[0, 6.4, 1.14, 2.74, 112], [0, 6.4, 2.5, 2.74, 70], [0.6, 1.55, 1.14, 2.2, 52], [2.2, 3.7, 1.42, 2.28, 36], [4.9, 5.85, 1.14, 2.2, 56]], holes: [] }, // 복도식
+  homeMid: { wide: 8.2, every: 8.4, low: 2, short: [[4.4, 4.8, 8.2], [7, 0, 4.8]], trims: [[0.2, 4.6, 0.05, 0.3], [5, 8, 0.05, 0.3]], lines: [0],
+    holes: [w(0.25, 4.55, 0.33, 2.6, HOME, 0.2, { panes: 4, rail: 0.92 }), w(5.05, 7.95, 0.33, 2.6, HOME, 0.2, { panes: 3, rail: 0.92 })] },
+  homeMidBack: { wide: 13.3, every: 13.6, low: 2, short: [[5, 0, 3.4], [9, 0, 5.3]], trims: [[5.35, 7.95, 0, T]], dye: STAIRS, lines: [0],
+    holes: [w(0.8, 2.6, 1, 2.45, HOME, 0.16, pair), w(4, 4.7, 1.45, 2.35, HOME, 0.14, bath), w(5.8, 7.5, 0.5, 2.3, STAIR, 0.14, { panes: 2, transom: 1 }), w(8.6, 9.3, 1.45, 2.35, HOME, 0.14, bath), w(10.7, 12.5, 1, 2.45, HOME, 0.16, pair)] },
+  homeNew: { wide: 13.2, every: 12.2, low: 3, short: [[4.4, 5, 8.5], [6.6, 0, 5], [10, 0, 8.5]], trims: [[7.62, 8.36, 0.14, 2.6], [11.12, 11.86, 0.14, 2.6], [12.1, 13.1, 0.12, 2.62]], lines: [0],
+    holes: [w(0.22, 4.78, 0.14, 2.6, HOME, 0.24, { panes: 3, rail: 1.1 }), w(5.22, 7.6, 0.5, 2.6, HOME, 0.24, { panes: 2, rail: 0.75 }), w(8.72, 11.1, 0.5, 2.6, HOME, 0.24, { panes: 2, rail: 0.75 }), w(12.12, 13.08, 0.14, 2.6, GRILLE, 0.08)] },
+  homeNewBack: { wide: 10.5, every: 11.2, low: 3, short: [[5, 0, 2.6], [9, 0, 3.8]], trims: [[3.85, 6.35, 0, T]], dye: STAIRS, lines: [0],
+    holes: [w(0.45, 2.15, 0.85, 2.5, HOME, 0.2, pair), w(2.72, 3.68, 0.14, 2.6, GRILLE, 0.08), w(4.2, 6, 0.12, 2.8, STAIR, 0.16, { panes: 2, transom: 1.2 }), w(6.8, 7.5, 0.85, 2.5, HOME, 0.2, bath), w(8.35, 10.05, 0.85, 2.5, HOME, 0.2, pair)] },
+  homeLux: { wide: 12.8, every: 12.6, low: 3, short: [[4.4, 5, 8.4], [6.6, 0, 5], [10, 0, 8.4]], trims: [[0.34, 4.66, 0.02, 0.4], [5.3, 7.4, 0.02, 0.4], [7.4, 8.1, 0.02, 2.82], [8.7, 10.8, 0.02, 0.4], [10.8, 11.5, 0.02, 2.82]], lines: [], posts: [[11.8, 12.8, 0, T]], shade: [[11.94, 12.66, 0, T, 110]],
+    holes: [w(0.34, 4.66, 0.42, 2.82, HOME, 0.34, { panes: 3, frame: 0.05, transom: 0.67 }), w(5.3, 7.4, 0.42, 2.82, HOME, 0.34, { panes: 2, frame: 0.05, transom: 0.67 }), w(8.7, 10.8, 0.42, 2.82, HOME, 0.34, { panes: 2, frame: 0.05, transom: 0.67 })] },
+  homeCurtain: { wide: 14, every: 14, low: 3, short: [[4.4, 9.6, 13], [7, 0, 4.8]], trims: [[0, 9.6, 0, 0.5], [9.9, 12, 0.02, 0.4], [12, 12.7, 0.02, 2.82]], lines: [], posts: [[13, 14, 0, T]], shade: [[13.14, 13.86, 0, T, 110]],
+    holes: [w(0, 9.6, 0.52, T, HOME, 0.08, { panes: 8, frame: 0.03, bar: 0.06, transom: 0.72 }), w(9.9, 12, 0.42, 2.82, HOME, 0.34, { panes: 2, frame: 0.05, transom: 0.67 })] },
+  homeLuxBack: { wide: 11.8, every: 11.4, low: 3, short: [[3, 3.4, 5.8], [5, 0, 3.4], [9, 0, 5.8]], trims: [[0.3, 2.4, 0.02, 0.4], [2.4, 3.1, 0.02, 2.82], [4, 5.2, 0.02, 0.4], [9, 10.2, 0.02, 0.4]], lines: [0], posts: [[5.8, 8.4, 0, T], [10.8, 11.8, 0, T]], shade: [[10.94, 11.66, 0, T, 110]],
+    holes: [w(0.3, 2.4, 0.42, 2.82, HOME, 0.34, { panes: 2, frame: 0.05, transom: 0.67 }), w(4, 5.2, 0.42, 2.82, HOME, 0.3, { panes: 1, transom: 0.67 }), w(6.1, 8.1, 0.04, 2.86, STAIR, 0.2, { panes: 2, bar: 0.07, transom: 1.4 }), w(9, 10.2, 0.42, 2.82, HOME, 0.3, { panes: 1, transom: 0.67 })] },
+  homeSide: { wide: 12, every: 1e9, low: 2, trims: [[4.05, 6.05, 0, T]], dye: STRIPE, lines: [0], holes: [w(6.65, 7.35, 1.2, 2.4, HOME, 0.16, bath)] }, // 창이 거의 없는 옆벽
+  homeLuxSide: { wide: 12, every: 1e9, low: 3, trims: [[5.5, 8.9, 0, T]], dye: STRIPE, lines: [0], shade: [[5.64, 6.36, 0, T, 110], ...[0, 0.6, 1.2, 1.8].map((x) => [6.6 + x, 6.9 + x, 0, T, 150])], holes: [w(3.7, 4.9, 0.42, 2.82, HOME, 0.3, { panes: 1, transom: 0.67 })] },
+};
+for (const row of Object.values(HOMES)) Object.assign(row, { story: T, cuts: [0, row.wide] });
+Object.assign(ROWS, HOMES);
 export const ROW = Object.fromEntries(Object.keys(ROWS).map((name, i) => [name, i]));
 export const ROOF = 40, PLAIN = 41, STONE = 42, TRIM = 43; // 창이 없는 면: 지붕, 벽, 아랫단 돌, 띠
 export const storyOf = (name) => ROWS[name].story;
+
+// 먼 아파트의 벽에 세대를 몇 번 되풀이할지. 단위는 무늬 폭
+export function spread(name, long) {
+  const { wide, every, short = [] } = ROWS[name], part = short.find(([most]) => long < most);
+  return part ? [part[1] / wide, part[2] / wide] : [0, Math.max(1, Math.round(long / every))];
+}
 
 // 길이 long(m)의 벽에 무늬를 어디서부터 어디까지 붙일지. 창이 잘리지 않게 끊는 자리끼리 맞춘다. 단위는 무늬 폭
 export function fit(name, long, luck) {
@@ -145,19 +182,32 @@ for (const [name, color, wear] of [
   ["deckJade", "#4C6E5E", 0.4], ["deckTeal", "#44706A", 0.36], ["deckMoss", "#5E7060", 0.7], ["deckMint", "#66897A", 0.46], ["deckSnow", "#B3B3AE", 0.4], ["deckPearl", "#92918C", 0.46], ["deckAsh", "#74716B", 0.6], ["deckDirt", "#645B51", 0.8],
   ["deckBrick", "#5F4038", 0.5], ["deckRust", "#66453A", 0.3], ["deckBrown", "#554037", 0.3], ["deckNight", "#3C3E41", 0.24], ["deckBlue", "#50636F", 0.5], ["deckLawn", "#3F4D33", 0.4],
 ]) PAINTS[name] = [color, concrete, color, concrete, color, color, concrete, wear, 0.1, "#8AA0A4"];
-for (const c of ALL) PAINTS[`card${c.id}`] = [c.wall, plaster, c.set === "old" || c.set === "mid" ? c.para || c.accent : c.accent, plaster, c.frame, c.stone, concrete, { old: 0.6, mid: 0.4, new: 0.2, lux: 0.12 }[c.set], c.set === "lux" ? 0.24 : 0.16, c.glass]; // 멀리서 본 단지의 색
+// 사진의 색은 그림자와 하늘빛이 든 색이라 그대로 칠하면 진하다. to 쪽으로 k만큼 가라앉힌다
+export const calm = (color, k, to) => { const v = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), grey = to || Array(3).fill(v[0] * 0.3 + v[1] * 0.6 + v[2] * 0.1); return `#${v.map((c, i) => Math.round(c + (grey[i] - c) * k).toString(16).padStart(2, "0")).join("")}`; };
+export const WEAR = { old: 0.62, mid: 0.4, new: 0.2, lux: 0.1 };
+const NAMED = Object.keys(PAINTS).length; // 여기까지가 이름을 붙인 색이고, 그 뒤는 단지마다의 색이다
+// 하나하나 지은 단지(tour-one.js, tour-pentas.js)를 멀리서 볼 때의 색. 가까이에서 쓰는 paints에서 옮겨 온다. glass는 가라앉히지 않는다
+const BUILT = {
+  래미안원베일리: { wall: "#DCDDD9", para: "#CFCFCB", accent: "#59455E", dark: "#415465", stone: "#4A4748", frame: "#1E2228", glass: "#1E2D3C", shine: 0.14 },
+  래미안원펜타스: { wall: "#8E8E8F", para: "#757883", accent: "#5F626D", dark: "#40434C", stone: "#4A4748", frame: "#181C22", glass: "#1A1D22", shine: 0.1 },
+};
+for (const card of ALL) { // 멀리서 본 단지의 색. tour-homes.js가 가까이에서 칠하는 색과 같다
+  const own = BUILT[card.name], c = { ...card, ...own }, soft = own ? (color) => color : calm, para = soft(c.para || c.wall, 0.2), accent = soft(c.accent, 0.3), dark = soft(c.dark, 0.2), lux = c.set === "lux", of = { wall: c.wall, accent, dark, para, stone: c.stone }, stair = c.stair || "accent", stripe = c.stripe || "accent";
+  PAINTS[`card${c.id}`] = [c.wall, plaster, c.set === "new" ? accent : para, plaster, c.frame, c.stone, concrete, WEAR[c.set], c.shine ?? (lux ? 0.26 : c.set === "new" ? 0.2 : 0.14), soft(c.glass, 0.5, [168, 172, 170]), [accent, dark, lux ? (stair === "dark" ? para : stair === "accent" ? dark : para) : of[stair] || accent, of[stripe] || accent], !!c.deck];
+}
 export const PAINT = Object.fromEntries(Object.keys(PAINTS).map((name, i) => [name, i]));
 export const paintColor = (name, k = 0) => PAINTS[name][k * 2];
 export const LOWER = Object.keys(PAINTS).length; // 색 번호에 더하면 벽을 칠 대신 아랫단 돌로 덮은 층이 된다
 
 function paletteSheet() {
-  const wide = 6, out = new Float32Array(wide * LOWER * 2 * 4);
-  Object.entries(PAINTS).forEach(([name, [wall, wallSkin, trim, trimSkin, frame, stone, stoneSkin, wear, shine, tint]], j) => {
-    for (const lower of [0, 1]) [
-      lower ? [...hex(stone), stoneSkin] : [...hex(wall), wallSkin], [...hex(trim), trimSkin], [...hex(frame), 0], [...hex(stone), stoneSkin], [wear, shine, wear > 0.32 ? 1 : 0, name.startsWith("deck") ? 1 : 0], [...hex(tint), 0],
+  const wide = 10, out = new Float32Array(wide * (LOWER + NAMED) * 4); // 아랫단 돌로 덮은 줄은 이름을 붙인 색에만 있다
+  Object.entries(PAINTS).forEach(([name, [wall, wallSkin, trim, trimSkin, frame, stone, stoneSkin, wear, shine, tint, more, deck]], j) => {
+    for (const lower of more ? [0] : [0, 1]) [
+      lower ? [...hex(stone), stoneSkin] : [...hex(wall), wallSkin], [...hex(trim), trimSkin], [...hex(frame), 0], [...hex(stone), stoneSkin], [wear, shine, (more ? deck : wear > 0.32) ? 1 : 0, more ? -1 : name.startsWith("deck") ? 1 : 0], [...hex(tint), 0],
+      ...(more || []).map((color) => [...hex(color), plaster]),
     ].forEach((v, i) => out.set(v, ((j + lower * LOWER) * wide + i) * 4));
   });
-  return still(new DataTexture(out, wide, LOWER * 2, RGBAFormat, FloatType));
+  return still(new DataTexture(out, wide, LOWER + NAMED, RGBAFormat, FloatType));
 }
 
 const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilter; texture.needsUpdate = true; return texture; };
@@ -166,11 +216,13 @@ const still = (texture) => { texture.magFilter = texture.minFilter = NearestFilt
 
 // 빨강: 유리, 초록: 띠 칠, 파랑: 창틀. 나머지는 벽이다. 투명도 자리에는 밝기(줄눈과 그늘)를 넣는다
 function drawRow(row, look, tone) {
-  const { width: WIDE, height: TALL } = look.canvas, { wide, story, holes, trims, lines } = row, sx = WIDE / wide, sy = TALL / story;
+  const { width: WIDE, height: TALL } = look.canvas, { wide, story, holes, trims, lines, posts = [], shade = [] } = row, sx = WIDE / wide, sy = TALL / story;
   for (const c of [look, tone]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = c === look ? "#000" : "#FFF"; c.fillRect(0, 0, WIDE, TALL); c.setTransform(sx, 0, 0, -sy, 0, TALL); }
   const mask = (color, x0, x1, y0, y1) => { look.fillStyle = color; look.fillRect(x0, y0, x1 - x0, y1 - y0); };
   const dim = (level, x0, x1, y0, y1) => { tone.fillStyle = `rgb(${level},${level},${level})`; tone.fillRect(x0, y0, x1 - x0, y1 - y0); };
   for (const [x0, x1, y0, y1] of trims) mask("#0F0", x0, x1, y0, y1);
+  for (const [x0, x1, y0, y1] of posts) mask("#00F", x0, x1, y0, y1);
+  for (const [x0, x1, y0, y1, level] of shade) dim(level, x0, x1, y0, y1);
   for (const y of lines) { dim(150, 0, wide, y - 0.012, y + 0.012); if (!y) dim(150, 0, wide, story - 0.012, story); }
   for (const { x0, x1, y0, y1, inner, look: { panes = 2, frame = 0.055, bar = 0.05, rail = 0, glassRail = 0, transom = 0, door = 0, arch = false, bare = false, open = false } } of holes) {
     // 창 아래 벽에 흘러내린 물때
@@ -215,7 +267,7 @@ function facadeSheets(anisotropy) {
       holes.set([inner, deep, panes, door], at(k + HOLES));
       for (let i = Math.floor((x0 / row.wide) * 256); i <= Math.min(255, Math.floor((x1 / row.wide) * 256)); i++) bays[(j * 256 + i) * 4] = k;
     });
-    holes.set([row.wide, row.story, row.stone ? 1 : 0, 0], (j * (HOLES * 2 + 1) + HOLES * 2) * 4);
+    holes.set([row.wide, row.story, row.low || (row.stone ? 1 : 0), row.dye || 0], (j * (HOLES * 2 + 1) + HOLES * 2) * 4);
   });
   for (const c of canvases) c.width = c.height = 1;
   const sheet = new DataArrayTexture(out, WIDE, TALL, many);
@@ -371,10 +423,14 @@ vec3 garage(vec2 q, vec2 size, vec2 id, vec3 ray, float foot) {
 }`;
 
 export const FACADE_COLOR = /* glsl */ `
-int row = int(vLook.x + .5);
+int code = int(vLook.x + .5), row = code & ${SHADE - 1};
 float corners = floor(vLook.z * .5), seed = vLook.z - corners * 2.;
 ivec2 pal = ivec2(0, int(vLook.y + .5));
 vec4 wallP = texelFetch(uPalette, pal, 0), trimP = texelFetch(uPalette, pal + ivec2(1, 0), 0), frameP = texelFetch(uPalette, pal + ivec2(2, 0), 0), stoneP = texelFetch(uPalette, pal + ivec2(3, 0), 0), wearP = texelFetch(uPalette, pal + ivec2(4, 0), 0);
+int dyed = code / ${SHADE}, bulb = dyed < ${HAT} ? -1 : (dyed - ${HAT}) % ${HATS.length}; // HAT부터는 밤에 켜지는 조명의 빛깔(tour-glow.js의 HUE)까지 담은 번호다
+if (bulb >= 0) dyed = dyed < ${HAT + HATS.length} ? 0 : ${DARK};
+if (dyed > 0) wallP = texelFetch(uPalette, pal + ivec2(dyed, 0), 0);
+bool homely = wearP.w < -.5; // 멀리서 보는 아파트. 가까이에서 보는 벽(tour-tower.js)과 같은 셈으로 칠한다
 vec3 face = normalize(vFace), along = vec3(face.z, 0., -face.x), toward = vAt - cameraPosition;
 float far = length(toward), rise = vAt.y - vLook.w;
 toward /= far;
@@ -385,14 +441,16 @@ vec2 m = row == ${ROOF} ? vec2(vAt.x, -vAt.z) : vec2(dot(vAt, along), vAt.y), mx
 float foot = max(length(mx), length(my)), fine = 1. - smoothstep(.06, .4, foot);
 vec4 base = wallP, t = vec4(0., 0., 0., 1.);
 if (row == ${ROOF}) {
-  if (wearP.w < .5) base.rgb = seed < .62 && wearP.z > .5 ? mix(vec3(.15, .29, .20), vec3(.21, .33, .27), hash(vec2(seed, 2.))) : mix(vec3(.36, .35, .33), vec3(.25, .245, .235), hash(vec2(seed, 5.))); // 오래된 건물은 초록 방수칠
+  if (homely) base.rgb = wearP.z > .5 ? vec3(${hex("#6F9A82").map((v) => v.toFixed(4))}) : vec3(${hex("#A9A9A4").map((v) => v.toFixed(4))});
+  else if (wearP.w < .5) base.rgb = seed < .62 && wearP.z > .5 ? mix(vec3(.15, .29, .20), vec3(.21, .33, .27), hash(vec2(seed, 2.))) : mix(vec3(.36, .35, .33), vec3(.25, .245, .235), hash(vec2(seed, 5.))); // 오래된 건물은 초록 방수칠
   else base.rgb *= .84 + .3 * hash(vec2(seed, 7.));
   base.a = ${concrete.toFixed(1)};
-} else if (row == ${STONE}) base = stoneP;
+} else if (row == ${STONE} || row < ${ROOF} && vWall.y < 0.) base = stoneP;
 else if (row == ${TRIM}) t.g = 1.;
 else if (row < ${ROOF}) {
   vec4 spec = texelFetch(uHoles, ivec2(${HOLES * 2}, row), 0);
-  if (spec.z > .5) base = stoneP;
+  if (spec.z > .5 && (spec.z < 1.5 || vWall.y < spec.z)) base = stoneP;
+  if (spec.w > .5) trimP = texelFetch(uPalette, pal + ivec2(int(spec.w + .5), 0), 0);
   float flip = mod(floor(vWall.x), 2.) > .5 ? -1. : 1.;
   vec2 f = fract(vWall.xy), px = dFdx(vWall.xy), py = dFdy(vWall.xy), cell = floor(vWall.xy);
   if (flip < 0.) f.x = 1. - f.x;
@@ -432,6 +490,7 @@ else if (row < ${ROOF}) {
       bool below = kind.x > ${GARAGE}. - .5;
       behind = below ? garage(q, size, id, look, foot) : indoors(int(kind.x + .5), q, size, id, look, sun, foot);
       if (below) shine = -1.;
+      if (homely) behind *= mix(glassTint * glassTint * 1.3, vec3(mix(.45, .8, smoothstep(.03, .2, glassTint.g))), .75 * uNight); // 낮에는 색유리를 두 번 지나온 빛이라 어둡다
       // 유리마다 아주 조금씩 다르게 기울어 비친 풍경이 조각난다
       vec2 lean = vec2(hash(id + turn * 3.7), hash(id * 1.9 + turn)) - .5;
       pane = normalize(face + along * (lean.x * .022 + (fract(q.x * kind.z) - .5) * .007) + vec3(0., lean.y * .014 + (q.y - .5) * .006, 0.));
@@ -465,13 +524,19 @@ skin = (skin * max(bare - t.g - t.b, 0.) + trimP.rgb * t.g + frameP.rgb * t.b) /
 // 비바람 자국: 위에서 아래로 흐른 줄무늬와 넓은 얼룩
 vec2 run = row == ${ROOF} ? vec2(.09, .083) : vec2(.31, .011); // 옥상에서는 흐르지 않고 고였다 마른다
 float streak = texture2D(uNoise, m * run + vec2(0., seed)).r * .6 + texture2D(uNoise, m * (row == ${ROOF} ? vec2(.37) : vec2(1.3, .03))).g * .4, blot = texture2D(uNoise, m * .023 + seed).b;
-skin *= 1. - wearP.x * (.42 * smoothstep(.45, .85, streak) + .22 * smoothstep(.4, .8, blot)) * (row == ${ROOF} ? mix(1.5, .45 + 1.1 * hash(vec2(seed, 9.)), wearP.w) : 1.) * (1. - t.b * .7);
+skin *= 1. - wearP.x * (.42 * smoothstep(.45, .85, streak) + .22 * smoothstep(.4, .8, blot)) * (row == ${ROOF} && !homely ? mix(1.5, .45 + 1.1 * hash(vec2(seed, 9.)), wearP.w) : 1.) * (1. - t.b * .7);
 skin *= .96 + .08 * hash(vec2(seed, 4.4));
 if (row != ${ROOF}) {
   open *= mix(.5, 1., smoothstep(-.3, 7., rise));
   if (corners == 1. || corners == 3.) open *= mix(.5, 1., smoothstep(0., 3.6, vWall.z));
   if (corners > 1.5) open *= mix(.5, 1., smoothstep(0., 3.6, vWall.w - vWall.z));
 }
+if (bulb >= 0) { // 옥탑의 지붕 밑에서 벽을 비추는 조명(tour-glow.js의 hat)
+  const vec3 HUES[${HATS.length}] = vec3[${HATS.length}](${HATS.map((v) => `vec3(${hex(HUE[v]).map((c) => c.toFixed(3))})`).join(", ")});
+  spill = HUES[bulb] * uNight * (.16 + 1.5 * vWall.y * vWall.y) * (dyed > 0 ? 2.4 : 1.);
+}
+if (homely) skin *= 1.25;
 diffuseColor.rgb = skin;`;
 
-export const FACADE_LIGHT = `outgoingLight = withGlass(outgoingLight + diffuseColor.rgb * spill, sunHit);`;
+export const FACADE_LIGHT = `if (homely) outgoingLight += diffuseColor.rgb * diffuseColor.g * open * uHorizon * .32 * (1. - uNight); // 흰 벽끼리 주고받는 빛
+outgoingLight = withGlass(outgoingLight + diffuseColor.rgb * spill, sunHit);`;
