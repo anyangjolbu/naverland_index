@@ -1,14 +1,14 @@
 // 3D 임장의 거리에 세우는 것을 자리에 놓는다: 가로등, 신호등, 버스 승강장, 중앙분리대, 역 출입구, 표지판, 따릉이, 길가의 작은 것들.
 // 모양은 tour-gear.js에 있고 자리는 단지 자료(street)에 있다. 자료에 없는 작은 것(변압기, 휴지통, 볼라드)은 빈 자리를 찾아 세운다.
-import { laid } from "./tour-span.js?v=20261226afar1";
+import { laid } from "./tour-span.js?v=20261227afar2";
 import { Mesh } from "./vendor/three.js?v=188c";
 import {
   bench, bikeDock, bollard, busStop, camera, guideSign, hydrant, medianFence, metroExit, phoneBooth, powerBox, roadLamp, sideFence, signalBox,
   signalMast, streetSign, trashBin, walkLamp, walkSignal,
-} from "./tour-gear.js?v=20261226afar1";
-import { dice } from "./tour-mold.js?v=20261226afar1";
-import { CURB, unpack } from "./tour-paint.js?v=20261226afar1";
-import { across, paneMaterial, Pile, stuffMaterial } from "./tour-world.js?v=20261226afar1";
+} from "./tour-gear.js?v=20261227afar2";
+import { dice } from "./tour-mold.js?v=20261227afar2";
+import { CURB, unpack } from "./tour-paint.js?v=20261227afar2";
+import { across, paneMaterial, Pile, stuffMaterial } from "./tour-world.js?v=20261227afar2";
 
 const ROOM = 200; // 이만큼(m)씩 나눠 담아, 화면 밖의 것은 통째로 그리지 않는다
 const FOOT = new Set(["footway", "pedestrian", "path", "cycleway"]);

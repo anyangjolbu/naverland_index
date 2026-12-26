@@ -1,10 +1,10 @@
 // 3D 임장의 아파트 문주. 자리는 scripts/tour_yards.py가 지도에서 찾고, 생김새는 단지의 카드(tour-cards.js)를 따른다.
 // old 돌기둥 한 쌍과 이름을 새긴 낮은 담, mid 기둥 위에 보를 얹은 아치, new 네모난 틀, lux 한쪽의 큰 돌벽에서 내민 지붕
 // at의 u는 단지 안쪽, n은 오른쪽이다. way는 찻길 폭의 절반, wide는 길 가운데에서 집에 닿지 않는 데까지의 거리
-import { cardOf } from "./tour-cards.js?v=20261226afar1";
-import { barrierGate, guardBooth } from "./tour-mark.js?v=20261226afar1";
-import { block, board, card, led, metal, mul, place, rect, stone, UP, wallBox, wood, xy } from "./tour-solid.js?v=20261226afar1";
-import { paint } from "./tour-world.js?v=20261226afar1";
+import { cardOf } from "./tour-cards.js?v=20261227afar2";
+import { barrierGate, guardBooth } from "./tour-mark.js?v=20261227afar2";
+import { block, board, card, led, metal, mul, place, rect, stone, UP, wallBox, wood, xy } from "./tour-solid.js?v=20261227afar2";
+import { paint } from "./tour-world.js?v=20261227afar2";
 
 const CLEAR = 4.6, SUNK = 1.2; // 차가 지나는 높이, 비탈에서 뜨지 않게 땅에 묻는 깊이
 const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.6 + b * 0.1 > 140; };
