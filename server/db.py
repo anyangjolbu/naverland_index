@@ -93,6 +93,17 @@ CREATE TABLE IF NOT EXISTS historical_daily_offers (
     PRIMARY KEY (complex_no, area_band, date)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS hand_offers (        -- 사용자가 직접 보고 적은 최저 호가. 하루에 하나
+    complex_no    TEXT NOT NULL REFERENCES complexes(complex_no),
+    area_band     TEXT NOT NULL,
+    date          TEXT NOT NULL,
+    noted_at      TEXT NOT NULL,
+    min_price     INTEGER NOT NULL,
+    listing_count INTEGER NOT NULL,
+    floor_type    TEXT,                         -- 저 / 중 / 고
+    PRIMARY KEY (complex_no, area_band, date)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS index_daily (
     date        TEXT PRIMARY KEY,
     mean        INTEGER NOT NULL,
