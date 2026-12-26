@@ -65,9 +65,9 @@ function hedge(m, pts, { tall = 1.1, wide = 0.8, skin = "bbHedge", solid = true,
 // 자연석 쌓기: 크고 작은 돌을 비탈 밑에 잇대어 놓고 그 위로 덩굴을 얹는다
 function rocks(m, pts, { tall = 0.8, rows = 1, green = 0.5 } = {}) {
   if (m.lod) return;
-  for (let row = 0; row < rows; row++) for (const [p, q] of runs(pts, 1.4 + row * 0.1)) {
-    const c = mix(p, q, 0.5), d = out(p, q, -(0.35 + row * 0.6)), a = c[0] + d[0], b = c[1] + d[1], k = rnd(a, b), r = 0.74 + k * 0.34, h = m.foot(a, b) + row * tall * 0.62, top = tall * (0.75 + 0.45 * rnd(b, a));
-    const n = 6, ring = (s, up, seed) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2 + k * 6, w = r * s * (0.82 + 0.34 * rnd(a + i, b, seed)); return [a + Math.cos(t) * w, b + Math.sin(t) * w * 0.86, h + up + (rnd(a, b + i, seed) - 0.5) * 0.14]; }), A = ring(1, -0.35, 1), B = ring(1.02, top * 0.55, 2), C = ring(0.62, top, 3);
+  for (let row = 0; row < rows; row++) for (const [p, q] of runs(pts, 0.98 + row * 0.1)) {
+    const c = mix(p, q, 0.5), d = out(p, q, -(0.35 + row * 0.6)), a = c[0] + d[0], b = c[1] + d[1], k = rnd(a, b), r = 0.42 + k * k * 0.62, h = m.foot(a, b) + row * tall * 0.62, top = tall * (0.5 + 0.35 * k + 0.45 * rnd(b, a));
+    const n = 7, ring = (s, up, seed) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2 + k * 6, w = r * s * (0.72 + 0.5 * rnd(a + i, b, seed)); return [a + Math.cos(t) * w, b + Math.sin(t) * w * 0.86, h + up + (rnd(a, b + i, seed) - 0.5) * 0.24 * r]; }), A = ring(1, -0.35, 1), B = ring(1.02, top * 0.55, 2), C = ring(0.62, top, 3);
     for (const [lo, hi] of [[A, B], [B, C]]) for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.plate([lo[i], lo[j], hi[j], hi[i]], "bbRock"); }
     m.plate(C, "bbRock");
     if (rnd(a, b, 5) < green) shrub(m, a + d[0], b + d[1], 0.5 + 0.25 * k, h + top * 0.55);
@@ -76,6 +76,12 @@ function rocks(m, pts, { tall = 0.8, rows = 1, green = 0.5 } = {}) {
 // 둥글게 깎은 관목
 function shrub(m, a, b, r, h = m.foot(a, b), skin = "bbHedge") {
   if (!m.lod) m.lathe(a, b, [[r * 0.72, h - 0.1], [r, h + r * 0.38], [r * 0.86, h + r * 0.78], [r * 0.5, h + r * 1.02], [0, h + r * 1.08]], skin, { n: 9, smooth: true });
+}
+
+// 줄 앞(길 쪽)으로 deep만큼 깐 보도블록
+function pave(m, pts, deep) {
+  const line = [pts[0]]; for (const [, q] of runs(pts, 3)) line.push(q);
+  sheet(m, [deep, deep / 2, -0.1].map((o) => line.map((p, i) => { const d = out(line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)], o), s = shift(p, d); return [...s, m.foot(...s) + 0.13]; })), "bbPave");
 }
 
 // 방패 무늬와 글자: 상가의 옆벽
@@ -103,7 +109,7 @@ function mall(m, L, D, { floors = 1, first = 3.7, from, to, bays, story = 3.7, g
   for (const [a, b, p, q, h] of [[from + 8, D * 0.6, 4, 2.4, 1.7], [to - 9, D * 0.55, 3, 2.2, 1.4]]) m.box(a, b, p, q, top - 0.9, top - 0.9 + h, "louver", { roof: "roof" });
   return top;
 }
-const names = (m, list, h, face = -90, b = 0) => { for (const [text, a, tall, ink = "#2B2B2B", up = 0] of list) m.sign(text, a, b, h + up, face, tall, { ink, glow: 1.6, most: 5.6 }); };
+const names = (m, list, h, face = -90, b = 0) => { for (const [text, a, tall, paper = null, ink = "#F6F3EA"] of list) m.sign(text, a, b, h, face, tall, { ink, paper, glow: 1.6, most: 6 }); };
 // 두꺼운 차양 천
 const canopy = (m, a0, a1, h, skin) => { if (!m.lod) { m.plate([[a0, 0, h + 0.55], [a0, -1.3, h], [a1, -1.3, h], [a1, 0, h + 0.55]], skin, { both: true }); both(m, [a0, -1.3], [a1, -1.3], h - 0.22, h, h - 0.22, h, skin); } };
 
@@ -114,18 +120,18 @@ export function arteShops(m) {
     m.solid(S, H); m.ring(S, -3, 0, "bbPier", { blank: true }); m.wall(S[3], S[0], 0, H, "bbPanel"); m.wall(S[1], S[2], 0, H, "bbPanel"); m.wall(S[2], S[3], 0, H, "bbPanel"); m.wall(S[0], [1.4, -0.25], 0, H, "bbPanel"); m.wall([6.4, -0.25], S[1], 0, H, "bbPanel"); m.wall([1.4, -0.25], [6.4, -0.25], 0, 3.4, "door"); m.wall([1.4, -0.25], [6.4, -0.25], 3.4, H - 1.4, "bbGlass"); m.wall([1.4, -0.25], [6.4, -0.25], H - 1.4, H, "bbPanel"); m.cap(S, H, "roof");
     if (m.lod < 2) { shield(m, 0, 3.8, H - 2.7, 180, 2.3); m.sign("LOTTE CASTLE", 0, 3.8, H - 5.1, 180, 0.62, { ink: "#3A332C", glow: 0.8 }); m.sign("CASTLE PLAZA", 3.9, -0.25, H - 1.1, -90, 0.6, { ink: "#3A332C", glow: 1 }); }
     if (!m.lod) {
-      names(m, [["롯데캐슬부동산", 12.2, 0.55, "#C2561D"], ["방배롯데 E.M 부동산", 19.4, 0.5, "#1F4F93"], ["MILLIMOOD BARBERSHOP", 27, 0.42, "#2A2320"], ["LIYO LIYO CAFETERIA", 35.2, 0.45, "#6B2B26"], ["아늑홈", 42, 0.55, "#5A5048"], ["롯데캐슬 선운", 49.4, 0.55, "#2C5A3C"]], 3.95);
-      names(m, [["김수정 헤어캐슬", 13.2, 0.7, "#3B322A"], ["유앤 PT&필라테스", 30, 0.7, "#2F4F6B"], ["음악학원", 45.4, 0.62, "#7A2F2B"]], 8.62);
+      names(m, [["롯데캐슬부동산", 11.6, 0.82, "#C9641F"], ["방배롯데 E.M 부동산", 19.3, 0.8, "#23569C"], ["MILLIMOOD BARBERSHOP", 27, 0.6, "#2A2320"], ["LIYO LIYO CAFETERIA", 35.2, 0.6, "#E9E3D3", "#6B2B26"], ["아늑홈", 42, 0.8, "#5A5048"], ["롯데캐슬 선운부동산", 49.4, 0.8, "#2C5A3C", "#F4E27A"]], 3.8);
+      names(m, [["김수정 헤어캐슬", 13.2, 0.85, null, "#33291F"], ["유앤 PT&필라테스", 30, 0.85, null, "#264A6B"], ["음악학원", 45.4, 0.8, null, "#7A2F2B"]], 8.6);
       canopy(m, 32, 38.6, 2.75, paint("#C9C4B6")); canopy(m, 24.4, 29.6, 2.8, paint("#3A2F28"));
     } }
   // 동쪽 상가 CASTLE PLAZA(2층): 1층은 골이 진 검은 벽에 둥근 창
-  { const L = 32.4; m.frame(-841.8, -2615.2, 32.4, -0.3, 0, 0.52); m.base = Math.max(m.foot(1, -1), m.foot(L - 1, -1)) - 0.05;
+  { const L = 32.4; m.frame(-841.8, -2613.8, 32.4, -0.3, 0, 0.52); m.base = Math.max(m.foot(1, -1), m.foot(L - 1, -1)) - 0.05;
     const top = mall(m, L, 9.9, { from: 0, to: 22.3, bays: 3, ground: "bbRib" }), S = rect(22.3, -0.25, 31.4, 9.9), H = top + 2.4;
     m.solid(S, H); m.ring(S, -3, 0, "bbPier", { blank: true }); for (const i of [1, 2, 3]) m.wall(S[i], S[(i + 1) % 4], 0, H, "bbPanel"); m.wall(S[0], S[1], 0, 3.3, "door"); m.wall(S[0], S[1], 3.3, H - 1.9, "bbGlass"); m.wall(S[0], S[1], H - 1.9, H, "bbPier"); m.cap(S, H, "roof");
     if (m.lod < 2) { m.sign("CASTLE PLAZA", 26.8, -0.25, H - 1.35, -90, 0.8, { ink: "#EDE8DC", glow: 2 }); shield(m, 31.4, 5, H - 2.7, 0, 2.2); m.sign("LOTTE CASTLE", 31.4, 5, H - 5, 0, 0.6, { ink: "#3A332C", glow: 0.8 }); }
     if (!m.lod) {
       for (const a of [3.2, 6.4, 13.6, 16.8]) { const C = circle(0, 0, 0.62, 18), D2 = circle(0, 0, 0.5, 18); m.plate(C.map(([s, z]) => [a + s, 0.28, 1.75 + z]), STEEL); m.plate(D2.map(([s, z]) => [a + s, 0.25, 1.75 + z]), paint("#9FB6B8", MADE.glass)); }
-      m.wall([9, 0.3], [11.6, 0.3], 0, 2.7, "door"); names(m, [["회복교회", 10.3, 0.7, "#3B3530"]], 3.9); for (const b of [2, 2.7]) m.box(-0.25, b, 0.4, 0.4, 3.6, top - 0.6, paint("#6A6C6C", MADE.metal));
+      m.wall([9, 0.3], [11.6, 0.3], 0, 2.7, "door"); names(m, [["회복교회", 10.3, 0.85, null, "#3B3530"]], 3.8); for (const b of [2, 2.7]) m.box(-0.25, b, 0.4, 0.4, 3.6, top - 0.6, paint("#6A6C6C", MADE.metal));
       m.box(6, -0.9, 3.2, 0.42, 0.36, 0.44, paint("#6B4A35")); m.box(16, -0.9, 3.2, 0.42, 0.36, 0.44, paint("#6B4A35")); for (const a of [4.7, 7.3, 14.7, 17.3]) m.box(a, -0.9, 0.1, 0.36, -0.2, 0.36, DARK);
     } }
   // 북쪽 상가 더코어(3층): 방배천로20길에서 들어간다. 서쪽 끝은 문장이 붙은 돌벽
@@ -133,7 +139,7 @@ export function arteShops(m) {
     const top = mall(m, L, 7.9, { floors: 2, from: 0, to: L - 5.4, bays: 7, story: 3.5 }), S = rect(L - 2.9, -0.3, L, 8), G = rect(L - 5.4, 0.8, L - 2.9, 7.9), H = top + 1.5;
     m.solid(S, H); m.ring(S, -3, 0, "bbPier", { blank: true }); m.ring(S, 0, H, "bbPanel"); m.cap(S, H, "roof"); m.solid(G, top); m.wall(G[0], G[1], -1, 3.4, "door", { v: 1 }); m.wall(G[0], G[1], 3.4, top, "bbGlass"); m.wall(G[2], G[3], -1, top, "bbPanel"); m.cap(G, top, "roof");
     if (m.lod < 2) { shield(m, L, 3.9, H - 2.5, 0, 2.3); m.sign("LOTTE CASTLE", L, 3.9, H - 4.9, 0, 0.62, { ink: "#3A332C", glow: 0.8 }); }
-    if (!m.lod) { names(m, [["캐슬제이부동산", 4, 0.6, "#C08A1E"], ["HAIR PALACE BARBER SHOP", 25, 0.45, "#2E3338"], ["ORGA DREAM BEAUTY", 40, 0.45, "#5B4A6A"], ["THE CORE", 47, 0.5, "#3A332C"]], 3.95); canopy(m, 20.8, 26.6, 2.8, paint("#2E8C8C")); } }
+    if (!m.lod) { names(m, [["캐슬제이부동산", 4, 0.85, "#22365E", "#F2C33A"], ["HAIR PALACE BARBER SHOP", 24.6, 0.6, "#2E3338"], ["ORGA DREAM BEAUTY", 40, 0.6, "#EDE8E4", "#5B4A6A"], ["더코어", 47.4, 0.8, null, "#3A332C"]], 3.8); canopy(m, 20.8, 26.6, 2.8, paint("#2E8C8C")); } }
 }
 
 // 문주: 화강석 네모 틀 위에 글자를 세운다. a는 문을 따라, -b가 바깥
@@ -141,13 +147,29 @@ function castle(m, L, { deep = 2, tall = 6.4, beam = 1.35, wide = 1.9, hut, lane
   for (const a of [wide / 2, L - wide / 2]) { const R = rect(a - wide / 2, -deep / 2, a + wide / 2, deep / 2); m.ring(R, -2, tall, "bbGate"); m.solid(R, tall); }
   m.prism(rect(0, -deep / 2, L, deep / 2), tall - beam, tall, "bbGate", COPING, { under: PALE });
   if (m.lod > 1) return;
-  for (const [f, b] of [[-90, -deep / 2 + 0.35], [90, deep / 2 - 0.35]]) { for (const [t, s] of [["LOTTE", -1], ["CASTLE", 1]]) m.sign(t, L / 2 + s * (f < 0 ? 3.1 : -3.1), b, tall + 0.05, f, 1.05, { ink: "#4A423A", glow: 1.4, out: 0 }); if (!m.lod) shield(m, L / 2, b, tall + 0.75, f, 1.05); }
+  for (const [f, b] of [[-90, -deep / 2 + 0.35], [90, deep / 2 - 0.35]]) { for (const [t, s] of [["LOTTE", -1], ["CASTLE", 1]]) m.sign(t, L / 2 + s * (f < 0 ? 2.9 : -2.9), b, tall + 0.05, f, 1.4, { ink: "#4A423A", glow: 1.4, out: 0 }); if (!m.lod) shield(m, L / 2, b, tall + 0.8, f, 1.15); }
   // 경비실: 짙은 유리를 두른 낮은 집
   const [h0, h1, d0, d1] = hut, R = rect(h0, d0, h1, d1); m.ring(R, -1.5, 1.05, "bbGate", { blank: true }); m.ring(R, 1.05, 2.45, "bbGlass", { n: 2 }); m.prism(rect(h0 - 0.4, d0 - 0.4, h1 + 0.4, d1 + 0.4), 2.45, 3.35, "bbPier", "roof", { under: DARK }); m.solid(R, 3.3);
   if (m.lod) return;
   m.sign("방배 롯데캐슬 아르떼", (h0 + h1) / 2, d0 - 0.4, 2.65, -90, 0.42, { ink: "#F0EBDD", glow: 2, most: 6 });
   for (const a of lanes) { m.box(a, 1.4, 0.7, 5, -0.4, 0.16, PALE); m.box(a, 0.4, 0.34, 0.5, 0.16, 1.15, WHITE); m.rod([a, 0.4, 1], [a + 0.5, 0.4, 3.6], 0.045, WHITE); m.box(a, -0.7, 0.36, 0.3, 0.16, 1.5, BLACK); m.solid(rect(a - 0.35, -1.1, a + 0.35, 3.9), 1.1); }
   m.wash([0, -deep / 2], [L, -deep / 2], tall - beam, tall, "warm", { power: 0.7 }); for (const a of [L * 0.3, L * 0.6]) m.pool(a, 0, 8, 0.9);
+}
+
+// 길가의 회색 쇠 난간: 가로대 셋
+function guard(m, pts) {
+  if (!m.lod) for (const [p, q] of runs(pts, 2)) { const h = m.foot(...p) + 0.12, k = m.foot(...q) + 0.12; for (const y of [0.32, 0.58, 0.86]) both(m, p, q, h + y, h + y + 0.06, k + y, k + y + 0.06, RAIL); m.box(p[0], p[1], 0.09, 0.09, h - 0.3, h + 0.98, RAIL); m.fence(p, q, Math.min(h, k) - 1, Math.max(h, k) + 0.95); }
+}
+
+// 지하 주차장으로 내려가는 길: 돌 난간벽 위에 둥근 유리 지붕을 씌웠다
+function ramp(m, P) {
+  const L = P([[-932.5, -2565.2], [-940.5, -2563.4], [-946.4, -2558.6], [-949, -2551.4]]), wide = 6.4, h = m.foot(...L[0]), side = (i, s) => shift(L[i], out(L[Math.max(0, i - 1)], L[Math.min(3, i + 1)], (s * wide) / 2));
+  for (let i = 0; i < 3; i++) {
+    for (const [p, q] of [[side(i, 1), side(i + 1, 1)], [side(i + 1, -1), side(i, -1)]]) { m.wall(p, q, h - 1.5, h + 1, "bbWall"); m.wall(q, p, h - 1.5, h + 1, "bbWall"); m.fence(p, q, h - 2, h + 3); }
+    const ring = [side(i, 1), side(i + 1, 1), side(i + 1, -1), side(i, -1)]; m.cap(ring, h + 0.12, paint("#3B3C3D")); m.vault(L[i], L[i + 1], wide + 0.2, h + 1, 2.3, "clear", { under: "clear", n: 8 });
+  }
+  const at = (i, k) => { const a = side(i, 1), b = side(i, -1), t = k / 8, r = Math.sin(t * Math.PI); return [...mix(a, b, t), h + 1 + 2.25 * r]; }, arch = (i) => [[...side(i, 1), h], ...Array.from({ length: 9 }, (_, k) => at(i, k)), [...side(i, -1), h]];
+  m.plate(arch(3), "bbWall", { both: true }); m.plate(arch(1), BLACK, { both: true }); // 안쪽은 어둡다
 }
 
 export function arteGates(m) {
@@ -175,6 +197,10 @@ export function arteWest(m) {
   const C = P([[-987.8, -2593], [-987.2, -2599], [-984, -2603.4], [-978, -2605.6], [-957.5, -2607.4]]); rocks(m, C, { tall: 0.5, green: 0 }); hedge(m, C.map(([a, b], i) => [a + (i < 3 ? 1 : 0), b + (i > 1 ? 1 : 0)]), { tall: 1.3, wide: 1.4 });
   // 남문과 동쪽 상가 사이, 상가 서쪽
   hedge(m, P([[-848, -2611.2], [-842.6, -2611.4]]), { tall: 1.2 }); iron(m, P([[-849, -2609.8], [-842.4, -2610]]));
+  // 방배천로18길과 20길: 보도 가장자리의 난간과, 가게 앞까지 깔린 보도블록
+  guard(m, P([[-957, -2610], [-943, -2610.8], [-920, -2612], [-893.5, -2613.4]])); guard(m, P([[-860, -2614.9], [-842, -2615.4], [-823.5, -2615.8]])); guard(m, P([[-816, -2616], [-803, -2616.5]])); guard(m, P([[-871.5, -2493.5], [-900, -2492.4], [-926, -2491.7]]));
+  pave(m, P([[-943, -2607.9], [-889.5, -2610], [-885, -2610.4], [-882.6, -2604.6]]), 3); pave(m, P([[-842, -2613.7], [-809, -2614]]), 1.7); pave(m, P([[-869.6, -2499.2], [-925.4, -2497.1]]), 4.6);
+  if (m.lod < 2) ramp(m, P);
   // 남쪽 동 앞의 가게 뒤 산울타리
   hedge(m, P([[-934, -2597.6], [-890, -2599.4]]), { tall: 0.9, wide: 0.7 });
   T([[-983.4, -2503, 9, 4], [-984, -2512, 10, 0], [-983.2, -2521, 8, 3], [-984.4, -2531, 10, 0], [-983.6, -2541, 9, 4], [-984.8, -2551, 9, 3], [-984.4, -2561, 11, 0], [-985.4, -2571, 9, 4], [-984.6, -2581, 9, 3], [-984.4, -2593, 8, 4], [-976, -2601.5, 8, 3], [-966, -2603.6, 8, 0], [-978, -2497, 8, 0], [-968, -2497.4, 9, 4], [-956, -2497.6, 8, 3], [-946, -2498, 8, 0], [-862.4, -2499.6, 9, 4], [-866, -2501.4, 8, 0], [-852.2, -2412, 8, 3], [-852.6, -2430, 9, 4], [-853, -2446, 8, 0], [-853.6, -2462, 8, 3]]);
@@ -197,8 +223,8 @@ export function arteEast(m) {
   rocks(m, A, { tall: 0.85, green: 0.55 }); hedge(m, back(1.3), { tall: 1.45, wide: 1 }); iron(m, back(2.7), { tall: 1.4 });
   const S = P([[-753.4, -2576], [-721, -2558.6], [-701, -2547.4], [-699.4, -2539]]); rocks(m, S, { tall: 0.45, green: 0 }); hedge(m, S.map((p, i) => shift(p, out(S[Math.max(0, i - 1)], S[Math.min(3, i + 1)], -0.9))), { tall: 1.2 });
   // 공원 쪽
-  const K = P([[-797.7, -2614.6], [-797, -2575.6], [-754, -2575]].reverse()); iron(m, K, { tall: 1.4 }); hedge(m, K.map((p, i) => shift(p, i ? (i < 2 ? [-0.6, 0.6] : [-0.6, 0]) : [0, 0.6])), { tall: 1.2, wide: 0.7, solid: false });
-  iron(m, P([[-808.8, -2614.8], [-798, -2614.8]]), { tall: 1.3 });
+  const K = P([[-797.6, -2613.6], [-797, -2575.6], [-754, -2575]].reverse()); iron(m, K, { tall: 1.4 }); hedge(m, K.map((p, i) => shift(p, i ? (i < 2 ? [-0.6, 0.6] : [-0.6, 0]) : [0, 0.6])), { tall: 1.2, wide: 0.7, solid: false });
+  iron(m, P([[-808.8, -2613.6], [-798, -2613.8]]), { tall: 1.3 });
   T([[-771, -2407, 9, 0], [-763, -2420, 10, 4], [-756, -2433, 9, 3], [-749, -2446, 10, 0], [-741, -2461, 9, 4], [-733, -2476, 10, 0], [-725.6, -2491, 9, 3], [-718, -2506, 10, 0], [-712, -2519, 9, 4], [-704.6, -2534, 10, 0], [-705, -2545, 8, 3], [-717, -2552.6, 9, 4], [-730, -2560, 9, 0], [-744, -2567.6, 9, 3]]);
   // 햇님어린이공원: 붉은 벽돌 마당, 하얀 둥근 그늘막 셋, 길가의 쇠 난간
   const [[x0, y0], [x1, y1]] = P([[-793, -2614.4], [-764, -2592]]); court(m, x0, y0, x1, y1, "bbBrick", { step: 3.6, lift: 0.07 });

@@ -219,7 +219,7 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
    아파트의 생김새는 `web_mobile/assets/tour-cards.js`에 단지마다 한 줄(벽과 유리의 색, 옆벽의 띠, 지붕 모양, 이름, 야간 조명)로 적고, `tour-homes.js`가 그것을 읽어
    벽마다 거실 창, 계단실, 옆벽을 늘어놓는다. 단지를 사진대로 고칠 때는 그 한 줄만 고치면 되고 조각을 다시 자르지 않는다. 적지 않은 단지는 상표와 지은 해로 고른다.
    그다음 `python scripts\tour_yards.py <작업 폴더>`: 단지마다 정문, 놀이터, 정자, 운동시설 자리를 찾아 `yards.json`에 적는다. 서울 전체에 7분쯤 걸린다.
-   지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다.
+   지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다. 지도에 없는 골목은 `scripts/tour_lanes.py`에 적고 같은 폴더를 주어 이어서 넣는다.
    땅 높이만 바꿀 때는 구를 다시 만들지 않는다. 지금 구역들을 다른 폴더에 두고 `python scripts\build_region.py ground <작업 폴더> <지금 구역 폴더>`로 높이만 다시 입힌 뒤 7번을 한다(서울 전체에 두세 시간).
    다리와 물가의 길만 다시 셈할 때는 같은 방법으로 `python scripts\build_region.py decks <작업 폴더> <지금 구역 폴더>`를 쓴다. 땅과 집은 그대로 두고 `decks`만 바꾼다.
 7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
