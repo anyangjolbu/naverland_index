@@ -1,7 +1,7 @@
 // 더현대 서울의 안: 서쪽 문으로 들면 유리 천장까지 트인 워터폴 가든이다. 흰 물결 발코니가 다섯 층을 두르고, 에스컬레이터로 5층 사운즈 포레스트까지 오른다.
 // 검은 못과 흰 물그릇, 가는 물줄기의 폭포, 떠 있는 둥근 화단, 5층의 잔디와 나무와 둥근 정자, 천막 같은 흰 천장과 붉은 뼈대는 공개된 사진의 모습을 따랐다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261226inside15";
-import * as D from "./tour-decor.js?v=20261226inside15";
+import { box4, dice, skin } from "./tour-nook.js?v=20261226smooth1";
+import * as D from "./tour-decor.js?v=20261226smooth1";
 
 // 문은 겉모습(tour-site-yeouido.js의 hyundai)에서 처마 밑으로 들어간 서쪽 가게 벽 [a -53.1, b 0]
 export const SITE = {

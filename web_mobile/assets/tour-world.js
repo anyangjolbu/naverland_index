@@ -1,8 +1,8 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226inside15";
-import { half } from "./tour-tier.js?v=20261226inside15";
+import { dress } from "./tour-air.js?v=20261226smooth1";
+import { half } from "./tour-tier.js?v=20261226smooth1";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -217,6 +217,17 @@ export function spans(shape, ground) {
     const reach = (p, sign) => { let s = 0; while (s < 12 && !isle(p) && ground.at(p[0] + dir[0] * s * sign, p[1] + dir[1] * s * sign) < FOOTBRIDGE - 0.55) s += 0.5; return s + 0.6; };
     return { half, a, b, dir, from: i ? -half : -reach(a, -1), to: i < pts.length - 2 ? l + half : l + reach(b, 1) };
   })).filter(Boolean);
+}
+// 보행교 난간이 서는 토막 [[부터, 까지]…]. 섬에 닿거나 다른 보행교와 만나는 데는 트여 있어 걸어서 드나든다
+export function railRuns(shape, gaps, gap, side, trim = 0) {
+  const { half, a, dir: [ux, uy], from, to } = gap, end = to - trim, o = side * half, out = [];
+  const over = (g, x, y) => { const dx = x - g.a[0], dy = y - g.a[1], s = dx * g.dir[0] + dy * g.dir[1]; return s > g.from && s < g.to && Math.abs(dy * g.dir[0] - dx * g.dir[1]) < g.half - 0.05; };
+  for (let s = from + trim; s < end - 0.01; s += 0.5) {
+    const e = Math.min(s + 0.5, end), m = (s + e) / 2, x = a[0] + ux * m - uy * o, y = a[1] + uy * m + ux * o, last = out[out.length - 1];
+    if (shape.floats.some(({ ring }) => inside(x, y, ring)) || gaps.some((g) => g !== gap && over(g, x, y))) continue;
+    if (last && s - last[1] < 0.01) last[1] = e; else out.push([s, e]);
+  }
+  return out;
 }
 
 // 지하로 내려가는 길에서 하늘이 보이는 토막들. 땅이 천장보다 넉넉히 높은 데서부터 덮인다

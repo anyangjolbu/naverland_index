@@ -1,7 +1,7 @@
 // 서초동의 문화 건물: 예술의전당(오페라하우스, 음악당, 미술관, 서예박물관)과 국립국악원.
 // 윤곽은 건축물대장의 도형이고, 처마와 기둥의 자리는 광장과 하늘에서 찍은 사진의 비율로 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226inside15";
-import { MADE, paint } from "./tour-world.js?v=20261226inside15";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226smooth1";
+import { MADE, paint } from "./tour-world.js?v=20261226smooth1";
 
 const RAD = Math.PI / 180;
 const long = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -262,5 +262,9 @@ export function gugak(m) {
   m.frame(0, 0, 1, 0, 62.8, 0.24); hanok(m, [[1360.2, -3235.1], [1395.2, -3221.6], [1382, -3186.4], [1346.7, -3199.7]], 9, 4.6);
   if (m.lod) return;
   m.frame(0, 0, 1, 0, 59.6, 0.33);
-  m.sign("국립국악원 예악당", 1282, -3142.4, 10.2, 69, 1.6, { ink: "#3A3128", glow: 1.4 });
+  // 예악당 문 앞의 차양: 지도에 4m 높이로 있는 얇은 지붕
+  const eave = [[1277.8, -3141.5], [1294.2, -3135.4], [1295.5, -3137.9], [1279.1, -3144]], g = Math.max(...eave.map((p) => m.foot(...p)));
+  m.prism(eave, g + 3.6, g + 4.05, "eaveWood", "giwa", { under: "eaveWood" });
+  for (const t of [0.04, 0.32, 0.68, 0.96]) { const a = 1278 + 16.2 * t, b = -3141.7 + 6.1 * t; m.rod([a, b, m.foot(a, b) - 0.3], [a, b, g + 3.6], 0.17, paint("#5A3A28"), { sides: 8 }); m.solid(rect(a - 0.2, b - 0.2, a + 0.2, b + 0.2), g + 3.6); }
+  m.sign("국립국악원 예악당", 1286.8, -3140.6, 10.2, 69, 1.6, { ink: "#3A3128", glow: 1.4 });
 }
