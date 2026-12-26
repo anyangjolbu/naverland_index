@@ -202,9 +202,9 @@ async function wideGround(parts, px, py, ground) {
 }
 
 // 조각 [ox, oy] 안의 큰 건물을 짓는다. 모양 하나가 잘못되어도 동네는 그대로 선다
-async function monuments(parts, ox, oy, lod, ground, piles) {
-  const mason = new Mason(...PLOT([ox, oy]), lod, ground, piles);
-  for (const part of parts) try { (await shapeOf(part))(mason); } catch (error) { console.error(part.shape, error); }
+async function monuments(parts, ox, oy, lod, ground, piles, spans = null) {
+  const mason = Object.assign(new Mason(...PLOT([ox, oy]), lod, ground, piles), { spans, strips: [] }); // spans: 한강 다리의 겉모양(tour-bridge.js)이 따라갈 판, strips: 그 다리가 제 교각을 세워 지도의 기둥을 뺄 곳
+  for (const part of parts) try { mason.part = part; (await shapeOf(part))(mason); } catch (error) { console.error(part.shape, error); }
   return mason;
 }
 
@@ -238,7 +238,7 @@ async function near(name, model, ox, oy) {
   clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
-  const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
+  const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow }, shape.spans);
   const pave = paveOf([{ pile: grand.grand }, { pile: stuff, painted: true }], grand.ground, grand.decks); // 아직 큰 건물만 쌓여 있을 때 읽는다
   shape.garden = grand.trees;
   const land = layPiece({ ...shape, around: [...shape.around.filter((_, i) => !lost.has(i)), ...grand.solids, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
@@ -264,7 +264,7 @@ async function near(name, model, ox, oy) {
   const named = [...boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff), ...grand.boards];
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
   buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made), spans: shape.spans }, ground);
-  if (shape.spans) buildSpans(shape.spans, stuff, openOf(shape, ground));
+  if (shape.spans) buildSpans(shape.spans, stuff, openOf(shape, ground), false, grand.strips);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
   const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits, (x, y) => x >= -SIDE / 2 && x < SIDE / 2 && y >= -SIDE / 2 && y < SIDE / 2);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
@@ -407,9 +407,9 @@ async function mid(name, model, ox, oy) {
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
     const spans = decks.length ? new Spans(decks, ground) : null;
-    if (spans) buildSpans(spans, pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
-    const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }) : null;
+    const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }, spans) : null;
+    if (spans) buildSpans(spans, pile, ground, true, grand?.strips);
     if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
     const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: sites.any ? wooded(flat, sites, px, py) : flat, spans };
@@ -428,8 +428,9 @@ async function far(name, block, i0, j0) {
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
     for (const b of houses) b.ring = slim(b.ring, 1.2);
     out.pile("town", raiseFar(houses, base.looks, [px, py], false), spot);
-    if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
-    if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
+    const spans = decks.length ? new Spans(decks, ground) : null, grand = tall.length ? await monuments(tall, ox, oy, 2, ground, { stuff: pile }, spans) : null;
+    if (spans) buildSpans(spans, pile, ground, true, grand?.strips);
+    if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
     parts.push(...out.parts);
     given.push(...out.given);

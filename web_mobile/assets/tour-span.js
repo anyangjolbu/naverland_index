@@ -242,7 +242,8 @@ function lined({ half, lanes }) {
   return out;
 }
 
-export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀리서만 볼 다리
+export function buildSpans(spans, pile, ground, rough = false, strips = []) { // rough: 멀리서만 볼 다리, strips: 제 교각을 따로 세우는 다리(tour-bridge.js)라 기둥을 놓지 않을 곳
+  const own = ([x, y], [a, b]) => strips.some(({ x: p, y: q, ux, uy, s0, s1, wide }) => { const s = (x - p) * ux + (y - q) * uy; return s > s0 && s < s1 && Math.abs((y - q) * ux - (x - p) * uy) < wide && Math.abs(a * ux + b * uy) > 0.93; });
   const tar = paint("#4A4B4E"), slab = paint("#A5A196", MADE.stone), low = paint("#827F77"), rail = paint("#B9B7AF", MADE.stone), steel = paint("#8D9499", MADE.metal), stone = paint("#B4AC9F", MADE.stone), gravel = paint("#7B756C"), track = paint("#5A5552", MADE.metal), white = paint("#DADAD4"), yellow = paint("#D8A93A");
   spans.list.forEach((d, n) => {
     if (d.brink) return;
@@ -290,7 +291,7 @@ export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀�
       if (kind === RAIL && away < 1500) for (const o of [-0.72, 0.72]) strip(i, o - 0.05, o + 0.05, 0.16, track);
       since += long;
       const room = tall - thick; // 기둥: 서른 걸음마다, 다른 판을 뚫지 않게
-      if (kind !== STAIRS && room > 2.4 && since > (kind === FOOT ? 16 : 32) && i) {
+      if (kind !== STAIRS && room > 2.4 && since > (kind === FOOT ? 16 : 32) && i && !own(pts[i], d.way[i])) {
         since = 0;
         let hit = false;
         if (away < 1500) spans.over(...pts[i], (h, _, __, ___, m) => { if (m !== n && h < top[i] - 2) hit = true; });

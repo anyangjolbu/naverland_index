@@ -44,6 +44,12 @@ export class Glow extends Pile {
     this.quad(put(s0, from), put(s1, from), put(s1, to), put(s0, to));
   }
 
+  // wash와 같은 빛을 기울거나 굽은 면에 비춘다: 아래 끝 a, b와 위 끝 c, d([x, y, 높이], a-b-c-d로 한 바퀴). 빛은 아래에서 올라온다. n은 바깥 방향 [x, y]
+  sweep([a, b, c, d], [nx, ny], hue = "warm", { power = 1, out = 0.07 } = {}) {
+    const reach = Math.max(d[2] - a[2], c[2] - b[2], 0.1), look = [...ink(hue, power), 0], put = (p, u, v) => this.point(p[0] + nx * out, p[2], p[1] + ny * out, nx, 0, ny, u, v, WASH, reach, look), long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    this.quad(put(a, 0, 0), put(b, long, 0), put(c, long, c[2] - b[2]), put(d, 0, d[2] - a[2]));
+  }
+
   // 네 점 [x, y, 높이]에 걸친 LED 화면. wide와 tall은 그 크기(m)
   wave([a, b, c, d], wide, tall, power = 1) {
     const look = [power, 0, 0, tall], put = (p, u, v) => this.point(p[0], p[2], p[1], 0, 1, 0, u, v, WAVE, wide, look);

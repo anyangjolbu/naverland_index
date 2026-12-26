@@ -243,7 +243,7 @@ export function nodeul(m) {
   // 서쪽 잔디마당을 보고 놓인 긴 나무 의자 세 줄
   for (let i = 0; i < 3; i++) for (const [b, l] of [[-38.5, 18], [-55.5, 11]]) for (const o of [0, 1.7]) m.box(-60 - i * 6 - o, b, 1, l, 0, 0.45, "nyNdWood");
   // 마당의 잔디와 나무 바닥, 갈색 화단
-  for (const [a0, y0, a1, y1, skin] of [[-15, -45, 11, -29, "lawn"], [-18, -58, 2, -50, "lawn"], [17, -43, 27, -32, "nyNdWood"], [-54, -44, -46, -34, "nyNdWood"], [6, -58, 16, -50, "nyNdWood"]]) box(a0, y0, a1, y1, 0, skin === "lawn" ? 0.28 : 0.2, skin === "lawn" ? "nyNdStone" : skin, skin);
+  for (const [a0, y0, a1, y1, skin] of [[-15, -45, 11, -29, "lawn"], [-18, -58, 2, -50, "lawn"], [17, -43, 27, -32, "nyNdWood"], [-54, -44, -46, -34, "nyNdWood"], [6, -58, 16, -50, "nyNdWood"]]) { box(a0, y0, a1, y1, 0, skin === "lawn" ? 0.28 : 0.2, skin === "lawn" ? "nyNdStone" : skin, skin); m.deck(rect(a0, y0, a1, y1), skin === "lawn" ? 0.28 : 0.2); }
   if (m.lod) return;
   for (const [a0, y0, a1, y1] of [[-6, -31.5, 10, -29.4], [28, -43, 29.6, -31], [-20, -57, -18.2, -50]]) { box(a0, y0, a1, y1, 0, 0.6, "nyNdWood", "nyNdWood"); box(a0 + 0.2, y0 + 0.2, a1 - 0.2, y1 - 0.2, 0.6, 1.3, "nyNdReed", "nyNdReed"); }
   // 난간, 승강기 탑, 테라스로 오르는 계단
