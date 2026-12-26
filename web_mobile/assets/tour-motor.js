@@ -25,6 +25,8 @@ export const MOTORS = {
   flat6: { twin: true, idle: 850, red: 7500, fire: even(6, 2), wide: 80, uneven: 0.09, loose: 0.04, pipe: [1.3, 0.56, 0.55, 0.36], cross: 0.45, muffle: [900, 3300], tone: [[200, 1.0, 3], [480, 1.3, 4], [1250, 1.6, 2]], brass: 0.5, drive: 1.0, air: 0.06, intake: 0.45, tick: 0.01, vol: 1.60 },
   // 아벤타도르: 12기통. 낮게는 묵직하고 높게는 맑게 뻗는다
   v12: { twin: true, idle: 920, red: 8500, fire: even(12, 2), wide: 92, uneven: 0.09, loose: 0.03, pipe: [1.05, 0.58, 0.62, 0.36], cross: 0.3, muffle: [900, 3600], tone: [[160, 0.9, 4], [430, 1.2, 3], [980, 1.4, 3]], brass: 0.45, drive: 1.1, air: 0.04, intake: 0.4, tick: 0.005, vol: 1.32 },
+  // 전기차: 터지는 것이 없다. 바퀴와 함께 도는 모터와 톱니가 가늘게 운다(Hum)
+  ev: { hum: true, idle: 0, red: 15000, vol: 0.5 },
 };
 
 // 배기 밸브가 열려 압력이 빠져나가는 한 번의 모양: 확 솟았다 잦아들고, 피스톤이 밀어내는 나머지가 뒤따른다. 가로는 0~360도
@@ -178,12 +180,42 @@ export class Motor {
   }
 }
 
+// 전기 모터: 회전수를 따라 오르는 몇 가닥의 맑은 울음과, 밟을 때 짙어지는 낮은 떨림. 천천히 갈 때는 둘레에 알리는 은은한 소리를 낸다
+class Hum {
+  constructor(rate) { Object.assign(this, { rate, m: MOTORS.ev, rpm: 0, load: 0, fade: 0, goal: 1, wind: 0, low: 0, sway: 0, at: new Float64Array(7) }); }
+
+  start() { this.rpm = 0; this.fade = 0; }
+
+  pop() {}
+
+  render(left, right, n, rpm, load) {
+    const { m, rate, at } = this, quick = 1 - Math.exp(-1 / (rate * 0.06)), press = 1 - Math.exp(-1 / (rate * 0.08));
+    const wave = (k, hz) => { at[k] = (at[k] + hz / rate) % 1; return Math.sin(at[k] * TAU); };
+    for (let i = 0; i < n; i++) {
+      this.rpm += quick * (rpm - this.rpm);
+      this.load += press * (load - this.load);
+      this.fade += (this.goal - this.fade) * 0.0004;
+      const spin = this.rpm / 60, high = hold(this.rpm / m.red, 0, 1), pull = 0.22 + 0.78 * this.load, slow = Math.max(0, 1 - high * 7), rise = Math.min(1, high * 9);
+      if ((i & 63) === 0) this.sway += 0.03 * ((Math.random() * 2 - 1) - this.sway);
+      this.wind += 0.05 * ((Math.random() * 2 - 1) - this.wind);
+      const whine = wave(0, spin * 7.2) * 0.085 * pull * rise * (1 - high * 0.55) + wave(1, spin * 14.5 * (1 + this.sway * 0.002)) * 0.028 * pull * rise * (1 - high * 0.75);
+      const deep = wave(2, 46 + spin * 1.5) * 0.12 * this.load + wave(3, 92 + spin * 3) * 0.075 * this.load * (0.6 + 0.4 * rise);
+      const soft = (wave(4, 233 + spin * 2.2) * 0.02 + wave(5, 311 + spin * 2.9) * 0.014) * slow * (0.8 + this.sway);
+      const x = (whine + deep + soft + this.wind * 0.35 * (0.12 + high) * pull) * m.vol * 1.7 * this.fade;
+      left[i] = x;
+      if (right !== left) right[i] = x;
+    }
+  }
+}
+
+export const motorOf = (rate, name) => (MOTORS[name]?.hum ? new Hum(rate) : new Motor(rate, name));
+
 // 자동 변속기. 속도와 가속 페달에서 회전수를 얻는다. 살살 밟으면 일찍 올리고, 끝까지 밟으면 늦게 올린다
 export class Gearbox {
   constructor({ top, gears, voice }) {
     const m = this.m = MOTORS[voice] || MOTORS.city, n = gears;
     this.sport = m.red > 6500;
-    this.ends = Array.from({ length: n }, (_, i) => (top / 3.6) * mix(0.29, 1.16, (i / (n - 1)) ** 0.94)); // 단마다 한계 회전수에 닿는 속도(m/s)
+    this.ends = Array.from({ length: n }, (_, i) => (top / 3.6) * mix(0.29, 1.16, n > 1 ? (i / (n - 1)) ** 0.94 : 1)); // 단마다 한계 회전수에 닿는 속도(m/s)
     Object.assign(this, { gear: 0, mood: 0, cut: 0, rest: 0, rpm: m.idle, load: 0, shifted: 0 });
   }
 
@@ -199,7 +231,7 @@ export class Gearbox {
       if (at(this.gear) > up && this.gear < ends.length - 1) { this.gear++; this.shifted = 1; this.cut = sport ? 0.09 : 0.24; this.rest = sport ? 0.42 : 0.8; }
       else if (this.gear && at(this.gear) < down && at(this.gear - 1) < up * 0.97) { this.gear--; this.shifted = -1; this.cut = sport ? 0.05 : 0.2; this.rest = sport ? 0.3 : 0.6; }
     }
-    const slip = m.idle + gas * (m.red - m.idle) * (sport ? 0.34 : 0.24); // 막 출발할 때는 클러치가 미끄러진다
+    const slip = m.hum ? 0 : m.idle + gas * (m.red - m.idle) * (sport ? 0.34 : 0.24); // 막 출발할 때는 클러치가 미끄러진다
     this.rpm = Math.min(m.red, Math.max(m.idle, at(this.gear), this.gear ? 0 : slip));
     this.load = gas * (this.cut ? (sport ? 0.12 : 0.55) : 1) * mix(1, 0.75, (this.rpm / m.red) ** 4);
     return this;
@@ -212,7 +244,7 @@ if (typeof registerProcessor === "function") {
     static get parameterDescriptors() { return [{ name: "rpm", defaultValue: 800, automationRate: "k-rate" }, { name: "load", defaultValue: 0, automationRate: "k-rate" }]; }
     constructor(options) {
       super();
-      this.motor = new Motor(sampleRate, options.processorOptions.voice);
+      this.motor = motorOf(sampleRate, options.processorOptions.voice);
       this.port.onmessage = ({ data }) => { if (data.start) this.motor.start(); if (data.pop) this.motor.pop(data.pop); if (data.stop) this.motor.goal = 0; if (data.end) this.over = true; };
     }
     process(inputs, [out], { rpm, load }) { this.motor.render(out[0], out[1] || out[0], out[0].length, rpm[0], load[0]); return !this.over; }

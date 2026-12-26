@@ -3,17 +3,17 @@
 // 여기서는 재료를 입혀 끼웠다가 멀어지면 걷어 낸다. 자료는 scripts/tour_core.py가 만든다.
 // 탑(Hull)과 마당(Core)을 따로 세운다. 탑은 도시가 보이는 데까지 그대로 서 있고, 다가가면 마당이 생기고 벽의 그림만 고운 것으로 바뀐다. 그래서 드론으로 멀어져도 같은 건물이다.
 import { DataTexture, Group, Vector2, Vector4 } from "./vendor/three.js?v=188c";
-import { acro } from "./tour-acro.js?v=20261227afar3";
-import { sheetTexture, still } from "./tour-cell.js?v=20261227afar3";
-import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261227afar3";
-import { one } from "./tour-one.js?v=20261227afar3";
-import { pentas } from "./tour-pentas.js?v=20261227afar3";
-import { Shrubs } from "./tour-shrub.js?v=20261227afar3";
-import { Jets } from "./tour-sight.js?v=20261227afar3";
-import { glassOf, towerMaterial } from "./tour-tower.js?v=20261227afar3";
-import { SCULPT } from "./tour-tree.js?v=20261227afar3";
-import { upload } from "./tour-tier.js?v=20261227afar3";
-import { paneMaterial } from "./tour-world.js?v=20261227afar3";
+import { acro } from "./tour-acro.js?v=20261227hull1";
+import { sheetTexture, still } from "./tour-cell.js?v=20261227hull1";
+import { leafMaterial, rockMaterial, waterMaterial } from "./tour-garden.js?v=20261227hull1";
+import { one } from "./tour-one.js?v=20261227hull1";
+import { pentas } from "./tour-pentas.js?v=20261227hull1";
+import { Shrubs } from "./tour-shrub.js?v=20261227hull1";
+import { Jets } from "./tour-sight.js?v=20261227hull1";
+import { glassOf, towerMaterial } from "./tour-tower.js?v=20261227hull1";
+import { SCULPT } from "./tour-tree.js?v=20261227hull1";
+import { upload } from "./tour-tier.js?v=20261227hull1";
+import { paneMaterial } from "./tour-world.js?v=20261227hull1";
 
 export const STYLES = { acro, pentas, one }; // 집과 마당의 꼴. 단지의 자료(c/<번호>.json)가 이름으로 고른다
 export const PLOTS = { 107613: [

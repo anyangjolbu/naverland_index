@@ -46,8 +46,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url), at = url.pathname;
     if (at.startsWith("/api/") || at.startsWith("/ws/")) return server(request, env, url);
-    if (at === "/") return page(env, url, "/index.html");
-    if (at === "/desktop") return page(env, url, "/desktop.html");
+    if (at === "/") return page(env, url, "/pages/home.txt");
+    if (at === "/desktop") return page(env, url, "/pages/desktop.txt");
     return file(request, env, url);
   },
   /** Once an hour by day: a start is enough, the server then asks for the deals and statistics of the day by itself. */

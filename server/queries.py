@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from statistics import median
 from typing import Any
 
-from . import alerts, config, repo, settings
+from . import alerts, config, gongsi, repo, settings
 from .models import EVENT_KINDS, KST, now_iso
 
 Row = sqlite3.Row
@@ -364,6 +364,7 @@ def complex_detail(conn: sqlite3.Connection, complex_no: str, area_band: str = "
         "counts": _counts(conn, used),
         "monthly": [dict(r) for r in monthly],
         "deals": [dict(r) for r in deals],
+        "gongsi": gongsi.of(conn, complex_no, area_band),
         "events": events(conn, limit=COMPLEX_EVENTS, complex_no=complex_no)["items"],
         "links": {
             "naver": f"https://fin.land.naver.com/complexes/{complex_no}",

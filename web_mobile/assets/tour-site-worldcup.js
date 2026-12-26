@@ -1,10 +1,10 @@
 // 상암: 방패연을 닮은 흰 지붕의 서울월드컵경기장과 디지털미디어시티의 방송국들
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리에서 찍은 사진에서 재었다.
-import { area, circle, rect } from "./tour-mason.js?v=20261227afar3";
-import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227afar3";
-import { put } from "./tour-site-hanok.js?v=20261227afar3";
-import { stairs } from "./tour-site-stone.js?v=20261227afar3";
-import { MADE, paint } from "./tour-world.js?v=20261227afar3";
+import { area, circle, rect } from "./tour-mason.js?v=20261227hull1";
+import { DARK, helipad, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227hull1";
+import { put } from "./tour-site-hanok.js?v=20261227hull1";
+import { stairs } from "./tour-site-stone.js?v=20261227hull1";
+import { MADE, paint } from "./tour-world.js?v=20261227hull1";
 
 const LIME = paint("#EDEEEA", 0.1), MAST = paint("#E4E6E4", 0.06), CAST = paint("#B4B0A6", MADE.concrete), TRUSS = paint("#4A4F52", MADE.metal), RED = paint("#A6262B", 0.12), RIM = paint("#A9B1B4", MADE.metal);
 const oval = (ra, rb, p = 2, x = 0, y = 0) => (t) => { const c = Math.cos(t), s = Math.sin(t), k = (Math.abs(c / ra) ** p + Math.abs(s / rb) ** p) ** (-1 / p); return [x + c * k, y + s * k]; };
@@ -87,5 +87,5 @@ export function ytn(m) {
   m.box(8, 4, 34, 16, H, H + 5, "louver", { roof: "roof" }); if (near(m)) { m.sign("YTN", 2, -22.5, H - 6, 270, 7, { ink: "#C81E27", glow: 3, most: 24 }); m.sign("YTN", 33.3, 0, H - 6, 0, 7, { ink: "#C81E27", glow: 3, most: 24 }); m.box(4, -22.9, 50, 0.8, 7, 10, DARK); m.wall([-20.5, -23.4], [28.5, -23.4], 7.4, 9.6, "led"); dish(m, -14, -14, H, 2.6); dish(m, -8, -17, H, 2.2); dish(m, -17, -8, H, 2.2); }
 }
 export function cjenm(m) {
-  put(m, -8926.4, 8012.4, -39.47, 76, 60); const R = [[-30.3, -22.7], [-14.4, -23.9], [-15.6, -31.7], [30.6, -31.7], [31.4, -26.1], [38.1, -26.8], [39.3, 16.2], [31.9, 15.7], [32.2, 24.2], [-6.8, 24.8], [-6.5, 33.1], [-37.7, 33.8], [-39.1, -7.6], [-30.5, -7.8]], H = 82; mass(m, R, -4, 7, "squareShop", { roof: null }); mass(m, R, 7, H, "dmcGlass", { roof: "deckRoof" }); m.solid(R, H); m.prism(rect(-14, -12, 16, 14), H, H + 7, "louver", WHITE); helipad(m, 1, 1, H + 8, 8); if (near(m)) { m.sign("CJ ENM", 8, -31.8, H - 6, 270, 5, { ink: "#FFFFFF", glow: 2.8, most: 36 }); m.sign("CJ ENM", -39.1, 14, H - 6, 180, 5, { ink: "#FFFFFF", glow: 2.8, most: 30 }); m.wall([24, -32.2], [-8, -32.2], 12, 30, "dark"); m.wall([-7.2, -32.3], [23.2, -32.3], 12.6, 29.4, "led"); }
+  put(m, -8926.4, 8012.4, -39.47, 76, 60); const R = [[-30.3, -22.7], [-14.4, -23.9], [-15.6, -31.7], [30.6, -31.7], [31.4, -26.1], [38.1, -26.8], [39.3, 16.2], [31.9, 15.7], [32.2, 24.2], [-6.8, 24.8], [-6.5, 33.1], [-37.7, 33.8], [-39.1, -7.6], [-30.5, -7.8]], H = 82; mass(m, R, -4, 7, "squareShop", { roof: null }); mass(m, R, 7, H, "dmcGlass", { roof: "deckRoof" }); m.solid(R, H); m.prism(rect(-14, -12, 16, 14), H, H + 7, "louver", WHITE); helipad(m, 1, 1, H + 8, 8); if (near(m)) { m.sign("DDMC", 8, -31.8, H - 6, 270, 5, { ink: "#FFFFFF", glow: 2.8, most: 36 }); m.sign("DDMC", -39.1, 14, H - 6, 180, 5, { ink: "#FFFFFF", glow: 2.8, most: 30 }); m.wall([24, -32.2], [-8, -32.2], 12, 30, "dark"); m.wall([-7.2, -32.3], [23.2, -32.3], 12.6, 29.4, "led"); }
 }

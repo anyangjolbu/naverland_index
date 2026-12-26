@@ -4,16 +4,16 @@
 
 const TIERS = [
   { // 가장 가볍게: 폰에서도 끊겼을 때
-    ratios: [1.3, 1.15, 1], smooth: false, shadow: 1024, close: 70, ground: [1024, 2048], wall: 2, matter: 256, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.5, old: 2, plans: [1024, 1024], body: 1024, folk: 18, cars: 40, rest: 30,
+    ratios: [1.3, 1.15, 1], smooth: false, shadow: 1024, close: 70, ground: [1024, 2048], wall: 2, matter: 256, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.5, old: 2, plans: [1024, 1024], body: 1024, folk: 18, cars: 40, rest: 30, brands: 4,
   },
   { // 카카오톡 같은 앱 안의 창: 폰과 같이 촘촘하게 그리되, 이런 창이 버틴 가장 가벼운 단계만큼만 메모리를 쓴다
-    ratios: [1.7, 1.45, 1.2, 1], smooth: false, shadow: 1024, close: 70, ground: [1024, 2048], wall: 2, matter: 256, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.75, old: 2, plans: [1024, 1024], body: 1024, folk: 30, cars: 60, rest: 90,
+    ratios: [1.7, 1.45, 1.2, 1], smooth: false, shadow: 1024, close: 70, ground: [1024, 2048], wall: 2, matter: 256, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.75, old: 2, plans: [1024, 1024], body: 1024, folk: 30, cars: 60, rest: 90, brands: 8,
   },
   { // 폰의 사파리와 크롬
-    ratios: [1.7, 1.45, 1.2, 1], smooth: true, shadow: 2048, close: 100, ground: [1536, 2048], wall: 2, matter: 384, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.75, old: 2, plans: [1536, 1400], body: 1536, folk: 30, cars: 60, rest: 90,
+    ratios: [1.7, 1.45, 1.2, 1], smooth: true, shadow: 2048, close: 100, ground: [1536, 2048], wall: 2, matter: 384, leaf: 2, cloud: 2, tree: 128, glow: 1024, letter: 0.75, old: 2, plans: [1536, 1400], body: 1536, folk: 30, cars: 60, rest: 90, brands: 14,
   },
   { // PC
-    ratios: [2, 1.7, 1.45, 1.2, 1], smooth: true, shadow: 4096, close: 130, ground: [2048, 2048], wall: 1, matter: 512, leaf: 1, cloud: 1, tree: 256, glow: 2048, letter: 1, old: 1, plans: [2048, 1700], body: 2048, folk: 44, cars: 85, rest: 150,
+    ratios: [2, 1.7, 1.45, 1.2, 1], smooth: true, shadow: 4096, close: 130, ground: [2048, 2048], wall: 1, matter: 512, leaf: 1, cloud: 1, tree: 256, glow: 2048, letter: 1, old: 1, plans: [2048, 1700], body: 2048, folk: 44, cars: 85, rest: 150, brands: 99,
   },
 ];
 // ratios: 화면 화소의 촘촘한 정도(느리면 뒤로 간다), smooth: 가장자리를 매끈하게, shadow: 그림자 지도 한 장의 화소, close: 또렷한 그림자가 닿는 거리(m),

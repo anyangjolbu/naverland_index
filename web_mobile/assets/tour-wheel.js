@@ -1,11 +1,12 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261227afar3";
-import { DOORS } from "./tour-car.js?v=20261227afar3";
-import { Gearbox } from "./tour-motor.js?v=20261227afar3";
-import { SHAPE } from "./tour-drive.js?v=20261227afar3";
-import { DRIVERS } from "./tour-look.js?v=20261227afar3";
-import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261227afar3";
+import { BRANDS } from "./tour-brands.js?v=20261227hull1";
+import { Cabin } from "./tour-cabin.js?v=20261227hull1";
+import { CARS, DOORS, lowSeat } from "./tour-car.js?v=20261227hull1";
+import { Gearbox } from "./tour-motor.js?v=20261227hull1";
+import { SHAPE } from "./tour-drive.js?v=20261227hull1";
+import { DRIVERS } from "./tour-look.js?v=20261227hull1";
+import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261227hull1";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),
@@ -24,6 +25,7 @@ export const RIDES = [
   { name: "포르쉐 911", top: 205, back: 28, pull: 12.8, stop: 17.5, lock: 0.58, grip: 13.4, mass: 1.5, far: 6.1, high: 1.3, eye: [0.34, 1.06, -0.05], gears: 7, voice: "flat6", pop: 0.85 },
   { name: "GT 쿠페", top: 195, back: 26, pull: 11.9, stop: 16.4, lock: 0.57, grip: 12.4, mass: 1.6, far: 6.2, high: 1.25, eye: [0.36, 1.02, -0.14], gears: 7, voice: "flat8", pop: 0.75 },
 ];
+for (const { name, like, eye, ride } of BRANDS) RIDES.push({ ...RIDES[like], name, eye, ...ride }); // 브랜드 차는 닮은 차종의 성능에서 다른 것만 바꾼다
 const BIKE = 7, BUS = 6;
 const driverOf = ({ kind, luck }) => [DRIVERS[kind][Math.floor(luck * 97) % DRIVERS[kind].length], luck]; // 차종에 어울리는 운전자. 같은 차는 늘 같은 사람이 몬다
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
@@ -49,7 +51,7 @@ export class Wheel {
   // phase: "" 타지 않음, go 문으로 다가감, open 문을 엶, pull 운전자를 내리게 함, in 올라탐, drive 운전, stop 내리려고 멈추는 중, out 내림, sink 물에 가라앉음
   constructor(tour) {
     Object.assign(this, { tour, car: null, near: null, phase: "", t: 0, side: 1, from: null, hands: null, rev: 0, turned: 0, swing: 0, stuck: 0, jammed: false });
-    this.cabin = new Cabin(RIDES.map((r) => r.eye), SHAPE, BUS, DOORS);
+    this.cabin = new Cabin(RIDES.map((r) => r.eye), SHAPE, BUS, DOORS.map((d) => d && { ...d, low: lowSeat(d) }), CARS);
   }
 
   get driving() { return this.phase === "drive" || this.phase === "stop" || this.phase === "sink"; }

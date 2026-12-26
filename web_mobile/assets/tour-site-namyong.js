@@ -1,10 +1,10 @@
 // 남산과 용산, 한강 가의 큰 건물: 안중근의사기념관, 남산도서관, 용산구청, 반얀트리 서울, 제일기획, 국립한글박물관, 백범김구기념관, 효창운동장, 노들섬, 신라면세점, 남산골한옥마을, 노량진수산시장, 남산케이블카
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261227afar3";
-import { awning, inset, mass, mix, plant, sheet } from "./tour-site-kit.js?v=20261227afar3";
-import { court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261227afar3";
-import { stairs } from "./tour-site-stone.js?v=20261227afar3";
-import { MADE, paint } from "./tour-world.js?v=20261227afar3";
+import { rect } from "./tour-mason.js?v=20261227hull1";
+import { awning, inset, mass, mix, plant, sheet } from "./tour-site-kit.js?v=20261227hull1";
+import { court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261227hull1";
+import { stairs } from "./tour-site-stone.js?v=20261227hull1";
+import { MADE, paint } from "./tour-world.js?v=20261227hull1";
 
 const near = (m) => m.lod < 2, CONC = paint("#A3A19A", MADE.concrete), BRONZE = paint("#3E4A40", MADE.metal), ALU = paint("#B7BDBA", MADE.metal), DARKGLASS = paint("#26302E", MADE.metal), WHITEC = paint("#D3D0C6", MADE.concrete), VINE = "nyVine", PALE = paint("#CFCBC1", MADE.stone);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
@@ -243,7 +243,7 @@ export function nodeul(m) {
   // 서쪽 잔디마당을 보고 놓인 긴 나무 의자 세 줄
   for (let i = 0; i < 3; i++) for (const [b, l] of [[-38.5, 18], [-55.5, 11]]) for (const o of [0, 1.7]) m.box(-60 - i * 6 - o, b, 1, l, 0, 0.45, "nyNdWood");
   // 마당의 잔디와 나무 바닥, 갈색 화단
-  for (const [a0, y0, a1, y1, skin] of [[-15, -45, 11, -29, "lawn"], [-18, -58, 2, -50, "lawn"], [17, -43, 27, -32, "nyNdWood"], [-54, -44, -46, -34, "nyNdWood"], [6, -58, 16, -50, "nyNdWood"]]) box(a0, y0, a1, y1, 0, skin === "lawn" ? 0.28 : 0.2, skin === "lawn" ? "nyNdStone" : skin, skin);
+  for (const [a0, y0, a1, y1, skin] of [[-15, -45, 11, -29, "lawn"], [-18, -58, 2, -50, "lawn"], [17, -43, 27, -32, "nyNdWood"], [-54, -44, -46, -34, "nyNdWood"], [6, -58, 16, -50, "nyNdWood"]]) { box(a0, y0, a1, y1, 0, skin === "lawn" ? 0.28 : 0.2, skin === "lawn" ? "nyNdStone" : skin, skin); m.deck(rect(a0, y0, a1, y1), skin === "lawn" ? 0.28 : 0.2); }
   if (m.lod) return;
   for (const [a0, y0, a1, y1] of [[-6, -31.5, 10, -29.4], [28, -43, 29.6, -31], [-20, -57, -18.2, -50]]) { box(a0, y0, a1, y1, 0, 0.6, "nyNdWood", "nyNdWood"); box(a0 + 0.2, y0 + 0.2, a1 - 0.2, y1 - 0.2, 0.6, 1.3, "nyNdReed", "nyNdReed"); }
   // 난간, 승강기 탑, 테라스로 오르는 계단
