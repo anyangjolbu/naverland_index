@@ -134,7 +134,7 @@ def test_folding_keeps_what_is_near():
 
 
 def test_bridges_are_no_steps():
-    """Every deck climbs evenly, and none lies in the ground."""
+    """Every deck climbs evenly. The heights of the paths by the water (kinds 4 and 5) are in centimetres, those of the bridges in tenths of a metre."""
     seen = 0
     for name in WHOLE:
         model = read(name)
@@ -142,7 +142,7 @@ def test_bridges_are_no_steps():
             at = np.cumsum(np.array(line).reshape(-1, 2), axis=0) / 10
             assert len(at) == len(high) and half > 0
             long = np.hypot(*np.diff(at, axis=0).T)
-            steep = np.abs(np.diff(high)) / 10 / np.maximum(long, 1)
+            steep = np.abs(np.diff(high)) / (10 if kind < 4 else 100) / np.maximum(long, 1)
             assert steep.max(initial=0) < 0.75, (name, kind, at[0])
             seen += 1
     assert seen > 100
@@ -237,8 +237,9 @@ def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_
     for site in listed:
         assert site["gu"] in gus, site["name"]
         code = (APP.parent / f"tour-site-{site['book']}.js").read_text(encoding="utf-8")
-        for shape, *_ in site["parts"]:
+        for shape, _, _, *more in site["parts"]:
             assert f"export function {shape}(m)" in code, shape
+            assert [type(v) for v in more] in ([], [bool], [bool, int]), shape  # seen from afar, and how many metres it reaches into the pieces around
         for x, y, r in site["drops"]:
             hit = sum(math.hypot(mx - x, my - y) < r for mx, my in map(centroid, rings_near(x, y, r)))
             assert hit, f"{site['name']}: nothing stands at {x}, {y}"

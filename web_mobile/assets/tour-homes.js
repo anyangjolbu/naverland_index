@@ -1,10 +1,10 @@
 // 3D 임장의 모든 아파트. 단지마다의 색과 짜임(tour-cards.js)을 받아, 벽의 길이와 방향을 보고 창과 계단실과 옆벽을 스스로 늘어놓는다.
 // 칸 그림은 온 서울이 한 장을 나눠 쓰므로 단지가 아무리 많아도 그래픽 메모리는 늘지 않는다. 벽을 세우는 연장은 tour-tower.js의 것이다.
-import { ALL, cardOf } from "./tour-cards.js?v=20261226cards13";
-import { dent, GRANITE, GRAVEL, LOBBY, Sheet, win } from "./tour-cell.js?v=20261226cards13";
-import { dice, spine } from "./tour-town.js?v=20261226cards13";
-import { raise } from "./tour-tower.js?v=20261226cards13";
-import { inside, sides } from "./tour-world.js?v=20261226cards13";
+import { ALL, cardOf } from "./tour-cards.js?v=20261226span1";
+import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261226span1";
+import { dice, spine } from "./tour-town.js?v=20261226span1";
+import { raise } from "./tour-tower.js?v=20261226span1";
+import { inside, paint, sides } from "./tour-world.js?v=20261226span1";
 
 const T = 2.9, FOOT = 4.2; // 칸 그림의 한 층, 필로티와 로비가 있는 1층의 높이
 
@@ -13,26 +13,32 @@ const T = 2.9, FOOT = 4.2; // 칸 그림의 한 층, 필로티와 로비가 있�
 const LINE = [[], [0]], both = (x, wide) => [[x, x + 0.1, 0, T, 150], [wide - x - 0.1, wide - x, 0, T, 150]];
 const hood = (kit, f, s0, s1, floor, y) => { if (floor) return; const m = (s0 + s1) / 2; kit.slab(f, m - 1.5, m + 1.5, 0, 1.7, y + 2.45, y + 2.68, kit.flat(kit.block.ink("para"))); }; // 옛 아파트 현관의 처마
 
+const clear = paint("#A9C3C4");
+// 원베일리처럼 층마다 왼쪽과 오른쪽으로 엇갈리는 돌출 발코니
+const jut = (kit, f, s0, s1, floor, y, turn, color) => { if (floor < 2) return; const half = (s1 - s0) / 2, a = s0 + (floor % 2 ? half : 0); kit.balcony(f, a + 0.1, a + half - 0.1, 1.2, y, color, clear, "steel"); };
+
 const cells = {
   flat: { wide: 1, tall: 1 },
   plain: { wide: 2.4, tall: T, seams: LINE },
   // 1990년대 초까지: 샷시를 단 발코니와 복도, 층계참의 창
-  oliv: { wide: 5, tall: T, seams: LINE, give: 1.2, alt: [[0, 5, 0.05, 1.02]], shade: [[0, 5, 2.64, T, 178]], holes: [win(0.12, 4.88, 1.06, 2.62, "v25 v50 v75 h26", { deep: 0.14, frame: 0.045, bar: 0.045, panes: 4 })] },
-  obed: { wide: 3.4, tall: T, seams: LINE, give: 1.2, alt: [[0, 3.4, 0.05, 1.02]], shade: [[0, 3.4, 2.64, T, 178]], holes: [win(0.12, 3.28, 1.06, 2.62, "v33 v66", { deep: 0.14, frame: 0.045, bar: 0.045, panes: 3 })] },
+  oliv: { wide: 5, tall: T, seams: LINE, give: 1.2, alt: [[0, 5, 0.05, 0.44]], shade: [[0, 5, 2.64, T, 178]], holes: [win(0.12, 4.88, 0.47, 2.62, "v25 v50 v75 h36", { rail: IRON, deep: 0.14, frame: 0.045, bar: 0.045, panes: 4 })] },
+  obed: { wide: 3.4, tall: T, seams: LINE, give: 1.2, alt: [[0, 3.4, 0.05, 0.44]], shade: [[0, 3.4, 2.64, T, 178]], holes: [win(0.12, 3.28, 0.47, 2.62, "v33 v66 h36", { rail: IRON, deep: 0.14, frame: 0.045, bar: 0.045, panes: 3 })] },
   opier: { wide: 0.5, tall: T, seams: LINE },
   ocor: { wide: 6.4, tall: T, seams: LINE, give: 1.2, shade: [[0, 6.4, 0, 0.14, 160]], holes: [dent(0, 6.4, 1.14, 2.74, { deep: 1.35, step: 0 })], after: [[0.6, 1.55, 1.14, 2.2, 96], [2.2, 3.7, 1.42, 2.28, 70], [4.9, 5.85, 1.14, 2.2, 104], [0, 6.4, 2.5, 2.74, 120]] },
   oback: { wide: 3.8, tall: T, seams: LINE, give: 1.2, holes: [win(0.6, 2.1, 1, 2.35, "v50", { deep: 0.1 }), win(2.75, 3.3, 1.45, 2.2, "", { deep: 0.1 })] },
   ostair: { wide: 2.8, tall: T, seams: LINE, alt: [[0.05, 2.75, 0, T]], holes: [win(0.55, 2.25, 1.5, 2.72, "v50", { deep: 0.12 })] },
   odoor: { wide: 2.8, tall: T, alt: [[0.05, 2.75, 0, T]], holes: [win(0.45, 2.35, 0, 2.3, "v50 h82", { deep: 0.5, frame: 0.06, inner: LOBBY })], out: hood },
   // 2004년쯤까지: 칠한 벽, 낮은 난간벽
-  mliv: { wide: 4.8, tall: T, seams: LINE, give: 1.15, alt: [[0.2, 4.6, 0.1, 0.92]], holes: [win(0.25, 4.55, 0.95, 2.6, "v25 v50 v75", { deep: 0.2, panes: 4 })] },
-  mbed: { wide: 3.4, tall: T, seams: LINE, give: 1.15, alt: [[0.2, 3.2, 0.1, 0.92]], holes: [win(0.25, 3.15, 0.95, 2.6, "v33 v66", { deep: 0.2, panes: 3 })] },
+  mliv: { wide: 4.8, tall: T, seams: LINE, give: 1.15, alt: [[0.2, 4.6, 0.05, 0.3]], holes: [win(0.25, 4.55, 0.33, 2.6, "v25 v50 v75", { rail: IRON, deep: 0.2, panes: 4 })] },
+  mbed: { wide: 3.4, tall: T, seams: LINE, give: 1.15, alt: [[0.2, 3.2, 0.05, 0.3]], holes: [win(0.25, 3.15, 0.33, 2.6, "v33 v66", { rail: IRON, deep: 0.2, panes: 3 })] },
   mback: { wide: 3.4, tall: T, seams: LINE, give: 1.2, holes: [win(0.8, 2.6, 1, 2.45, "v50", { deep: 0.16 })] },
   mbath: { wide: 1.9, tall: T, seams: LINE, holes: [win(0.6, 1.3, 1.45, 2.35, "", { deep: 0.14 })] },
   mstair: { wide: 2.7, tall: T, seams: LINE, alt: [[0.05, 2.65, 0, T]], holes: [win(0.5, 2.2, 0.5, 2.3, "v50 h55", { deep: 0.14 })] },
   // 2015년쯤까지: 바닥 가까이까지 내려온 창과 실외기실
-  nliv: { wide: 5, tall: T, seams: LINE, give: 1.15, shade: both(0.02, 5), holes: [win(0.22, 4.78, 0.14, 2.6, "v33 v66 h36", { deep: 0.24, panes: 3 })] },
-  nbed: { wide: 3.5, tall: T, seams: LINE, give: 1.15, alt: [[2.62, 3.36, 0.14, 2.6]], holes: [win(0.22, 2.6, 0.5, 2.6, "v50 h22", { deep: 0.24 })] },
+  nliv: { wide: 5, tall: T, seams: LINE, give: 1.15, shade: both(0.02, 5), holes: [win(0.22, 4.78, 0.14, 2.6, "v33 v66", { rail: IRON, deep: 0.24, panes: 3 })] },
+  nbed: { wide: 3.5, tall: T, seams: LINE, give: 1.15, alt: [[2.62, 3.36, 0.14, 2.6]], holes: [win(0.22, 2.6, 0.5, 2.6, "v50", { rail: IRON, deep: 0.24 })] },
+  hliv: { wide: 5, tall: T, seams: LINE, give: 1.15, shade: both(0.02, 5), holes: [win(0.22, 4.78, 0.14, 2.6, "v33 v66 h36", { deep: 0.24, panes: 3 })] }, // 난간 없는 시스템창호
+  hbed: { wide: 3.5, tall: T, seams: LINE, give: 1.15, alt: [[2.62, 3.36, 0.14, 2.6]], holes: [win(0.22, 2.6, 0.5, 2.6, "v50 h22", { deep: 0.24 })] },
   nwin: { wide: 2.6, tall: T, seams: LINE, give: 1.2, holes: [win(0.45, 2.15, 0.85, 2.5, "v50", { deep: 0.2 })] },
   nslim: { wide: 1.5, tall: T, seams: LINE, holes: [win(0.4, 1.1, 0.85, 2.5, "", { deep: 0.2 })] },
   nstair: { wide: 2.6, tall: T, alt: [[0.05, 2.55, 0, T]], holes: [win(0.4, 2.2, 0.12, 2.8, "v50 h45", { deep: 0.16 })] },
@@ -45,6 +51,10 @@ const cells = {
   lslit: { wide: 1, tall: T, holes: [dent(0.14, 0.86, 0, T, { deep: 0.45, step: 0 })], after: [[0.14, 0.86, 0, 0.12, 120]] },
   lfin: { wide: 1.2, tall: T, tile: true, shade: [0, 0.3, 0.6, 0.9].flatMap((x) => [[x, x + 0.1, 0, T, 110], [x + 0.1, x + 0.16, 0, T, 235]]) },
   lstair: { wide: 2.6, tall: T, alt: [[0, 2.6, 0, T]], holes: [win(0.3, 2.3, 0.04, 2.86, "v50 h50", { deep: 0.2, bar: 0.07 })] },
+  // 유리난간을 단 신축과, 층마다 엇갈려 튀어나온 발코니
+  gliv: { wide: 5, tall: T, give: 1.15, shade: [[0, 0.03, 0, T, 130]], alt: [[0.34, 4.66, 0.02, 0.12]], holes: [win(0.34, 4.66, 0.14, 2.82, "v36 v72", { rail: CLEAR, deep: 0.34, frame: 0.05, panes: 3 })] },
+  gbed: { wide: 3.4, tall: T, give: 1.15, shade: [[0, 0.03, 0, T, 130]], alt: [[2.4, 3.1, 0.02, 2.82], [0.3, 2.4, 0.02, 0.4]], holes: [win(0.3, 2.4, 0.42, 2.82, "v50", { rail: CLEAR, deep: 0.34, frame: 0.05 })] },
+  tliv: { wide: 5, tall: T, give: 1.15, shade: [[0, 0.03, 0, T, 130]], alt: [[0.34, 4.66, 0.02, 0.12]], holes: [win(0.34, 4.66, 0.14, 2.82, "v36 v72", { deep: 0.34, frame: 0.05, panes: 3 })], out: jut },
   // 1층
   flob: { wide: 5.6, tall: FOOT, holes: [win(0.3, 5.3, 0, 3.4, "v22 v50 v78 h68", { inner: LOBBY, deep: 0.9, frame: 0.07, bar: 0.06, panes: 4 })], seams: [[], [3.6]] },
   fpil: { wide: 4.4, tall: FOOT, give: 1.3, holes: [dent(0.5, 3.9, 0, 3.5, { deep: 2.2, step: 0 })], after: [[0.5, 3.9, 0, 3.5, 110], [0.5, 3.9, 3.3, 3.5, 190]], seams: [[0], [3.7]] },
@@ -125,12 +135,15 @@ function dressed(text, card, base) { // "@stair"처럼 구실로 적은 색을 �
   return text.replace(/@(\w+)/g, (_, role) => { const to = role === "stair" ? card.stair || "accent" : role === "pier" ? card.pier || "wall" : role; return `@${LETTER[to] ? inkOf(card, to) : to}`; });
 }
 
+// 난간을 바꿔 단다. rail: "none" 난간 없는 창(new), rail: "glass" 유리난간, terrace: 벽마다 한 줄씩 튀어나온 발코니
+const railed = (text, { set, rail, terrace }) => (set !== "lux" ? (rail === "none" ? text.replace(/nliv/g, "hliv").replace(/nbed/g, "hbed") : text) : terrace ? text.replace(/lliv|lcur/, "tliv") : rail === "glass" ? text.replace(/lliv/g, "gliv").replace(/lbed/g, "gbed") : text);
+
 function plan(block, w, faces) {
   const { card, levels, odd } = block, { set } = card, kinds = block.kinds = roles(faces), key = card.front && FRONT[card.front] ? card.front : set, hall = set === "old" && !card.stairs && block.long > 45 && odd;
   const wall = inkOf(card, "wall"), low = set === "old" ? 0 : Math.min(levels, set === "mid" ? 2 : 3), high = card.top && levels > 12 ? levels - card.top[0] : levels, stone = inkOf(card, "stone");
   return faces.map((f, i) => {
     const kind = kinds[i], tint = card.stripe || "accent", ink = kind === "side" ? inkOf(card, card.gable) : wall;
-    const text = dressed(kind === "side" ? SIDE[set](f.long, tint) : kind === "front" ? FRONT[key](f.long) : BACK[hall ? "hall" : set](f.long), card), zones = [], plain = text.replace(/@\w+/g, "");
+    const text = dressed(kind === "side" ? SIDE[set](f.long, tint) : kind === "front" ? railed(FRONT[key](f.long), card) : BACK[hall ? "hall" : set](f.long), card), zones = [], plain = text.replace(/@\w+/g, "");
     if (set === "old") { // 1층의 현관
       const first = text.replace(/ostair/g, "odoor");
       zones.push({ from: 0, to: 1, text: first, paint: ink });

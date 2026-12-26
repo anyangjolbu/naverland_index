@@ -1,11 +1,12 @@
 // 3D 임장의 세워 둔 차와 골목 바닥: 주차장과 건물 앞, 골목 가장자리의 주차 자리와 거기 선 차, 가장자리 선, 과속방지턱, 맨홀.
 // 자료에는 차가 어디 서 있는지가 없다. 차 한 대가 들어갈 만한 빈 자리를 찾아 세운다. 달리는 차의 길(drives)과 사람이 다니는 길(strolls, paths), 문 앞은 비워 둔다.
 // 차의 몸은 달리는 차의 것(tour-drive.js의 Garage)을 나눠 쓰므로, 여기서는 자리만 셈해 화면 쪽으로 넘긴다.
-import { apart, Grid } from "./tour-alley.js?v=20261226cards13";
-import { dice } from "./tour-mold.js?v=20261226cards13";
-import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226cards13";
-import { strew } from "./tour-strew.js?v=20261226cards13";
-import { inside } from "./tour-world.js?v=20261226cards13";
+import { apart, Grid } from "./tour-alley.js?v=20261226span1";
+import { raiseFences } from "./tour-fence.js?v=20261226span1";
+import { dice } from "./tour-mold.js?v=20261226span1";
+import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226span1";
+import { strew } from "./tour-strew.js?v=20261226span1";
+import { inside } from "./tour-world.js?v=20261226span1";
 
 export const SAID = ["30", "천천히", "주차금지"]; // 골목 바닥에 쓰는 글자
 const HALF = 200, MOST = 110; // 조각의 반쪽(m), 조각 하나에 세우는 차의 수
@@ -17,20 +18,21 @@ const kindFor = (r) => (r < 0.3 ? 0 : r < 0.62 ? 1 : r < 0.73 ? 2 : r < 0.88 ? 3
 const span = (pts) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 const cast = (grid, pts, pad, it) => pts.slice(1).forEach((b, i) => { const a = pts[i]; grid.put(Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad, { a, b, ...it }); });
 
-// beside: 옆 조각의 건물, plans: 건물마다의 외벽, poles: 전봇대(살림살이를 놓을 때 쓴다), paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
+// beside: 옆 조각의 건물, plans: 건물마다의 외벽, poles: 전봇대(살림살이를 놓을 때 쓴다), stuff: 담장을 쌓을 곳, age: 동네의 나이(tour-town.js), paths: 길 찾기의 줄, doors: 비워 둘 문 앞 [x, y], plots: 손으로 다듬은 단지의 땅
 // 돌려주는 것: rows는 한 대에 여섯 수(x, y, 앞쪽 x, 앞쪽 y, 차종, 주사위), bits는 골목 살림살이(tour-strew.js), sheet는 바닥에 칠한 것
-export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, plots = [], words, spot, calm = () => false }) {
+export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, stuff, age, plots = [], words, spot, calm = () => false }) {
   const luck = dice(Math.abs(Math.round(spot[0] * 3 + spot[1] * 7)) + 5), homes = new Grid(), busy = new Grid(), taken = new Grid(), rows = [], paint = new Paint(ground, HALF * 4), { street } = shape;
-  for (const { ring, style } of [...shape.around, ...beside]) if (style !== 7) {
+  [...shape.around, ...beside].forEach(({ ring, style }, i) => {
+    if (style === 7) return;
     const box = span(ring);
-    if (box[0] < HALF + 20 && box[2] > -HALF - 20 && box[1] < HALF + 20 && box[3] > -HALF - 20) homes.put(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, { ring, box });
-  }
+    if (box[0] < HALF + 20 && box[2] > -HALF - 20 && box[1] < HALF + 20 && box[3] > -HALF - 20) homes.put(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, { ring, box, i: i < shape.around.length ? i : -1 });
+  });
   const keep = (pts, gap) => cast(busy, pts, gap, { gap }), dot = (x, y, gap) => keep([[x, y], [x, y]], gap);
   for (const d of street.drives) keep(d.pts, LANE);
   for (const s of street.strolls) keep(s, WALK);
   for (const p of paths) keep(p, WALK);
   for (const w of street.walks) keep([w.a, w.b], w.half + 1.2);
-  for (const [x, y, thick] of props.posts) dot(x, y, thick + 0.25);
+  for (const [x, y, thick] of props.posts) cast(busy, [[x, y], [x, y]], thick + 0.25, { gap: thick + 0.25, near: thick + 0.13 }); // near: 담장은 전봇대 바로 뒤에도 선다
   for (const [a, b] of props.walls) keep([a, b], 0.35);
   for (const [x, y] of doors) dot(x, y, 1.25);
   for (const { x, y } of street.stops) dot(x, y, 9);
@@ -91,8 +93,15 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
     }
   }
 
-  // ── 골목 가장자리 ── 차로를 비켜 나란히 댄다. 한쪽에 몰아 대고 사이사이를 비운다
+  // ── 담장과 대문 ── 마당에는 차를 대지 않으므로 먼저 두른다(tour-fence.js)
   const alleys = shape.roads.filter((r) => r.level === 0 && ALLEY.has(r.kind) && r.width >= 4 && r.width <= 14).map((r) => ({ ...r, line: new Line(r.pts) })).filter((r) => r.line.pts.length > 1 && r.line.long > 8);
+  raiseFences({
+    shape, ground, stuff, props, alleys, plans, age, meets, claim, keep, high, luck,
+    whose: (x, y) => homes.at(x, y).find(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring))?.i,
+    taken: (x, y, whole) => calm(x, y) || own(x, y) || covered(x, y) || busy.at(x, y).some(({ a, b, gap, near }) => apart(a, b, x, y)[0] < (whole ? gap : near ?? gap)),
+  });
+
+  // ── 골목 가장자리 ── 차로를 비켜 나란히 댄다. 한쪽에 몰아 대고 사이사이를 비운다
   for (const { pts, width, line } of alleys) for (let s = 6 + luck() * 6, side = luck() < 0.5 ? 1 : -1; s < line.long - 6; s += 5.9) {
     if (luck() < 0.12) side = -side;
     const { x, y, u, n } = line.spot(s);

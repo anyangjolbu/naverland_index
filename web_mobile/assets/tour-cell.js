@@ -3,13 +3,14 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261226cards13";
-import { hex } from "./tour-matter.js?v=20261226cards13";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226cards13";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261226span1";
+import { hex } from "./tour-matter.js?v=20261226span1";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226span1";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
 const BARE = 8; // 창 없이 한 단 들어간 벽
+export const IRON = 1, CLEAR = 2; // 창 앞의 난간: 쇠창살, 유리
 export const LOBBY = 9; // 1층의 환한 로비가 들여다보이는 유리
 export const PANEL = 0, GRANITE = 1, SHEET = 2, GRAVEL = 3, SEDUM = 4; // 재질: 도장 판, 화강석, 뒷면을 칠한 유리, 옥상 자갈, 옥상 풀
 
@@ -111,9 +112,9 @@ export class Sheet {
       put(0, [wide, tall, 0, 0]);
       for (let i = 0; i < MAP * 2; i++) put(1 + HOLES * 2 + i, [HOLES, 0, 0, 0]);
       if (holes.length > HOLES) throw new Error(`창이 너무 많은 칸: ${j}`);
-      holes.forEach(({ x0, x1, y0, y1, inner, deep, panes = 1, lean = 1 }, k) => {
+      holes.forEach(({ x0, x1, y0, y1, inner, deep, panes = 1, lean = 1, rail = 0 }, k) => {
         put(1 + k, [x0 < 0.001 ? -9 : x0, x1 > wide - 0.001 ? wide + 9 : x1, y0, y1]);
-        put(1 + HOLES + k, [inner, deep, panes, lean]);
+        put(1 + HOLES + k, [inner + rail * 16, deep, panes, lean]); // 난간은 열여섯의 자리에 싣는다
         for (const half of [0, 1]) {
           if (y1 <= (tall * half) / 2 || y0 >= (tall * (half + 1)) / 2) continue;
           for (let i = Math.floor((x0 / wide) * MAP); i <= Math.min(MAP - 1, Math.floor((x1 / wide) * MAP)); i++) plan[(j * row + 1 + HOLES * 2 + MAP * half + i) * 4] = k;

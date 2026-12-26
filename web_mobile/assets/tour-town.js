@@ -1,15 +1,15 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261226cards13";
+import { tier } from "./tour-tier.js?v=20261226span1";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards13";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226cards13";
-import { cardOf } from "./tour-cards.js?v=20261226cards13";
-import { light, schemeOf } from "./tour-glow.js?v=20261226cards13";
-import { matter } from "./tour-matter.js?v=20261226cards13";
-import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226cards13";
-import { buildOldMall } from "./tour-old.js?v=20261226cards13";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226cards13";
+import { dress } from "./tour-air.js?v=20261226span1";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226span1";
+import { cardOf } from "./tour-cards.js?v=20261226span1";
+import { light, schemeOf } from "./tour-glow.js?v=20261226span1";
+import { matter } from "./tour-matter.js?v=20261226span1";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226span1";
+import { buildOldMall } from "./tour-old.js?v=20261226span1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226span1";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -102,8 +102,9 @@ function drawn(list, weigh, r) {
   for (const row of list) if ((left -= weigh(row)) <= 0) return row;
   return list[0];
 }
+export const ageOf = (x, y) => Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
 function lowly(list, { ring, height }, [ox, oy], r) {
-  const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
+  const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = ageOf(x, y);
   const i = Math.floor(x / 34), j = Math.floor(y / 34), k = height < 7.6 ? 2 : height < 11.4 ? 3 : 4;
   if (chance(i, j, 5) < 0.3) r = chance(i, j, 6 + k); // 나란히 지은 집
   return drawn(list, (row) => list === HOUSES ? row[k] * (row[5] * age + row[6] * (1 - age)) : row[2] * (row[3] * age + row[4] * (1 - age)), r);
