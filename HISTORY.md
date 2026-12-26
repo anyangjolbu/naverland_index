@@ -24,6 +24,7 @@
 - `fin.land.naver.com/front-api/v1`의 `complex/pyeongGroups`·`complex/asking-price`로 평형별 매매 호가를 직접 받는 `server/naver_offers.py`를 추가했다. 평형 그룹의 모든 하위 평형을 합쳐 59·84㎡ 최저 호가와 매물 수를 계산한다.
 - Railway 클라우드 IP에서는 `fin.land.naver.com`·`m.land.naver.com`·`new.land.naver.com` 이 응답하지 않고 read timeout 이 난다(`www.naver.com` 은 정상). 그래서 Railway가 직접 긁지 않고, 집 PC에서 실행한 수집기가 `POST /api/ingest/offers`(토큰 `NAVERLAND_INGEST_TOKEN`)로 결과를 보내 저장하는 구조로 바꿨다. `scripts\naver_sync.bat`로 전체 단지를 돌릴 수 있다.
 - 헬리오시티·파크리오·올림픽파크포레온 3곳으로 시험 전송해 라이브 화면에 네이버 값(예: 헬리오시티 59㎡ 230,000만원·172건)이 반영되는 것을 확인했다.
+- **데스크톱 GUI(`naver_crawler.py`)**: customtkinter 다크 대시보드로 범위·평형 선택, 시작/중지, 진행률·통계 카드, 단지별 가격 표, 실시간 로그, Railway 설정(연결 테스트 포함)을 제공한다. 창을 닫으면 pystray 트레이로 숨고, 작업 표시줄 아이콘은 앱 아이콘으로 고정된다. 실행은 `scripts\naver_crawler.bat`.
 
 ## 2026-12-26 — 3D 임장: N서울타워, 서울식물원, 고척스카이돔, 서울시청, 세종문화회관, 전쟁기념관의 안
 

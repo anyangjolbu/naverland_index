@@ -92,6 +92,10 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 돌려 `/api/ingest/offers`로 보내면 Railway 앱이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의
 `NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
 
+데스크톱 창으로 쓰려면 `scripts\naver_crawler.bat` 또는 `python naver_crawler.py`를 실행한다(의존성:
+`requirements-desktop.txt` — customtkinter·pillow·pystray). 범위(전체/앞 20곳/직접 입력)와 평형(59·84㎡)을 고르고
+수집 현황·진행률·단지별 가격·실시간 로그를 보며, 창을 닫으면 시스템 트레이에서 계속 실행한다.
+
 서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
 하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는
 `complexes_lots.json`에 있고 `python scripts\build_lots.py`로 만든다. 경기도 거래는 국토교통부 인증키가 있어야 해서 12월 22일에 멈춰 있다.
