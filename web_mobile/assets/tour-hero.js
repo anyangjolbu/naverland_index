@@ -2,11 +2,11 @@
 // 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261226mp4";
-import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226mp4";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226mp4";
-import { soon } from "./tour-tier.js?v=20261226mp4";
-import { rgb } from "./tour-world.js?v=20261226mp4";
+import { air, dress } from "./tour-air.js?v=20261226hero2";
+import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226hero2";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226hero2";
+import { soon } from "./tour-tier.js?v=20261226hero2";
+import { rgb } from "./tour-world.js?v=20261226hero2";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };

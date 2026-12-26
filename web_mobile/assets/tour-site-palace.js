@@ -1,8 +1,8 @@
 // 경복궁: 광화문과 흥례문, 근정전과 경회루, 침전과 동궁, 향원정과 건청궁, 동십자각, 국립민속박물관과 국립고궁박물관
-import { circle, rect } from "./tour-mason.js?v=20261226mp4";
-import { mix, sheet } from "./tour-site-kit.js?v=20261226mp4";
-import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226mp4";
-import { MADE, paint } from "./tour-world.js?v=20261226mp4";
+import { circle, rect } from "./tour-mason.js?v=20261226hero2";
+import { mix, sheet } from "./tour-site-kit.js?v=20261226hero2";
+import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226hero2";
+import { MADE, paint } from "./tour-world.js?v=20261226hero2";
 
 const BARK = paint("#6E4836"), AX = -2.7, UP = 87.3, POND = paint("#2F4A40", MADE.stone), DUST = "courtSand"; // 궁의 축: 동쪽에서 2.7도 기울었다
 const land = (m) => m.frame(0, 0, 1, 0, 0, 0.5);
