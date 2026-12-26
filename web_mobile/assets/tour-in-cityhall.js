@@ -1,7 +1,7 @@
 // 서울특별시청 신청사 안: 물결처럼 휜 유리벽의 흰 쇠그물 아래로 높은 로비가 길게 뻗고, 맞은편은 일곱 층 높이의 수직정원이다. 풍선이 뭉친 흰 기둥이 유리벽 곁에 떠 있다.
 // 긴 에스컬레이터 둘을 갈아타면 수직정원 꼭대기의 하늘광장에 닿는다. 자리는 겉모습(tour-site-cityhall.js)의 [a 동쪽, b 북쪽]을 그대로 쓴다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261226mp6";
-import * as D from "./tour-decor.js?v=20261226mp6";
+import { box4, dice, skin } from "./tour-nook.js?v=20261226pave1";
+import * as D from "./tour-decor.js?v=20261226pave1";
 
 export const SITE = {
   name: "서울특별시청", short: "서울시청", at: [-1344.11, 6673.1], n: [0.01047, -0.99995], wide: 9, tall: 3.55,

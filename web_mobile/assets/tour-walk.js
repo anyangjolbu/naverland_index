@@ -1,9 +1,9 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226mp6";
-import { ISLET } from "./tour-sight.js?v=20261226mp6";
-import { laid, SKIRT } from "./tour-span.js?v=20261226mp6";
-import { postsOf } from "./tour-town.js?v=20261226mp6";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226pave1";
+import { ISLET } from "./tour-sight.js?v=20261226pave1";
+import { laid, SKIRT } from "./tour-span.js?v=20261226pave1";
+import { postsOf } from "./tour-town.js?v=20261226pave1";
 
 const ROAD = 0; // tour-span.js의 찻길 다리
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
@@ -172,7 +172,7 @@ export class Footing {
   // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
   // riding이면 차의 보닛과 지붕도 디딘다
   floor(x, y, h, riding = false) {
-    let land = this.ground.foot(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
+    let land = this.ground.foot(x, y, h + STEP), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
     const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
     for (const t of this.tunnels) {
       const f = this.under(t, x, y);

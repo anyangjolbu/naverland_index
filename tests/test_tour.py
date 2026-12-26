@@ -619,7 +619,7 @@ def wardrobe():
 def test_everyone_wears_clothes_that_are_made():
     """An unknown part would stop the picture the moment that person walks in."""
     people, _, made = wardrobe()
-    assert len(people) == 30 and {name: worn - made for name, worn in people.items() if worn - made} == {}
+    assert len(people) == 36 and {name: worn - made for name, worn in people.items() if worn - made} == {}
     look, body = CODE["tour-look.js"], CODE["tour-body.js"]
     held = set(re.findall(r'"(\w+)"', re.search(r"held = \[(.*?)\]", look)[1]))
     assert held <= made
@@ -640,7 +640,23 @@ def test_the_driver_matches_the_vehicle():
     assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
     assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))
     street = set(re.findall(r"(\w+): \d+", re.search(r"const STREET = \{(.*?)\}", CODE["tour-look.js"])[1]))
-    assert street | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+    shops = CODE["tour-shops.js"]
+    staff = set(re.findall(r'"(\w+)"', re.search(r"const STAFF = \{(.*?)\};", shops)[1]))
+    guests = set(re.findall(r'"(\w+)"', re.search(r"const (COLD = .*?);\n", shops)[1]))
+    assert staff | guests <= set(people) and not staff & street
+    assert street | staff | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+
+
+def test_every_fitted_shop_has_a_room_and_every_act_a_way_to_move():
+    """A trade named in one file only would leave an empty front, and an unknown act would stop the picture."""
+    room, show, front = CODE["tour-shop.js"], CODE["tour-shops.js"], CODE["tour-stores.js"]
+    fitted = set(re.findall(r'"([^"]+)"', re.search(r"FITTED = new Set\(\[(.*?)\]\)", front)[1]))
+    assert fitted == set(re.findall(r"(\w+): \[\w+, [\d.]+\]", re.search(r"const PLANS = \{(.*?)\};", room)[1])) and len(fitted) >= 3
+    acts = set(re.findall(r"^  (\w+)\(p, t(?:, dt)?\) \{", re.search(r"const ACTS = \{\n(.*?)\n\};", show, re.S)[1], re.M))
+    asked = set(re.findall(r'who\(n, "(\w+)"', room)) | {a for pair in re.findall(r'who\(n, [^"()]*\? "(\w+)" : "(\w+)"', room) for a in pair}
+    assert asked <= acts and set(re.findall(r"(\w+): \[", re.search(r"const STAFF = \{(.*?)\};", show)[1])) <= acts and len(acts) >= 10
+    prints = set(re.findall(r"(\w+): \[\d+, \d+, \d+, \d+\]", CODE["tour-shop-prints.js"]))
+    assert set(re.findall(r'print\(n, "(\w+)"', room)) <= prints and set(re.findall(r'on\("(\w+)"', CODE["tour-shop-prints.js"])) == prints
 
 
 def test_citizens_stay_light_enough_for_a_phone():
@@ -891,6 +907,15 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
         assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")
     assert {p.name for p in (ASSETS / "tour").glob("load-*.webp")} == {name for s in SLIDES for name in s[:2]}
     assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_feet_stand_on_the_paving_of_landmarks():
+    """Courtyards are drawn a few cm above the ground: feet stand on what is drawn, and no step that was open gets blocked."""
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_floors.mjs"), "--only", "palace,deoksu,jongno,gates,seodaemun", "--jobs", "4"], capture_output=True, text=True, encoding="utf-8", timeout=200)
+    found = re.search(r"묻히는 넓이 (\d+)㎡.*새로 막히는 걸음 (\d+)", done.stdout)
+    assert done.returncode == 0 and "못 지음" not in done.stdout and found, (done.stdout + done.stderr)[-2000:]
+    assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
 
 
 def test_loading_screen_holds_few_pictures_at_a_time():

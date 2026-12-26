@@ -3,8 +3,8 @@
 // 점 하나는 36바이트: 자리 3, 방향, 면 위의 자리(m) 2, 색과 무늬, 매끈함·밝기·칸의 크기·씨앗, 구운 빛(창·등·그늘·방 번호)
 import { ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
 
-// 무늬의 번호. 그리는 법은 tour-inside.js의 셰이더에 있다
-export const KIND = { plain: 0, plank: 1, tile: 2, marble: 3, cloth: 4, grain: 5, paper: 6, metal: 7, mirror: 8, rug: 9, brick: 10, stone: 11, art: 12, screen: 13, books: 14, leaf: 15, sheer: 16, herring: 17, dots: 18, ribs: 19, seats: 20 };
+// 무늬의 번호. 그리는 법은 tour-skins.js의 셰이더에 있다
+export const KIND = { plain: 0, plank: 1, tile: 2, marble: 3, cloth: 4, grain: 5, paper: 6, metal: 7, mirror: 8, rug: 9, brick: 10, stone: 11, art: 12, screen: 13, books: 14, leaf: 15, sheer: 16, herring: 17, dots: 18, ribs: 19, seats: 20, pack: 21, bottles: 22, print: 23, packs: 24 };
 const seen = new Map();
 // 겉감 하나: 색, 무늬, 매끈함(0~1), 스스로 내는 빛(0~1), 칸의 크기(m)
 // 거울(mirror)은 아래(sheet)에서 자리를 적어 두고 tour-inside.js가 그 안을 한 번 더 그린다
@@ -268,7 +268,8 @@ export class Nook {
     return true;
   }
 
-  bake({ fine = 1 } = {}) {
+  // grain: 1m를 몇으로 나눠 같은 자리로 볼지. 잔물건이 많은 가게는 성기게 보아 빨리 굽는다
+  bake({ fine = 1, grain = 80 } = {}) {
     this.sort();
     const { rooms, panes, lamps } = this, near = rooms.map((_, i) => new Set([i])), heaps = [this.heap, ...this.leaves.map((l) => l.own)], lift = 0.02;
     for (let k = 0; k < 2; k++) { const was = near.map((s) => new Set(s)); for (const [i, j] of this.links) { was[j].forEach((v) => near[i].add(v)); was[i].forEach((v) => near[j].add(v)); } }
@@ -281,7 +282,7 @@ export class Nook {
     const cast = new Map(), lit = heaps.map((heap) => {
       const { count, spots, turns, bakes } = heap, out = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
-        const nx = turns[i * 4] / 127, nh = turns[i * 4 + 1] / 127, ny = -turns[i * 4 + 2] / 127, room = bakes[i * 4 + 3], x = spots[i * 3] + nx * lift, h = spots[i * 3 + 1] + nh * lift, y = -spots[i * 3 + 2] + ny * lift, key = `${Math.round(x * 80)},${Math.round(y * 80)},${Math.round(h * 80)},${turns[i * 4]},${turns[i * 4 + 1]},${turns[i * 4 + 2]},${room}`, had = cast.get(key);
+        const nx = turns[i * 4] / 127, nh = turns[i * 4 + 1] / 127, ny = -turns[i * 4 + 2] / 127, room = bakes[i * 4 + 3], x = spots[i * 3] + nx * lift, h = spots[i * 3 + 1] + nh * lift, y = -spots[i * 3 + 2] + ny * lift, key = `${Math.round(x * grain)},${Math.round(y * grain)},${Math.round(h * grain)},${turns[i * 4]},${turns[i * 4 + 1]},${turns[i * 4 + 2]},${room}`, had = cast.get(key);
         if (had) { out[i * 3] = had[0]; out[i * 3 + 1] = had[1]; out[i * 3 + 2] = had[2]; continue; }
         let sky = 0, glow = 0, open = 0;
         for (const w of suns) {
