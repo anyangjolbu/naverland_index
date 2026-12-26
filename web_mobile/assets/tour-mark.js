@@ -1,8 +1,8 @@
 // 3D 임장의 단지 문주와 스카이브릿지. 첫 인자는 kit = { solid, glass, boards }이고, at = { x, y, h, u, n }에서 u는 단지 안쪽, n은 오른쪽이다.
 import {
   add, block, board, card, chamferRect, cross, led, lerp, metal, mix3, mul, offsetRing, pane, place, planeFrames, RAD, rect, ringBand, ringStrip, size, slab, stone, sub, sum, sweep, TAU, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261226mark9";
-import { paint } from "./tour-world.js?v=20261226mark9";
+} from "./tour-solid.js?v=20261226mark10";
+import { paint } from "./tour-world.js?v=20261226mark10";
 
 // 경비실과 차단기(공통 부속)
 export function guardBooth(kit, walls, lights, F, a, b, w = 2.6, d = 2.2, h = 2.85, frameHex = "#34373B", roofHex = "#292C30", overhang = 0) {
@@ -528,7 +528,7 @@ export function pentasFoot(kit, { ring, h, tall = 6.5 }) {
 
   const n = ring.length, eaveBot = h + tall - 1.24, eaveMid = h + tall - 0.66, eaveTop = h + tall;
   const inner = offsetRing(ring, -1.65);
-  const eave0 = offsetRing(ring, 0.16), eave1 = offsetRing(ring, 0.44), eave2 = offsetRing(ring, 0.72);
+  const eave0 = offsetRing(ring, 0.16), eave1 = offsetRing(ring, 0.44), eave2 = offsetRing(ring, 0.72), doors = [];
 
   // 1) 안쪽 후퇴 로비 벽과 어두운 필로티 천장 소핏
   for (let i = 0; i < n; i++) {
@@ -597,6 +597,7 @@ export function pentasFoot(kit, { ring, h, tall = 6.5 }) {
           sweep(p, planeFrames([F.P(sx0, 0.08, topH), F.P(sx1, 0.08, 0)], N), [[-0.23, -0.25], [0.23, -0.25], [0.23, 0.25], [-0.23, 0.25]], bronze, { caps: 0 });
         }
         const dw = Math.min(3.4, bw - 0.8), dh = 3.05, da = -1.6;
+        doors.push({ at: F.P(bm, da + 0.2, 0).slice(0, 2), n: [nx, ny], h: h + 0.03, wide: dw, tall: dh, porch: -da - 0.2 });
         block(p, F, bm, da, dh, dw + 0.38, 0.24, 0.26, darkMetal, 0, 1, 3);
         for (const ds of [-1, 1]) block(p, F, bm + ds * (dw / 2 + 0.09), da, 0, 0.18, 0.24, dh, darkMetal, 0, 1, 0);
         block(p, F, bm, da, 0, 0.07, 0.14, dh, darkMetal, 0, 1, 0);
@@ -620,7 +621,7 @@ export function pentasFoot(kit, { ring, h, tall = 6.5 }) {
       if (k % 2 === 0) lights.push([...F.P(bm, -0.6, tall - 1.32), 0.65]);
     }
   }
-  return { walls, lights };
+  return { walls, lights, doors };
 }
 
 export function pentasWave(kit, { a, b, h0, h1, step = 3.05 }) {

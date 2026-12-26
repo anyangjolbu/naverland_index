@@ -1,6 +1,6 @@
 // 3D 임장의 소리. 내려받는 녹음 없이 잡음과 음을 섞어 그때그때 만든다. 내가 모는 차의 엔진은 tour-motor.js가 소리 전용 스레드에서 돌린다. 건물 사이로 되돌아오는 메아리는 하나를 같이 쓴다.
 // 아이폰의 무음 스위치가 켜져 있으면 나지 않는다.
-import { Motor } from "./tour-motor.js?v=20261226mark9";
+import { Motor } from "./tour-motor.js?v=20261226mark10";
 const BACK = 11; // 이만큼(m) 떨어지면 소리가 절반이 된다
 
 function echoOf(ctx) { // 건물에 부딪혀 돌아오는 소리: 짧은 메아리 몇 개와 잦아드는 웅웅거림
@@ -46,7 +46,7 @@ export class Sound {
     const grain = this.grain = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = grain.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.bench = false; // 엔진을 돌릴 전용 스레드가 준비되었는지
-    ctx.audioWorklet?.addModule(new URL("./tour-motor.js?v=20261226mark9", import.meta.url)).then(() => { this.bench = true; }, () => {});
+    ctx.audioWorklet?.addModule(new URL("./tour-motor.js?v=20261226mark10", import.meta.url)).then(() => { this.bench = true; }, () => {});
   }
 
   // 소리 하나. at은 난 곳 [x, y], power는 크기
@@ -110,6 +110,27 @@ export class Sound {
     out.gain.setTargetAtTime(inside ? 0.85 : 1, t, 0.12);
     echo.gain.setTargetAtTime(inside ? 0.015 : 0.045, t, 0.12);
     air.gain.setTargetAtTime(Math.min(0.05, Math.max(0, speed - 8) * 0.0011), t, 0.2); // 바람과 바퀴 구르는 소리는 엔진 아래에 옅게 깔린다
+  }
+
+  // 빗소리. power: 비가 오는 정도(0~1), under: 지붕 밑이나 차 안이라 먹먹한지
+  rain(power, under) {
+    const { ctx } = this;
+    if (!ctx || ctx.state !== "running" || (!this.shower && power < 0.02)) return;
+    if (!this.shower) { // 잎과 땅에 부딪는 높은 소리와, 멀리서 웅웅거리는 낮은 소리
+      const out = ctx.createGain(), dull = ctx.createBiquadFilter(), parts = [["highpass", 1700, 0.055, 0.83], ["bandpass", 620, 0.05, 0.61]].map(([type, at, loud, rate]) => {
+        const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+        source.buffer = this.grain; source.loop = true; source.playbackRate.value = rate; filter.type = type; filter.frequency.value = at; filter.Q.value = 0.4; gain.gain.value = loud;
+        source.connect(filter).connect(gain).connect(dull); source.start(0, Math.random());
+        return source;
+      });
+      dull.type = "lowpass"; dull.frequency.value = 9000; out.gain.value = 0;
+      dull.connect(out).connect(this.master);
+      this.shower = { out, dull, parts };
+    }
+    const { out, dull, parts } = this.shower, t = ctx.currentTime;
+    out.gain.setTargetAtTime(power * (under ? 0.5 : 1), t, 0.3);
+    dull.frequency.setTargetAtTime(under ? 750 : 9000, t, 0.15);
+    if (power < 0.02) { this.shower = null; setTimeout(() => { for (const s of parts) if (ctx.state !== "closed") s.stop(); out.disconnect(); }, 1500); }
   }
 
   // 배기관에서 덜 탄 연료가 터지는 소리. 엔진과 같은 배기관을 지나므로 한 차에서 나는 소리로 들린다

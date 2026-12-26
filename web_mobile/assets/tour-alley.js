@@ -2,9 +2,9 @@
 // 자료에는 전봇대가 없다. 작은 건물이 늘어선 좁은 길을 찾아 그 가장자리에 세운다. 단지 안이나 큰길은 전선이 땅에 묻혀 있어 세우지 않는다.
 // 조각(400m)마다 따로 짓지만, 조각의 금을 넘는 길에는 양쪽이 같은 셈으로 같은 자리에 전봇대를 두어 줄이 끊기지 않는다.
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark9";
-import { utilityPole } from "./tour-gear.js?v=20261226mark9";
-import { inside } from "./tour-world.js?v=20261226mark9";
+import { dress } from "./tour-air.js?v=20261226mark10";
+import { utilityPole } from "./tour-gear.js?v=20261226mark10";
+import { inside } from "./tour-world.js?v=20261226mark10";
 
 const ALLEY = new Set(["residential", "service", "unclassified", "living_street"]), HALF = 200, WIDEST = 11.5, CELL = 12;
 const NEAR = 15, FAR = 38; // 전봇대 사이(m)
@@ -21,6 +21,15 @@ export class Grid {
   }
 
   at(x, y) { return this.cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || []; }
+}
+
+// 문 앞이 트였는지 보는 셈. 기둥(posts: 전봇대, 가로등, 표지판, 볼라드, 휴지통)과 가로수는 대문과 현관보다 먼저 서 있으므로 문이 비켜난다(tour-fence.js, tour-wall.js)
+// (x, y)는 문의 한가운데, u는 문을 따라, out은 길 쪽, half는 문 폭의 반. 양옆으로 0.3m 넓게, 앞으로 1.5m를 본다
+export function doorway(shape, posts = []) {
+  const stands = new Grid(), put = (x, y, r) => stands.put(x - 3.2, y - 3.2, x + 3.2, y + 3.2, [x, y, r]);
+  for (const [x, y, thick] of posts) put(x, y, thick);
+  for (let i = 0; i < shape.trees.length; i += 3) put(shape.trees[i], shape.trees[i + 1], 0.25);
+  return (x, y, u, out, half) => !stands.at(x, y).some(([a, b, r]) => { const dx = a - x, dy = b - y, d = dx * out[0] + dy * out[1]; return Math.abs(dx * u[0] + dy * u[1]) < half + 0.3 + r && d > -r && d < 1.5 + r; });
 }
 
 // ── 전깃줄 ──────────────────────────────────────────────────
@@ -100,6 +109,7 @@ const NOTHING = { solid: { point: () => 0, quad() {}, face() {}, mark() {} }, bo
 // beside: 옆 조각의 건물. props: tour-props.js의 furnish가 놓은 것으로, 여기서 세운 전봇대의 불빛과 기둥도 거기에 보탠다.
 // spot: 조각의 한가운데가 있는 자리(주사위를 자리마다 다르게 굴린다). calm: 전봇대를 세우지 않을 자리인지
 export function stringAlleys(shape, beside, ground, props, kits, spot, calm = () => false) {
+  shape.posts = props.posts; // 현관을 낼 때 본다(tour-wall.js)
   const wires = new Wires(), alleys = shape.roads.filter((r) => r.level === 0 && ALLEY.has(r.kind) && r.width <= WIDEST);
   if (!alleys.length) return wires;
 

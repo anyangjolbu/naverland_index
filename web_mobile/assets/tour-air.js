@@ -5,10 +5,11 @@ import {
   CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { cover, shrink } from "./tour-matter.js?v=20261226mark9";
-import { soon, tier } from "./tour-tier.js?v=20261226mark9";
+import { cover, shrink } from "./tour-matter.js?v=20261226mark10";
+import { soon, tier } from "./tour-tier.js?v=20261226mark10";
 
 const RAD = Math.PI / 180;
+const slide = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 
 // 한국 시각 minute(분)의 해. 북쪽에서 시계 방향으로 잰 방위와 높이(라디안), 오차는 0.1도쯤
 function sunAt([year, month, day], minute, lat, lng) {
@@ -42,15 +43,17 @@ export const air = {
   uNight: { value: 0 }, uLit: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 1 / 7000 }, uNoise: { value: null },
   uLamps: { value: null }, uLampBox: { value: new Vector3(0, 0, 1) }, uLampFoot: { value: new Vector2(0, 0) }, // 불빛 그림의 넷째 값은 그 자리 땅의 높이: 가장 낮은 높이와, 거기서 1까지의 높이(m)
   uFlash: { value: new Vector4() }, // 총구에서 터진 빛: 자리와 세기
+  uWet: { value: 0 }, // 비가 오는 정도(0~1)
+  uDusk: { value: new Vector4(0, 0, 0, 0) }, // 해 질 녘: 해가 지는 쪽 x, z(길이는 물드는 정도), 세기(낮에는 0), 눈이 선 골목이 좁은 정도
   uClouds: { value: null }, uCloudLit: { value: new Color() }, uCloudDim: { value: new Color() }, uCover: { value: 1 }, uSunTurn: { value: 0 },
   uFine: { value: 1 / 900 }, // 화소 하나가 화면 높이의 절반에서 차지하는 몫. 전깃줄처럼 화소보다 가는 것의 굵기를 정한다
 };
 
 export const AIR = /* glsl */ `
 uniform vec3 uSun, uSunColor, uZenith, uHorizon, uGlow, uLampBox, uCloudLit, uCloudDim;
-uniform vec4 uFlash;
+uniform vec4 uFlash, uDusk;
 uniform vec2 uLampFoot;
-uniform float uNight, uLit, uTime, uHaze, uCover, uSunTurn;
+uniform float uNight, uLit, uTime, uHaze, uCover, uSunTurn, uWet;
 uniform sampler2D uNoise, uLamps, uClouds;
 varying vec3 vAt;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -87,7 +90,7 @@ vec3 mirrored(vec3 r, float high) {
   float roof = max(.05 + .42 * hash(vec2(cell, 3.)) * step(.12, f) + .12 * hash(vec2(floor(turn * 2.3), 8.)) - high * .0042, .015);
   vec3 sky = skyWhole(normalize(vec3(r.x, max(abs(r.y), .015), r.z)), 1.5);
   vec3 town = uHorizon * mix(.26, .5, hash(vec2(cell, 5.))) * (.8 + .2 * step(.45, fract(r.y * 46.))) + uSunColor * .018 * hash(vec2(cell, 7.));
-  if (uNight > .01) { // 건너편 동의 불 켜진 창들과 거리의 불빛
+  if (uNight > .01 && high > 0.) { // 건너편 동의 불 켜진 창들과 거리의 불빛. 젖은 길(high가 음수)에서는 거칠어 점점이 비치지 않는다
     vec2 g = vec2(turn * 17., r.y * 105.), e = fract(g) - .5;
     float s = hash(floor(g));
     town += uNight * (mix(vec3(1., .72, .42), vec3(.86, .93, 1.), step(.93, s)) * step(.7, s) * exp(-dot(e, e) * 17.) * (.06 + .16 * fract(s * 37.)) + vec3(1., .62, .34) * .035 * exp(-abs(r.y) * 9.));
@@ -95,22 +98,70 @@ vec3 mirrored(vec3 r, float high) {
   float below = smoothstep(roof + .012, roof - .012, r.y);
   return mix(sky, mix(town, uHorizon * .2 * (1. - uNight * .8), smoothstep(.02, -.3, r.y)), below);
 }
+// 눈과 그 자리 사이의 공기 두께
+float airThick(float far) {
+  float a = max(cameraPosition.y + 11., 0.) / 95., b = max(vAt.y + 11., 0.) / 95., d = b - a;
+  if (abs(d) < .01) { d = .01; b = a + d; }
+  return .8 * pow(far * uHaze, 1.25) + .7 * far * uHaze * (exp(-a) - exp(-b)) / d;
+}
 vec3 airOver(vec3 c) {
   vec3 v = vAt - cameraPosition;
   float far = length(v);
-  float f = 1. - exp(-pow(far * uHaze, 1.25));
+  float f = 1. - exp(-airThick(far));
   return mix(c, skyColor(normalize(vec3(v.x, max(v.y, 0.) * .5 + far * .015, v.z))), f);
+}
+bool lampKnown = false;
+vec3 lampSeen = vec3(0.);
+float lampUp = 99.; // 제 땅에서 잰 높이(m)
+void lampRead() { // 불빛 그림은 화소마다 한 번만 읽는다
+  lampKnown = true;
+  vec2 q = (vec2(vAt.x, -vAt.z) - uLampBox.xy) / uLampBox.z;
+  if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return;
+  vec4 s = textureLod(uLamps, q, 0.);
+  lampSeen = s.rgb;
+  lampUp = vAt.y - uLampFoot.x - s.a * uLampFoot.y; // 언덕 위의 동네도 제 땅에서 잰 높이로 밝힌다
+}
+// 해 질 녘의 하늘빛에 곱할 값. 하늘빛은 위에서만 드니 벽은 낮을수록 어둡고, 좁은 골목에서는 바닥까지 어둡고 푸르다. 해가 지는 쪽을 보는 면은 붉고 밝다
+vec3 duskLight(vec3 n) {
+  if (!lampKnown) lampRead();
+  vec3 v = vAt - cameraPosition;
+  float lies = max(n.y, 0.), low = 1. - smoothstep(1.2 * lies, mix(9., 4., lies), lampUp); // 땅의 높이는 1m쯤 어긋나므로 바닥은 1.2m까지 똑같이 본다
+  float lane = uDusk.w * low * smoothstep(5600., 900., dot(v, v)); // 골목은 눈에서 30~75m까지만
+  float lean = dot(n.xz, uDusk.xy) * (1. - .6 * lane) - .6 * uDusk.z * lane;
+  return (1. - uDusk.z * mix(.22 * low * (1. - lies), .45, lane)) * (1. + lean * vec3(.26, .14, -.03));
 }
 vec3 lampLight() {
   if (uNight < .01) return vec3(0.);
-  vec2 q = (vec2(vAt.x, -vAt.z) - uLampBox.xy) / uLampBox.z;
-  if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) return vec3(0.);
-  vec4 s = textureLod(uLamps, q, 0.);
-  vec3 l = s.rgb;
-  float up = vAt.y - uLampFoot.x - s.a * uLampFoot.y; // 언덕 위의 동네도 제 땅에서 잰 높이로 밝힌다
+  if (!lampKnown) lampRead();
+  vec3 l = lampSeen;
+  float up = lampUp;
   vec3 pool = l * l * 2.6;
   pool /= 1. + .6 * max(pool.r, max(pool.g, pool.b)); // 등과 간판이 겹친 곳도 하얗게 타지 않게
   return (pool * (1. - smoothstep(2.5, 9., up)) + l * vec3(1., .82, .62) * .11 * exp(-max(up, 0.) * .045)) * uNight; // 마당과 거리의 불빛은 벽을 타고 옅게 번져 오른다
+}
+// 비에 젖은 바닥. 젖으면 짙어지고, 비스듬히 볼수록 하늘과 건너편 건물이 비치고, 군데군데 물이 고인다. even: 매끈한 정도, dark: 젖었을 때 곱할 밝기
+vec3 rained(vec3 c, float even, float dark) {
+  if (uWet < .01) return c;
+  vec3 v = vAt - cameraPosition; float far = length(v); v /= far;
+  float pool = smoothstep(.5, .72, texture2D(uNoise, vAt.xz * .031).r * .8 + texture2D(uNoise, vAt.xz * .16).g * .2) * even;
+  vec2 lean = (texture2D(uNoise, vAt.xz * .83 + uTime * vec2(.11, .07)).xy - .5) * mix(.075, .022, pool) * smoothstep(45., 4., far);
+  vec3 r = reflect(v, normalize(vec3(lean.x, 1., lean.y))); r.y = max(abs(r.y), .03);
+  vec3 glass = mix(mirrored(r, -1.), uHorizon * (.55 + .35 * r.y), .45);
+  if (uNight > .01 && far < 90.) for (int i = 0; i < 3; i++) { // 가게, 간판, 가로등 높이에 있는 불빛이 바닥에 길게 비친다
+    vec2 d = r.xz / r.y * (i == 0 ? 1.6 : i == 1 ? 3.6 : 7.); d *= min(1., 60. / max(length(d), 1.));
+    vec2 q = (vec2(vAt.x + d.x, -vAt.z - d.y) - uLampBox.xy) / uLampBox.z;
+    if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) continue;
+    vec3 l = textureLod(uLamps, q, 0.).rgb;
+    glass += l * l * .75 * uNight;
+  }
+  float f = .03 + mix(.42, .97, pool) * pow(1. - clamp(-v.y, 0., 1.), 4.);
+  return mix(c * mix(1., mix(dark, dark * .88, pool), uWet), glass, clamp(f * even * uWet, 0., .92));
+}
+// 그늘은 하늘빛만 받는 것이 아니라 해가 든 땅과 벽에서 되비친 빛도 받는다. 그 몫을 그늘에만 더한다. 해가 지면 거둔다
+vec3 bounced(vec3 n, vec3 hit) {
+  float lean = dot(n, uSun), whole = dot(uSunColor, vec3(.333)) * max(lean, .04);
+  float shut = 1. - clamp(dot(hit, vec3(.333)) / max(whole, 1e-3), 0., 1.) * smoothstep(0., .15, lean);
+  return vec3(1.) + .9 * shut * mix(.45, 1., max(n.y, 0.)) * smoothstep(.02, .2, uSun.y) * smoothstep(.28, .6, dot(uSunColor, vec3(.333))) * vec3(1.1, 1., .86); // 건물 안에서 주인공을 그릴 때는 햇빛을 스무 배 낮추므로 0이 된다
 }
 vec3 flashLight() {
   vec3 d = vAt - uFlash.xyz;
@@ -137,7 +188,7 @@ export function dress(material, name, { uniforms = {}, vertexHead = "", vertex =
       .replace("#include <common>", `#include <common>\n${AIR}\nvec3 bent = vec3(0.);\nfloat open = 1., sunny = 1.;\n${head}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${color}`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nif (dot(bent, bent) > .01) normal = normalize((viewMatrix * vec4(bent, 0.)).xyz);")
-      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= open;\nreflectedLight.directDiffuse *= sunny;\nvec3 sunHit = reflectedLight.directDiffuse / max(diffuseColor.rgb * RECIPROCAL_PI, vec3(1e-3));")
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= open;\nif (uDusk.z > .01) reflectedLight.indirectDiffuse *= duskLight((vec4(normal, 0.) * viewMatrix).xyz);\nreflectedLight.directDiffuse *= sunny;\nvec3 sunHit = reflectedLight.directDiffuse / max(diffuseColor.rgb * RECIPROCAL_PI, vec3(1e-3));\nreflectedLight.indirectDiffuse *= bounced((vec4(normal, 0.) * viewMatrix).xyz, sunHit);")
       .replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * (lampLight() + flashLight());\n${light}\noutgoingLight = airOver(outgoingLight);\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => name;
@@ -241,7 +292,7 @@ void main() {
   vec3 c = skyColor(d);
   float up = max(d.y, 0.);
   // 별과 달
-  if (uNight > .3) {
+  if (uNight > .3 && uWet < .5) {
     vec2 g = vec2(atan(d.z, d.x) * 90., d.y * 130.);
     float s = hash(floor(g)), near = length(fract(g) - .5);
     c += step(.9955, s) * smoothstep(.2, .0, near) * (uNight - .3) * smoothstep(.15, .6, up) * .4;
@@ -264,6 +315,7 @@ export class Air {
   constructor(scene, renderer, data, shadowSize, clouds) {
     this.renderer = renderer;
     this.place = data;
+    this.tight = this.glanced = this.eased = 0; // 골목이 좁은 정도와, 그것을 잰 때
     air.uNoise.value = soon(noise());
     const puffs = air.uClouds.value = soon(new CanvasTexture(shrink(clouds, tier.cloud)));
     puffs.wrapS = RepeatWrapping;
@@ -306,6 +358,8 @@ export class Air {
     air.uSunColor.value.copy(color(4)).multiplyScalar(day ? value(5) : 0);
     air.uNight.value = Math.min(1, Math.max(0, (2 - high) / 9));
     air.uSunTurn.value = azimuth;
+    const dusk = slide(12, 5, high), warm = dusk * slide(-8, -2, high); // 해가 12도 밑으로 내려오면 들기 시작해 5도에서 다 들고, 밤에는 옅게 남는다
+    Object.assign(air.uDusk.value, { x: Math.sin(azimuth) * warm, y: -Math.cos(azimuth) * warm, z: dusk * (1 - 0.75 * slide(-4, -10, high)) });
     // 구름의 해 받는 쪽은 햇빛 색, 그늘진 쪽은 하늘빛이 감돈다
     air.uCloudDim.value.copy(color(9));
     air.uCloudLit.value.copy(color(4)).lerp(new Color(0xffffff), 0.35).multiplyScalar(Math.max(0.05, Math.min(1.25, 0.2 + value(5) * 0.24)) * (1 - air.uNight.value * 0.75)).add(color(2).multiplyScalar(0.12));
@@ -322,7 +376,24 @@ export class Air {
     this.fill.color.add(new Color(0.25, 0.222, 0.2).multiplyScalar(air.uNight.value)); // 구름에 되비친 도시의 불빛
     this.fill.groundColor.copy(color(7));
     this.fill.intensity = value(6);
-    this.renderer.toneMappingExposure = value(8) * 1.5;
+    const wet = air.uWet.value;
+    if (wet > 0) { // 비구름이 하늘을 덮는다. 해는 거의 가려지고 빛은 온 하늘에서 고르게 온다
+      const far = air.uHorizon.value, low = 0.42 + 0.58 * Math.min(1, Math.max(0, (high + 4) / 30)), g = (far.r * 0.3 + far.g * 0.59 + far.b * 0.11) * 0.74 * low, city = new Color(0.05, 0.038, 0.03);
+      const cloud = (k, t) => new Color(g * 0.95 * k, g * k, g * 1.06 * k).lerp(city, t * air.uNight.value);
+      const [rim, top, lit, dim] = [cloud(1, 0.35), cloud(0.72, 0.2), cloud(0.94, 0.3), cloud(0.76, 0.25)];
+      air.uHorizon.value.lerp(rim, 0.92 * wet);
+      air.uZenith.value.lerp(top, 0.97 * wet);
+      air.uCloudLit.value.lerp(lit, 0.985 * wet);
+      air.uCloudDim.value.lerp(dim, 0.985 * wet);
+      air.uGlow.value.multiplyScalar(1 - wet);
+      air.uSunColor.value.multiplyScalar(1 - 0.95 * wet);
+      this.sun.intensity *= 1 - 0.985 * wet;
+      const { color } = this.fill, light = color.r * 0.3 + color.g * 0.59 + color.b * 0.11;
+      color.lerp(new Color(light * 0.97, light, light * 1.04), 0.8 * wet);
+      this.fill.intensity *= 1 + (1.5 * low - 1) * wet * (1 - air.uNight.value);
+    }
+    air.uHaze.value = (1 + 2.6 * wet) / 7000;
+    this.renderer.toneMappingExposure = this.bright = value(8) * 1.5;
     this.altitude = high;
     this.azimuth = ((azimuth / RAD) % 360 + 360) % 360;
     if (shade) this.shadows();
@@ -340,6 +411,20 @@ export class Air {
     const { boxes } = this.sun.shadow;
     if (x !== undefined) Object.assign(boxes[0], { x, z });
     this.sun.shadow.needsUpdate = true;
+  }
+
+  // 해 질 녘에 눈이 선 골목이 얼마나 좁은지 살핀다. free(x, y)는 그쪽 벽까지의 거리(m)이고, 하늘에 떠 있으면 주지 않는다
+  narrow(time, free) {
+    const d = air.uDusk.value, dt = Math.min(0.3, Math.max(0, time - this.eased));
+    this.eased = time;
+    if (d.z < 0.01) return; // 낮에는 재지 않는다
+    if (Math.abs(time - this.glanced) > 0.35) {
+      this.glanced = time;
+      const wide = free ? Math.min(...[[1, 0], [0.707, 0.707], [0, 1], [-0.707, 0.707]].map(([x, y]) => free(x, y) + free(-x, -y))) : 99; // 네 방향으로 잰 폭 가운데 가장 좁은 것
+      this.tight = slide(16, 6, wide);
+    }
+    d.w += (this.tight - d.w) * Math.min(1, dt * 1.6);
+    this.renderer.toneMappingExposure = this.bright * (1 + 0.18 * d.z * d.w); // 어두운 골목에 들어서면 눈이 익는다
   }
 
   // 또렷한 그림자 상자에서 벗어났으면 옮긴다

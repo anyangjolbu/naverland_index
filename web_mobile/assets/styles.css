@@ -836,10 +836,10 @@ a {
 .dist-pill.active .cnt { color: #93C5FD; }
 
 /* 오늘의 급매 TOP 10. 꿀매물 표의 줄 모양을 함께 쓴다 */
-.top10:empty { height: 549px; } /* 표가 그려지기 전부터 자리를 잡아 둔다 */
-.top10-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 0 4px 8px; }
+.top10:empty { height: 603px; } /* 표가 그려지기 전부터 자리를 잡아 둔다 */
+.top10-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 0 4px 8px; }
 .top10-head h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; color: #0F172A; }
-.top10-head p { margin: 0; font-size: 12px; letter-spacing: -0.02em; color: #64748B; }
+.top10-head p { flex-basis: 100%; margin: 0; font-size: 12px; letter-spacing: -0.02em; color: #64748B; }
 .top10-table th { position: static; }
 .top10-table td { height: 47px; }
 .top10-table .top10-rank { width: 36px; }
@@ -851,6 +851,7 @@ a {
 .top10-table .top10-c-trend { width: 98px; }
 .top10-table td.top10-c-trend { vertical-align: middle; }
 .top10-hide { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+.top10-note { margin-top: 10px; }
 .top10-wait i { display: block; height: 14px; margin: 9px 0; border-radius: 6px; background: #F1F5F9; }
 .top10-table tbody tr.top10-wait { cursor: default; }
 .trend-spark { display: block; width: 76px; height: 32px; margin-left: auto; }
@@ -2315,4 +2316,48 @@ a {
   .rep-seg-btn { padding: 8px 10px; }
   .star-btn { margin: -7px; padding: 7px; font-size: 19px; }
   .honey-view:not(.one-group) { --jump-h: 45px; }
+}
+
+/* 네이버에서 본 호가를 적는 줄: 관심 탭의 칸과 단지 창 */
+.offers { margin-bottom: 12px; padding: 14px 14px 10px; }
+.offers-head { display: flex; align-items: center; justify-content: space-between; }
+.offers-head h3 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: #0F172A; }
+.offers-how { word-break: keep-all; margin: 4px 0 6px; font-size: 12px; line-height: 1.5; color: #64748B; }
+.offers-extra { display: flex; align-items: center; gap: 7px; padding: 10px 0 4px; border-top: 1px solid #EEF2F7; font-size: 12.5px; font-weight: 700; color: #334155; cursor: pointer; }
+.offers-extra input { width: 17px; height: 17px; margin: 0; accent-color: #2563EB; }
+.offer { padding: 11px 0; border-top: 1px solid #EEF2F7; }
+.offer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.offer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 800; color: #0F172A; }
+.offer-top .btn-soft { flex-shrink: 0; padding: 7px 11px; text-decoration: none; }
+.offer-last { word-break: keep-all; margin: 2px 0 7px; font-size: 12px; line-height: 1.5; color: #64748B; }
+.offer-last b { color: #0F172A; }
+.offer-last[data-tone=bad] { font-weight: 700; color: #C2410C; }
+.offer-last[data-tone=done] { margin-bottom: 0; font-size: 12.5px; color: #047857; }
+.offer-line { display: flex; align-items: center; gap: 7px; }
+.offer-line label { display: flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 700; color: #475569; }
+.offer-line input { box-sizing: border-box; height: 40px; padding: 0 8px; border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700; text-align: right; color: #0F172A; } /* 16px 보다 작으면 아이폰이 화면을 키운다 */
+.offer-line input::placeholder { font-weight: 500; color: #B6C2D1; }
+.offer-line input:focus { outline: none; border-color: #2563EB; }
+.offer-price { width: 82px; }
+.offer-count { width: 56px; }
+.offer-line .seg-btn { min-width: 30px; height: 36px; justify-content: center; font-size: 12.5px; }
+.offer-save { flex: 1; min-width: 52px; height: 40px; padding: 0 6px; border: none; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 13.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.offer-save:disabled { opacity: 0.55; }
+.offer-done { display: none; }
+.offer.done .offer-line, .offer.done .offer-top a { display: none; }
+.offer.done { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 8px; }
+.offer.done .offer-last { grid-column: 1; }
+.offer.done .offer-done { display: flex; grid-column: 2; grid-row: 1 / span 2; gap: 6px; }
+.sheet-offer { border: 1px solid #E6EBF2; border-radius: 12px; background: #FFFFFF; }
+.sheet-offer summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; font-size: 12px; color: #64748B; cursor: pointer; list-style: none; }
+.sheet-offer summary::-webkit-details-marker { display: none; }
+.sheet-offer summary b { font-weight: 800; color: #2563EB; }
+.sheet-offer summary b::after { content: " ▾"; }
+.sheet-offer[open] summary b::after { content: " ▴"; }
+.sheet-offer .offer { margin: 0 12px; }
+@media (max-width: 389px) {
+  .offer-line { gap: 5px; }
+  .offer-price { width: 72px; }
+  .offer-count { width: 48px; }
+  .offer-line .seg-btn { min-width: 26px; padding: 4px; }
 }

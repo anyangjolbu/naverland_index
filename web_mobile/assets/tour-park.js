@@ -1,12 +1,12 @@
 // 3D 임장의 세워 둔 차와 골목 바닥: 주차장과 건물 앞, 골목 가장자리의 주차 자리와 거기 선 차, 가장자리 선, 과속방지턱, 맨홀.
 // 자료에는 차가 어디 서 있는지가 없다. 차 한 대가 들어갈 만한 빈 자리를 찾아 세운다. 달리는 차의 길(drives)과 사람이 다니는 길(strolls, paths), 문 앞은 비워 둔다.
 // 차의 몸은 달리는 차의 것(tour-drive.js의 Garage)을 나눠 쓰므로, 여기서는 자리만 셈해 화면 쪽으로 넘긴다.
-import { apart, Grid } from "./tour-alley.js?v=20261226mark9";
-import { raiseFences } from "./tour-fence.js?v=20261226mark9";
-import { dice } from "./tour-mold.js?v=20261226mark9";
-import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226mark9";
-import { strew } from "./tour-strew.js?v=20261226mark9";
-import { inside } from "./tour-world.js?v=20261226mark9";
+import { apart, Grid } from "./tour-alley.js?v=20261226mark10";
+import { raiseFences } from "./tour-fence.js?v=20261226mark10";
+import { dice } from "./tour-mold.js?v=20261226mark10";
+import { Line, Paint, PAINT, runs } from "./tour-road.js?v=20261226mark10";
+import { strew } from "./tour-strew.js?v=20261226mark10";
+import { inside } from "./tour-world.js?v=20261226mark10";
 
 export const SAID = ["30", "천천히", "주차금지"]; // 골목 바닥에 쓰는 글자
 const HALF = 200, MOST = 110; // 조각의 반쪽(m), 조각 하나에 세우는 차의 수
@@ -34,7 +34,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
   for (const w of street.walks) keep([w.a, w.b], w.half + 1.2);
   for (const [x, y, thick] of props.posts) cast(busy, [[x, y], [x, y]], thick + 0.25, { gap: thick + 0.25, near: thick + 0.13 }); // near: 담장은 전봇대 바로 뒤에도 선다
   for (const [a, b] of props.walls) keep([a, b], 0.35);
-  for (const [x, y] of doors) dot(x, y, 1.25);
+  for (const [x, y, a, b] of doors) { dot(x, y, 1.25); keep([a, b], 0.95); }
   for (const { x, y } of street.stops) dot(x, y, 9);
   for (const t of shape.tunnels) keep(t.pts, 6);
   for (let i = 0; i < shape.trees.length; i += 3) dot(shape.trees[i], shape.trees[i + 1], 0.55);
@@ -117,7 +117,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
   }
 
   // ── 건물 앞 ── 벽과 길 사이가 넉넉하면 머리를 벽에 대고, 좁으면 벽을 따라 댄다. 벽 앞에는 오토바이도 세운다
-  const roads = new Grid();
+  const roads = new Grid(), { porches = [] } = shape; // porches: 가게 문 앞(tour-signs.js). 차는 대도 오토바이와 살림살이는 두지 않는다
   for (const r of shape.roads) if (r.level === 0 && r.width >= 3.4 && r.kind !== "footway" && r.kind !== "steps") cast(roads, r.pts, r.width / 2 + 5, { half: r.width / 2 });
   const onRoad = (x, y) => meets(x, y, null, -0.2), reach = (x, y) => roads.at(x, y).some(({ a, b, half }) => apart(a, b, x, y)[0] < half + 2.2); // 길에서 바로 드나들 수 있는지
   for (const { ring, height, style } of shape.around) {
@@ -145,7 +145,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
       }
       if (luck() < 0.16) { // 오토바이
         const s = 0.9 + luck() * (l - 1.8), [x, y] = at(s, 1.3);
-        if (reach(...at(s, 2.6)) && fits(x, y, n, 1.9, 0.8, hard)) { claim(x, y, n, 2.1, 1.1); rows.push([x + spot[0], y + spot[1], -n[0], -n[1], BIKE, pick(x, y)]); }
+        if (reach(...at(s, 2.6)) && !porches.some(([p, q]) => apart(p, q, x, y)[0] < 0.85) && fits(x, y, n, 1.9, 0.8, hard)) { claim(x, y, n, 2.1, 1.1); rows.push([x + spot[0], y + spot[1], -n[0], -n[1], BIKE, pick(x, y)]); }
       }
     });
   }
@@ -182,6 +182,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
     }
   }
   while (rows.length > MOST) { const last = rows.pop(), k = Math.floor(luck() * (rows.length + 1)); if (k < rows.length) rows[k] = last; } // 너무 많으면 고르게 솎는다
+  for (const p of porches) keep(p, 0.95);
   const bits = strew(shape.around, plans, poles, { fits, claim, reach, high, seed: Math.abs(Math.round(spot[0] * 5 + spot[1] * 3)) });
   return { rows: Float32Array.from(rows.flat()), bits: Float32Array.from(bits.flatMap(([x, y, ...more]) => [x + spot[0], y + spot[1], ...more])), sheet: paint.sheet() };
 }

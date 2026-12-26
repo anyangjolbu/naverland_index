@@ -1,11 +1,11 @@
 // 3D 임장의 고가도로: 두 오르막과 가운데의 다리. 길바닥, 난간, 옹벽, 다리 밑, 기둥, 길에 그은 선과 가로등을 짓고, 그 위와 밑을 딛는 높이를 알려 준다.
 // 어디를 얼마나 높이 지나는지는 단지 자료(street.flyovers)에 있다. s는 북쪽 끝에서 잰 길이, o는 가운데에서 오른쪽으로 잰 거리(m)
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark9";
-import { roadLamp } from "./tour-gear.js?v=20261226mark9";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226mark9";
-import { layStripes } from "./tour-road.js?v=20261226mark9";
-import { paint } from "./tour-world.js?v=20261226mark9";
+import { dress } from "./tour-air.js?v=20261226mark10";
+import { roadLamp } from "./tour-gear.js?v=20261226mark10";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226mark10";
+import { layStripes } from "./tour-road.js?v=20261226mark10";
+import { paint } from "./tour-world.js?v=20261226mark10";
 
 const FENCE = 0.86, RAIL = 1.22, WALLS = 7; // 난간벽과 그 위 관의 높이, 난간이 시작되는 곳
 const SLAB = 0.34, BEAM = 5.2; // 옆으로 내민 바닥판의 두께, 가운데 상자의 반폭
@@ -120,6 +120,7 @@ export function deckMaterial() {
       c *= mix(.62, 1., smoothstep(0., .5, 7.1 - abs(q.y))); // 난간 밑에 쌓인 먼지와 물때
       bent = normalize(vFace + vec3(a.slope.x, 0., -a.slope.y) * near * .7);
       diffuseColor.rgb = c;`,
+    light: "outgoingLight = rained(outgoingLight, vFace.y > .5 ? .9 : 0., .6);",
   });
 }
 

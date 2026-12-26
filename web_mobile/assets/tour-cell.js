@@ -3,11 +3,11 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261226mark9";
-import { hex } from "./tour-matter.js?v=20261226mark9";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226mark9";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261226mark10";
+import { hex } from "./tour-matter.js?v=20261226mark10";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226mark10";
 
-export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
+export const HOLES = 8, MAP = 128, INKS = 5, FOLD = 8; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수, 한 줄에 놓는 색의 벌 수(그림의 높이는 휴대폰에서 4096줄까지다)
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
 const BARE = 8; // 창 없이 한 단 들어간 벽
 export const IRON = 1, CLEAR = 2; // 창 앞의 난간: 쇠창살, 유리
@@ -123,11 +123,11 @@ export class Sheet {
     });
     for (const c of canvases) c.width = c.height = 1;
     const sheet = sheetTexture(out, WIDE, TALL, many, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-    const ink = new Float32Array(INKS * inks.length * 4);
+    const deep = Math.ceil(inks.length / FOLD), ink = new Float32Array(INKS * FOLD * deep * 4);
     inks.forEach(({ wall, skin = PANEL, alt = wall, altSkin = PANEL, frame = "#3A3F40", glass = "#8AA6AC", shine = 0.2, wear = 0.1, gloss = 0, altGloss = 0, lamp = 0, glow = 0, print = 0.3 }, j) => {
       [[...hex(wall), skin], [...hex(alt), altSkin], [...hex(frame), glow ? -glow : lamp], [...hex(glass), shine], [wear, gloss, altGloss, print]].forEach((v, i) => ink.set(v, (j * INKS + i) * 4));
     });
-    this.uniforms = { uSheet: { value: soon(sheet) }, uPlan: { value: still(new DataTexture(plan, row, many, RGBAFormat, FloatType)) }, uInk: { value: still(new DataTexture(ink, INKS, inks.length, RGBAFormat, FloatType)) } };
+    this.uniforms = { uSheet: { value: soon(sheet) }, uPlan: { value: still(new DataTexture(plan, row, many, RGBAFormat, FloatType)) }, uInk: { value: still(new DataTexture(ink, INKS * FOLD, deep, RGBAFormat, FloatType)) } };
   }
 }
 
