@@ -1,0 +1,10 @@
+{
+  "name": "gta-imjang-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-20",
+  "assets": { "directory": "../made/public", "binding": "ASSETS", "html_handling": "none", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "HOME", "class_name": "Home" }] },
+  "exports": { "Home": { "type": "durable-object", "storage": "sqlite" } },
+  "triggers": { "crons": ["50 0-14 * * *"] },
+  "vars": { "MACHINE": "http://127.0.0.1:8971", "NAVERLAND_INGEST_TOKEN": "try" }
+}

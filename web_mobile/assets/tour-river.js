@@ -1,9 +1,9 @@
 // 한강 강변 시설: 세빛섬(가빛·채빛·솔빛·예빛), 네 다리(반포·잠수·동작·한남)와 보행교, 반포한강공원 돌 호안.
 import { DoubleSide, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226inside10";
+import { dress } from "./tour-air.js?v=20261226inside17";
 import {
-  FOOTBRIDGE, GLASS, inside, MADE, near, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, spans, stuffMaterial,
-} from "./tour-world.js?v=20261226inside10";
+  FOOTBRIDGE, GLASS, MADE, near, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, railRuns, spans, stuffMaterial,
+} from "./tour-world.js?v=20261226inside17";
 
 const ISLET = -5.16; // 세빛섬 데크 높이
 const WATER = -11.0; // 실제 자료(107613.json)의 한강 수면 높이
@@ -1081,18 +1081,16 @@ function buildFootbridges(pile, shape, ground) {
   const cableCol = paint("#C0C6CC", MADE.metal);
   const deckGlow = paint("#C8BDA8", 0.75);
 
-  const onIsle = (p) => shape.floats.some(({ ring }) => inside(p[0], p[1], ring));
-  for (const { half, a, dir, from, to } of spans(shape, ground)) {
+  const gaps = spans(shape, ground);
+  for (const gap of gaps) {
+    const { half, a, dir, from, to } = gap;
     const spanLen = to - from;
     const at = (s, o = 0) => [a[0] + dir[0] * s - dir[1] * o, a[1] + dir[1] * s + dir[0] * o];
-    // 섬 데크 위로 겹치는 구간은 난간만 살짝 줄여 진입부가 트이게 한다
-    const rFrom = onIsle(at(from + 0.5)) ? Math.min(to - 1, from + 1.8) : from;
-    const rTo = onIsle(at(to - 0.5)) ? Math.max(rFrom + 1, to - 1.8) : to;
-    const rLen = rTo - rFrom;
     pile.box(...at((from + to) * 0.5), dir, spanLen, half * 2, FOOTBRIDGE - 0.18, FOOTBRIDGE, deckWood, true);
     for (const s of [-1, 1]) {
       pile.box(...at((from + to) * 0.5, s * (half - 0.08)), dir, spanLen, 0.22, FOOTBRIDGE - 0.52, FOOTBRIDGE - 0.14, stringer, true);
-      if (rLen > 0.5) {
+      for (const [rFrom, rTo] of railRuns(shape, gaps, gap, s)) {
+        const rLen = rTo - rFrom;
         pile.box(...at((rFrom + rTo) * 0.5, s * half), dir, rLen, 0.07, FOOTBRIDGE + 1.0, FOOTBRIDGE + 1.07, railSteel, true);
         pile.box(...at((rFrom + rTo) * 0.5, s * half), dir, rLen, 0.05, FOOTBRIDGE + 0.52, FOOTBRIDGE + 0.57, railSteel, true);
         const step = Math.max(1.9, rLen / Math.min(24, Math.max(2, Math.round(rLen / 2.2))));

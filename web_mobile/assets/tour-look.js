@@ -1,7 +1,7 @@
 // 3D 임장 시민의 옷장: 누가 어떤 몸에 무엇을 입고 무엇을 들었는지. 부위의 모양은 scripts/build_folk.py 로 묶은 tour/folk.bin.br 에서 읽는다(CC0, Quaternius).
 // 거리의 사람, 차에서 내리는 사람을 여기서 고른다. 모두 어른이다.
 import { Color } from "./vendor/three.js?v=188c";
-import { dice, mix } from "./tour-mold.js?v=20261226inside10";
+import { dice, mix } from "./tour-mold.js?v=20261226inside17";
 
 // ── 자료 ────────────────────────────────────────────────────
 
@@ -52,6 +52,10 @@ const MEN = {
     parts: ["jacket", "slacks", "sneaker", "helmet"], weave: "safety", pants: "#232B39", shoe: "#ECEAE4", fat: d.some(-0.3, 0.2), says: "rider" }),
   chauffeur: (d) => ({ parts: ["suit", "inner", "collar", "tie", "slacks", "dress", d.any(["crop", "slick"])], top: "#17181C", weave: "suit", shirt: "#F1F2F4", tie: "#17181C", pants: "#17181C", shoe: "#0F0D0B", hair: d.any(DARK), age: d.some(0.3, 0.6), fat: d.some(-0.1, 0.4) }),
   flashy: (d) => ({ ...d.any([{ top: "#E9E4DA", pants: "#E9E4DA", shirt: "#1B1D21" }, { top: "#7A1F2B", pants: "#17181C", shirt: "#17181C" }, { top: "#1D3A5E", pants: "#E6E2D8", shirt: "#F2F0EA" }]), parts: ["suit", "inner", "slim", "sneaker", d.any(["slick", "parted", "dandy"]), "shades"], weave: "suit", shoe: "#F2F0EA", hair: d.any([DARK[0], DYED[1]]), fat: d.some(-0.3, 0), says: "rich" }),
+  // 가게에서 일하는 사람(tour-shops.js)
+  barber: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"]]), d.any(["slacks", "jeans"]), "sneaker", d.any(["dandy", "parted", "slick"]), d.odds(0.3) && "beard", d.odds(0.25) && "glasses"], top: d.any(["#1A1B1E", "#ECE9E2", "#2F3238"]), shirt: d.any(["#1D1E22", "#ECE9E2"]), stitch: "button", pants: d.any(["#1D1E22", "#3A3B40"]), shoe: d.any(["#ECEAE4", "#1D1E22"]), hair: d.any([...DARK, DYED[1], DYED[3]]) }),
+  cashier: (d) => ({ parts: ["shirt", "vest", "collar", "jeans", "sneaker", d.any(["dandy", "parted", "crop"]), d.odds(0.4) && "glasses"], top: "#2C7A5B", weave: "plain", shirt: d.any(["#F0EEE8", "#2B2D33"]), stitch: "button", pants: d.any(["#2B3448", "#1F2126"]), cloth: "denim", shoe: "#ECEAE4" }),
+  agent: (d) => ({ parts: ["shirt", "collar", d.odds(0.7) && "tie", "slacks", "dress", d.any(["crop", "slick", "parted"]), d.odds(0.6) && "glasses"], shirt: d.any(["#EEF0F2", "#CFDDEC", "#E9E2D2"]), stitch: "button", pants: d.any(["#2A2C31", "#3A3F4A"]), shoe: "#1A1613", tie: d.any(["#24406E", "#7A2230", "#3F4E3A"]), hair: d.any([...DARK, ...SALT]), age: d.some(0.3, 0.7), fat: d.some(0, 0.7) }),
 };
 
 const WOMEN = {
@@ -68,6 +72,10 @@ const WOMEN = {
   // 차에서 내리는 사람
   driver: (d) => ({ parts: ["hoodie", "slacks", "sneaker", d.any(["long", "bob", "pony"]), d.odds(0.4) && "shades"], top: d.any(["#D9C6A8", "#6E7F92", "#A9808A", "#2E3138"]), weave: "knit", pants: d.any(["#2B2D33", "#D8D2C4"]), shoe: "#EFEDE8", age: d.some(0.1, 0.45) }),
   heiress: (d) => ({ ...d.any([{ top: "#F0ECE4", pants: "#F0ECE4", shirt: "#1D1E22" }, { top: "#A3243A", pants: "#17181C", shirt: "#17181C" }, { top: "#1D1E22", pants: "#1D1E22", shirt: "#C9A46A" }]), parts: ["suit", "inner", "slim", "boot", d.any(["long", "bob"]), "shades"], weave: "suit", shoe: "#17130F", hair: d.any([DARK[0], DYED[3]]), makeup: 1, says: "rich" }),
+  // 가게에서 일하는 사람
+  stylist: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"], ["hoodie"]]), d.any(["slim", "slacks"]), "sneaker", d.any(["long", "pony", "bob", "bun"])], top: d.any(["#1A1B1E", "#E9E4DA", "#B9A08A", "#34363C"]), shirt: d.any(["#1D1E22", "#F0ECE4"]), stitch: "button", weave: "plain", pants: d.any(["#1D1E22", "#2E3138"]), shoe: d.any(["#ECEAE4", "#1D1E22"]), hair: d.any([DARK[0], ...DYED]), makeup: d.some(0.6, 1) }),
+  clerk: (d) => ({ parts: ["shirt", "vest", "jeans", "sneaker", d.any(["pony", "bob", "bun"]), d.odds(0.35) && "glasses"], top: "#2C7A5B", weave: "plain", shirt: d.any(["#F0EEE8", "#D9DEE6"]), stitch: "button", pants: d.any(["#2B3448", "#202226"]), cloth: "denim", shoe: "#ECEAE4" }),
+  broker: (d) => ({ parts: ["suit", "inner", "collar", "slacks", "flat", "foot", d.any(["bob", "bun", "long"]), d.odds(0.35) && "glasses"], ...d.any([{ top: "#2A2C33", pants: "#2A2C33" }, { top: "#5A6A82", pants: "#2E3440" }, { top: "#8C5A5E", pants: "#33302F" }]), weave: "suit", shirt: "#F4F2EE", shoe: "#17130F", age: d.some(0.2, 0.6) }),
 };
 const PEOPLE = { ...MEN, ...WOMEN };
 
@@ -93,12 +101,13 @@ const linear = new Map(), tone = (hex, fade = 0) => { // fade: 햇볕에 바랜 
 };
 
 // 부류 name의 사람 하나. seed가 같으면 늘 같은 사람이다
-export function dressed(name, seed) {
+// more: 고쳐 입힐 것. 가게 점원의 조끼 색이나 빈손처럼 자리에 따라 정해지는 것이다
+export function dressed(name, seed, more = {}) {
   const luck = dice(1 + Math.floor(seed * 2147483000)), odds = (p) => luck() < p, any = (list) => list[Math.floor(luck() * list.length)], some = (a, b) => mix(a, b, luck());
   for (let i = 0; i < 3; i++) luck();
   const sex = name in WOMEN ? "f" : "m", woman = sex === "f";
   const o = { hair: any(odds(woman ? 0.55 : 0.78) ? DARK : DYED), size: woman ? some(0.89, 0.965) : some(0.955, 1.045), fat: woman ? some(-0.35, 0.1) : some(-0.25, 0.25), makeup: woman ? some(0.4, 1) : some(0, 0.7), age: some(0, 0.3), stoop: 0, pace: some(1.1, 1.5), hold: "", weave: "plain", stitch: "plain", cloth: "plain", top: "#6E7278", shirt: "#ECEAE6", pants: "#2B2D33", shoe: "#26282C", tie: "#7A2230", bag: "#2A2C31", hat: "#23262C", extra: "#E9E6DF",
-    ...PEOPLE[name]({ any, some, odds, near: (list, make) => make(list.find(([most]) => seed <= most)[1]), phone: () => any(["phone", "cup", "", ""]) }) };
+    ...PEOPLE[name]({ any, some, odds, near: (list, make) => make(list.find(([most]) => seed <= most)[1]), phone: () => any(["phone", "cup", "", ""]) }), ...more };
   if (o.whole) o.pants = o.top;
   const parts = ["head", "hand", ...o.parts.filter(Boolean)], held = ["case", "tote", "purse", "sacks", "cane", "phone", "cup"].includes(o.hold) ? [`m.${o.hold}`] : [];
   const names = [...new Set(parts)].map((p) => `${sex}.${p}`).concat(held), flat = [...tone(o.top, FADE), CLOTH[o.weave], ...tone(o.shirt, FADE), CLOTH[o.stitch], ...tone(o.pants, FADE), CLOTH[o.cloth], ...tone(o.shoe, FADE), luck(), ...tone(o.hair), o.makeup, ...tone(any(SKIN)), +woman, ...tone(o.bag, FADE), luck(), ...tone(o.tie, FADE), luck(), ...tone(o.hat, FADE), names.some((n) => HATS.has(n.slice(2))) ? luck() : -1, ...tone(o.extra, FADE), luck()];

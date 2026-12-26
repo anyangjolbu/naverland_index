@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, market, market_data, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
+from . import alerts, config, db, market, market_data, move, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
 from .alerts import AlertError
 from .models import now_iso
 from .scheduler import EventBus, MonitorScheduler
@@ -409,6 +409,7 @@ def create_app(
     multiplayer.mount(app, allowed_host=_allowed_host, norm_netloc=_norm_netloc, key_path=Path(db_path or config.DB_PATH).parent / "multi.key")
 
     traces = TourTrace(Path(db_path or config.DB_PATH).parent / "tour_trace.json")
+    move.mount(app, Path(db_path or config.DB_PATH).parent)
 
     @app.get("/api/tour/trace")
     def api_tour_traces() -> dict[str, Any]:

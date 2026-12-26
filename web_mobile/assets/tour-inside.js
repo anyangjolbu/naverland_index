@@ -4,12 +4,13 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226inside10";
-import { Indoor, within } from "./tour-indoor.js?v=20261226inside10";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226inside10";
-import { bookOf } from "./tour-plans.js?v=20261226inside10";
-import { SITES_IN } from "./tour-in.js?v=20261226inside10";
-import { tier } from "./tour-tier.js?v=20261226inside10";
+import { air, AIR } from "./tour-air.js?v=20261226inside17";
+import { Indoor, within } from "./tour-indoor.js?v=20261226inside17";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226inside17";
+import { bookOf } from "./tour-plans.js?v=20261226inside17";
+import { SKINS } from "./tour-skins.js?v=20261226inside17";
+import { SITES_IN } from "./tour-in.js?v=20261226inside17";
+import { tier } from "./tour-tier.js?v=20261226inside17";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -45,36 +46,11 @@ vec3 outside(vec3 r) { vec3 w = turned(r); return mix(uHorizon * (.34 + .1 * uNi
 
 const SOLID = /* glsl */ `
 ${COMMON}
-float n2(vec2 p) { return texture2D(uNoise, p).r; }
+${SKINS}
 void main() {
   vec3 N = normalize(vN), V = normalize(uEye - vPos), albedo = vSkin, bump = vec3(0.); int kind = int(vKind + .5); float gloss = vMat.x, size = max(vMat.z * 255. / 20., .05), seed = vMat.w, metal = 0., rough = 1. - gloss, emit = vMat.y;
   vec2 q = vUv2, px = max(fwidth(q), vec2(1e-5));
-  if (kind == 1) { // 마루: 널마다 빛깔이 조금씩 다르고 이음매가 가늘다
-    float row = floor(q.x / size), at = q.y / 1.2 + hash(vec2(row, 3.)), piece = floor(at), h = hash(vec2(row, piece)); vec2 g = vec2(q.x * 1.7 + h * 7., q.y * .11 + h * 3.);
-    float grain = n2(g) * .6 + n2(g * vec2(3.1, 1.7)) * .4; albedo *= mix(.84, 1.13, h) * mix(.86, 1.12, grain);
-    float gap = min(band(q.x / size, .012, .988, px.x / size), band(at, .0016, .9984, px.y / 1.2)); albedo *= mix(.5, 1., gap); gloss *= mix(.55, 1., gap) * mix(.8, 1.1, grain);
-  } else if (kind == 2 || kind == 3) { // 타일과 대리석
-    vec2 t = q / size, w = px / size, id = floor(t); float h = hash(id), g = kind == 2 ? .0022 / size : .0011 / size, line = band(t.x, g, 1. - g, w.x) * band(t.y, g, 1. - g, w.y);
-    if (kind == 3) { vec2 m = q * .31 + h * 5.; float a = n2(m * .7), b = n2(m * 1.9 + .3), vein = abs(sin(dot(m, vec2(5.1, 3.3)) + a * 9. + b * 2.5)), fine = abs(sin(dot(m, vec2(-4.2, 7.9)) + a * 6. + b * 5.)); albedo *= 1. - .2 * smoothstep(.09, 0., vein) * smoothstep(.3, .7, b) - .1 * smoothstep(.06, 0., fine) * smoothstep(.45, .8, a); albedo *= mix(.94, 1.05, a); }
-    else albedo *= mix(.95, 1.05, h) * mix(.96, 1.03, n2(q * 1.1));
-    albedo = mix(albedo * .62, albedo, line); gloss *= mix(.2, 1., line);
-  } else if (kind == 4) { float fade = 1. - smoothstep(.0008, .004, max(px.x, px.y)); vec2 w = q * 900.; albedo *= mix(1., .82 + .3 * (.5 + .5 * sin(w.x) * sin(w.y)), fade * .7) * mix(.9, 1.07, n2(q * .9)) * mix(.94, 1.05, texture2D(uNoise, q * 9.).a); } // 천
-  else if (kind == 5) { vec2 g = q.x > 1e4 ? q : vec2(q.x * 1.3 + seed, q.y * .12); albedo *= mix(.8, 1.14, n2(g) * .6 + n2(g * vec2(4., 2.)) * .4); }
-  else if (kind == 6) albedo *= mix(.985, 1.012, texture2D(uNoise, q * 5.).a) * mix(.985, 1.01, n2(q * .3)); // 벽지
-  else if (kind == 7) { metal = 1.; albedo *= mix(.93, 1.05, texture2D(uNoise, vec2(q.x * .4, q.y * 14.)).a); }
-  else if (kind == 9) albedo *= mix(.78, 1.12, texture2D(uNoise, q * 13.).a) * mix(.92, 1.06, n2(q * 1.7)); // 양탄자
-  else if (kind == 11) albedo *= mix(.8, 1.12, n2(q * 2.3)) * mix(.9, 1.06, texture2D(uNoise, q * 6.).a);
-  else if (kind == 12) { // 벽에 건 그림: 씨앗마다 다른 추상화
-    vec2 p = q * (1.2 + seed) + seed * 9.; float a = n2(p * .22), b = n2(p * .13 + .4), h = seed * 6.28; vec3 one = .5 + .3 * cos(h + vec3(0., 2.1, 4.2)), two = .55 + .25 * cos(h * 2.3 + 1.8 + vec3(0., 1.6, 3.5)); one = mix(vec3(dot(one, vec3(.33))), one, .5); two = mix(vec3(dot(two, vec3(.33))), two, .55);
-    albedo = mix(vec3(.82, .79, .72), one * one, smoothstep(.5, .54, a)); albedo = mix(albedo, two * two, smoothstep(.6, .63, b)); albedo = mix(albedo, vec3(.05), smoothstep(.012, .006, abs(a - .47)) * .7); albedo *= mix(.9, 1.05, texture2D(uNoise, q * 7.).a);
-  } else if (kind == 13) { albedo = mix(vec3(.006), vSkin, .4); }
-  else if (kind == 14) { // 책등
-    float col = floor(q.x * 34. + seed * 20.), h = hash(vec2(col, floor(seed * 40.))), k = hash(vec2(col, 7.)); vec3 c = .48 + .3 * cos(h * 6.28 + vec3(0., 2., 4.)); c = mix(vec3(dot(c, vec3(.33))) * mix(.5, 1.5, hash(vec2(col, 11.))), c, .42); albedo = mix(vec3(.72, .68, .6), c * c, step(.35, k)) * mix(.55, 1., band(q.x * 34. + seed * 20., .08, .92, px.x * 34.)); if (abs(N.y) > .5) albedo = vec3(.75, .72, .66);
-  } else if (kind == 15) albedo *= mix(.7, 1.3, n2(q * 1.9));
-  else if (kind == 16) { if (hash(floor(gl_FragCoord.xy)) > .8) discard; albedo *= .92; }
-  else if (kind == 18) { float a = texture2D(uNoise, q * 2.6).a, b = texture2D(uNoise, q * 3.7 + .3).a; albedo = mix(albedo, vec3(.16, .15, .14), smoothstep(.72, .8, a) * .7); albedo = mix(albedo, vec3(.8, .77, .7), smoothstep(.72, .8, b) * .7); vec2 t = q / size, w = px / size; albedo *= mix(.7, 1., band(t.x, .004, .996, w.x) * band(t.y, .004, .996, w.y)); }
-  else if (kind == 20) { float s = q.x / size, w = px.x / size; albedo *= mix(.3, 1., band(s, .05, .95, w)) * mix(.88, 1.06, n2(q * 1.3)); } // 나란한 객석: 한 자리마다 틈이 있다
-  else if (kind == 19) { float s = q.x * 26., w = px.x * 26.; albedo *= mix(.36, 1.04, band(s, .22, 1., w)); }
+  skinned(kind, q, px, size, seed, N, albedo, gloss, metal);
 
   // 빛: 창으로 든 하늘빛, 등, 그 시각의 햇빛
   float sky = vBake.x * vBake.x * ${SKY.toFixed(2)}, lamp = vBake.y * vBake.y * ${LAMP.toFixed(2)}, ao = vBake.z, on = max(uLamp, vDark), far;
@@ -123,6 +99,8 @@ const inkOf = (map) => new ShaderMaterial({
     #include <colorspace_fragment>
   }`,
 });
+// 벽과 살림, 유리
+const skinsOf = (uniforms) => [new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: SOLID }), new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: GLASS, transparent: true, depthWrite: false, side: 2 })];
 const square = () => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
 const FACE = { position: 3, normal: 4, uv: 2, look: 4, mat: 4, bake: 4 }, NAME = { look: "aLook", mat: "aMat", bake: "aBake" };
@@ -145,7 +123,7 @@ class Space {
       uPanel: { value: Array.from({ length: PANELS }, () => new Vector4()) }, uPanelMore: { value: Array.from({ length: PANELS }, () => new Vector4()) },
       uEye: { value: new Vector3() }, uRay: { value: new Vector3() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uRoomGlow: { value: new Vector3(0.05, 0.2, 0) }, uLamp: { value: 1 }, uSunny: { value: 0 }, uGain: { value: 1 }, uTurn: { value: put.turn },
     };
-    const solid = this.solid_ = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: SOLID }), glass = this.glass_ = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: GLASS, transparent: true, depthWrite: false, side: 2 });
+    const [solid, glass] = [this.solid_, this.glass_] = skinsOf(uniforms);
     this.scene = new Scene(); this.clear = new Scene(); this.group = new Group(); this.panesGroup = new Group();
     for (const [scene, group] of [[this.scene, this.group], [this.clear, this.panesGroup]]) { group.position.set(put.x, put.h, -put.y); group.rotation.y = put.turn; scene.add(group); }
     const add = (group, g, m) => { const mesh = new Mesh(geometryOf(g), m); mesh.frustumCulled = false; group.add(mesh); return mesh; };
@@ -204,15 +182,20 @@ export class Inside {
     for (const m of tour.hero.group) m.layers.enable(HERO); tour.sky.sun.layers.enable(HERO); tour.sky.fill.layers.enable(HERO);
     this.mark = new Mesh(square(), new ShaderMaterial({ colorWrite: false, depthWrite: false, side: 2, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", uniforms: { uTone: { value: new Color(0) } }, fragmentShader: "uniform vec3 uTone; void main() { gl_FragColor = vec4(uTone, 1.); }" })); this.mark.frustumCulled = false; this.marks = new Scene(); this.marks.add(this.mark);
     this.panel = new Panel(this);
+    // 문 앞을 지날 때마다 셰이더를 새로 짓느라 화면이 멈추지 않게, 걷기 시작할 때 화면을 막지 않고 하나씩 지어 쥐고 있는다. 쓰던 것을 버려도 이것이 남아 다시 짓지 않는다
+    this.kept = new Scene(); this.kept.add(...[...skinsOf({ ...air }), inkOf(null)].map((m) => new Mesh(this.mark.geometry, m)));
+    this.warm = Promise.all([this.kept, this.marks].map((scene) => tour.renderer.compileAsync(scene, tour.camera))).catch(() => {});
     this.flip = new Matrix4(); this.twin = new PerspectiveCamera(); this.twin.matrixAutoUpdate = this.twin.matrixWorldAutoUpdate = false; // 거울에 비친 눈
   }
 
   get footing() { if (!this.now) return null; this.now.footing.outer = this.tour.footing; return this.now.footing; }
+  passing() { const { wheel, multi, me } = this.tour; return (wheel?.driving || !!multi?.riding) && me.speed > 7; } // 차로 휙 지나가는 문 안은 짓지 않는다. 다 짓기 전에 지나간다
   get pace() { return this.now ? (this.now.kind === "home" || this.now.kind === "lobby" ? 0.42 : 0.62) : 1; }
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226inside10", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    // 코드를 못 받은 일꾼은 답하지 않으므로, 잘못되면 버리고 다음에 새로 부른다
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226inside17", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); this.worker?.terminate(); this.worker = null; }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -237,7 +220,7 @@ export class Inside {
     if (!this.now && this.clock > (this.looked || 0)) {
       this.looked = this.clock + 0.4; const [door] = this.doors();
       if (this.space && (!door || door.id !== this.space.id)) { const [x, y] = this.space.from(0, 0); if (Math.hypot(x - me.x, y - me.y) > (door ? 8 : LEAVE)) this.drop(); }
-      if (door && !this.space && this.want !== door.id) this.build(door);
+      if (door && !this.space && this.want !== door.id && !this.passing()) this.build(door);
       if (door?.site && !this.told.has(door.id) && tour.mode === "walk") { this.told.add(door.id); tour.hud.say(`${door.site.name}: 문으로 걸어가면 안으로 들어가요`); }
       if (!door && !this.space && !this.want && this.worker) this.rest();
     }
@@ -272,7 +255,7 @@ export class Inside {
   async build(door) {
     this.want = door.id;
     try {
-      const s = await this.make(door); if (!s) return; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
+      const s = await this.make(door); if (!s) return; await this.warm; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
       this.space?.dispose(); this.space = s;
     } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; this.looked = this.clock + 4 * 2 ** this.bad; } finally { if (this.want === door.id) this.want = null; }
   }
@@ -457,7 +440,9 @@ export class Inside {
     const { renderer, scene, sky, me } = this.tour, { sun, fill } = sky, [x, y] = s.to(me.x, me.y), room = s.roomAt(x, y, me.h - s.put.h) || s.rooms[0], u = s.uniforms, on = Math.max(u.uLamp.value, room.dark ? 1 : 0), k = u.uSkyTint.value, l = u.uLampTint.value, g = u.uGain.value * 2.4;
     const kept = [sun.intensity, fill.intensity, fill.color.clone(), fill.groundColor.clone(), air.uSunColor.value.clone(), air.uNight.value, camera.layers.mask], tone = (c) => (k[c] * room.light[0] * 1.4 + l[c] * (room.light[1] + 0.18) * on * 1.25) * g;
     sun.intensity = 0; fill.intensity = 1; fill.color.setRGB(tone("r"), tone("g"), tone("b")); fill.groundColor.copy(fill.color).multiplyScalar(0.55); air.uSunColor.value.multiplyScalar(0.05); camera.layers.set(HERO);
+    this.tour.multi?.indoorDraw(true, camera !== this.tour.camera);
     renderer.render(scene, camera);
+    this.tour.multi?.indoorDraw(false, camera !== this.tour.camera);
     [sun.intensity, fill.intensity] = kept; fill.color.copy(kept[2]); fill.groundColor.copy(kept[3]); air.uSunColor.value.copy(kept[4]); camera.layers.mask = kept[6];
   }
 
@@ -472,7 +457,7 @@ export class Inside {
     stencil.setLocked(false); stencil.setTest(false); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = true;
   }
 
-  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); }
+  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); for (const { material } of this.kept.children) material.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); }
 }
 
 const SPOTS = [[0.5, 0.5], [0.03, 0.2], [0.97, 0.2], [0.03, 0.85], [0.97, 0.85], [0.26, 0.5], [0.74, 0.5]];

@@ -1,6 +1,6 @@
 // 별마당도서관 안: 1층 문으로 들어서면 난간 너머로 지하 1층까지 트인 큰 홀이 내려다보이고, 두 층을 뚫고 선 13m 책장 세 채 위로 빛이 새는 둥근 지붕이 덮인다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261226inside10";
-import * as D from "./tour-decor.js?v=20261226inside10";
+import { box4, dice, skin } from "./tour-nook.js?v=20261226inside17";
+import * as D from "./tour-decor.js?v=20261226inside17";
 
 export const SITE = {
   name: "별마당도서관", short: "별마당도서관", at: [5850.06, 394.92], n: [0.41159, -0.91137], h: 6.8, wide: 6, tall: 2.9, porch: 3, // 남쪽 벽에서 3m 물러난 유리에 문을 단다
