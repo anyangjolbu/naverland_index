@@ -1,10 +1,10 @@
 // 새문안로와 세종로, 태평로의 큰 건물: 흥국생명빌딩과 해머링 맨, 콘코디언, 포시즌스 호텔, KT 광화문빌딩, 일민미술관과 동아미디어센터, 청계광장 스프링,
 // 서울경찰청, 현대건설 계동사옥, 삼성본관과 부영태평빌딩, CJ제일제당센터
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261226inside17";
-import { awning, DARK, helipad, inset, mass, mix, out, plant, rounded, sheet, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside17";
-import { put } from "./tour-site-hanok.js?v=20261226inside17";
-import { MADE, paint } from "./tour-world.js?v=20261226inside17";
+import { rect } from "./tour-mason.js?v=20261226hem1";
+import { awning, DARK, helipad, inset, mass, mix, out, plant, rounded, sheet, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226hem1";
+import { put } from "./tour-site-hanok.js?v=20261226hem1";
+import { MADE, paint } from "./tour-world.js?v=20261226hem1";
 
 const near = (m) => m.lod < 2, SOOT = paint("#26282A", MADE.metal), PLUM = paint("#8E3560", 0.35), BASALT = paint("#4A4B4A", MADE.stone), HONEY = paint("#8A7353", 0.25);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
@@ -216,7 +216,7 @@ export function cjcenter(m) {
   const V = [...[[-12.3, -27.9], [-6.8, -28.2], [4.7, -28], [16.1, -27], [28, -25], [37.8, -22.8]]], K = 24.2, S = [...V, [37.8, 24.9], [15.7, 24.9], [15.7, -8.6], [6, -13.9], [-2, -17.2], [-12.3, -20.1]]; m.ring(S, -9, 0, "saeCjStone", { blank: true }); m.bend(V, 0, lo, "saeCjHall"); m.bend(V, lo, K, G); m.wall([37.8, -22.8], [37.8, 24.9], 0, lo, "saeCjHall"); m.wall([37.8, -22.8], [37.8, 24.9], lo, K, E); m.wall([37.8, 24.9], [15.7, 24.9], 0, K, E); m.wall([-12.3, -20.1], [-12.3, -27.9], 0, lo, "saeCjHall"); m.wall([-12.3, -20.1], [-12.3, -27.9], lo, K, "saeCjFold"); m.cap(S, K - 1.1, "roof"); m.solid(S, K); if (m.lod > 1) { m.cap(S, K, "lawn"); return; }
   S.forEach((p, i) => i < 7 && m.wall(S[i + 1], p, K - 1.1, K, "saeCjStone")); m.bend([...F].reverse(), H, H + 5.4, "saeCjScreen"); for (const h of [H + 5.3, H]) for (let i = 0; i < n; i++) m.rod([...F[i], h], [...F[i + 1], h], 0.14, STEEL, { sides: 4 });
   // 앞면 오른쪽에 덧댄 비스듬한 유리 한 겹
-  { const k = m.lod ? 4 : 8, at = (t, h) => { const [a, b] = sweep(t); return [a - 0.15, b - 0.55, h]; }, low = 0.7, foot = Array.from({ length: k + 1 }, (_, i) => at(low + ((1 - low) * i) / k, K - 1)), head = Array.from({ length: k + 1 }, (_, i) => at(low + 0.09 + ((0.91 - low) * i) / k, 61 - (6 * i) / k)); sheet(m, [foot, head], "saeCjFold", { windows: true }); m.plate([at(low, K - 1), at(low + 0.09, 61), [...sweep(low + 0.09), 61], [...sweep(low), K - 1]], "saeCjStone", { both: true }); for (let i = 0; i < k; i++) m.rod(head[i], head[i + 1], 0.16, WHITE, { sides: 4 }); m.rod(foot[0], head[0], 0.16, WHITE, { sides: 4 }); if (!m.lod) { m.line(foot[0], head[0], "cool", { power: 0.9, size: 0.12 }); m.line(head[0], head[k], "cool", { power: 0.9, size: 0.12 }); } }
+  { const k = m.lod ? 4 : 8, at = (t, h) => { const [a, b] = sweep(t); return [a - 0.15, b - 0.55, h]; }, low = 0.7, foot = Array.from({ length: k + 1 }, (_, i) => at(low + ((1 - low) * i) / k, K - 1)), head = Array.from({ length: k + 1 }, (_, i) => at(low + 0.09 + ((0.91 - low) * i) / k, 61 - (6 * i) / k)); sheet(m, [foot, head], "saeCjFold", { windows: true }); m.plate([at(low, K - 1), at(low + 0.09, 61), [...sweep(low + 0.09), 61], [...sweep(low), K - 1]], "saeCjStone", { both: true }); for (let i = 0; i < k; i++) m.rod(head[i], head[i + 1], 0.16, WHITE, { sides: 4 }); m.rod(foot[0], head[0], 0.16, WHITE, { sides: 4 }); if (!m.lod) { m.line(foot[0], head[0], "white", { power: 0.9, size: 0.12 }); m.line(head[0], head[k], "white", { power: 0.9, size: 0.12 }); } }
   // 서쪽 옆벽의 세로살, 남서쪽 모서리의 밝은 틈
   for (let i = 0; i <= (m.lod ? 6 : 14); i++) { const b = -15 + (i * 39) / (m.lod ? 6 : 14); m.box(X0 - 0.3, b, 0.6, 0.14, lo, H + 1.2, "saeCjStone"); } m.wall([X0 - 0.06, -16], [X0 - 0.06, -19.6], 0, H, "saeCjSlot"); m.rod([X0, -20.7, 0], [X0, -20.7, H + 5.4], 0.2, STEEL, { sides: 4 });
   // 표지: 흰 글자와 꽃잎 셋
