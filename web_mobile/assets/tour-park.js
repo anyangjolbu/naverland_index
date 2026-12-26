@@ -95,7 +95,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
 
   // ── 담장과 대문 ── 마당에는 차를 대지 않으므로 먼저 두른다(tour-fence.js)
   const alleys = shape.roads.filter((r) => r.level === 0 && ALLEY.has(r.kind) && r.width >= 4 && r.width <= 14).map((r) => ({ ...r, line: new Line(r.pts) })).filter((r) => r.line.pts.length > 1 && r.line.long > 8);
-  const fence = stuff && raiseFences({
+  raiseFences({
     shape, ground, stuff, props, alleys, plans, age, meets, claim, keep, high, luck,
     whose: (x, y) => homes.at(x, y).find(({ ring, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && inside(x, y, ring))?.i,
     taken: (x, y, whole) => calm(x, y) || own(x, y) || covered(x, y) || busy.at(x, y).some(({ a, b, gap, near }) => apart(a, b, x, y)[0] < (whole ? gap : near ?? gap)),
@@ -183,5 +183,5 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
   }
   while (rows.length > MOST) { const last = rows.pop(), k = Math.floor(luck() * (rows.length + 1)); if (k < rows.length) rows[k] = last; } // 너무 많으면 고르게 솎는다
   const bits = strew(shape.around, plans, poles, { fits, claim, reach, high, seed: Math.abs(Math.round(spot[0] * 5 + spot[1] * 3)) });
-  return { fence, rows: Float32Array.from(rows.flat()), bits: Float32Array.from(bits.flatMap(([x, y, ...more]) => [x + spot[0], y + spot[1], ...more])), sheet: paint.sheet() };
+  return { rows: Float32Array.from(rows.flat()), bits: Float32Array.from(bits.flatMap(([x, y, ...more]) => [x + spot[0], y + spot[1], ...more])), sheet: paint.sheet() };
 }

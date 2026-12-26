@@ -78,17 +78,15 @@ export class Pile {
     const to = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], long = Math.hypot(...to) || 1e-6, d = to.map((v) => v / long);
     const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const side = cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]), l = Math.hypot(...side), u = side.map((v) => v / l), w = cross(d, u);
-    const put = (p, n, v, s) => this.point(p[0], p[2], p[1], n[0], n[2], n[1], v, s, long, ra, look), rim = [];
+    const put = (p, n, v, s) => this.point(p[0], p[2], p[1], n[0], n[2], n[1], v, s, long, ra, look), rim = [], back = d.map((x) => -x);
     for (let k = 0; k <= sides; k++) {
-      const c = Math.cos((k / sides) * Math.PI * 2), s = Math.sin((k / sides) * Math.PI * 2), n = u.map((v, i) => v * c + w[i] * s);
-      rim.push([a.map((v, i) => v + n[i] * ra), b.map((v, i) => v + n[i] * rb), n, (k / sides) * Math.PI * 2 * ra]);
+      const c = Math.cos((k / sides) * Math.PI * 2), s = Math.sin((k / sides) * Math.PI * 2), n = u.map((v, i) => v * c + w[i] * s), v = (k / sides) * Math.PI * 2 * ra;
+      rim.push([a.map((x, i) => x + n[i] * ra), b.map((x, i) => x + n[i] * rb), n, v]);
     }
-    for (let k = 0; k < sides; k++) {
-      const [p, q, n, v] = rim[k], [r, s, m, t] = rim[k + 1];
-      this.quad(put(p, n, v, 0), put(r, m, t, 0), put(s, m, t, long), put(q, n, v, long));
-      if (rb > 0.004) this.face(put(b, d, 0, 0), put(q, d, 0, 0), put(s, d, 0, 0));
-      if (ra > 0.004) { const back = d.map((x) => -x); this.face(put(a, back, 0, 0), put(r, back, 0, 0), put(p, back, 0, 0)); }
-    }
+    const low = rim.map(([p, , n, v]) => put(p, n, v, 0)), high = rim.map(([, q, n, v]) => put(q, n, v, long)); // 나란한 두 면은 점을 나눠 쓴다
+    for (let k = 0; k < sides; k++) this.quad(low[k], low[k + 1], high[k + 1], high[k]);
+    if (rb > 0.004) { const lid = rim.slice(1).map(([, q]) => put(q, d, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k], lid[k + 1]); }
+    if (ra > 0.004) { const lid = rim.slice(1).map(([p]) => put(p, back, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k + 1], lid[k]); }
   }
 
   // 점 하나가 32바이트. 방향은 한 바이트씩, 벽 위의 자리와 생김새는 어긋나지 않는 만큼 16비트로 줄인다
