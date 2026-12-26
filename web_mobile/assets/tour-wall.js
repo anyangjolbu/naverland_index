@@ -1,10 +1,10 @@
 // 3D 임장의 뒷골목 벽: 낮은 건물의 벽에 붙은 살림살이. 에어컨 실외기, 빗물 홈통, 노란 가스 배관과 계량기, 빌라의 공동현관.
 // 외벽 무늬(tour-facade.js)는 창까지만 그린다. 여기서는 창과 창 사이의 빈 벽을 찾아 실제로 튀어나온 것을 붙인다.
-import { Grid } from "./tour-alley.js?v=20261226span2";
-import { fit } from "./tour-facade.js?v=20261226span2";
-import { tier } from "./tour-tier.js?v=20261226span2";
-import { dice } from "./tour-town.js?v=20261226span2";
-import { inside, MADE, paint } from "./tour-world.js?v=20261226span2";
+import { Grid } from "./tour-alley.js?v=20261226span3";
+import { fit } from "./tour-facade.js?v=20261226span3";
+import { tier } from "./tour-tier.js?v=20261226span3";
+import { dice } from "./tour-town.js?v=20261226span3";
+import { inside, MADE, paint } from "./tour-world.js?v=20261226span3";
 
 const LOW = new Set(["villa", "market", "arcade", "office"]); // 이런 묶음의 낮은 건물에만 붙인다
 const BODY = ["#D3D2CC", "#C6C2B4", "#B9B7AE"].map((c) => paint(c)), GRILL = paint("#5A5D5E"), SPOUT = ["#A9A69D", "#8B8880", "#C4BFB2"].map((c) => paint(c)), GAS = paint("#C9A02C"), METER = paint("#C9C6BC");
