@@ -1,21 +1,21 @@
 // 3D 임장의 주먹과 총. 단추를 읽어 때리고 겨누고 쏘고, 맞은 것마다 다르게 튀게 한다.
 // 총에 맞으면 피가 튀고 바닥에 핏자국이 남으며, 일정 수준 이상 맞은 사람은 다시 일어나지 않는다. 학교 안에서는 쓸 수 없다.
 import { Group, Matrix4 } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226hero2";
-import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261226hero2";
-import { spot } from "./tour-body.js?v=20261226hero2";
-import { Burst } from "./tour-burst.js?v=20261226hero2";
-import { HERO } from "./tour-hero.js?v=20261226hero2";
-import { season } from "./tour-tree.js?v=20261226hero2";
-import { ease, mix } from "./tour-mold.js?v=20261226hero2";
-import { Sound } from "./tour-sound.js?v=20261226hero2";
-import { inside } from "./tour-world.js?v=20261226hero2";
+import { air } from "./tour-air.js?v=20261226mp4";
+import { GRIP, hands, HOLD, MUZZLE, pistol, PORT } from "./tour-arms.js?v=20261226mp4";
+import { spot } from "./tour-body.js?v=20261226mp4";
+import { Burst } from "./tour-burst.js?v=20261226mp4";
+import { handlebar, HERO } from "./tour-hero.js?v=20261226mp4";
+import { season } from "./tour-tree.js?v=20261226mp4";
+import { ease, mix } from "./tour-mold.js?v=20261226mp4";
+import { Sound } from "./tour-sound.js?v=20261226mp4";
+import { inside } from "./tour-world.js?v=20261226mp4";
 
 const { shoulder: SHOULDER, wrist: WRIST } = HERO.rig;
 // 이어 때리는 차례: 왼손, 오른손, 앞차기. at은 맞는 때(전체의 몫), power가 1을 넘으면 한 번에 쓰러진다
 const BLOWS = [{ long: 0.33, at: 0.4, power: 0.6, reach: 1.3, hand: 0 }, { long: 0.38, at: 0.42, power: 0.85, reach: 1.3, hand: 1 }, { long: 0.62, at: 0.46, power: 1.5, reach: 1.55, leg: true }];
 const ROUNDS = 12, PACE = 0.16, RELOAD = 1.2, RANGE = 240; // 한 탄창, 이어 쏘는 간격(초), 갈아 끼우는 시간(초), 닿는 거리(m)
-const LEFT = [0.14, 1.41, 0.25], RIGHT = [-0.13, 1.38, 0.18], BAR = [0.215, 1.115, 0.3]; // 막고 선 두 주먹, 퀵보드 손잡이를 쥔 왼손목
+const LEFT = [0.14, 1.41, 0.25], RIGHT = [-0.13, 1.38, 0.18]; // 막고 선 두 주먹
 
 const drift = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)), gap = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)), hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -396,7 +396,7 @@ export class Fight {
     const { tour, raise, out } = this, { me, eye, first } = tour, sin = Math.sin(me.turn), cos = Math.cos(me.turn), go = Math.min(1, me.speed / 1.4), walking = tour.mode === "walk";
     const turnIn = ([x, y, h]) => [cos * x + sin * y, h, sin * x - cos * y], toBody = ([x, y, h]) => turnIn([x - me.x, y - me.y, h - me.h]);
     Object.assign(me, { play: null, hands: null, twist: null, kick: 0, aim: 0, tilt: 0, brace: 0, slip: null, hide: [0, 0, 0, 0] });
-    const steer = (s, want) => ({ at: [BAR[0] * s * Math.cos(me.bank) - BAR[1] * Math.sin(me.bank), BAR[1] * Math.cos(me.bank) + BAR[0] * s * Math.sin(me.bank), BAR[2]], want: want * me.ride, pole: [0.6, -1, -0.4] }); // 다른 손으로는 손잡이를 놓지 않는다
+    const steer = (s, want) => handlebar(me, s, want * me.ride); // 다른 손으로는 손잡이를 놓지 않는다
     this.held = null;
     if (out > 0.03) {
       const high = 1.5 + me.ride * 0.1, goal = this.goal(), aim = unit(goal.map((v, i) => v - [me.x, me.y, me.h + high][i])), fresh = out * (1 - (1 - out) * 0.5);

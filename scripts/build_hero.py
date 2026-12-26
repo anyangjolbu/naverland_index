@@ -1,18 +1,13 @@
-"""3D 임장에서 내가 조종하는 사람의 몸, 옷, 동작을 묶어 web_mobile/assets/tour/hero.bin 과 hero.webp 로 만든다.
-
-    python scripts/build_hero.py <작업 폴더>
+"""사람의 몸, 동작, 껍질을 다루는 함수들. 주인공을 만드는 build_man.py와 거리의 사람을 만드는 build_folk.py가 같이 쓴다.
 
 numpy, scipy, Pillow가 필요하다. 작업 폴더에는 아래 두 묶음을 받아 둔다. 둘 다 Quaternius가 만든 CC0(공유 저작물)이다.
 
     universal-base-characters.zip   https://quaternius.itch.io/universal-base-characters  (몸, 얼굴, 머리 모양)
     universal-animation-library.zip https://quaternius.itch.io/universal-animation-library (동작)
-
-옷은 여기서 만든다: 몸에서 잰 거리(SDF)를 부풀려 겉면을 떠내고, 가까운 살의 뼈 무게를 물려준다. 팔을 옆으로 뻗은 자세 그대로다.
 """
 import io
 import json
 import struct
-import sys
 import zipfile
 from pathlib import Path
 
@@ -20,7 +15,6 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.sparse import coo_matrix, diags
-from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 OUT = Path(__file__).resolve().parent.parent / "web_mobile" / "assets" / "tour"
@@ -288,8 +282,6 @@ def thin(points, faces, goal):
 
 LIFT = 0.02  # 밑창만큼 몸을 올린다
 U_DOWN, F_DOWN = np.array([0.115, -0.23, -0.012]), np.array([0.092, -0.19, 0.034])  # 팔을 내린 기본 자세에서 위팔과 아래팔이 뻗는 쪽
-FACES = {4: 4400, 5: 8600, 6: 9000, 7: 5200, 8: 700}  # 옷마다 남길 삼각형의 수
-SKIN, EYE, BROW, HAIR, TEE, PANTS, JACKET, SHOE, BELT, GLOVE = range(10)
 
 
 def load(folder):
@@ -396,151 +388,6 @@ def melt(a, b, k):
     return b + (a - b) * h - k * h * (1 - h)
 
 
-def clothes(cloud):
-    out = []
-
-    def sew(r, far, kind, smooth=4, cut=None):
-        at, index = nets(np.pad(far, 1, constant_values=1), r.low - r.s, r.s)
-        at, _ = relax(at, index, smooth)
-        if cut is not None:
-            at, index = trim(at, index, cut(at[:, 0], at[:, 1] - LIFT, at[:, 2]))
-            _, group = connected_components(coo_matrix((np.ones(len(index) * 2), (np.r_[index[:, 0], index[:, 0]], np.r_[index[:, 1], index[:, 2]])), (len(at),) * 2), False)
-            index = index[group[index[:, 0]] == np.bincount(group).argmax()]  # 떨어져 나온 조각은 버린다
-            used, index = np.unique(index, return_inverse=True)
-            at, index = at[used], index.reshape(-1, 3)
-        fine = cKDTree(at), normals(at, index)
-        at, index = thin(at, index, FACES[kind])
-        normal = fine[1][fine[0].query(at, 6)[1]].sum(1)  # 결은 촘촘할 때의 것을 쓴다
-        out.append((kind, at, index, normal / np.linalg.norm(normal, axis=1)[:, None]))
-
-    top = Room(cloud, [-0.46, 0.86, -0.24], [0.46, 1.64, 0.2], 0.0095)
-    a, y, z = top.a, top.y - LIFT, top.z
-    tight, loose = top.soft(0.009), top.soft(0.02)
-    wave = np.sin
-    # 몸에 붙는 티
-    neck = np.sqrt((a / 0.135) ** 2 + ((y - 1.58) / 0.1) ** 2 + ((z + 0.02) / 0.15) ** 2) - 1
-    d = tight - 0.0045 - 0.004 * ease(1.12, 1.0, y) - 0.0016 * wave(y * 95 + 14 * a + 6 * z) * ease(1.2, 1.08, y)
-    sew(top, np.maximum.reduce([d, a - 0.335, 0.975 - y, -neck * 0.09]), TEE)
-
-    # 앞을 연 짧은 재킷. 소매는 팔꿈치 위까지 걷었다
-    waist = np.sqrt((a / 1.32) ** 2 + ((z + 0.012) / 0.98) ** 2) - (0.146 + 0.03 * ease(1.12, 0.9, y))  # 허리에서는 몸에 붙지 않고 곧게 떨어진다
-    d = melt(np.minimum(loose - 0.016, tight - 0.015) - 0.004 * ease(1.42, 1.48, y), np.maximum(waist, y - 1.33), 0.05)
-    fold = 0.0035 * wave(a * 120 + 22 * y) * ease(0.24, 0.31, a) + 0.004 * wave(y * 60 + 30 * a) * ease(1.12, 1.0, y) * ease(0.02, 0.1, np.abs(z))
-    cuff = 0.0075 * ease(0.372, 0.378, a) + 0.004 * ease(0.955, 0.95, y)
-    d = d - fold - cuff
-    ring = np.sqrt((a / 0.93) ** 2 + ((z + 0.05 - 0.25 * (y - 1.52)) / 1.0) ** 2) - (0.1 + 0.2 * np.maximum(0, y - 1.53))
-    d = melt(d, np.maximum(ring, 1.44 - y), 0.014)  # 세운 깃
-
-    def cut(x, y, z):  # 앞을 열고, 소매와 아랫단과 깃의 끝을 자른다. 한 겹이라 안쪽은 안감이 된다
-        a = np.abs(x)
-        front = np.where(z > -0.01, 0.062 + 0.05 * ease(1.45, 0.95, y) - 0.02 * ease(1.47, 1.55, y) - a, -1)
-        return np.maximum.reduce([a - 0.416, 0.905 - y, front, np.where(a < 0.15, y - 1.57 + 0.3 * np.maximum(0, z) - 0.6 * np.maximum(0, a - 0.1), -1)])
-
-    sew(top, d, JACKET, 6, cut)
-
-    leg = Room(cloud, [-0.27, 0.05, -0.24], [0.27, 1.08, 0.18], 0.0095)
-    a, y, z = leg.a, leg.y - LIFT, leg.z
-    tight, loose = leg.soft(0.012), leg.soft(0.022)
-    slack = 0.012 + 0.012 * ease(0.95, 0.7, y) * ease(0.1, 0.3, y) - 0.004 * ease(0.3, 0.14, y)
-    crease = 0.0045 * wave(y * 88 + 20 * a + 9 * z) * (ease(0.66, 0.56, y) * ease(0.42, 0.52, y)) + 0.005 * wave(y * 105 + 12 * z) * ease(0.27, 0.16, y) + 0.003 * wave(y * 60 - 40 * a) * ease(0.8, 0.9, y) * ease(0.99, 0.93, y)
-    pocket = 0.013 * ease(0.128, 0.142, a) * ease(0.6, 0.607, y) * ease(0.775, 0.768, y) * ease(0.055, 0.045, np.abs(z + 0.035))
-    straight = np.minimum(tube(leg, (0.112, 0.74, -0.03), (0.113, 0.53, -0.032), 0.088, 0.079), tube(leg, (0.113, 0.53, -0.032), (0.114, 0.12, -0.078), 0.079, 0.063))  # 무릎 아래로 곧게 떨어지는 통
-    d = melt(np.minimum(tight - 0.006, loose - slack), straight, 0.03) - crease - pocket
-    middle = 0.0105 - a + 0.3 * np.maximum(0, y - 0.86)  # 두 가랑이가 붙지 않게
-    sew(leg, np.maximum.reduce([d, y - 1.0, 0.105 - y, np.where(y < 0.86, middle * 0.8, -1)]), PANTS, 5)
-    sew(leg, np.maximum(np.abs(leg.soft(0.016) - 0.0165) - 0.005, np.abs(y - 0.985) - 0.019), BELT, 3)
-
-    foot = Room(cloud, [-0.23, -0.02, -0.2], [0.23, 0.26, 0.2], 0.0068)
-    f = foot
-    y = f.y
-    upper = melt(tube(f, (0.116, 0.07, -0.1), (0.126, 0.052, 0.062), 0.047, 0.041, 1.0), tube(f, (0.126, 0.05, 0.062), (0.124, 0.042, 0.098), 0.041, 0.03, 1.2), 0.03)
-    shaft = tube(f, (0.115, 0.1, -0.086), (0.115, 0.17, -0.086), 0.046, 0.042, 0.95, 1.05)
-    tongue = tube(f, (0.117, 0.13, -0.03), (0.116, 0.175, -0.04), 0.022, 0.02, 1.5, 0.7)
-    boot = np.maximum.reduce([melt(melt(upper, shaft, 0.045), tongue, 0.02), 0.012 - y, y - 0.17 - 0.12 * np.maximum(0, f.z + 0.06)])
-    plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.126, 0.02, 0.066), 0.053, 0.05), tube(f, (0.126, 0.02, 0.066), (0.124, 0.02, 0.102), 0.05, 0.036, 1.18))
-    arch = 0.007 * ease(-0.075, -0.04, f.z) * ease(0.03, -0.01, f.z)
-    sole = np.maximum.reduce([plan, y - 0.033 - 0.008 * ease(0.09, 0.14, f.z), arch - y + 0.001])
-    sew(foot, np.minimum(boot, sole), SHOE, 3)
-    return out
-
-
-def dress_up(bones, body):
-    points, normal, pick, w = sprinkle(body["at"], body["normal"], body["index"])
-    weight = (body["weight"][body["index"][pick]] * w).sum(1)
-    tree, at = cKDTree(points), bones.names.index
-    made = []
-    for kind, p, index, n in clothes((points, normal)):
-        d, i = tree.query(p, 24, workers=-1)
-        k = 1 / (d + 0.012) ** 2
-        own = (weight[i] * (k / k.sum(1, keepdims=True))[..., None]).sum(1)
-        if kind != SHOE:
-            m = relax(p, index, 1)[1]
-            for _ in range(10 if kind == JACKET else 5):
-                own = 0.5 * own + 0.5 * (m @ own)
-        y, sway = p[:, 1] - LIFT, np.zeros(len(p))
-        if kind == JACKET:  # 아랫단은 다리를 따라가지 않고 골반에 매달려 흔들린다
-            hang = ease(1.08, 0.95, y)[:, None]
-            still = np.zeros_like(own)
-            still[:, at("pelvis")], still[:, at("spine_01")] = 0.75, 0.25
-            own = own * (1 - hang) + still * hang
-            open_ = ease(0.0, 0.08, p[:, 2]) * ease(0.2, 0.08, np.abs(p[:, 0]))
-            sway = np.maximum(ease(1.2, 0.9, y), 0.45 * open_ * ease(1.42, 1.1, y)) * ease(0.24, 0.2, np.abs(p[:, 0]))
-        if kind == SHOE:
-            own[:] = 0
-            bend = ease(0.045, 0.1, p[:, 2])
-            for s, side in ((1, "l"), (-1, "r")):
-                here = p[:, 0] * s > 0
-                calf = 0.55 * ease(0.13, 0.21, p[:, 1])
-                own[here, at(f"ball_{side}")] = bend[here]
-                own[here, at(f"calf_{side}")] = calf[here]
-                own[here, at(f"foot_{side}")] = (1 - bend - calf)[here]
-        if kind == PANTS:  # 두 다리의 무게가 섞이지 않게
-            for s, side in ((1, "l"), (-1, "r")):
-                over = ease(0.0, 0.03, p[:, 0] * s) * ease(0.93, 0.85, y)
-                for name in ("thigh", "calf", "foot", "ball"):
-                    own[:, at(f"{name}_{side}")] *= 1 - ease(0.0, 0.03, -p[:, 0] * s) * ease(0.93, 0.85, y)
-        own /= np.maximum(own.sum(1, keepdims=True), 1e-9)
-        made.append(dict(at=p, normal=n, uv=np.zeros((len(p), 2)), index=index, weight=own, part=np.full(len(p), kind), sway=sway, shine=np.ones(len(p))))
-    return made
-
-
-def glove(bones, body):
-    """손가락 끝을 드러낸 장갑: 손바닥과 첫 마디를 조금 부풀려 덮는다."""
-    p, a = body["at"], np.abs(body["at"][:, 0])
-    tip = sum(body["weight"][:, k] for k, n in enumerate(bones.names) if n.endswith(("_02_l", "_03_l", "_02_r", "_03_r")) and not n.startswith("spine"))
-    on = (a > 0.7) & (tip < 0.5)
-    keep = on[body["index"]].all(1)
-    out = {k: v.copy() for k, v in body.items()}
-    out["index"] = body["index"][keep]
-    edge = np.clip(1 - 2 * tip, 0, 1) * ease(0.695, 0.715, a)
-    out["at"] = p + body["normal"] * (0.0009 + 0.0022 * edge)[:, None]
-    out["part"][:] = GLOVE
-    return out
-
-
-def face(body):
-    """얼굴에 지저분한 그늘이 지지 않게 결을 둥글게 편다."""
-    p = body["at"] - [0, LIFT, 0]
-    round_ = p - [0, 1.655, -0.035]
-    round_[:, 1] *= 0.55
-    round_ /= np.linalg.norm(round_, axis=1)[:, None]
-    k = (ease(0.02, 0.055, p[:, 2]) * ease(1.55, 1.575, p[:, 1]) * ease(0.095, 0.07, np.abs(p[:, 0])) * (0.75 + 0.22 * ease(0.018, 0.034, np.abs(p[:, 0]))))[:, None]
-    n = body["normal"] * (1 - k) + round_ * k
-    body["normal"] = n / np.linalg.norm(n, axis=1)[:, None]
-
-
-def tidy(q):
-    """쓰지 않는 점을 버린다."""
-    used, index = np.unique(q["index"], return_inverse=True)
-    return {k: (index.reshape(-1, 3) if k == "index" else v[used]) for k, v in q.items()}
-
-
-# ── 동작 ────────────────────────────────────────────────────
-
-LOOPS = {"idle": ("Idle_Loop", 2, 0), "walk": ("Walk_Loop", 1, 1.25), "jog": ("Jog_Fwd_Loop", 1, 5.34), "sprint": ("Sprint_Loop", 1, 5.81), "aim": ("Pistol_Idle_Loop", 3, 0)}
-ONCE = {"leap": ("Jump_Start", 1, 0), "fist": ("Punch_Jab", 3, 0), "jab": ("Punch_Jab", 1, 0), "cross": ("Punch_Cross", 1, 0)}
-
-
 def motion(gltf, bones):
     """동작을 팔을 내린 자세에서 잰 뼈마다의 회전으로 옮긴다."""
     skin = gltf.json["skins"][0]
@@ -606,75 +453,3 @@ def shade(parts):
             behind = np.einsum("ij,ij->i", at - points[i], normal[i]) < 0
             dark = dark + w * np.clip(1 - np.where(behind, 0, d) / far, 0, 1)
         q["shine"] = 1 - dark
-
-
-def main(folder):
-    man, hair, clips, colour, lock = load(folder)
-    bones = Bones(man)
-    body, eyes, brows = piece(man, 2, bones, SKIN), piece(man, 1, bones, EYE), piece(man, 0, bones, BROW)
-    locks = piece(hair, 0, bones, HAIR)
-    tone = np.asarray(lock, float) / 255
-    for q in (locks, brows):  # 머리카락 그림의 명암은 점에 적는다
-        u, v = np.clip((q["uv"] % 1) * (np.array(lock.size) - 1), 0, None).astype(int).T
-        q["uv"] = np.stack([gaussian_filter(tone, 6)[v, u], np.zeros(len(u))], 1)
-    for s in (1, -1):  # 눈동자의 가운데가 (0.5, 0.5)에 오게 한다
-        here = np.flatnonzero(eyes["at"][:, 0] * s > 0)
-        front = here[eyes["at"][here, 2].argmax()]
-        eyes["uv"][here] = np.clip(0.5 + (eyes["uv"][here] - np.round(eyes["uv"][front] * 2) / 2) * [s, 1], 0, 1)
-    locks["sway"] = 0.3 * ease(1.77, 1.85, locks["at"][:, 1])
-    worn = dress_up(bones, body)
-    y, a = body["at"][:, 1] - LIFT, np.abs(body["at"][:, 0])
-    show = ((y > 1.47) & (a < 0.13)) | (a > 0.3) | ((y > 1.42) & (a < 0.1) & (body["at"][:, 2] > -0.02))
-    face(body)
-    gloves = glove(bones, body)
-    body["index"] = body["index"][show[body["index"]].any(1)]
-    parts = [tidy(q) for q in (body, eyes, brows, locks, gloves, *worn)]
-    shade(parts)
-    parts[1]["shine"][:] = parts[2]["shine"][:] = 1
-    for q in parts:
-        if q["part"][0] == TEE:
-            q["shine"][:] = 1  # 재킷이 덮은 곳에 얼룩이 지지 않게
-    for q in parts:
-        print("part", q["part"][0], "points", len(q["at"]), "faces", len(q["index"]))
-
-    n = sum(len(q["at"]) for q in parts)
-    start = np.cumsum([0] + [len(q["at"]) for q in parts])
-    all_ = {k: np.concatenate([q[k] for q in parts]) for k in parts[0] if k != "index"}
-    index = np.concatenate([q["index"] + s for q, s in zip(parts, start)]).astype("<u4" if n > 65535 else "<u2")
-    order = np.argsort(-all_["weight"], 1)[:, :4]
-    w = np.take_along_axis(all_["weight"], order, 1)
-    w = np.floor(w / w.sum(1, keepdims=True) * 255 + 0.5)
-    w[:, 0] += 255 - w.sum(1)
-    blocks, head = [], {"bones": bones.names, "parent": bones.parent, "bind": bones.bind.round(5).tolist(), "rest": bones.rest.round(5).tolist(), "lower": [quaternion(m).round(6).tolist() for m in bones.lower], "mesh": {}, "clips": {}}
-    size = 0
-
-    def put(v):
-        nonlocal size
-        raw = v.tobytes()
-        raw += b"\0" * (-len(raw) % 4)
-        blocks.append(raw)
-        size += len(raw)
-        return size - len(raw)
-
-    byte = lambda v: np.clip(np.round(v * 255), 0, 255).astype("u1")
-    mesh = {
-        "at": (np.round(np.c_[all_["at"], np.zeros(n)] * 16000).astype("<i2"), 4),
-        "normal": (np.round(np.c_[all_["normal"], np.zeros(n)] * 127).astype("i1"), 4),
-        "uv": (np.round((all_["uv"] % 1.00001) * 65535).astype("<u2"), 2),
-        "joint": (order.astype("u1"), 4), "weight": (w.astype("u1"), 4),
-        "tag": (np.stack([all_["part"].astype("u1"), byte(all_["sway"]), byte(all_["shine"]), np.zeros(n, "u1")], 1), 4),
-        "index": (index, 1),
-    }
-    for k, (v, wide) in mesh.items():
-        head["mesh"][k] = [put(v), v.size, v.dtype.str.strip("<|=")]
-    for k, c in motion(clips, bones).items():
-        head["clips"][k] = {"frames": len(c["spin"]), "time": round(c["time"], 4), "loop": c["loop"], "long": round(c["long"], 4), "spin": put(np.round(c["spin"] * 32767).astype("<i2")), "move": put(c["move"].astype("<f4")), "down": put(np.concatenate([c["down"]]).astype("<f4"))}
-    text = json.dumps(head, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    (OUT / "hero.bin").write_bytes(struct.pack("<I", len(text)) + text + b"".join(blocks))
-    colour.resize((1024, 1024), Image.LANCZOS).save(OUT / "hero.webp", quality=86, method=6)
-    print("points", n, "faces", len(index), "bytes", size + len(text), "rest", {k: bones.rest[bones.names.index(k)].round(4).tolist() for k in ("upperarm_l", "lowerarm_l", "hand_l", "thigh_l")})
-
-
-if __name__ == "__main__":
-    main(Path(sys.argv[1]))
