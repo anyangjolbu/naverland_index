@@ -1,7 +1,7 @@
 // 서울역의 안: 광장 쪽 문을 지나 계단과 에스컬레이터를 오르면 선로 위에 활처럼 휘어 앉은 맞이방이다.
 // 높은 유리벽과 은빛 관을 엮은 트러스 지붕, 여러 관을 묶은 기둥, 파란 띠의 표 사는 곳, 열차 안내 전광판, 난간이 휘어 도는 위층 맞이방과 나무 의자는 공개된 사진의 모습을 따랐다.
-import { dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 // 겉모습(tour-site-station.js의 station)은 가운데 [2.5, 73.2]를 두른 반지름 131~167, 각 236~306도의 활꼴. 문은 306도 끝벽의 [반지름 148.1]
 export const SITE = {
@@ -31,7 +31,7 @@ export function build(n) {
 
 function shell(n) {
   floor(n, OUT, IN, 0, F0, 0, granite); floor(n, OUT, IN, F0, F1, UP, granite); n.deck(band(OUT + 0.3, IN - 0.3, F0, F1 + 0.2, 16), UP); floor(n, 149.2, 148.8, F0 + 1, F1, UP + 0.006, line); floor(n, 157.4, 157.1, F0 + 1, F1, UP + 0.006, yellow);
-  curve(n, OUT, 0, F0, 0, 6.9, wallS, { stop: true }); curve(n, OUT, F0, 26, UP, UP + 4.6, wallS, { stop: true }); curve(n, OUT, 26, F1, UP, UP + 0.35, dark); for (let i = 0; i < 10; i++) n.bar(P(OUT, 26 + (i + 1) * 2.4), P(OUT, 26 + i * 2.4), UP, UP + 12); curve(n, IN, 0, F1, 0, () => 22.6, wallS, { side: -1, stop: true });
+  curve(n, OUT, 0, F0, 0, 6.9, wallS, { stop: true }); curve(n, OUT, F0, 26, UP, UP + 4.6, wallS, { stop: true }); curve(n, OUT, F1 / 9, F0, 6.9, UP + 4.6, wallS, { stop: true }); curve(n, OUT, 26, F1, UP, UP + 0.35, dark); for (let i = 0; i < 10; i++) n.bar(P(OUT, 26 + (i + 1) * 2.4), P(OUT, 26 + i * 2.4), UP, UP + 12); curve(n, IN, 0, F1, 0, () => 22.6, wallS, { side: -1, stop: true });
   // 큰 유리벽: 바깥쪽을 두르고, 표 사는 곳 위와 난간 밑까지
   for (let i = 0; i < 9; i++) { const a = (i * F1) / 9, b = ((i + 1) * F1) / 9, low = b <= F0 ? 6.9 : b < 27 ? UP + 4.6 : UP + 0.35; n.pane(P(OUT, b), P(OUT, a), low, 21, { panes: 4, sky: 0.55 }); const q = bow(OUT - 0.12, a, b, 4); q.forEach((p, k) => k && n.rod([...p, low], [...p, roof(OUT)], k === 4 ? 0.16 : 0.07, white, { n: k === 4 ? 7 : 4, cap: false })); for (const h of [low, low + 2.6, 11.2, 13.8, 16.4, 19, 21]) if (h >= low) for (let k = 0; k < 4; k++) n.rod([...q[k], h], [...q[k + 1], h], h === low ? 0.14 : 0.06, white, { n: 4, cap: false }); }
   // 안쪽 끝의 막음벽
@@ -50,7 +50,7 @@ function face(n) {
 function climb(n) {
   const long = UP * 1.75 + 2.4; on(n, RD, F0, 0, 0, () => { n.put(0, -12, 0, 0, () => { D.stairs(n, { wide: 6, count: 40, up: UP / 40, deep: 0.3, skinOf: skin("#BDB8AC", "stone", { gloss: 0.35 }) }); for (const e of [-1, 1]) { const q = [[e * 3, 0, 0], [e * 3, 12, 0], [e * 3, 12, UP], [e * 3, 0, 0.1]]; e > 0 ? n.sheet(...q, wallS) : n.sheet(q[1], q[0], q[3], q[2], wallS); } }); for (const x of [-5.4, 5.4]) n.put(x, -long, 0, 0, () => D.escalator(n, { wide: 1.1, rise: UP, long })); });
   // 큰 바닥의 앞끝: 밑의 벽과 위의 난간
-  const at = (r) => P(r, F0), cut = [OUT, RD + 6.4, RD - 6.4, IN]; n.sheet([...at(OUT), 0], [...at(IN), 0], [...at(IN), UP], [...at(OUT), UP], wallS); const lip = (r) => { const [x, y] = at(r); return [x, y - 0.03]; }; n.sheet([...lip(OUT), UP - 0.9], [...lip(IN), UP - 0.9], [...lip(IN), UP], [...lip(OUT), UP], blue); for (const [a, b] of [[cut[0], cut[1]], [cut[2], cut[3]]]) { n.bar(at(a), at(b), 0, UP + 1.15); guard(n, [at(a), at(b)], UP); }
+  const at = (r) => P(r, F0), cut = [OUT, RD + 6.4, RD - 6.4, IN]; n.sheet([...at(OUT), 0], [...at(IN), 0], [...at(IN), UP], [...at(OUT), UP], wallS); const lip = (r) => { const [x, y] = at(r); return [x, y - 0.03]; }; n.sheet([...lip(OUT), UP - 0.9], [...lip(IN), UP - 0.9], [...lip(IN), UP], [...lip(OUT), UP], blue); for (const [a, b] of [[cut[0], cut[1]], [cut[2], cut[3]]]) { n.bar(at(a), at(b), 0, UP + 1.15); guard(n, [at(a), at(b)], UP); } n.bar(at(cut[1]), at(cut[2]), 0, UP - 1.2); // 계단과 에스컬레이터 사이로 큰 바닥 밑에 들어가지 못하게
   for (const [r, w] of [[RD + 4.2, 1], [RD - 4.2, 1]]) guard(n, [at(r + 0.45), at(r - 0.45)], UP);
   on(n, RD, F0, UP + 3.6, 180, () => { n.box(-5, -0.15, 0, 5, 0.15, 1, blue, { faces: "NSEWTB" }); n.sign(0, 0.17, 0.5, 9.4, 0.72, "↑ 맞이방 · 타는 곳 · 표 사는 곳", { ink: "#FFFFFF", weight: 800 }); for (const x of [-4.4, 4.4]) n.rod([x, 0, 1], [x, 0, 13], 0.04, pipe, { n: 4, cap: false }); });
   for (const [r, w, s] of [[160, "물품 보관함", "#D9A62E"], [137, "관광 안내", "#2E7F6A"]]) on(n, r, F0, 0, 180, () => { n.box(-5, 0, 0, 5, 0.3, 3.2, skin(s), { faces: "NEWT" }); for (let i = 0; i < 6; i++) front(n, -4.6 + i * 1.55, -3.25 + i * 1.55, 0.2, 2.4, 0.32, i % 2 ? steel : white); n.sign(0, 0.33, 2.8, 5, 0.52, w, { ink: "#FFFFFF", weight: 800 }); });

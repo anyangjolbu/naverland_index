@@ -1,7 +1,7 @@
 // 사랑의교회의 안: 마당의 유리 로비에서 에스컬레이터를 타고 11m를 내려가 지하의 큰 본당으로 든다.
 // 부채꼴로 휜 참나무 긴 의자와 초록 방석, 나무 띠를 두른 넓은 발코니, 접힌 흰 천장과 네모 등이 흩어진 갈색 타원, 앞벽의 청록 색유리와 넓은 화면은 공개된 사진의 모습을 따랐다.
-import { box4, inRing, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, inRing, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 // 문은 겉모습(tour-site-seocho.js의 sarang)에서 두 탑 사이 마당에 선 유리 집의 동쪽 면 [a 11.5, b 16]. 바닥은 마당의 땅과 같다
 export const SITE = {
@@ -76,7 +76,7 @@ function down(n) {
     const X1 = e * 2.42, k = Math.max(1, Math.round((b - a) / 1.6)); n.rod([X1, a, p + 0.98], [X1, b, q + 0.98], 0.024, pipe, { n: 6, cap: false }); for (let j = 0; j < k; j++) { const f = j / k; n.rod([X1, a + (b - a) * f, p + (q - p) * f + z], [X1, a + (b - a) * f, p + (q - p) * f + 0.98], 0.014, pipe, { n: 5, cap: false }); } n.bar([X1, a], [X1, b], Math.min(p, q), Math.max(p, q) + 1);
   }
   n.flat(box4(-2.25, y + half, 2.25, y + half + 1.6), F / 2, tread); n.deck(box4(-2.35, y + half - 0.1, 2.35, y + half + 1.7), F / 2);
-  n.flat(box4(-WELL, Y1 - 1.5, WELL, Y1 + 0.05), F, stone); n.wall([-WELL, Y0], [WELL, Y0], F, 0, lime, [], { stop: false, step: 6 });
+  n.flat(box4(-WELL, Y0, WELL, Y1 + 0.05), F, stone, { step: 6 }); n.bar([-WELL, Y1 - 2.85], [WELL, Y1 - 2.85], F - 0.1, F + 0.5); /* 에스컬레이터 밑으로는 들어가지 못한다 */ n.wall([-WELL, Y0], [WELL, Y0], F, 0, lime, [], { stop: false, step: 6 });
   for (const e of [-1, 1]) { const x = e * WELL; e > 0 ? n.wall([x, Y0], [x, Y1 + 0.05], F, 0, lime) : n.wall([x, Y1 + 0.05], [x, Y0], F, 0, lime); n.bar([e * 2.35, Y0], [e * 2.58, Y0], -0.5, 1); n.box(Math.min(x, x - e * 0.06), Y0 + 1, F, Math.max(x, x - e * 0.06), Y1, F + 0.15, frame, { faces: e > 0 ? "W" : "E" }); }
   // 비스듬한 천장: 흰 판과 빛줄
   const c0 = 16, roof = [[BACK, -0.45], [c0, -0.45], [Y1 + 0.05, FH]]; n.sheet([-WELL, BACK, 0], [-WELL, BACK, -0.45], [WELL, BACK, -0.45], [WELL, BACK, 0], white);
@@ -90,7 +90,7 @@ function down(n) {
 // 두 벽 사이의 문길 하나. d는 각도
 function gate(n, d, w, tall) {
   const u = [Math.cos(d * RAD), Math.sin(d * RAD)], k = Math.cos(6 * RAD), a = polar(R1 * k, d), b = polar(R2 * k, d), at = (p, s) => [p[0] + u[0] * s, p[1] + u[1] * s], [L, l, R, r] = [at(b, -w), at(a, -w), at(b, w), at(a, w)];
-  n.wall(r, R, F, F + tall, honey, [], { step: 9 }); n.wall(L, l, F, F + tall, honey, [], { step: 9 }); n.sheet([...L, F + 0.004], [...R, F + 0.004], [...r, F + 0.004], [...l, F + 0.004], carpet); n.sheet([...l, F + tall], [...r, F + tall], [...R, F + tall], [...L, F + tall], honey); n.deck([at(b, -w), at(b, w), at(polar(R1 * k - 0.6, d), w), at(polar(R1 * k - 0.6, d), -w)], F);
+  n.wall(R, r, F, F + tall, honey, [], { step: 9 }); n.wall(l, L, F, F + tall, honey, [], { step: 9 }); n.sheet([...L, F + 0.004], [...R, F + 0.004], [...r, F + 0.004], [...l, F + 0.004], carpet); n.sheet([...l, F + tall], [...r, F + tall], [...R, F + tall], [...L, F + tall], honey); n.deck([at(b, -w), at(b, w), at(polar(R1 * k - 0.6, d), w), at(polar(R1 * k - 0.6, d), -w)], F);
 }
 const DW = 1.25, DT = 2.7, VERT = [-36, -24, -16, -4, 4, 16, 24, 36], isDoor = (a, b) => DOORS.includes((a + b) / 2);
 const doorIn = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [[l / 2 - DW, l / 2 + DW, F, F + DT]]; };

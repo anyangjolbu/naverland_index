@@ -1,8 +1,8 @@
 // 세빛섬 가빛섬 안: 유리문으로 들어서면 높은 로비이고, 에스컬레이터로 오르면 헤링본 마루와 기운 흰 기둥, 샹들리에의 창가 자리가 한강을 본다.
 // 그 옆 문을 열면 2층 컨벤션홀이다: 흰 돔 안쪽에 큰 화면을 비추고, 둥근 식탁이 무대를 둘러싼다.
 // 강을 보는 유리벽은 겉모습의 유리 꽃잎보다 바깥의 한 평면(x = RIVER)에 두어, 창밖에 제 건물의 유리가 걸리지 않게 한다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "세빛섬 가빛섬", short: "가빛섬", at: [100.87, 591.7], n: [0.91606, -0.40104], h: -5.16, wide: 4.8, tall: 3.3, porch: 5.6,
@@ -21,7 +21,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = SITE.wide / 2, T = SITE.tall, g = 1.2, t = 0.24;
   n.flat(box4(-W, 0, W, t), 0.002, PALE);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, IRON, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#9FB9BE"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], IRON); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });

@@ -1153,6 +1153,13 @@ def test_every_book_of_plans_and_every_open_building_is_on_its_list():
 
 
 @pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_names_on_the_screen_leave_out_what_the_register_adds():
+    code = """import { complex, spoken } from "./tour-name.js"; console.log(JSON.stringify([complex("현대6,7차아파트압구"), complex("한신(2차)아파트"), complex("가람빌라(홍길동)"), complex("아파트"), spoken("서초아파트(3동)")]));"""
+    done = subprocess.run([NODE, "--input-type=module", "-e", code], cwd=ASSETS, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert json.loads(done.stdout) == ["압구정 현대6,7차", "한신 2차", "가람빌라", "아파트", "서초아파트"], done.stderr[-2000:]
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
 def test_every_room_of_every_home_can_be_walked_to():
     done = subprocess.run([NODE, str(ROOT / "scripts" / "tour_rooms.mjs"), "walk"], capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0 and "막힌 곳이 있는 집 0채" in done.stdout, (done.stdout + done.stderr)[-2000:]

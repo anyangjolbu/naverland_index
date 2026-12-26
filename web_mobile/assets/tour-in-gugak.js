@@ -1,8 +1,8 @@
 // 국립국악원 예악당 안: 나무 기둥과 서까래의 로비를 지나 뒷문을 열면, 기와를 얹은 낮은 토담이 객석을 가르고 머리 위에 방패연 꼴의 음향 반사판이 떠 있다.
 // 무대에는 궁중음악의 악기가 놓여 있다: 편종, 편경, 건고, 좌고, 축과 어, 가야금과 거문고.
 // 객석의 줄은 무대 안쪽의 한 점 O(10, 62)를 가운데로 돈다. pol(r, t)는 O에서 r, 가운데에서 오른쪽으로 t도인 자리다. 무대탑은 겉모습의 탑 아래에 있다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "국립국악원 예악당", short: "예악당", at: [1286.84, -3140.8], n: [-0.35301, 0.93562], wide: 5, tall: 3,
@@ -30,7 +30,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = SITE.wide / 2, T = SITE.tall, g = 1.3, t = F, S = DARK;
   n.flat(box4(-W, 0, W, t), 0.002, GRANITE);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.07, T], [b - 0.07, 0, b, T], [a, 0, b, 0.14], [a, T - 0.1, b, T]]) n.box(p, y - 0.025, q, r, y + 0.025, s, S, { faces: "NSEWTB" }); n.clear([a + 0.07, y], [b - 0.07, y], 0.14, T - 0.1, "#B5BBB0"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], S); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], S); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], S);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], S); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], S);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.1, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.1, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });

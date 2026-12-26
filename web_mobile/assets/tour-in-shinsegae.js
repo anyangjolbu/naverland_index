@@ -1,8 +1,8 @@
 // 신세계백화점 강남점의 안: 북쪽 정문에서 들어선 1층과 가운데 트인 보이드, 에스컬레이터로 오르는 2층.
 // 아이보리빛 홈 기둥과 소용돌이 주두, 흰 우물천장, 둥근 발코니와 유리 난간, 청동 아치 줄은 2021~2026년에 신문에 실린 사진의 모습을 따랐다.
 // 매장 이름은 상표 대신 무엇을 파는지로 적는다.
-import { box4, skin, tint } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 // 문은 겉모습(tour-site-banpo.js의 shinsegae)의 북쪽 검은 유리문 한가운데 [a 30, b -8.2]
 export const SITE = {
@@ -57,7 +57,7 @@ function shell(n) {
 // 북쪽 정문: 유리벽 가운데의 미닫이 유리문
 function entrance(n) {
   const W = 5, TT = 4.6, T = 2.7, g = 1.8, frame = skin("#8F9698", "metal", { gloss: 0.6 }), pane = (x0, x1, y, h0 = 0, h1 = T) => { for (const [a, b, c, d] of [[x0, h0, x0 + 0.05, h1], [x1 - 0.05, h0, x1, h1], [x0, h0, x1, h0 + 0.08], [x0, h1 - 0.06, x1, h1]]) n.box(a, y - 0.025, b, c, y + 0.025, d, frame, { faces: "NSEWTB" }); n.clear([x0 + 0.05, y], [x1 - 0.05, y], h0 + 0.08, h1 - 0.06, "#A9BBB8"); };
-  n.sheet([-W, 0.25, 0], [-W, 0, 0], [-W, 0, TT], [-W, 0.25, TT], frame); n.sheet([W, 0, 0], [W, 0.25, 0], [W, 0.25, TT], [W, 0, TT], frame); n.sheet([-W, 0.25, TT], [W, 0.25, TT], [W, 0, TT], [-W, 0, TT], frame);
+  for (const e of [-W, W]) for (const [p, q] of [[0, 0.25], [0.25, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, TT], [e, p, TT], frame); n.sheet([-W, 0.25, TT], [W, 0.25, TT], [W, 0, TT], [-W, 0, TT], frame);
   for (const e of [-1, 1]) { for (const [a, b] of [[g, 3.4], [3.4, W]]) { pane(Math.min(e * a, e * b), Math.max(e * a, e * b), 0.1); } n.bar([e * W, 0.1], [e * g, 0.1], 0, T); }
   n.box(-W, 0.02, T, W, 0.18, T + 0.14, frame, { faces: "NSTB" }); for (const [a, b] of [[-W, -g], [-g, g], [g, W]]) pane(a, b, 0.1, T + 0.14, TT);
   n.leaf("gateL", { slide: [-g + 0.1, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => pane(-g, 0, 0.16)); n.leaf("gateR", { slide: [g - 0.1, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => pane(0, g, 0.16));

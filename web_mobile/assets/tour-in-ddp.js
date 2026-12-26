@@ -1,7 +1,7 @@
 // 동대문디자인플라자 안: 흰 곡면의 큰 홀에서 조형계단이 리본처럼 감아 오르고, 오른쪽에서 시작한 디자인둘레길이 크게 돌아 계단 위의 발코니로 나온다. 왼쪽은 빛나는 줄이 겹겹이 걸린 전시홀이다.
 // 곧은 모서리가 거의 없는 곳이라 벽과 난간은 길을 따라 단면을 밀어 짓는다(web).
-import { box4, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "동대문디자인플라자", short: "DDP", at: [1323.96, 6715.3], n: [-0.75788, 0.65239], h: 6.62, wide: 6, tall: 2.9, porch: 1.6,
@@ -43,7 +43,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.25, t = 0.25;
   n.flat(box4(-W - 0.4, 0, W + 0.4, t), 0.002, GREY);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, BLACK, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], WHITE); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], WHITE); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], WHITE);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], WHITE); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], WHITE);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });

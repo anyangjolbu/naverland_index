@@ -1,8 +1,8 @@
 // 전쟁기념관 안: 유리문에서 앞홀을 지나면 천장의 둥근 구멍 위로 그림을 두른 돔이 열린 중앙홀이다.
 // 곧장 가면 흉상이 늘어선 길 끝에 검은 물그릇이 놓인 호국추모실, 오른쪽은 거북선이 선 전쟁역사실, 왼쪽은 비행기가 걸린 대형장비실이다.
 // 중앙홀의 가운데 C(0, 40.9)는 겉모습의 돔 가운데와 같다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "전쟁기념관", short: "전쟁기념관", at: [-1490.97, 3364.46], n: [0.05286, -0.9986], h: 4.81, wide: 6, tall: 3.2, porch: 3.6,
@@ -33,7 +33,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.35, t = 0.24;
   n.flat(box4(-W, 0, W, t), 0.002, GRANITE);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, STEEL, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], IRON); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });

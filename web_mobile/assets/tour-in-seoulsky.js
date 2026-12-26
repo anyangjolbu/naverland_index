@@ -1,9 +1,9 @@
 // 롯데월드타워의 전망대 서울스카이: 매표소에서 엘리베이터를 타고 118층 스카이데크로 올라간다.
 // 빛나는 젖빛 벽과 화면을 두른 기둥, 볼록한 매표창구, 모서리의 유리 바닥과 검은 틀은 2017년에 공개된 사진의 모습을 따랐다.
 // 118층의 둘레는 겉모습(tour-site-jamsil.js의 tower)이 그 높이에서 갖는 윤곽 그대로다.
-import { skin, tint } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
-import { CAR, lift } from "./tour-home.js?v=20261227bridge1";
+import { skin, tint } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
+import { CAR, lift } from "./tour-home.js?v=20261227inside3";
 
 // 문은 탑의 남쪽 얼굴, 기둥 사이의 유리 [a 5, b -33.08]. 서쪽은 에비뉴엘이 맞붙어 있다
 export const SITE = {
@@ -83,7 +83,7 @@ function pillar(n) {
 // 구릿빛 틀의 유리문. 위에 이름이 섰다
 function entrance(n) {
   const W = 3.5, g = 1.6, T = 2.6, top = SITE.tall, pane = (x0, x1, y, h0, h1) => { for (const [a, b, c, d] of [[x0, h0, x0 + 0.06, h1], [x1 - 0.06, h0, x1, h1], [x0, h0, x1, h0 + 0.09], [x0, h1 - 0.07, x1, h1]]) n.box(a, y - 0.03, b, c, y + 0.03, d, bronze, { faces: "NSEWTB" }); n.clear([x0 + 0.06, y], [x1 - 0.06, y], h0 + 0.09, h1 - 0.07, "#A9BBB8"); };
-  n.sheet([-W, 0.25, 0], [-W, 0, 0], [-W, 0, top], [-W, 0.25, top], bronze); n.sheet([W, 0, 0], [W, 0.25, 0], [W, 0.25, top], [W, 0, top], bronze); n.sheet([-W, 0.25, top], [W, 0.25, top], [W, 0, top], [-W, 0, top], bronze);
+  for (const e of [-W, W]) for (const [p, q] of [[0, 0.25], [0.25, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, top], [e, p, top], bronze); n.sheet([-W, 0.25, top], [W, 0.25, top], [W, 0, top], [-W, 0, top], bronze);
   for (const e of [-1, 1]) { pane(Math.min(e * g, e * W), Math.max(e * g, e * W), 0.1, 0, T); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); }
   n.box(-W, 0.02, T, W, 0.18, T + 0.2, bronze, { faces: "NSTB" }); pane(-W, 0, 0.1, T + 0.2, top); pane(0, W, 0.1, T + 0.2, top);
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => pane(-g, 0, 0.16, 0, T)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => pane(0, g, 0.16, 0, T));

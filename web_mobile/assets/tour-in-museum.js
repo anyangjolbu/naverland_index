@@ -1,7 +1,7 @@
 // 국립중앙박물관 안: 열린마당 쪽 문에서 둥근 으뜸홀로 들어서면, 하늘빛이 드는 긴 역사의 길 끝에 경천사 십층석탑이 서 있다.
 // 역사의 길 양옆으로 선사·고대관과 중·근세관의 첫 방이 열려 있다. 진열장의 유물은 이 파일에서 간단히 빚은 꼴이다.
-import { box4, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "국립중앙박물관", short: "국립중앙박물관", at: [-1221.7, 1949.29], n: [-0.99915, 0.04118], h: 3.7, wide: 6, tall: 2.9,
@@ -23,7 +23,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.25, t = 0.24;
   n.flat(box4(-W - 1, 0, W + 1, t), 0.002, DARK);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, DARK, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], DARK); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], DARK); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], DARK);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], DARK); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], DARK);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.wall([-4, 0.24], [4, 0.24], 0, 5, WALL, [[1, 7, 0, T]]); n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });
@@ -101,7 +101,7 @@ function path(n) {
     const a = e * HALF, b = e * 13, w = (p, q, low, high, s) => (e > 0 ? n.wall(p, q, low, high, s) : n.wall(q, p, low, high, s));
     w([b, GO], [b, OPEN], EDGE - 1, TOP, WARM); n.wall([Math.min(a, b), GO], [Math.max(a, b), GO], EDGE - 1, TOP, WARM, [], { stop: false }); n.wall([Math.max(a, b), OPEN - 0.02], [Math.min(a, b), OPEN - 0.02], EDGE - 1, TOP, WARM, [], { stop: false }); n.sheet(...(e > 0 ? [[a, GO, EDGE], [a + 0.7, GO, EDGE + 0.5], [a + 0.7, OPEN, EDGE + 0.5], [a, OPEN, EDGE]] : [[a, OPEN, EDGE], [a - 0.7, OPEN, EDGE + 0.5], [a - 0.7, GO, EDGE + 0.5], [a, GO, EDGE]]), WALL, { step: 2.4 }); // 비스듬히 깎은 벽머리
     n.flat(box4(Math.min(e * 5.4, e * SIDE), GO - 1, Math.max(e * 5.4, e * SIDE), END), TOP, CEIL, { down: true }); spots(n, steps(GO + 1, END - 1, 3.4).flatMap((y) => [[e * 6.6, y], [e * 9, y], [e * 11.4, y]]), TOP, 0.12);
-    n.sheet(...(e > 0 ? [[5.4, GO - 1, TOP], [5.4, END, TOP], [5.4, END, SKY], [5.4, GO - 1, SKY]] : [[-5.4, END, TOP], [-5.4, GO - 1, TOP], [-5.4, GO - 1, SKY], [-5.4, END, SKY]]), LOUVER, { step: 4 });
+    n.sheet(...(e > 0 ? [[5.4, END, TOP], [5.4, GO - 1, TOP], [5.4, GO - 1, SKY], [5.4, END, SKY]] : [[-5.4, GO - 1, TOP], [-5.4, END, TOP], [-5.4, END, SKY], [-5.4, GO - 1, SKY]]), LOUVER, { step: 4 });
   }
   // 천창: 푸른 빛판과 가로지르는 살
   n.flat(box4(-5.4, GO - 1, 5.4, END), SKY, GLOW, { down: true, step: 4 }); n.wall([-5.4, GO - 1], [5.4, GO - 1], TOP, SKY, LOUVER, [], { stop: false }); n.wall([5.4, END], [-5.4, END], TOP, SKY, LOUVER, [], { stop: false });

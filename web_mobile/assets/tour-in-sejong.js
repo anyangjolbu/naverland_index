@@ -1,8 +1,8 @@
 // 세종문화회관 대극장 안: 트래버틴 기둥이 선 로비에서 붉은 융단의 굽은 계단이 2층으로 오르고, 뒷문을 열면 주황빛 나무벽의 큰 객석이다.
 // 자주색 판에 금빛 박쥐를 붙인 난간, 금빛 문살 창, 붉은 의자와 세 층의 객석, 무대를 볼 때 오른쪽 벽의 파이프오르간은 사진을 보고 지었다.
 // 객석의 줄은 무대 안쪽의 한 점 O(0, 72)를 가운데로 돈다. pol(r, t)는 O에서 r, 가운데에서 오른쪽으로 t도인 자리다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "세종문화회관 대극장", short: "세종대극장", at: [-1572.5, 7358.92], n: [0.99982, 0.0192], h: 13.89, wide: 6, tall: 3, porch: 6.8,
@@ -39,7 +39,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.35, t = 0.24;
   n.flat(box4(-W, 0, W, t), 0.002, PALE);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, GOLD, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], BRONZE); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], BRONZE); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], BRONZE);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], BRONZE); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], BRONZE);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.pane([-W, 0.02], [W, 0.02], 0.05, T, { glass: false, panes: 2, open: 0.9 });

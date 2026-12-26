@@ -1,6 +1,6 @@
 // 여는 과정을 우리 서버에 짧게 남긴다: 어느 단계까지 갔고, 몇 초 걸렸고, 왜 끊겼는지. 내 손에 없는 폰에서만 나는 문제를 찾으려는 것이다.
 // 브라우저의 종류와 화면 크기, 걸린 시간만 담는다. 누구인지, 어디를 걸었는지는 담지 않는다.
-import { tier } from "./tour-tier.js?v=20261227bridge1";
+import { tier } from "./tour-tier.js?v=20261227inside3";
 
 const system = () => {
   const names = navigator.userAgent.match(/iPhone OS [\d_]+|Android [\d.]+|Windows|Macintosh|(?:Version|CriOS|Chrome|Firefox|SamsungBrowser|KAKAOTALK|NAVER)[/ (][\d.]*/g) || [];

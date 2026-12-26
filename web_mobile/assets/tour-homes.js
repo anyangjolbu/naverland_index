@@ -1,11 +1,12 @@
 // 3D 임장의 모든 아파트. 단지마다의 색과 짜임(tour-cards.js)을 받아, 벽의 길이와 방향을 보고 창과 계단실과 옆벽을 스스로 늘어놓는다.
 // 칸 그림은 온 서울이 한 장을 나눠 쓰므로 단지가 아무리 많아도 그래픽 메모리는 늘지 않는다. 벽을 세우는 연장은 tour-tower.js의 것이다.
-import { ALL, cardOf } from "./tour-cards.js?v=20261227bridge1";
-import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261227bridge1";
-import { calm, WEAR } from "./tour-facade.js?v=20261227bridge1"; // 멀리서 보는 같은 단지와 색을 나눠 쓴다
-import { dice, spine } from "./tour-town.js?v=20261227bridge1";
-import { raise } from "./tour-tower.js?v=20261227bridge1";
-import { inside, paint, sides } from "./tour-world.js?v=20261227bridge1";
+import { ALL, cardOf } from "./tour-cards.js?v=20261227inside3";
+import { complex } from "./tour-name.js?v=20261227inside3";
+import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261227inside3";
+import { calm, WEAR } from "./tour-facade.js?v=20261227inside3"; // 멀리서 보는 같은 단지와 색을 나눠 쓴다
+import { dice, spine } from "./tour-town.js?v=20261227inside3";
+import { raise } from "./tour-tower.js?v=20261227inside3";
+import { inside, paint, sides } from "./tour-world.js?v=20261227inside3";
 
 const T = 2.9, FOOT = 4.2; // 칸 그림의 한 층, 필로티와 로비가 있는 1층의 높이
 
@@ -224,11 +225,12 @@ export const estate = ({ ring, height }) => height > 22 || height > 11 && Math.a
 
 // 한 동의 층과 높이를 나눈다. 1층이 필로티인 요즘 아파트는 땅에서 4m쯤 띄운다
 export function homeOf({ ring, base, height, luck }, [name, year], floors, number) {
+  const title = complex(name);
   const card = cardOf(name, year, Math.round(height / 3), Math.round(ring[0][0] / 200) * 31 + Math.round(ring[0][1] / 200)), old = card.set === "old", lift = old ? 0.9 : 1.2;
   const up = old ? 0.9 : card.set === "mid" ? 1.2 : height > 30 ? FOOT : 1.2, below = up > 3 ? 1 : 0, levels = Math.max(1, floors ? floors - below : Math.round((height - up - lift) / 2.85));
   const fits = (n) => (height - up - lift) / n, many = fits(levels) > 3.4 || fits(levels) < 2.45 ? Math.max(1, Math.round((height - up - lift) / 2.85)) : levels, rnd = dice(luck + 3)();
   return {
-    name: number, number: number && number.length < 5 ? number : "", called: name.length < 12 ? name : "", title: name, year, card, ring, base, plinth: base + up, story: fits(many), levels: many, luck: rnd, odd: year && year < 1990, long: Math.max(...sides(ring).map((f) => f.long)),
+    name: number, number: number && number.length < 5 ? number : "", called: title.length < 12 ? title : "", title, year, card, ring, base, plinth: base + up, story: fits(many), levels: many, luck: rnd, odd: year && year < 1990, long: Math.max(...sides(ring).map((f) => f.long)),
     wings: [{ ring, levels: many, top: base + height }], ink: (role) => inkOf(card, role),
   };
 }

@@ -1,7 +1,7 @@
 // 서울고속버스터미널 경부선 1층의 안: 매표소와 대합실을 지나 유리문 밖 승차장까지.
 // 짙은 나무 벽과 긴 매표대, 그 위에 이어진 검은 전광판과 크림색 벽의 흰 글자, 나무 살 칸막이와 길쭉한 천장등, 붉은 바닥의 승차장은 2020년 서울시가 올린 사진의 모습을 따랐다.
-import { box4, skin, tint } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 // 문은 겉모습(tour-site-banpo.js의 express)의 서쪽 1층 유리벽, 버팀벽 사이의 한가운데 [a 2.8, b -16.5]
 export const SITE = {
@@ -46,7 +46,7 @@ function shell(n) {
 // 서쪽의 문: 유리벽 가운데의 미닫이 유리문
 function entrance(n) {
   const W = 4.5, TT = 4.2, T = 2.6, g = 1.7, frame = skin("#6B6F70", "metal", { gloss: 0.6 });
-  n.sheet([-W, 0.25, 0], [-W, 0, 0], [-W, 0, TT], [-W, 0.25, TT], frame); n.sheet([W, 0, 0], [W, 0.25, 0], [W, 0.25, TT], [W, 0, TT], frame); n.sheet([-W, 0.25, TT], [W, 0.25, TT], [W, 0, TT], [-W, 0, TT], frame);
+  for (const e of [-W, W]) for (const [p, q] of [[0, 0.25], [0.25, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, TT], [e, p, TT], frame); n.sheet([-W, 0.25, TT], [W, 0.25, TT], [W, 0, TT], [-W, 0, TT], frame);
   for (const e of [-1, 1]) { panel(n, Math.min(e * g, e * W), Math.max(e * g, e * W), 0.1, 0, T, frame); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); }
   n.box(-W, 0.02, T, W, 0.18, T + 0.14, frame, { faces: "NSTB" }); for (const [a, b] of [[-W, -g], [-g, g], [g, W]]) panel(n, a, b, 0.1, T + 0.14, TT, frame);
   n.leaf("gateL", { slide: [-g + 0.1, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => panel(n, -g, 0, 0.16, 0, T, frame)); n.leaf("gateR", { slide: [g - 0.1, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => panel(n, 0, g, 0.16, 0, T, frame));
@@ -85,7 +85,7 @@ function tickets(n) {
   for (const x of [-28, -20.5, -13]) n.lamp(x, TY + 1.9, 2.79, { wide: 4.5, deep: 0.24, power: 3.2, warm: 0.6 });
   // 매표소의 통로 쪽 옆벽: 불 켠 알림판
   n.wall([T1, GATE], [T1, TY + 0.4], 0, HI, cream); n.wall([T1, TY + 0.4], [T1, TY - 0.3], 2.8, HI, cream, [], { stop: false }); n.box(T1 - 0.25, TY - 0.3, 0, T1, TY + 0.4, 2.8, cream, { faces: "SE", stop: true });
-  n.wall([T1 - 0.25, TY - 0.3], [T1, TY - 0.3], 2.8, HI, cream, [], { stop: false }); n.wall([-X, TY + 0.4], [T0, TY + 0.4], 0, HI, cream);
+  n.wall([T1 - 0.25, TY - 0.3], [T1, TY - 0.3], 2.8, HI, cream, [], { stop: false }); n.wall([T0, TY + 0.4], [-X, TY + 0.4], 0, HI, cream); n.wall([T0, TY - 0.3], [T0, TY + 0.4], 0, HI, cream, [], { stop: false });
   for (const [y, seed] of [[16.5, 0.75], [19.2, 0.3]]) n.put(T1, y, 0, -90, () => { n.box(-0.85, 0, 0.5, 0.85, 0.1, 3.1, black, { faces: "NEWTB" }); n.sheet([0.78, 0.105, 0.6], [-0.78, 0.105, 0.6], [-0.78, 0.105, 3], [0.78, 0.105, 3], skin(seed > 0.5 ? "#7C4FB0" : "#3E8FB4", "art", { seed, emit: 0.5 })); });
 }
 

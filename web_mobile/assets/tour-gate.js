@@ -1,10 +1,11 @@
 // 3D 임장의 아파트 문주. 자리는 scripts/tour_yards.py가 지도에서 찾고, 생김새는 단지의 카드(tour-cards.js)를 따른다.
 // old 돌기둥 한 쌍과 이름을 새긴 낮은 담, mid 기둥 위에 보를 얹은 아치, new 네모난 틀, lux 한쪽의 큰 돌벽에서 내민 지붕
 // at의 u는 단지 안쪽, n은 오른쪽이다. way는 찻길 폭의 절반, wide는 길 가운데에서 집에 닿지 않는 데까지의 거리
-import { cardOf } from "./tour-cards.js?v=20261227bridge1";
-import { barrierGate, guardBooth } from "./tour-mark.js?v=20261227bridge1";
-import { block, board, card, led, metal, mul, place, rect, stone, UP, wallBox, wood, xy } from "./tour-solid.js?v=20261227bridge1";
-import { paint } from "./tour-world.js?v=20261227bridge1";
+import { complex } from "./tour-name.js?v=20261227inside3";
+import { cardOf } from "./tour-cards.js?v=20261227inside3";
+import { barrierGate, guardBooth } from "./tour-mark.js?v=20261227inside3";
+import { block, board, card, led, metal, mul, place, rect, stone, UP, wallBox, wood, xy } from "./tour-solid.js?v=20261227inside3";
+import { paint } from "./tour-world.js?v=20261227inside3";
 
 const CLEAR = 4.6, SUNK = 1.2; // 차가 지나는 높이, 비탈에서 뜨지 않게 땅에 묻는 깊이
 const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.3 + g * 0.6 + b * 0.1 > 140; };
@@ -12,7 +13,7 @@ const inkOn = (hex, own) => (light(hex) ? (own && !light(own) ? own : "#3A3E42")
 
 export function estateGate(kit, at, { name, year, way = 3.4, wide = 9, blocks = 5 }) {
   const c = cardOf(name, year, 12), p = kit.solid, F = place(at), { U, N } = F, out = mul(U, -1), walls = [], lights = [], half = Math.max(3, way) + 0.55, spare = Math.max(0.5, wide - half);
-  const base = stone(c.stone), body = paint(c.wall, 0.35), trim = paint(c.accent, 0.35), dark = metal("#34373B"), warm = led("#FFE2B0", 1.4), text = (P, tall, most, back, glow) => board(kit, P, out, tall, name, { ink: inkOn(back, c.ink), most, glow });
+  const base = stone(c.stone), body = paint(c.wall, 0.35), trim = paint(c.accent, 0.35), dark = metal("#34373B"), warm = led("#FFE2B0", 1.4), text = (P, tall, most, back, glow) => board(kit, P, out, tall, complex(name), { ink: inkOn(back, c.ink), most, glow });
   const post = (b, w, l, top, look, foot = 0.9) => {
     block(p, F, 0, b, -SUNK, l + 0.12, w + 0.12, SUNK + foot, base, 0.03, 1, 2);
     block(p, F, 0, b, foot, l, w, top - foot, look, 0.03, 1, 2);

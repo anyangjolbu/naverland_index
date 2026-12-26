@@ -9,6 +9,7 @@ export class Indoor {
     Object.assign(this, { space, movers: [], tunnels: [], decks: [], flyovers: [], cells: new Map(), outer: null });
     for (const [ax, ay, bx, by, low, high] of space.bars) this.wall([ax, ay], [bx, by], low, high);
     for (const { ring, top, low, eye } of space.solids) ring.forEach((a, i) => this.wall(a, ring[(i + 1) % ring.length], low, top, !eye, eye));
+    if (!space.gate) for (const w of space.panes || []) if (w.sky !== 0) this.wall(w.a, w.b, w.low, w.high, false, true).glass = true; // 유리는 눈이 나가지 못하게만 막는다. 창밖을 그릴지 셈할 때는 지난다
     if (space.gate) { const { wide } = space.gate, w = wide / 2; for (const e of [-1, 1]) { const p = space.door?.porch; if (p) this.wall([e * w, 0], [e * w, -p], -9, 99); // 문 앞 처마 밑: 겉모습의 몸 안을 지나므로 양옆을 막는다
       this.wall([e * w, 0], [e * (w + 14), 0], -9, 99); this.wall([e * w, 0], [e * w, 0.25], -9, 99); } }
   }
@@ -40,10 +41,15 @@ export class Indoor {
     }
     return "";
   }
-  clear(x0, y0, h0, x1, y1, h1) {
-    let best = 1; const dx = x1 - x0, dy = y1 - y0, parts = Math.max(2, Math.ceil(Math.hypot(dx, dy) / 0.45)), seen = new Set(), test = (w) => { if (w.thin || seen.has(w)) return; seen.add(w); const ex = w.bx - w.ax, ey = w.by - w.ay, k = dx * ey - dy * ex; if (Math.abs(k) < 1e-9) return; const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / k, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / k, h = h0 + (h1 - h0) * t; if (t > 0 && t < best && u >= -0.02 && u <= 1.02 && h > w.low && h < w.high) best = t; };
+  clear(x0, y0, h0, x1, y1, h1, eye = false) {
+    let best = 1; const dx = x1 - x0, dy = y1 - y0, parts = Math.max(2, Math.ceil(Math.hypot(dx, dy) / 0.45)), seen = new Set(), test = (w) => { if (w.thin || (w.glass && !eye) || seen.has(w)) return; seen.add(w); const ex = w.bx - w.ax, ey = w.by - w.ay, k = dx * ey - dy * ex; if (Math.abs(k) < 1e-9) return; const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / k, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / k, h = h0 + (h1 - h0) * t; if (t > 0 && t < best && u >= -0.02 && u <= 1.02 && h > w.low && h < w.high) best = t; };
     for (let s = 0; s <= parts; s++) this.near(x0 + (dx * s) / parts, y0 + (dy * s) / parts).forEach(test); this.gates().forEach(test);
     return best;
+  }
+  // 벽에 바짝 붙은 눈을 조금 떼어 놓는다. 화면의 모서리가 벽 속으로 들어가면 속이 빈 벽과 바깥이 비친다
+  ease(x, y, h, gap = 0.15) {
+    for (let k = 0; k < 3; k++) for (const w of this.near(x, y)) { if (w.thin || h < w.low || h > w.high) continue; const [d, cx, cy] = near(w, x, y); if (d >= gap || d < 1e-4) continue; x += ((x - cx) / d) * (gap - d); y += ((y - cy) / d) * (gap - d); }
+    return [x, y];
   }
   // 눈과 몸 사이에 문틀 같은 가는 것이 와도 주인공이 가려지지 않게, 앞에 그려도 되는지. 낮은 가구 뒤에 섰을 때는 가구가 다리를 가려야 한다
   veil(eye, me) {

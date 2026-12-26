@@ -2,8 +2,8 @@
 // 1층 세 구획, 말굽꼴로 감싼 2~4층, 계단처럼 물러나는 옆 박스석은 예술의전당이 공개한 좌석 배치도와 사진을 보고 지었다.
 // 문은 겉모습의 바깥 기둥 둘 사이(가운데에서 196.4도)에 낸다. 앞으로 좌우 1.7m가 비어 광장에서 문이 바로 보인다.
 // 로비는 건물의 가운데 C(0, YC)를, 객석은 무대 앞의 한 점 P(0, YP)를 가운데로 돈다. 객석의 자리는 [오른쪽 x, 무대에서 객석 쪽으로 d]로 적는다.
-import { box4, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "예술의전당 오페라하우스", short: "오페라극장", at: [1701.19, -3015.6], n: [-0.9593, -0.2823], h: 50.9, wide: 6, tall: 2.9, porch: 7,
@@ -55,7 +55,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.25, t = 0.24;
   n.flat([[-W - 0.2, 0], [W + 0.2, 0], [W + 0.2, t], [-W - 0.2, t]], 0, MARBLE);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, BRASS, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], IRON); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], IRON); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], IRON);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); n.bar([e * W, t], [e * (W + 0.2), t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.box(-W - 0.2, 0.18, T, W + 0.2, 0.3, T + 0.16, IRON, { faces: "NSTB" });

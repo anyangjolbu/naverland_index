@@ -1,7 +1,7 @@
 // 3D 임장의 집 안: 평면도(tour-plans.js) 하나로 방과 벽, 문과 창, 마감과 가구를 세운다. 화면 뒤의 일꾼에서 돈다.
 // 자리는 평면도 그대로다: 거실 창이 있는 앞면이 y=0이고 y가 커질수록 집 안쪽, 거실 바닥이 높이 0이다.
-import * as D from "./tour-decor.js?v=20261227bridge1";
-import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261227bridge1";
+import * as D from "./tour-decor.js?v=20261227inside3";
+import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261227inside3";
 
 const TURN = { N: 0, S: 180, E: -90, W: 90 }, WET = new Set(["bath", "entry", "balcony", "utility", "ac", "shelter"]);
 const ringOf = (r) => (Array.isArray(r[2]) ? r[2] : box4(r[2], r[3], r[4], r[5]));
@@ -92,8 +92,9 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
     const outWay = w.out ? (w.flat ? (w.a ? "E" : "W") : w.a ? "N" : "S") : w.flat ? "E" : "N", turn = { N: 180, S: 0, E: 90, W: -90 }[outWay], cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2, W = w.wide / 2, H = w.thick / 2, h0 = w.low, h1 = w.high;
     n.put(cx, cy, 0, turn, () => {
       const lined = w.kind === "door" || w.kind === "front" || w.kind === "slide" ? trim : w.out ? skin(tint(k.wall, 0.1), "plain", { gloss: 0.15 }) : wall;
-      n.sheet([-W, H, h0], [-W, -H, h0], [-W, -H, h1], [-W, H, h1], lined); n.sheet([W, -H, h0], [W, H, h0], [W, H, h1], [W, -H, h1], lined); n.sheet([-W, H, h1], [W, H, h1], [W, -H, h1], [-W, -H, h1].map((v) => v), lined);
+      n.sheet([-W, -H, h0], [-W, H, h0], [-W, H, h1], [-W, -H, h1], lined); n.sheet([W, H, h0], [W, -H, h0], [W, -H, h1], [W, H, h1], lined); n.sheet([-W, H, h1], [W, H, h1], [W, -H, h1], [-W, -H, h1].map((v) => v), lined);
       n.sheet([-W, -H, h0], [W, -H, h0], [W, H, h0], [-W, H, h0], w.out && w.kind !== "front" ? skin("#E6E2DA", "marble", { gloss: 0.6, size: 1.2 }) : w.kind === "open" ? main : skin(tint(k.door, -0.12), "plain", { gloss: 0.4 }));
+      for (const e of [-W, W]) n.bar([e, H], [e, -H], h0, h1); // 문설주의 두께: 눈이 벽 속으로 들지 않게
       if (w.kind === "win" || w.kind === "big") {
         const y = -H + 0.05, bar = (x0, z0, x1, z1, d = 0.05) => n.box(x0, y - d / 2, z0, x1, y + d / 2, z1, frame, { faces: "NSEWTB" }), t = 0.045, parts = w.wide > 2.7 ? 3 : w.wide > 1 ? 2 : 1, mid = w.kind === "big" && !old && h0 < 0.4 ? 1.05 : 0;
         bar(-W, h0, W, h0 + t, 0.08); bar(-W, h1 - t, W, h1, 0.08); bar(-W, h0, -W + t, h1, 0.08); bar(W - t, h0, W, h1, 0.08); for (let i = 1; i < parts; i++) { const x = -W + (w.wide * i) / parts; bar(x - 0.028, h0, x + 0.028, h1); } if (mid) bar(-W, mid - 0.028, W, mid + 0.028);
@@ -360,7 +361,7 @@ export function buildLobby(n, { wide = 2, tall = 2.5, name = "", no = "", year =
   n.round(ring, 0, high, (i) => (old ? (i === 2 ? stone : skin("#E7E3DA")) : i === 1 ? wood : stone), (i) => (i === 0 ? [[-L - W, -L + W, 0, TT]] : i === 2 ? xs.map((x) => [R - x - CAR.door / 2, R - x + CAR.door / 2, 0, CAR.tall]) : []));
   // 자동 유리문
   const frame = skin(old ? "#B9BBBB" : "#4B463F", "metal", { gloss: 0.6 }), pane = (x0, x1, y) => { for (const [a, b, c, d] of [[x0, 0, x0 + 0.045, T], [x1 - 0.045, 0, x1, T], [x0, 0, x1, 0.09], [x0, T - 0.06, x1, T]]) n.box(a, y - 0.02, b, c, y + 0.02, d, frame, { faces: "NSEWTB" }); n.clear([x0 + 0.045, y], [x1 - 0.045, y], 0.09, T - 0.06, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, TT], [-W, t, TT], frame); n.sheet([W, 0, 0], [W, t, 0], [W, t, TT], [W, 0, TT], frame); n.sheet([-W, t, TT], [W, t, TT], [W, 0, TT], [-W, 0, TT], frame);
+  n.sheet([-W, 0, 0], [-W, t, 0], [-W, t, TT], [-W, 0, TT], frame); n.sheet([W, t, 0], [W, 0, 0], [W, 0, TT], [W, t, TT], frame); n.sheet([-W, t, TT], [W, t, TT], [W, 0, TT], [-W, 0, TT], frame);
   const m = wide > 2.6 ? W - 1.1 : 0, g = W - m; // 넓은 문은 양옆이 붙박이 유리다
   if (TT > T) { n.box(-W, 0.02, T, W, 0.16, T + 0.12, frame, { faces: "NSTB" }); for (const [a, b] of m ? [[-W, -g], [-g, g], [g, W]] : [[-W, W]]) { n.box(a, 0.08, T + 0.12, a + 0.05, 0.12, TT, frame, { faces: "NSEW" }); n.box(b - 0.05, 0.08, T + 0.12, b, 0.12, TT, frame, { faces: "NSEW" }); n.clear([a + 0.05, 0.1], [b - 0.05, 0.1], T + 0.12, TT, "#A9BBB8"); } }
   if (m) for (const e of [-1, 1]) { pane(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); }
@@ -370,7 +371,11 @@ export function buildLobby(n, { wide = 2, tall = 2.5, name = "", no = "", year =
   // 우편함
   n.put(L, RD * 0.45, 0, -90, () => { const cols = old ? 5 : 6, c = 0.3, w = (cols * c) / 2, s = skin(old ? "#A8ADAE" : "#6E665B", "metal", { gloss: 0.5 }); n.box(-w - 0.03, 0, 0.62, w + 0.03, 0.26, 1.86, skin(tint(old ? "#A8ADAE" : "#6E665B", -0.35)), { faces: "NEWTB", hide: true }); for (let i = 0; i < cols; i++) for (let j = 0; j < 8; j++) { n.box(-w + c * i + 0.006, 0.26, 0.65 + j * 0.148, -w + c * (i + 1) - 0.006, 0.272, 0.65 + j * 0.148 + 0.14, s, { faces: "NT" }); n.box(-w + c * i + 0.05, 0.2725, 0.65 + j * 0.148 + 0.1, -w + c * (i + 1) - 0.05, 0.273, 0.65 + j * 0.148 + 0.112, D.METAL.dark, { faces: "N" }); } n.stop(box4(-w, 0, w, 0.27), 1.9); n.sign(0, 0.02, 2.05, 0.6, 0.14, "우편함", { ink: "#5C5347" }); });
   if (!old) { n.put(R, RD * 0.42, 0, 90, () => { n.soft(-0.95, 0.06, 0.3, 0.95, 0.55, 0.45, 0.04, skin("#A99B87", "cloth"), { under: true, stop: true }); n.box(-0.85, 0.12, 0, 0.85, 0.48, 0.3, D.METAL.dark, { faces: "NSEW" }); D.picture(n, 1.5, 0.9, 1.25, 0.37); }); for (const y of [0.62, RD - 0.62]) n.put(R, y, 0, 90, () => D.plant(n, 1.7, y / RD)); }
-  if (name) { const low = high < CAR.tall + 0.7, text = no ? `${name} ${no}` : name; n.put(low ? (xs.length > 1 ? L + 0.7 : -1.2) : 0, RD - 0.003, 0, 180, () => n.sign(0, 0.01, low ? 1.72 : CAR.tall + 0.5, low ? 1.05 : 2.2, low ? 0.15 : 0.26, text, { ink: old ? "#4A463F" : "#5A4E3E", weight: 700 })); } // 천장이 낮으면 층수판에 가리니 문 옆에 붙인다
+  if (name) { // 천장이 낮으면 층수판에 가리니 문 옆에 줄을 나눠 붙인다. 폰의 좁은 화면에도 다 들어온다
+    const low = high < CAR.tall + 0.7, ink = { ink: old ? "#4A463F" : "#5A4E3E", weight: 700 }, words = name.split(" "), cut = name.length > 6 && words.length > 1 ? words.reduce((b, _, i) => (i && Math.abs(words.slice(0, i).join(" ").length * 2 - name.length) < Math.abs(words.slice(0, b).join(" ").length * 2 - name.length) ? i : b), 1) : 0;
+    if (!low) n.put(0, RD - 0.003, 0, 180, () => n.sign(0, 0.01, CAR.tall + 0.5, 2.2, 0.26, no ? `${name} ${no}` : name, ink));
+    else n.put(xs.length > 1 ? (L + xs[0] - 0.55) / 2 : -0.9, RD - 0.003, 0, 180, () => [...(cut ? [words.slice(0, cut).join(" "), words.slice(cut).join(" ")] : [name]).map((t) => [t, 0.13]), ...(no ? [[no, 0.19]] : [])].reduce((h, [t, tall]) => { n.sign(0, 0.01, h - tall / 2, 0.58, tall, t, ink); return h - tall - 0.02; }, 1.9));
+  }
   n.put(xs.length > 1 ? 0 : 0.95, RD - 0.003, 0, 180, () => { n.box(-0.17, 0, 1.2, 0.17, 0.015, 1.66, D.METAL.black); n.sign(0, 0.017, 1.43, 0.3, 0.42, "1F", { ink: "#F3EFE6", weight: 700 }); });
   n.put(xs[0], RD, 0, 0, () => lift(n, room, { key: "A" })); if (xs.length > 1) n.put(xs[1], RD, 0, 0, () => lift(n, room, { key: "B", live: false }));
   n.spot("gate", 0, 0, 0, { way: n.way(0, 1), wide: g * 2, tall: T, face: [wide, TT] });

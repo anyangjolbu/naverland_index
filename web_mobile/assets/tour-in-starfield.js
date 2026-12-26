@@ -1,6 +1,6 @@
 // 별마당도서관 안: 1층 문으로 들어서면 난간 너머로 지하 1층까지 트인 큰 홀이 내려다보이고, 두 층을 뚫고 선 13m 책장 세 채 위로 빛이 새는 둥근 지붕이 덮인다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "별마당도서관", short: "별마당도서관", at: [5850.06, 394.92], n: [0.41159, -0.91137], h: 6.8, wide: 6, tall: 2.9, porch: 3, // 남쪽 벽에서 3m 물러난 유리에 문을 단다
@@ -9,7 +9,7 @@ export const SITE = {
 
 const RAD = Math.PI / 180, X = 30.9, Y0 = 0.02, Y1 = 47.1, B = -6, EDGE = 8.5, TOP = 7, FASCIA = -1.3; // 안쪽 네모, 지하 바닥, 지붕이 벽에 닿는 높이, 책장의 꼭대기, 복도 띠의 아래
 const HOLE = [-20.5, 9.5, 20.5, 41], TURN = 6; // 트인 자리와 그 모서리의 반지름
-const PLANK = skin("#8B6146", "plank", { gloss: 0.35 }), PAVE = skin("#8F8579", "tile", { gloss: 0.3, size: 0.8 }), BEIGE = skin("#CFC0A8", "plain", { gloss: 0.15 }), WOOD = skin("#96623A", "grain", { gloss: 0.3 }), BACK = skin("#2E2119", "plain"), STRIP = skin("#FFD28A", "plain", { emit: 0.95 }), BLACK = skin("#221F1D", "plain", { gloss: 0.3 }), STEEL = skin("#9AA0A3", "metal", { gloss: 0.6 }), GREY = skin("#46494C", "plain", { gloss: 0.3 }), UNDER = skin("#C6B79E", "plain", { emit: 0.05 }), BULB = skin("#FFF1D6", "plain", { emit: 1 }), SHADE = skin("#FFDFA6", "cloth", { emit: 0.95 }), LEATHER = skin("#6E4630", "cloth", { gloss: 0.3 });
+const HALL = skin("#BDB4A4", "marble", { gloss: 0.4, size: 1.2 }), RIM = skin("#4A4037", "marble", { gloss: 0.4, size: 1.2 }), PLANK = skin("#8B6146", "plank", { gloss: 0.35 }), PAVE = skin("#8F8579", "tile", { gloss: 0.3, size: 0.8 }), BEIGE = skin("#CFC0A8", "plain", { gloss: 0.15 }), WOOD = skin("#96623A", "grain", { gloss: 0.3 }), BACK = skin("#2E2119", "plain"), STRIP = skin("#FFD28A", "plain", { emit: 0.95 }), BLACK = skin("#221F1D", "plain", { gloss: 0.3 }), STEEL = skin("#9AA0A3", "metal", { gloss: 0.6 }), GREY = skin("#46494C", "plain", { gloss: 0.3 }), UNDER = skin("#C6B79E", "plain", { emit: 0.05 }), BULB = skin("#FFF1D6", "plain", { emit: 1 }), SHADE = skin("#FFDFA6", "cloth", { emit: 0.95 }), LEATHER = skin("#6E4630", "cloth", { gloss: 0.3 });
 const PANELS = [skin("#9DA19F", "ribs", { emit: 0.07, size: 0.3 }), skin("#8E9391", "ribs", { emit: 0.05, size: 0.3 }), skin("#ABAEAB", "ribs", { emit: 0.09, size: 0.3 })], SKYLIT = skin("#E3ECF0", "plain", { emit: 0.6 });
 
 const roof = (x, y) => EDGE + 3.9 * (1 - (x / 31.4) ** 2) * (1 - ((y - 23.6) / 24.1) ** 2);
@@ -26,7 +26,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.25, t = 0.24;
   n.flat(box4(-W - 0.2, 0, W + 0.2, t), 0.002, GREY);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, GREY, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], GREY); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], GREY); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], GREY);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], GREY); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], GREY);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); n.bar([e * W, t], [e * (W + 0.2), t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.box(-W - 0.2, 0.05, T, W + 0.2, 0.3, T + 0.16, GREY, { faces: "NSTB" });
@@ -52,7 +52,7 @@ function shell(n) {
   for (const [x, y] of [[-20, 1.2], [-9, 1.2], [9, 1.2], [20, 1.2], [-20, 45.9], [-7, 45.9], [6, 45.9], [20, 45.9], ...[8, 19, 30, 41].flatMap((v) => [[-29.7, v], [29.7, v]])]) { n.rod([x, y, 0], [x, y, roof(x, y)], 0.22, STEEL, { n: 10, cap: false }); n.stop(box4(x - 0.2, y - 0.2, x + 0.2, y + 0.2), 4); }
   // 1층 둘레 복도와 베이지 띠
   const all = box4(-X, Y0, X, Y1), hole = pill(HOLE, TURN, 6), [a, b, c, d] = HOLE; n.step = 3.1;
-  n.flat(all, 0, PLANK, { holes: [hole] }); n.flat(all, FASCIA, UNDER, { down: true, holes: [hole] }); n.flat(all, B, PLANK);
+  n.flat(all, 0, HALL, { holes: [hole] }); n.flat(pill([a - 0.5, b - 0.5, c + 0.5, d + 0.5], TURN + 0.5, 6), 0.004, RIM, { holes: [hole] }); /* 아래층과 바닥을 달리하고 끝에 짙은 띠를 둘러 어디까지가 복도인지 보인다 */ n.flat(all, FASCIA, UNDER, { down: true, holes: [hole] }); n.flat(all, B, PLANK);
   hole.forEach((p, i) => { const q = hole[(i + 1) % hole.length]; n.wall(p, q, FASCIA, 0.08, BEIGE, [], { stop: false }); });
   for (const r of [box4(-X, Y0, X, b), box4(-X, d, X, Y1), box4(-X, b - 0.05, a, d + 0.05), box4(c, b - 0.05, X, d + 0.05)]) n.deck(r, 0);
   for (const [x, y, s, t] of [[c, b, -1, 1], [c, d, -1, -1], [a, d, 1, -1], [a, b, 1, 1]]) { const p = [[x - s * 0.05, y - t * 0.05]]; for (let i = 0; i <= 6; i++) { const u = (90 * i / 6) * RAD; p.push([x + s * TURN * (1 - Math.sin(u)), y + t * TURN * (1 - Math.cos(u))]); } n.deck(p, 0); }

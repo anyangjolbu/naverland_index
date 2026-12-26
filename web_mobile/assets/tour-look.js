@@ -1,15 +1,15 @@
 // 3D 임장 시민의 옷장: 누가 어떤 몸에 무엇을 입고 무엇을 들었는지. 부위의 모양은 scripts/build_folk.py 로 묶은 tour/folk.bin.br 에서 읽는다(CC0, Quaternius).
 // 거리의 사람, 차에서 내리는 사람을 여기서 고른다. 모두 어른이다.
 import { Color } from "./vendor/three.js?v=188c";
-import { dice, mix } from "./tour-mold.js?v=20261227bridge1";
-import { BRANDS } from "./tour-brands.js?v=20261227bridge1";
+import { dice, mix } from "./tour-mold.js?v=20261227inside3";
+import { BRANDS } from "./tour-brands.js?v=20261227inside3";
 
 // ── 자료 ────────────────────────────────────────────────────
 
 let kept = null;
 export const fetchFolk = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/folk.bin.br?v=20261225b", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("folk.webp")); picture.src = new URL("./tour/folk.webp?v=20261225a", import.meta.url).href; }),
+  fetch(new URL("./tour/folk.bin.br?v=20261227inside3", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("folk.webp")); picture.src = new URL("./tour/folk.webp?v=20261227inside3", import.meta.url).href; }),
 ]).then(([raw, picture]) => {
   const long = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))), base = 4 + long, KIND = { i2: Int16Array, i1: Int8Array, u2: Uint16Array, u1: Uint8Array };
   return { ...head, mesh: Object.fromEntries(Object.entries(head.mesh).map(([k, [at, n, kind]]) => [k, new KIND[kind](raw, base + at, n)])), picture };

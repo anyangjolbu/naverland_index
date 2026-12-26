@@ -4,13 +4,13 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261227bridge1";
-import { Indoor, within } from "./tour-indoor.js?v=20261227bridge1";
-import { LAMP, SKY } from "./tour-nook.js?v=20261227bridge1";
-import { bookOf } from "./tour-plans.js?v=20261227bridge1";
-import { SKINS } from "./tour-skins.js?v=20261227bridge1";
-import { SITES_IN } from "./tour-in.js?v=20261227bridge1";
-import { tier } from "./tour-tier.js?v=20261227bridge1";
+import { air, AIR } from "./tour-air.js?v=20261227inside3";
+import { Indoor, within } from "./tour-indoor.js?v=20261227inside3";
+import { LAMP, SKY } from "./tour-nook.js?v=20261227inside3";
+import { bookOf } from "./tour-plans.js?v=20261227inside3";
+import { SKINS } from "./tour-skins.js?v=20261227inside3";
+import { SITES_IN } from "./tour-in.js?v=20261227inside3";
+import { tier } from "./tour-tier.js?v=20261227inside3";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -197,7 +197,7 @@ export class Inside {
 
   call(job, ask) {
     // 코드를 못 받은 일꾼은 답하지 않으므로, 잘못되면 버리고 다음에 새로 부른다
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261227bridge1", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); this.worker?.terminate(); this.worker = null; }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261227inside3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); this.worker?.terminate(); this.worker = null; }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -405,10 +405,12 @@ export class Inside {
     const { state, shadowMap } = renderer, auto = renderer.autoClear, needs = tour.sky.sun.shadow.needsUpdate, seen = this.trip && this.trip.phase !== "open" && !this.aboard(s) ? [] : this.views(s, x, y, h, eye.heading);
     if (seen.length) this.stay = this.clock + 0.25;
     renderer.getClearColor(wash); const wet = renderer.getClearAlpha(); renderer.setClearColor(dusk.copy(air.uHorizon.value).multiplyScalar(0.55), 1); // 창을 놓친 순간에도 까만 구멍이 되지 않게
+    const far_ = camera.near, close = (near) => { if (s.kind === "site" || camera.near === near) return; camera.near = near; camera.updateProjectionMatrix(); }; close(0.07); // 좁은 집에서는 코앞의 벽도 잘리지 않게
     renderer.autoClear = false; renderer.clear(); renderer.setClearColor(wash, wet); shadowMap.autoUpdate = false; if (tier.level) this.reflect(s, gl, x, y, h);
     gl.depthRange(0, 0.12); renderer.render(s.scene, camera);
     if (!tour.hidden && !tour.multi?.indoorRows?.length && s.footing.veil(eye, tour.me)) gl.depthRange(0, 0.04); // 문틀이 몸을 세로로 가르지 않게 주인공을 앞에 그린다
     this.figure(s);
+    close(far_);
     if (seen.length || this.clock < (this.stay || 0) || needs) {
       shadowMap.autoUpdate = true; gl.depthRange(0.12, 1); const shown = hero.group.map((m) => m.visible); hero.group.forEach((m) => { m.visible = false; });
       const was = camera.projectionMatrix.clone(), one = !s.under && seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
@@ -416,7 +418,7 @@ export class Inside {
       render();
       camera.near = near_; camera.projectionMatrix.copy(was); camera.projectionMatrixInverse.copy(was).invert(); hero.group.forEach((m, i) => { m.visible = shown[i]; });
     }
-    shadowMap.autoUpdate = false; gl.depthRange(0, 0.12); renderer.render(s.clear, camera); gl.depthRange(0, 1); shadowMap.autoUpdate = true; renderer.autoClear = auto; void state;
+    close(0.07); shadowMap.autoUpdate = false; gl.depthRange(0, 0.12); renderer.render(s.clear, camera); gl.depthRange(0, 1); close(far_); shadowMap.autoUpdate = true; renderer.autoClear = auto; void state;
   }
 
   // 거울: 가장 크게 보이는 하나만, 거울 너머의 눈에서 방과 주인공을 한 번 더 그린다

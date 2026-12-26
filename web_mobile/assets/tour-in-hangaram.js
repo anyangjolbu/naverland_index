@@ -1,8 +1,8 @@
 // 예술의전당 한가람미술관 안: 광장을 보는 긴 유리벽의 문에서 로비를 지나 1층의 1전시실과 2전시실로 든다.
 // 방의 자리와 크기는 미술관이 공개한 1층 약도를 건물 겉(tour-site-arts.js의 hangaram)의 톱니꼴에 맞추어 재었다.
 // 걸린 그림과 조각은 모두 이 파일에서 지어낸 것이다. 실제 작품은 하나도 옮기지 않는다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
-import * as D from "./tour-decor.js?v=20261227bridge1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227inside3";
+import * as D from "./tour-decor.js?v=20261227inside3";
 
 export const SITE = {
   name: "예술의전당 한가람미술관", short: "한가람미술관", at: [1769.15, -2906.18], n: [0.3515, -0.9362], h: 41.25, wide: 6, tall: 2.9,
@@ -62,7 +62,7 @@ function door(n) { // 가운데 두 짝이 열리는 유리문. 양옆은 붙박
   const W = 3, T = SITE.tall, g = 1.25, t = 0.24;
   n.flat(box4(-W - 0.2, 0, W + 0.2, t), 0.002, DARK);
   const leaf = (a, b, y) => { for (const [p, q, r, s] of [[a, 0, a + 0.05, T], [b - 0.05, 0, b, T], [a, 0, b, 0.09], [a, T - 0.07, b, T]]) n.box(p, y - 0.02, q, r, y + 0.02, s, DARK, { faces: "NSEWTB" }); n.clear([a + 0.05, y], [b - 0.05, y], 0.09, T - 0.07, "#A9BBB8"); };
-  n.sheet([-W, t, 0], [-W, 0, 0], [-W, 0, T], [-W, t, T], DARK); n.sheet([W, 0, 0], [W, t, 0], [W, t, T], [W, 0, T], DARK); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], DARK);
+  for (const e of [-W, W]) for (const [p, q] of [[0, t], [t, 0]]) n.sheet([e, p, 0], [e, q, 0], [e, q, T], [e, p, T], DARK); n.sheet([-W, t, T], [W, t, T], [W, 0, T], [-W, 0, T], DARK);
   for (const e of [-1, 1]) { leaf(Math.min(e * W, e * g), Math.max(e * W, e * g), 0.1); n.bar([e * W, 0.1], [e * g, 0.1], 0, T); n.bar([e * W, 0], [e * W, t], 0, T); n.bar([e * W, t], [e * (W + 0.2), t], 0, T); }
   n.leaf("gateL", { slide: [-g + 0.08, 0], stop: [[-g, 0.14], [0, 0.14]], gate: true }, () => leaf(-g, 0, 0.14)); n.leaf("gateR", { slide: [g - 0.08, 0], stop: [[0, 0.14], [g, 0.14]], gate: true }, () => leaf(0, g, 0.14));
   n.box(-W - 0.2, 0.18, T, W + 0.2, 0.3, T + 0.14, DARK, { faces: "NSTB" });
