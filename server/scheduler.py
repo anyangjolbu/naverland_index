@@ -86,16 +86,17 @@ class MonitorScheduler:
         db.init_db(self.db_path)
 
         # Schedule canary (08:00~23:40 every 20 min) & full sweeps (13:40, 18:10, 23:10 KST)
-        self._scheduler.add_job(
-            self._scheduled_sweep,
-            CronTrigger(hour="8-23", minute="0,20,40", timezone=KST),
-            args=["canary"],
-            id="canary_sweep",
-            replace_existing=True,
-            max_instances=1,
-            coalesce=True,
-        )
-        for hh, mm in ((13, 40), (18, 10), (23, 10)):
+        if config.COLLECT:
+            self._scheduler.add_job(
+                self._scheduled_sweep,
+                CronTrigger(hour="8-23", minute="0,20,40", timezone=KST),
+                args=["canary"],
+                id="canary_sweep",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+        for hh, mm in ((13, 40), (18, 10), (23, 10)) if config.COLLECT else ():
             self._scheduler.add_job(
                 self._scheduled_sweep,
                 CronTrigger(hour=hh, minute=mm, timezone=KST),
@@ -115,7 +116,10 @@ class MonitorScheduler:
             coalesce=True,
         )
         self._scheduler.start()
-        log.info("스케줄러 시작 (카나리 08~23시 매 20분 · 전체 13:40 / 18:10 / 23:10 KST)")
+        if config.COLLECT:
+            log.info("스케줄러 시작 (카나리 08~23시 매 20분 · 전체 13:40 / 18:10 / 23:10 KST)")
+        else:
+            log.info("스케줄러 시작 (호가 수집은 멈춤: 리치고의 허락을 받은 뒤 NAVERLAND_COLLECT=1)")
 
         # Non-blocking startup preparation so healthcheck passes immediately on Railway
         threading.Thread(target=self._startup_prepare, name="startup-prepare", daemon=True).start()
@@ -138,13 +142,13 @@ class MonitorScheduler:
 
     def sweep_state(self) -> dict[str, Any]:
         with db.session(self.db_path) as conn:
-            last = queries.last_sweep(conn)
+            last = {**queries.last_sweep(conn), "paused": not config.COLLECT}
         if self._running_mode is not None:
             return {**last, "running": True, "mode": self._running_mode, "started_at": self._started_at}
         return last
 
     def trigger_manual(self) -> bool:
-        if not self._lock.acquire(blocking=False):
+        if not config.COLLECT or not self._lock.acquire(blocking=False):
             return False
         self._running_mode = "manual"
         self._started_at = now_iso()
@@ -208,42 +212,8 @@ class MonitorScheduler:
                 unloaded_ut = conn.execute("SELECT COUNT(*) FROM unit_types WHERE chart_at IS NULL").fetchone()[0]
                 needs_boot = total_cx < max(90, seeds_count - 5) or synced_84 < total_cx or unloaded_ut > 0
 
-            source, owned = self._get_source()
-            try:
-                if needs_boot:
-                    self._bootstrap = {"running": True, "done": 0, "total": seeds_count, "message": "초기 데이터 수집 시작"}
-                    self.bus.publish("sweep", self.sweep_state())
-                    try:
-                        collector.bootstrap(
-                            source,
-                            self.db_path,
-                            progress=self._on_bootstrap_progress,
-                            include_84=True,
-                        )
-                    except SourceError as e:
-                        log.warning("초기 적재 일부 미완료 (다음 실행 시 이어서 진행): %s", e)
-                    finally:
-                        with db.session(self.db_path) as conn:
-                            index_calc.rebuild(conn)
-                        self._bootstrap["running"] = False
-
-                # Backfill missing lat/lng coordinates for complexes loaded before coord support
-                self._backfill_coords(source)
-
-                # Catch-up full sweep if last full sweep is older than 3 hours
-                with db.session(self.db_path) as conn:
-                    last_full = queries.last_full_at(conn)
-                    has_units = conn.execute("SELECT 1 FROM unit_types WHERE chart_at IS NOT NULL LIMIT 1").fetchone() is not None
-                stale = True
-                if last_full:
-                    stale = (datetime.now(KST) - datetime.fromisoformat(last_full)) > STALE_FULL
-                if has_units and stale and not needs_boot:
-                    self._running_mode = "full"
-                    self._started_at = now_iso()
-                    self._execute_sweep(source, "full")
-            finally:
-                if owned:
-                    source.close()
+            if config.COLLECT:
+                self._catch_up(needs_boot, seeds_count)
         except Exception:
             log.exception("시작 준비 중 오류")
         finally:
@@ -254,6 +224,45 @@ class MonitorScheduler:
             self.bus.publish("sweep", self.sweep_state())
         self._prepare_market()
         self._update_statistics()  # whatever came out while the server was off
+
+    def _catch_up(self, needs_boot: bool, seeds_count: int) -> None:
+        """What the source has to answer at the start: complexes not loaded yet, coordinates, a missed full sweep."""
+        source, owned = self._get_source()
+        try:
+            if needs_boot:
+                self._bootstrap = {"running": True, "done": 0, "total": seeds_count, "message": "초기 데이터 수집 시작"}
+                self.bus.publish("sweep", self.sweep_state())
+                try:
+                    collector.bootstrap(
+                        source,
+                        self.db_path,
+                        progress=self._on_bootstrap_progress,
+                        include_84=True,
+                    )
+                except SourceError as e:
+                    log.warning("초기 적재 일부 미완료 (다음 실행 시 이어서 진행): %s", e)
+                finally:
+                    with db.session(self.db_path) as conn:
+                        index_calc.rebuild(conn)
+                    self._bootstrap["running"] = False
+
+            # Backfill missing lat/lng coordinates for complexes loaded before coord support
+            self._backfill_coords(source)
+
+            # Catch-up full sweep if last full sweep is older than 3 hours
+            with db.session(self.db_path) as conn:
+                last_full = queries.last_full_at(conn)
+                has_units = conn.execute("SELECT 1 FROM unit_types WHERE chart_at IS NOT NULL LIMIT 1").fetchone() is not None
+            stale = True
+            if last_full:
+                stale = (datetime.now(KST) - datetime.fromisoformat(last_full)) > STALE_FULL
+            if has_units and stale and not needs_boot:
+                self._running_mode = "full"
+                self._started_at = now_iso()
+                self._execute_sweep(source, "full")
+        finally:
+            if owned:
+                source.close()
 
     def _backfill_coords(self, source: RichgoSource) -> None:
         with db.session(self.db_path) as conn:

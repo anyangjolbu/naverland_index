@@ -1,6 +1,6 @@
 // 3D 임장 사람의 걸음: 걷고 뛰는 관절의 각, 발이 땅을 딛는 자리, 그리고 내가 조종하는 사람의 몸놀림(무게, 기울기, 멈추는 발).
 // 관절의 각은 보행 분석에서 재는 한 걸음 동안의 곡선(엉덩이, 무릎, 발목)을 본떴다. 딛고 있는 발은 땅에 붙어 미끄러지지 않는다.
-import { ease, mix } from "./tour-mold.js?v=20261226cards21";
+import { ease, mix } from "./tour-mold.js?v=20261226hero1";
 
 const RAD = Math.PI / 180, TURN = Math.PI * 2, HIP = 0.93, BONE = 0.42, SOLE = 0.09; // 서 있을 때 엉덩이의 높이, 허벅지와 정강이의 길이, 발목의 높이(m)
 const hold = (v, a, b) => Math.min(b, Math.max(a, v)), drift = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)), gap = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

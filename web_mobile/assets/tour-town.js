@@ -1,15 +1,16 @@
 // 3D 임장의 둘레 건물: 이웃 단지, 상가, 학교, 교회, 주택, 짓고 있는 단지, 그리고 멀리 보이는 동네.
 // 윤곽과 높이는 지도 자료 그대로이고, 외벽의 창과 색은 건물의 쓰임과 단지마다 정해 둔 생김새로 입힌다.
-import { tier } from "./tour-tier.js?v=20261226cards21";
+import { tier } from "./tour-tier.js?v=20261226hero1";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards21";
-import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226cards21";
-import { cardOf } from "./tour-cards.js?v=20261226cards21";
-import { light, schemeOf } from "./tour-glow.js?v=20261226cards21";
-import { matter } from "./tour-matter.js?v=20261226cards21";
-import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226cards21";
-import { buildOldMall } from "./tour-old.js?v=20261226cards21";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226cards21";
+import { dress } from "./tour-air.js?v=20261226hero1";
+import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226hero1";
+import { annex, classes, deckOf, furnish, plant, slopes, snap } from "./tour-roof.js?v=20261226hero1";
+import { cardOf } from "./tour-cards.js?v=20261226hero1";
+import { light, schemeOf } from "./tour-glow.js?v=20261226hero1";
+import { matter } from "./tour-matter.js?v=20261226hero1";
+import { estate, homeOf, raiseHomes } from "./tour-homes.js?v=20261226hero1";
+import { buildOldMall } from "./tour-old.js?v=20261226hero1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, sides } from "./tour-world.js?v=20261226hero1";
 
 const NEAR = 1000; // 이보다 가까운 건물은 층과 지붕까지 갖춰 세운다
 const CLOSE = 450; // 이보다 먼 건물의 옥상에는 작은 것을 줄여 놓는다. 골목 동네는 건물이 만 채가 넘어 점의 수가 곧 메모리다
@@ -49,10 +50,10 @@ class Walls extends Pile {
     this.quad(p(ax, ay, low, units[0], floors[0], 0), p(bx, by, low, units[1], floors[0], long), p(bx, by, high, units[1], floors[1], long), p(ax, ay, high, units[0], floors[1], 0));
   }
 
-  block(x, y, dir, long, deep, low, high, look, bottom = false) { // 창 없는 네모 기둥과 그 지붕
+  block(x, y, dir, long, deep, low, high, look, bottom = false, lid = [ROOF, look[1], look[2], look[3]]) { // 창 없는 네모 기둥과 그 지붕
     const [cos, sin] = dir, corner = (s, t) => [x + (cos * s * long) / 2 - (sin * t * deep) / 2, y + (sin * s * long) / 2 + (cos * t * deep) / 2], ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
     for (const side of sides(ring)) this.pane(side, low, high, look);
-    this.cap(ring, high, [ROOF, look[1], look[2], look[3]]);
+    this.cap(ring, high, lid);
     if (bottom) this.cap(ring, low, look, true);
   }
 }
@@ -102,6 +103,7 @@ function drawn(list, weigh, r) {
   for (const row of list) if ((left -= weigh(row)) <= 0) return row;
   return list[0];
 }
+const toneOf = (x, y) => mood(x, y, 460, 9); // 옥상에 초록 방수칠이 많은 동네일수록 1에 가깝다
 export const ageOf = (x, y) => Math.min(1, Math.max(0, mood(x, y, 330, 1) * 1.7 - 0.35)); // 1에 가까울수록 오래된 동네
 function lowly(list, { ring, height }, [ox, oy], r) {
   const [x, y] = ring.reduce(([a, b], [p, q]) => [a + p / ring.length, b + q / ring.length], [ox, oy]), age = ageOf(x, y);
@@ -130,8 +132,15 @@ function costume({ ring, height, style, look, home }, looks, luck, at) {
 function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 빼고, rough면 벽 하나를 한 장으로 붙인다
   const luck = dice(b.luck + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck, at), kit = KITS[kitName], kind = kit.kind || kitName, seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
   const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
-  const look = (row, tint = color) => [row, tint, seed, base], out = { kit: kind, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
-  for (const side of sides(ring)) {
+  const look = (row, tint = color) => [row, tint, seed, base], world = [snap(ring[0][0]) + at[0], snap(ring[0][1]) + at[1]], deck = deckOf(kind, b, ageOf(...world), toneOf(...world), dice(b.luck * 509 + 1009)), sloped = !!deck?.steep;
+  const skin = (name, wall = false) => [wall ? PLAIN : ROOF, PAINT[name], seed, base], floor = deck ? skin(deck.skin) : look(ROOF), brim = deck?.wet ? floor : look(PLAIN), out = { kit: kind, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
+  const walls = sides(ring), edge = deck && whole && !sloped && walls.map((w, k) => { const v = walls.at(k - 1), t = 0.18 / Math.max(0.35, 1 + v.nx * w.nx + v.ny * w.ny); return [w.a[0] - (v.nx + w.nx) * t, w.a[1] - (v.ny + w.ny) * t]; }); // 난간벽의 안쪽 줄. 두께가 있어야 하늘에서 테두리가 보인다
+  if (edge) walls.forEach((w, k) => {
+    const a = edge[k], b = edge[(k + 1) % edge.length];
+    pile.cap([w.a, w.b, b, a], top, skin(deck.skin === "deckPearl" ? "deckSnow" : "deckPearl"));
+    pile.pane({ ...w, a: b, b: a, long: Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, nx: -w.nx, ny: -w.ny, dent: 0 }, roof, top, brim);
+  });
+  for (const side of walls) {
     const south = side.ny < -0.35, north = side.ny > 0.35, blank = side.long < 2.4;
     const row = blank ? null : south || (side.long > 17 && !north) ? kit.front : north && kit.back ? kit.back : !north && kit.side ? kit.side : kit.front;
     if (rough) {
@@ -147,7 +156,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       y = foot ? base + (short ? height - 0.6 : storyOf(foot)) : whole ? base + 0.5 : base;
       pile.pane(side, whole || base > 14 ? low : base, y, look(STONE));
       if (top - y > 0.05) pile.pane(side, y, top, look(PLAIN));
-      if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN));
+      if (whole && !deck) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN));
       out.walls.push({ ...side, foot, kind: "" });
       continue;
     }
@@ -169,11 +178,11 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       if (foot) Object.assign(out, { first: y, story: each, n });
     }
     if (top - end > 0.05) pile.pane(side, Math.max(end, y), top, look(trim));
-    if (whole) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
+    if (whole && !deck) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
     out.walls.push({ ...side, foot, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
-  pile.cap(ring, rough ? top : roof, look(ROOF));
-  return { ...out, roof, look, luck };
+  if (rough || !whole || !sloped) pile.cap(ring, rough ? top : roof, floor); // 비탈 지붕은 crown이 덮는다
+  return { ...out, roof, look, luck, deck, skin, plain: look(PLAIN), age: ageOf(...world) };
 }
 
 // 롯데월드타워: 위로 갈수록 좁아지는 유리 탑
@@ -195,36 +204,25 @@ const modern = ({ style }, { kit, paint: name }) => style === 1 || kit === "mode
 const lightUp = (glow, b, plan, hats, near) => { if (glow && modern(b, plan)) light(glow, schemeOf(plan.paint, b.ring[0]), { ...plan, stone: KITS[plan.kit].stone || 1 }, hats, near); };
 
 // 지붕 위: 계단실과 승강기 기계실, 물탱크, 실외기. 돌려주는 것은 경관조명을 켤 옥탑들이다
-function crown(pile, stuff, b, { kit, roof, look, luck }, thin = 1) {
-  const hats = [], close = Math.hypot(...b.ring[0]) < CLOSE * thin;
+function crown(pile, stuff, b, plan, thin = 1) {
+  const { kit, roof, look, luck, deck } = plan;
+  const hats = [], blocks = [], close = Math.hypot(...b.ring[0]) < CLOSE * thin;
   const { points, dir } = spine(b.ring, kit === "slab" ? 30 : 26), room = look(PLAIN), trim = look(TRIM);
-  if (kit === "villa" || kit === "arcade" || kit === "market") {
-    const [x, y, wide] = points[Math.floor(luck() * points.length)] || [0, 0, 0];
-    if (wide > 5) {
-      pile.block(x, y, dir, 3.6, Math.min(3.4, wide - 2), roof, roof + 2.7, room);
-      const tank = paint(luck() < 0.6 ? "#D8B43C" : "#4C86B8"), [tx, ty] = [x + dir[0] * 3.6 - dir[1] * 0.4, y + dir[1] * 3.6 + dir[0] * 0.4];
-      if (inside(tx, ty, b.ring)) if (!close) stuff.rod([tx, ty, roof], [tx, ty, roof + 2.1], 0.7, 0.7, tank, 4); else { stuff.rod([tx, ty, roof], [tx, ty, roof + 0.5], 0.62, 0.62, paint("#8E9092"), 4); stuff.rod([tx, ty, roof + 0.5], [tx, ty, roof + 1.9], 0.72, 0.72, tank, 10); stuff.rod([tx, ty, roof + 1.9], [tx, ty, roof + 2.15], 0.72, 0.2, tank, 10); }
-    }
-  } else if (kit !== "church" && kit !== "works") for (const [x, y, wide] of points) {
+  if (deck?.steep) { slopes(stuff, deck, b.base + b.height); return hats; }
+  if (kit === "villa" || kit === "arcade" || kit === "market") { if (deck && close) furnish(pile, stuff, b, plan, plan.age, dice(b.luck * 389 + 2003), kit !== "villa"); } // 옥탑과 살림살이(tour-roof.js)
+  else if (kit !== "church" && kit !== "works") for (const [px, py, wide] of points) {
     if (wide < 6) continue;
+    const big = kit === "office" || kit === "glass" || kit === "mall", off = big ? (luck() < 0.5 ? -1 : 1) * Math.max(0, wide - 9) * 0.3 : 0, x = px - dir[1] * off, y = py + dir[0] * off;
     const deep = Math.min(wide - 3.4, kit === "modern" || kit === "curtain" ? 8 : 5.4), long = kit === "modern" || kit === "curtain" ? 10 : 6.4, tall = kit === "school" ? 2.8 : 4.4;
     pile.block(x, y, dir, long, deep, roof, roof + tall, room);
+    blocks.push({ x, y, dir, long, deep, tall });
+    if (big && close) { const more = annex(pile, stuff, b, plan, blocks.at(-1), room); if (more) blocks.push(more); }
     if (kit !== "school") hats.push({ walls: boxOf(x, y, dir, long, deep), low: roof, high: roof + tall });
     if (kit === "modern" || kit === "curtain") pile.block(x, y, dir, long + 1.6, deep + 1.6, roof + tall, roof + tall + 0.5, trim, true);
   }
-  if (close && ["office", "market", "arcade", "mall", "glass"].includes(kit)) for (const [x, y, wide] of spine(b.ring, 5).points) { // 옥상에 줄지어 놓인 실외기
-    if (wide < 5 || luck() < 0.35) continue;
-    const s = (luck() - 0.5) * (wide - 3), u = x - dir[1] * s, v = y + dir[0] * s;
-    if (inside(u, v, b.ring)) machine(stuff, u, v, roof, dir, 1 + luck() * 0.8);
-  }
+  if (close && kit === "school") classes(stuff, b, plan, dice(b.luck * 389 + 2003), blocks);
+  if (close && ["office", "glass", "mall"].includes(kit)) plant(stuff, b, plan, dice(b.luck * 389 + 2003), hats, blocks);
   return hats;
-}
-
-// 에어컨 실외기
-function machine(stuff, x, y, h, dir, size = 1) {
-  const long = 0.86 * size, tall = 0.7 + 0.5 * size, body = paint("#D3D2CC"), dark = paint("#4B4D4E");
-  stuff.box(x, y, dir, long, 0.36, h + 0.1, h + 0.1 + tall, body);
-  for (const s of [-1, 1]) stuff.box(x - dir[1] * 0.185 * s, y + dir[0] * 0.185 * s, dir, long * 0.72, 0.02, h + 0.1 + tall * 0.22, h + 0.1 + tall * 0.88, dark);
 }
 
 // 교회 종탑과 밤에 붉게 켜지는 십자가
