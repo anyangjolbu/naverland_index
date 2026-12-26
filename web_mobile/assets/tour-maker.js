@@ -219,6 +219,7 @@ async function near(name, model, ox, oy) {
   const shape = Object.assign(shapes(data), { half: 200, rim: 240 }), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true);
   for (const b of shape.around) if (b.style === 5 && crossless(b.ring, px, py)) b.style = 0; // 절과 이슬람 사원에는 교회 종탑을 세우지 않는다
   shape.trees = wooded(shape.trees, sites, px, py);
+  shape.decks = shape.decks.filter(({ pts }) => !sites.decked(pts, px, py));
   const lost = new Set(shape.around.flatMap(({ ring }, i) => (sites.gone(ring, px, py) ? [i] : []))); // 큰 건물이 대신 서는 집
   const beside = shapes({ ...data, around: model.beside.map((ring) => [ring, 100, 0, 0]), dress: [], trees: "" }).around, fine = tier.level > 2 ? 1024 : 512, kinds = 1024;
   if (own) {
@@ -390,7 +391,7 @@ async function mid(name, model, ox, oy) {
   const roads = model.roads.map(([kind, wide, pts, level]) => ({ kind, width: wide / 10, pts: unring(pts), level })), areas = model.areas.map(([kind, p]) => [kind, metres(p)]);
   const woods = [], [px, py] = PLOT([ox, oy]), sites = sitesIn(px, py, TILE / 2);
   if (sites.any) groups.forEach((list, q) => { groups[q] = list.filter(({ ring }) => !sites.gone(ring, px, py)); });
-  for (const [q, decks] of quarters(decksOf(model.decks)).entries()) { // 칸의 차례는 groups와 같다: 서남, 서북, 동남, 동북
+  for (const [q, decks] of quarters(decksOf(model.decks).filter(({ pts }) => !sites.decked(pts, px, py))).entries()) { // 칸의 차례는 groups와 같다: 서남, 서북, 동남, 동북
     const cx = (q >> 1 ? 1 : -1) * SIDE / 2, cy = (q & 1 ? 1 : -1) * SIDE / 2, spot = { square: q }, pile = new Pile(2000);
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);

@@ -1,4 +1,4 @@
-// 서초동 법조타운과 반포대로의 큰 건물: 대법원, 법원종합청사, 검찰 청사, 서울성모병원, 국립중앙도서관, 사랑의교회.
+// 서초동 법조타운과 반포대로의 큰 건물: 대법원, 법원종합청사, 공소청 청사(2026년 10월 2일까지 검찰청), 서울성모병원, 국립중앙도서관, 사랑의교회.
 // 윤곽은 건축물대장의 도형이고, 층과 처마의 자리는 거리와 하늘에서 찍은 사진의 비율로 재었다.
 import { arc, rect } from "./tour-mason.js?v=20261226mark9";
 import { awning, DARK, facade, helipad, layers, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mark9";
@@ -95,7 +95,7 @@ export function court(m) {
   m.solid(rect(-94, -35, 103, -14), B); m.solid(rect(-88, -14, 82, 32), B);
 }
 
-// ── 검찰: 흰 돌 격자의 대검찰청, 갈색 돌의 서울중앙지검, 띠창의 서울고검 ──
+// ── 공소청: 흰 돌 격자의 공소청(옛 대검찰청), 갈색 돌의 서울중앙지방공소청(옛 서울중앙지검), 띠창의 서울광역공소청(옛 서울고검) ──
 export function spo(m) {
   m.frame(990, -1373.1, 0.9297, 0.3684, 21.8, 0.19);
   const H = 71.3, ring = rect(-39.9, -11.8, 39.9, 11.8), core = rect(-37, -9, 37, 9);
@@ -106,7 +106,7 @@ export function spo(m) {
   for (let a = -39; a <= 39; a += 5.57) for (const b of [-11, 11]) m.box(a, b, 1.3, 1.5, 0, 9, "scStone");
   if (!m.lod) { awning(m, [-8, -11.8], [8, -11.8], 9, 5.4, { posts: 4, r: 0.35, light: 1 }); for (let a = -38; a < 38; a += 9.5) m.wash([a, -11.9], [a + 9.5, -11.9], 9, 30, "warm", { power: 0.35 }); }
   helipad(m, 22, 0, H, 7); plant(m, H - 1.2, [[-14, 0, 34, 12, 4.4]]);
-  m.sign("검찰", 0, -11.9, 9.6, 270, 1.7, { ink: "#33414C", glow: 1.2, most: 8 });
+  m.sign("공소청", 0, -11.9, 9.6, 270, 1.7, { ink: "#33414C", glow: 1.2, most: 8 });
   m.solid(ring, H);
 }
 
@@ -119,7 +119,7 @@ export function dpo(m) {
   m.cap(ring, H - 1.4, "roof"); ring.forEach((a, i) => m.wall(ring[(i + 1) % 4], a, H - 1.4, H, "dpoStone"));
   helipad(m, -40, -3, H, 7); m.box(0, -3, 62, 10, H - 1.4, H + 2.4, "louver", { roof: "roof" });
   if (!m.lod) { m.wall([-16, -38.86], [8, -38.86], 0, 5.2, "door", { m: 1, v: 0 }); awning(m, [-14, -38.8], [6, -38.8], 8, 5.4, { posts: 4, r: 0.35, light: 1 }); for (let a = -60; a < 44; a += 13) m.wash([a, -14.1], [a + 13, -14.1], 9, 30, "warm", { power: 0.35 }); }
-  m.sign("서울중앙지방검찰청", -4, -38.85, 6.3, 270, 1.5, { ink: "#EFE7D8", most: 18 });
+  m.sign("서울중앙지방공소청", -4, -38.85, 6.3, 270, 1.5, { ink: "#EFE7D8", most: 18 });
   m.solid(low, 9); m.solid(ring, H);
 }
 
@@ -130,7 +130,7 @@ export function hpo(m) {
   ring.forEach((a, i) => { const b = ring[(i + 1) % 4]; i % 2 ? m.wall(a, b, 0, H, "scStone") : layers(m, a, b, [[0, 5, "hallGlass"], [5, H - 4, "hpoBand", { v: 0.2 }], [H - 4, H, "scStone"]]); });
   m.cap(ring, H - 1.2, "roof"); ring.forEach((a, i) => m.wall(ring[(i + 1) % 4], a, H - 1.2, H, "scStone")); plant(m, H - 1.2, [[4, 0, 30, 9, 4]]);
   if (!m.lod) awning(m, [-8, -8.4], [8, -8.4], 6, 5, { posts: 2, r: 0.3, light: 0.9 });
-  m.sign("서울고등검찰청", 0, -8.45, H - 3.4, 270, 2, { ink: "#33414C", glow: 1.2, most: 20 });
+  m.sign("서울광역공소청", 0, -8.45, H - 3.4, 270, 2, { ink: "#33414C", glow: 1.2, most: 20 });
   m.solid(ring, H);
 }
 
