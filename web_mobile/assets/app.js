@@ -1287,7 +1287,7 @@ function openSheet(complexNo) {
       </div>
       <div class="price-col num">
         <div class="price-now" style="font-size:22px;">${esc(fmtEok(l.price))}</div>
-        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 리치고`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
+        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 기준`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
       </div>
     </div>
 
