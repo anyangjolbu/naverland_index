@@ -1,6 +1,6 @@
 // 한양의 성문: 숭례문과 흥인지문, 그리고 종각의 보신각
-import { rect } from "./tour-mason.js?v=20261226roof3";
-import { balustrade, bastion, court, flight, GRANITE, hall, parapet, put, rampart, RED } from "./tour-site-hanok.js?v=20261226roof3";
+import { rect } from "./tour-mason.js?v=20261226roof4";
+import { balustrade, bastion, court, flight, GRANITE, hall, parapet, put, rampart, RED } from "./tour-site-hanok.js?v=20261226roof4";
 
 // ── 숭례문 ──
 export function sungnyemun(m) {
