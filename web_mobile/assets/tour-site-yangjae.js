@@ -1,8 +1,8 @@
 // 남부터미널과 양재의 큰 건물: 국제전자센터, 한전아트센터, 현대자동차그룹 본사, LG전자 서초R&D캠퍼스, aT센터.
 // 윤곽은 건축물대장의 도형이고, 높이는 2026년에 거리에서 찍은 사진의 올려다본 각도로 재었다.
-import { circle, rect } from "./tour-mason.js?v=20261226inside10";
-import { awning, DARK, helipad, inset, layers, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside10";
-import { MADE, paint } from "./tour-world.js?v=20261226inside10";
+import { circle, rect } from "./tour-mason.js?v=20261226shops1";
+import { awning, DARK, helipad, inset, layers, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226shops1";
+import { MADE, paint } from "./tour-world.js?v=20261226shops1";
 
 const SOFFIT = paint("#CFCDC6", MADE.stone), CROWN = paint("#E4E7E8", MADE.metal);
 const lipOf = (m, ring, low, high, skin) => ring.forEach((a, i) => m.wall(ring[(i + 1) % ring.length], a, low, high, skin, { blank: true }));
