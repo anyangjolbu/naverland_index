@@ -1186,3 +1186,123 @@ def mobile_dashboard(
         "listings": listings,
         "events": events(conn, limit=40)["items"],
     }
+
+
+# ── Freshness dashboard (Naver asking prices pushed from the home PC) ───────
+
+FRESH_BUCKETS = ("today", "yesterday", "week", "older", "none")
+
+
+def _fresh_bucket(age_days: int | None) -> str:
+    if age_days is None:
+        return "none"
+    if age_days <= 0:
+        return "today"
+    if age_days == 1:
+        return "yesterday"
+    if age_days <= 7:
+        return "week"
+    return "older"
+
+
+def offer_freshness(conn: sqlite3.Connection, today: date | None = None) -> dict[str, Any]:
+    """How recently every complex's asking price was refreshed, per area band and overall.
+
+    Reads the latest row per (complex_no, area_band) from ``richgo_offers``, where offers pushed
+    from the home PC are stored, and joins it onto every complex so complexes never fetched show up
+    as ``none`` too.
+    """
+    now = now_iso()
+    today_d = today or date.fromisoformat(now[:10])
+    rows = conn.execute(
+        """
+        WITH latest AS (
+            SELECT complex_no, area_band, date, asked_at, min_price, listing_count,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY complex_no, area_band ORDER BY date DESC, asked_at DESC
+                   ) AS rn
+              FROM richgo_offers
+        )
+        SELECT c.complex_no, c.name, c.district, c.region, c.pool, c.rank,
+               l.area_band, l.date, l.asked_at, l.min_price, l.listing_count
+          FROM complexes c
+          LEFT JOIN latest l ON l.complex_no = c.complex_no AND l.rn = 1
+         ORDER BY CASE c.pool WHEN 'seoul_top100' THEN 0 WHEN 'seoul_2008' THEN 1 ELSE 2 END, c.rank
+        """
+    ).fetchall()
+
+    complexes: dict[str, dict[str, Any]] = {}
+    last_asked = ""
+    for r in rows:
+        no = r["complex_no"]
+        if no not in complexes:
+            complexes[no] = {
+                "complex_no": no,
+                "name": r["name"],
+                "district": r["district"],
+                "region": r["region"] or "seoul",
+                "pool": r["pool"] or "seoul_top100",
+                "rank": r["rank"],
+                "bands": {"59": None, "84": None},
+            }
+        if r["asked_at"] and r["asked_at"] > last_asked:
+            last_asked = r["asked_at"]
+        band = r["area_band"]
+        if band in ("59", "84") and r["date"]:
+            try:
+                age = (today_d - date.fromisoformat(str(r["date"])[:10])).days
+            except ValueError:
+                age = None
+            complexes[no]["bands"][band] = {
+                "date": str(r["date"])[:10],
+                "asked_at": r["asked_at"],
+                "min_price": r["min_price"],
+                "listing_count": r["listing_count"],
+                "age_days": age,
+                "bucket": _fresh_bucket(age),
+            }
+
+    overall = {k: 0 for k in FRESH_BUCKETS}
+    bands = {b: {k: 0 for k in FRESH_BUCKETS} for b in ("59", "84")}
+    both_today = 0
+    regions: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "today": 0})
+    for cx in complexes.values():
+        ages = [o["age_days"] for o in cx["bands"].values() if o is not None and o["age_days"] is not None]
+        bucket = _fresh_bucket(min(ages) if ages else None)
+        cx["bucket"] = bucket
+        overall[bucket] += 1
+        has59 = cx["bands"]["59"] is not None
+        has84 = cx["bands"]["84"] is not None
+        if has59 and has84 and cx["bands"]["59"]["bucket"] == "today" and cx["bands"]["84"]["bucket"] == "today":
+            both_today += 1
+        for b in ("59", "84"):
+            offer = cx["bands"][b]
+            bands[b][offer["bucket"] if offer else "none"] += 1
+        reg = cx["region"]
+        regions[reg]["total"] += 1
+        if bucket == "today":
+            regions[reg]["today"] += 1
+
+    total = len(complexes)
+    out: dict[str, Any] = {
+        "today": today_d.isoformat(),
+        "now": now,
+        "total": total,
+        "last_ingest_at": last_asked or None,
+        "both_today": both_today,
+        "overall": {
+            **overall,
+            "pct_today": round(overall["today"] / total * 100, 1) if total else 0.0,
+            "pct_week": round((overall["today"] + overall["yesterday"] + overall["week"]) / total * 100, 1) if total else 0.0,
+        },
+        "bands": {
+            b: {
+                **counts,
+                "pct_today": round(counts["today"] / total * 100, 1) if total else 0.0,
+            }
+            for b, counts in bands.items()
+        },
+        "regions": dict(regions),
+        "complexes": list(complexes.values()),
+    }
+    return out

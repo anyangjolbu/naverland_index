@@ -204,6 +204,12 @@ def create_app(
                 saved += 1
         return {"saved": saved, "rejected": rejected}
 
+    @app.get("/api/offers/freshness")
+    def api_offers_freshness() -> dict[str, Any]:
+        """How many complexes have fresh asking prices (for the desktop crawler dashboard)."""
+        with db.session(db_path) as conn:
+            return queries.offer_freshness(conn)
+
     @app.get("/api/summary")
     def api_summary() -> dict[str, Any]:
         with db.session(db_path) as conn:
