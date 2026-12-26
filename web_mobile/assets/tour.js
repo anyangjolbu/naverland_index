@@ -14,6 +14,7 @@ import { fetchFolk } from "./tour-look.js?v=20261226air2";
 import { Gaze } from "./tour-gaze.js?v=20261226air2";
 import { groundOf, layLand } from "./tour-land.js?v=20261226air2";
 import { Clutter } from "./tour-clutter.js?v=20261226air2";
+import { Rain } from "./tour-rain.js?v=20261226air2";
 import { Cars, Garage, Signals } from "./tour-drive.js?v=20261226air2";
 import { fetchExotics } from "./tour-car.js?v=20261226air2";
 import { Lamps, pourLight } from "./tour-life.js?v=20261226air2";
@@ -219,7 +220,8 @@ class Tour {
     this.exotics = exotics;
     this.initialRoom = room;
     if (flow) tile = data.tile; // 단지의 이름으로 열었으면 그 단지가 있는 구역
-    Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
+    Object.assign(this, { root, tiles, tile, pass, at, passing: null, plain: !!data.tile, data, area, leave, back, cut, dealsOf: deals, mode: "fly", time: 0, last: 0, lag: 0, walked: 0, first: false, riding: false, auto: false, route: null, show: 0, day: back?.day || "spring", minute: back?.minute ?? 630, rain: !!back?.rain, shots: [], shot: { i: 0 }, shift: [0, 0], aside: [0, 0], blend: null, slow: [], spent: [], level: 0, fed: new Set() });
+    air.uWet.value = this.rain ? 1 : 0;
     if (flow) this.stream = new Stream(this, flow, tile, back?.x === undefined ? at || data.start : [back.x, back.y]);
     this.stop = new AbortController();
     root.classList.toggle("plain", this.plain);
@@ -372,6 +374,7 @@ class Tour {
       Object.assign(this.sky.sun.shadow.boxes[1], { x: stream.spot[0], z: -stream.spot[1] });
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
       this.clutter = new Clutter();
+      this.shower = new Rain(this.scene);
       scene.add(...this.garage.group, ...this.clutter.group, stream.group);
     });
     step("동네를 세우는 중", async () => {
@@ -479,7 +482,7 @@ class Tour {
 
   here() { // 멀리 날아온 드론에서 끊겼으면 그 아래의 동네에서 이어 간다
     const { me, view, day, minute, first, riding } = this, [sx, sy] = this.stream?.shift || [0, 0], away = this.orbit && this.strayed(), [x, y] = away ? this.stream.shore(this.orbit.x, this.orbit.y) : [me.x, me.y];
-    return { x: x - sx, y: y - sy, face: view.heading, day, minute, first, riding, wheel: away ? null : this.wheel?.pack() };
+    return { x: x - sx, y: y - sy, face: view.heading, day, minute, rain: this.rain, first, riding, wheel: away ? null : this.wheel?.pack() };
   }
 
   // 구역의 끝을 지났는지 본다. 다가가면 옆 구역을 미리 받고, 넘어서면 갈아탄다
@@ -620,11 +623,12 @@ class Tour {
 
   dayNote() {
     const { altitude: high, azimuth } = this.sky;
+    if (this.rain) return "비 오는 날";
     if (high < -0.8) return this.minute < 720 ? "해 뜨기 전" : "해가 진 뒤";
     return `해가 ${sideOf(azimuth * RAD)}쪽 ${Math.max(1, Math.round(high))}° 높이`;
   }
 
-  openTime() { this.hud.sheet(timeHtml({ day: this.day, minute: this.minute, playing: this.playing, note: this.dayNote() }), "time"); }
+  openTime() { this.hud.sheet(timeHtml({ day: this.day, minute: this.minute, playing: this.playing, note: this.dayNote(), rain: this.rain }), "time"); }
 
   tellTime() { // 끌고 있는 막대를 새로 만들지 않고 글자만 바꾼다
     if (this.hud.sheetName !== "time") return;
@@ -709,6 +713,7 @@ class Tour {
     });
     if (me && !this.wheel.car && !this.multi?.riding && !this.inside?.now) this.jostle();
     this.clutter?.move(dt, { lots: this.stream.lots(), eye, minute: this.minute, cars: this.cars.near, me: driving ? null : me, footing: this.footing, sound: this.fight.sound });
+    this.pour(dt);
     if (this.time - (this.bounded || 0) > (this.mode === "drone" ? 0.1 : 0.25)) { // 드론은 빨라서 더 자주 살핀다
       this.bounded = this.time;
       this.border();
@@ -717,6 +722,19 @@ class Tour {
     this.stream?.tick();
     this.lamps.show(this.signals);
     this.tell();
+  }
+
+  // 비가 서서히 오고 그친다
+  pour(dt) {
+    const goal = this.rain ? 1 : 0, was = air.uWet.value, { eye, wheel } = this, inside = !!this.inside?.now, cabin = this.mode === "walk" && this.first && !!(wheel.inside || this.multi?.inside);
+    if (was !== goal) {
+      const wet = air.uWet.value = goal > was ? Math.min(1, was + dt / 2.5) : Math.max(0, was - dt / 4);
+      if (this.date && (wet === goal || Math.abs(wet - (this.wetted ?? -1)) > 0.02)) { this.wetted = wet; this.sky.set(this.date, this.minute, false); }
+    }
+    if (!was && !goal) return void (this.showered && (this.showered = false, this.shower.falls.visible = false, this.shower.drops && (this.shower.drops.visible = false), this.fight.sound.rain(0, false)));
+    this.showered = true;
+    this.shower.move(dt, this.time, { eye, inside, close: this.mode === "home" ? 3.5 : cabin ? 2.4 : 0.6, low: this.mode !== "fly" && eye.h - this.ground.at(eye.x, eye.y) < 9, floor: (x, y, h) => this.footing.floor(x, y, h) });
+    this.fight.sound.rain(air.uWet.value * (this.mode === "fly" ? 0.4 : 1), inside || cabin || this.mode === "home" || this.shower.under);
   }
 
   // 차에 밀리고, 실려 간다. 세게 받히면 나는 그대로 서 있고 차가 부서진다
@@ -1487,6 +1505,7 @@ class Tour {
     if (name === "credits") hud.sheet(creditsHtml(), "credits");
     if (name === "day") { this.day = value; if (value === "now") { const seoul = new Date(Date.now() + 9 * 36e5); this.minute = seoul.getUTCHours() * 60 + seoul.getUTCMinutes(); } this.setTime(); this.openTime(); }
     if (name === "noon" || name === "dusk" || name === "night") { this.playing = false; this.minute = name === "noon" ? 750 : this.sky.when(this.date, name === "dusk" ? 4 : -9); this.setTime(); this.openTime(); }
+    if (name === "rain" || name === "dry") { this.rain = name === "rain"; this.openTime(); }
     if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
     if (name === "play") { this.playing = !this.playing; if (this.playing && (this.minute > 1260 || this.minute < 300)) this.minute = 330; this.openTime(); }
     if (name === "places") this.openPlaces();

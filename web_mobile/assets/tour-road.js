@@ -399,5 +399,6 @@ export function paintMaterial(words) {
       }
       diffuseColor.rgb = c;
       diffuseColor.a = a;`,
+    light: "outgoingLight = rained(outgoingLight, .8, .8);",
   });
 }

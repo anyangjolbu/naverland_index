@@ -112,6 +112,27 @@ export class Sound {
     air.gain.setTargetAtTime(Math.min(0.05, Math.max(0, speed - 8) * 0.0011), t, 0.2); // 바람과 바퀴 구르는 소리는 엔진 아래에 옅게 깔린다
   }
 
+  // 빗소리. power: 비가 오는 정도(0~1), under: 지붕 밑이나 차 안이라 먹먹한지
+  rain(power, under) {
+    const { ctx } = this;
+    if (!ctx || ctx.state !== "running" || (!this.shower && power < 0.02)) return;
+    if (!this.shower) { // 잎과 땅에 부딪는 높은 소리와, 멀리서 웅웅거리는 낮은 소리
+      const out = ctx.createGain(), dull = ctx.createBiquadFilter(), parts = [["highpass", 1700, 0.055, 0.83], ["bandpass", 620, 0.05, 0.61]].map(([type, at, loud, rate]) => {
+        const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+        source.buffer = this.grain; source.loop = true; source.playbackRate.value = rate; filter.type = type; filter.frequency.value = at; filter.Q.value = 0.4; gain.gain.value = loud;
+        source.connect(filter).connect(gain).connect(dull); source.start(0, Math.random());
+        return source;
+      });
+      dull.type = "lowpass"; dull.frequency.value = 9000; out.gain.value = 0;
+      dull.connect(out).connect(this.master);
+      this.shower = { out, dull, parts };
+    }
+    const { out, dull, parts } = this.shower, t = ctx.currentTime;
+    out.gain.setTargetAtTime(power * (under ? 0.5 : 1), t, 0.3);
+    dull.frequency.setTargetAtTime(under ? 750 : 9000, t, 0.15);
+    if (power < 0.02) { this.shower = null; setTimeout(() => { for (const s of parts) if (ctx.state !== "closed") s.stop(); out.disconnect(); }, 1500); }
+  }
+
   // 배기관에서 덜 탄 연료가 터지는 소리. 엔진과 같은 배기관을 지나므로 한 차에서 나는 소리로 들린다
   pop(power) { this.motor?.tell({ pop: power }); }
 

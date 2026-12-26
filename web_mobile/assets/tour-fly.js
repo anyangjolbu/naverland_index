@@ -120,6 +120,7 @@ export function deckMaterial() {
       c *= mix(.62, 1., smoothstep(0., .5, 7.1 - abs(q.y))); // 난간 밑에 쌓인 먼지와 물때
       bent = normalize(vFace + vec3(a.slope.x, 0., -a.slope.y) * near * .7);
       diffuseColor.rgb = c;`,
+    light: "outgoingLight = rained(outgoingLight, vFace.y > .5 ? .9 : 0., .6);",
   });
 }
 
