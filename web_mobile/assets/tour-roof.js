@@ -27,14 +27,17 @@ function plot(ring) {
   return { x: a * ux - b * uy, y: a * uy + b * ux, dir: [ux, uy], long, wide, full: area / (long * wide || 1), area };
 }
 
+// 먼 집의 자료는 1m로 반올림되어 있다(파이썬의 round: 딱 반이면 짝수 쪽). 가까운 집도 같은 숫자로 바꿔 골라야 다가갈 때 지붕이 바뀌지 않는다
+export const snap = (v) => { const r = Math.round(v); return Math.abs(v % 1) === 0.5 && r % 2 ? r - 1 : r; };
+
 // 이 집의 옥상. kind: 건물의 무늬, age와 tone: 동네(0~1), luck: 이 집만의 주사위. 돌려주는 값이 없으면 여기서 다루지 않는 건물이다
 export function deckOf(kind, { ring, height }, age, tone, luck) {
   const list = LISTS[kind];
   if (!list) return null;
-  const pick = luck(), slope = luck(), which = luck(), box = plot(ring), low = height < 7.6, house = kind === "villa";
+  const pick = luck(), slope = luck(), which = luck(), box = plot(ring), seen = plot(ring.map(([x, y]) => [snap(x), snap(y)])), tall = snap(height), low = tall < 7.6, house = kind === "villa";
   if (house || kind === "market" || kind === "arcade") {
-    const tiled = house ? (low ? mix(0.09, 0.24, age) : height < 11.4 ? 0.07 : 0.05) : 0, sheet = tiled + (house ? (low ? mix(0.03, 0.11, age) : 0.02) : low ? 0.16 : 0.03);
-    if (slope < sheet && box.wide > 4 && box.wide < (slope < tiled ? 15 : 22) && box.full > 0.93) {
+    const tiled = house ? (low ? mix(0.09, 0.24, age) : tall < 11.4 ? 0.07 : 0.05) : 0, sheet = tiled + (house ? (low ? mix(0.03, 0.11, age) : 0.02) : low ? 0.16 : 0.03);
+    if (slope < sheet && seen.wide > 4.01 && seen.wide < (slope < tiled ? 15.01 : 22.01) && seen.full > 0.9001 && seen.long * seen.wide - seen.area < 12.01) { // 네모에서 많이 비는 집은 처마가 골목까지 나온다
       const [skin, look] = draw(slope < tiled ? TILES : SHEETS, which, (row) => row[2]);
       return { skin, look, box, steep: slope < tiled ? 0.46 : 0.13, form: slope < tiled ? "hip" : "sheet" };
     }
@@ -105,7 +108,7 @@ export function annex(pile, stuff, { ring }, { roof, luck }, { x, y, dir: [u, v]
 // 낮은 집과 상가의 옥상에 놓인 것. pile: 집의 벽을 모으는 더미, skin(칠, 벽인지): 그 칠을 한 면, plain: 이 집의 벽
 export function furnish(pile, stuff, { ring }, { deck, roof, plain, skin }, age, luck, shop) {
   const { x, y, dir, long, wide } = deck.box, [ux, uy] = dir, at = (s, t) => [x + ux * s - uy * t, y + uy * s + ux * t], lean = tier.level < 2, busy = [];
-  const fits = (s, t, a, b, gap = 0.25) => busy.every(([p, q, c, d]) => Math.abs(s - p) > (a + c) / 2 + gap || Math.abs(t - q) > (b + d) / 2 + gap) && [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(([i, j]) => inside(...at(s + (i * a) / 2, t + (j * b) / 2), ring));
+  const fits = (s, t, a, b, gap = 0.25) => busy.every(([p, q, c, d]) => Math.abs(s - p) > (a + c) / 2 + gap || Math.abs(t - q) > (b + d) / 2 + gap) && [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].every(([i, j]) => inside(...at(s + (i * a) / 2, t + (j * b) / 2), ring));
   const place = (a, b, edge = 0.1, tries = 5) => { // 가장자리에 붙는 자리를 몇 번 찾아 본다
     for (let k = 0; k < tries; k++) {
       const f = luck() < 0.5 ? -1 : 1, g = luck() < 0.5 ? -1 : 1, side = luck() < 0.6, s = f * (long / 2 - a / 2 - edge) * (side ? 1 : luck()), t = g * (wide / 2 - b / 2 - edge) * (side ? 1 : luck() < 0.5 ? 1 : luck());
@@ -183,7 +186,7 @@ export function plant(stuff, { ring, height }, { deck, roof }, luck, hats, block
   if (height > 58) for (const { walls: [{ a, b }], high } of hats.slice(0, 1)) for (const [p, q] of [[a, b], [b, a]]) { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, e = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], f = p === a ? 1 : -1; stuff.box(p[0] + e[0] * 0.4 - e[1] * 0.4 * f, p[1] + e[1] * 0.4 + e[0] * 0.4 * f, dir, 0.2, 0.2, high, high + 0.4, LAMP); }
   if (height > 66 && Math.min(long, wide) > 21) for (const f of luck() < 0.5 ? [1, -1] : [-1, 1]) { // 헬기장
     const s = f * (long / 2 - 9.5), r = 7.6, h = roof + 1;
-    if (!clear(s, 0, r + 0.6)) continue;
+    if (!clear(s, 0, r + 0.6) || ![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => inside(...at(s + i * r, j * r), ring))) continue;
     const [cx, cy] = at(s, 0), put = (q, t, look) => stuff.point(...((p) => [p[0], h + 0.03, p[1]])(at(s + q, t)), 0, 1, 0, q, t, 0, 0, look);
     stuff.box(cx, cy, dir, r * 2, r * 2, roof, h, BACK, false, PAD);
     const n = tier.level < 2 ? 14 : 24, rim = Array.from({ length: n + 1 }, (_, k) => { const c = Math.cos((k / n) * Math.PI * 2), d = Math.sin((k / n) * Math.PI * 2); return [put(c * 6.3, d * 6.3, WHITE), put(c * 5.7, d * 5.7, WHITE)]; });

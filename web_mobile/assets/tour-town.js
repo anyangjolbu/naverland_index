@@ -4,7 +4,7 @@ import { tier } from "./tour-tier.js?v=20261226roof1";
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
 import { dress } from "./tour-air.js?v=20261226roof1";
 import { FACADE_COLOR, FACADE_HEAD, FACADE_LIGHT, facadeUniforms, fit, LOWER, PAINT, PLAIN, ROOF, ROW, STONE, storyOf, TRIM } from "./tour-facade.js?v=20261226roof1";
-import { annex, classes, deckOf, furnish, plant, slopes } from "./tour-roof.js?v=20261226roof1";
+import { annex, classes, deckOf, furnish, plant, slopes, snap } from "./tour-roof.js?v=20261226roof1";
 import { cardOf } from "./tour-cards.js?v=20261226roof1";
 import { light, schemeOf } from "./tour-glow.js?v=20261226roof1";
 import { matter } from "./tour-matter.js?v=20261226roof1";
@@ -132,7 +132,7 @@ function costume({ ring, height, style, look, home }, looks, luck, at) {
 function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 빼고, rough면 벽 하나를 한 장으로 붙인다
   const luck = dice(b.luck + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck, at), kit = KITS[kitName], kind = kit.kind || kitName, seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
   const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
-  const look = (row, tint = color) => [row, tint, seed, base], world = [ring[0][0] + at[0], ring[0][1] + at[1]], deck = deckOf(kind, b, ageOf(...world), toneOf(...world), dice(b.luck + 1009)), sloped = !!deck?.steep;
+  const look = (row, tint = color) => [row, tint, seed, base], world = [snap(ring[0][0]) + at[0], snap(ring[0][1]) + at[1]], deck = deckOf(kind, b, ageOf(...world), toneOf(...world), dice(b.luck * 509 + 1009)), sloped = !!deck?.steep;
   const skin = (name, wall = false) => [wall ? PLAIN : ROOF, PAINT[name], seed, base], floor = deck ? skin(deck.skin) : look(ROOF), brim = deck?.wet ? floor : look(PLAIN), out = { kit: kind, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
   const walls = sides(ring), edge = deck && whole && !sloped && walls.map((w, k) => { const v = walls.at(k - 1), t = 0.18 / Math.max(0.35, 1 + v.nx * w.nx + v.ny * w.ny); return [w.a[0] - (v.nx + w.nx) * t, w.a[1] - (v.ny + w.ny) * t]; }); // 난간벽의 안쪽 줄. 두께가 있어야 하늘에서 테두리가 보인다
   if (edge) walls.forEach((w, k) => {
@@ -181,7 +181,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
     if (whole && !deck) pile.pane({ ...side, a: side.b, b: side.a, nx: -side.nx, ny: -side.ny, dent: 0 }, roof, top, look(PLAIN)); // 난간벽 안쪽
     out.walls.push({ ...side, foot, kind: row === kit.side && kit.side !== kit.front && side.long < 17 ? "side" : "" });
   }
-  if (rough || !sloped) pile.cap(ring, rough ? top : roof, floor); // 비탈 지붕은 crown이 덮는다
+  if (rough || !whole || !sloped) pile.cap(ring, rough ? top : roof, floor); // 비탈 지붕은 crown이 덮는다
   return { ...out, roof, look, luck, deck, skin, plain: look(PLAIN), age: ageOf(...world) };
 }
 
@@ -209,7 +209,7 @@ function crown(pile, stuff, b, plan, thin = 1) {
   const hats = [], blocks = [], close = Math.hypot(...b.ring[0]) < CLOSE * thin;
   const { points, dir } = spine(b.ring, kit === "slab" ? 30 : 26), room = look(PLAIN), trim = look(TRIM);
   if (deck?.steep) { slopes(stuff, deck, b.base + b.height); return hats; }
-  if (kit === "villa" || kit === "arcade" || kit === "market") { if (deck && close) furnish(pile, stuff, b, plan, plan.age, dice(b.luck + 2003), kit !== "villa"); } // 옥탑과 살림살이(tour-roof.js)
+  if (kit === "villa" || kit === "arcade" || kit === "market") { if (deck && close) furnish(pile, stuff, b, plan, plan.age, dice(b.luck * 389 + 2003), kit !== "villa"); } // 옥탑과 살림살이(tour-roof.js)
   else if (kit !== "church" && kit !== "works") for (const [px, py, wide] of points) {
     if (wide < 6) continue;
     const big = kit === "office" || kit === "glass" || kit === "mall", off = big ? (luck() < 0.5 ? -1 : 1) * Math.max(0, wide - 9) * 0.3 : 0, x = px - dir[1] * off, y = py + dir[0] * off;
@@ -220,8 +220,8 @@ function crown(pile, stuff, b, plan, thin = 1) {
     if (kit !== "school") hats.push({ walls: boxOf(x, y, dir, long, deep), low: roof, high: roof + tall });
     if (kit === "modern" || kit === "curtain") pile.block(x, y, dir, long + 1.6, deep + 1.6, roof + tall, roof + tall + 0.5, trim, true);
   }
-  if (close && kit === "school") classes(stuff, b, plan, dice(b.luck + 2003), blocks);
-  if (close && ["office", "glass", "mall"].includes(kit)) plant(stuff, b, plan, dice(b.luck + 2003), hats, blocks);
+  if (close && kit === "school") classes(stuff, b, plan, dice(b.luck * 389 + 2003), blocks);
+  if (close && ["office", "glass", "mall"].includes(kit)) plant(stuff, b, plan, dice(b.luck * 389 + 2003), hats, blocks);
   return hats;
 }
 

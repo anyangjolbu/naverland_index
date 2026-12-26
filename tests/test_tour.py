@@ -779,6 +779,20 @@ def test_round_things_share_their_points():
     assert not re.search(r"this\.(quad|face)\(put\(", rod)
 
 
+def test_roofs_differ_from_quarter_to_quarter():
+    """The deck of a house comes from the house and its quarter alone, so it stays the same near and far and on every visit."""
+    roof, town, facade, world = (CODE[f"tour-{name}.js"] for name in ("roof", "town", "facade", "world"))
+    assert "Math.random" not in roof
+    decks = set(re.findall(r'\["(deck\w+)", (?:\d|paint)', roof))
+    assert len(decks) >= 12 and all(f'["{name}", "#' in facade for name in decks)  # every deck has a colour
+    lists = re.search(r"const LISTS = \{(.*?)\};", roof)[1]
+    assert not re.search(r"\b(modern|curtain|painted|slab|church)\b", lists)  # apartments and churches keep their own roofs
+    assert "sheet: -7" in world and "made == 7" in world
+    assert "dice(b.luck * 509 + 1009)" in town and "dice(b.luck * 389 + 2003)" in town  # dice of its own: the walls below stay as they were
+    assert "pile.cap(ring, rough ? top : roof, floor)" in town
+    assert "seen = plot(ring.map(([x, y]) => [snap(x), snap(y)]))" in roof and "snap(ring[0][0])" in town  # far houses are rounded to a metre: choose from the same numbers
+
+
 def test_low_houses_are_not_all_alike():
     """The walls of the alleys: enough kinds, every one of them known to the code, and the same from near and from afar."""
     town, facade = CODE["tour-town.js"], CODE["tour-facade.js"]
