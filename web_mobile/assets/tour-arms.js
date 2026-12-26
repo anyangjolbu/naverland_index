@@ -84,9 +84,9 @@ function holdHand() {
 
 const SKIN = { color: "diffuseColor.rgb *= mix(.9, 1.06, texture2D(uNoise, vAt.xy * 3. + vAt.z).r);", light: "{ vec3 v = normalize(cameraPosition - vAt); outgoingLight += diffuseColor.rgb * uHorizon * pow(1. - max(dot(normalize((vec4(normal, 0.) * viewMatrix).xyz), v), 0.), 3.) * .4; }" };
 
-// 총을 쥔 손과 받친 손. 맨손이다
+// 총을 쥔 손과 받친 손. 장갑을 꼈다
 export function hands() {
-  const material = dress(new MeshLambertMaterial({ color: new Color("#CC9C88") }), "hands", SKIN);
+  const material = dress(new MeshLambertMaterial({ color: new Color("#2A2C33") }), "hands", SKIN);
   return [gripHand(), holdHand()].map(({ at, normal, index }) => {
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));

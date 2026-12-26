@@ -920,7 +920,7 @@ def test_every_room_of_every_home_can_be_walked_to():
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
     slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
-    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/hero-fine.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
+    for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
     assert tiles_meta.status_code == 200 and tiles_meta.json().get("pieces") == 1

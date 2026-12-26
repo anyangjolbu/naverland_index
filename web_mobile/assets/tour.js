@@ -1704,7 +1704,7 @@ class Tour {
       o.dispose?.();
     });
     if (this.towers) for (const t of [this.towers.marks, this.towers.uniforms.uCells.value]) if (t) used.add(t);
-    if (this.hero) used.add(this.hero.bones).add(this.hero.skin).add(this.hero.fine);
+    if (this.hero) used.add(this.hero.bones).add(this.hero.skin);
     if (this.garage?.textures) for (const t of this.garage.textures) used.add(t);
     for (const t of this.people?.textures() || []) used.add(t);
     for (const u of used) u.dispose();
