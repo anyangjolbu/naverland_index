@@ -1,8 +1,8 @@
 // 3D 임장의 다리와 고가: 서울 어디에나 있는 다리, 고가도로, 육교, 땅 위의 철길. 자료만으로 짓는다(scripts/tour_decks.py).
 // 한강과 하천 가의 자전거길과 산책로도 같은 꼴의 띠로 땅 위에 깐다(scripts/tour_paths.py). 8m 눈금의 땅은 물가에서 들쭉날쭉해 그대로 달릴 수 없다.
 // 반포대교처럼 따로 지은 다리는 tour-river.js에, 강남터미널고가도로는 tour-fly.js에 있다
-import { tier } from "./tour-tier.js?v=20261227mark12";
-import { MADE, paint } from "./tour-world.js?v=20261227mark12";
+import { tier } from "./tour-tier.js?v=20261227third1";
+import { MADE, paint } from "./tour-world.js?v=20261227third1";
 
 const [ROAD, FOOT, RAIL, STAIRS, CYCLE] = [0, 1, 2, 3, 4], CELL = 40, NEAR = 950;
 export const SKIRT = 2; // 물가에 깐 길의 옆벽과 난간. 다리의 난간은 true다
@@ -193,7 +193,8 @@ function layPath(spans, n, pile, ground) {
   }
 }
 
-export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀리서만 볼 다리
+export function buildSpans(spans, pile, ground, rough = false, strips = []) { // rough: 멀리서만 볼 다리, strips: 제 교각을 따로 세우는 다리(tour-bridge.js)라 기둥을 놓지 않을 곳
+  const own = ([x, y], [a, b]) => strips.some(({ x: p, y: q, ux, uy, s0, s1, wide }) => { const s = (x - p) * ux + (y - q) * uy; return s > s0 && s < s1 && Math.abs((y - q) * ux - (x - p) * uy) < wide && Math.abs(a * ux + b * uy) > 0.93; });
   const tar = paint("#4A4B4E"), slab = paint("#A5A196", MADE.stone), low = paint("#827F77"), rail = paint("#B9B7AF", MADE.stone), steel = paint("#8D9499", MADE.metal), stone = paint("#B4AC9F", MADE.stone), gravel = paint("#7B756C"), track = paint("#5A5552", MADE.metal), white = paint("#DADAD4"), yellow = paint("#D8A93A");
   spans.list.forEach((d, n) => {
     if (laid(d)) { layPath(spans, n, pile, ground); return; }
@@ -229,7 +230,7 @@ export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀�
       if (kind === RAIL && away < 1500) for (const o of [-0.72, 0.72]) strip(i, o - 0.05, o + 0.05, 0.16, track);
       since += long;
       const room = tall - thick; // 기둥: 서른 걸음마다, 다른 판을 뚫지 않게
-      if (kind !== STAIRS && room > 2.4 && since > (kind === FOOT ? 16 : 32) && i) {
+      if (kind !== STAIRS && room > 2.4 && since > (kind === FOOT ? 16 : 32) && i && !own(pts[i], d.way[i])) {
         since = 0;
         let hit = false;
         if (away < 1500) spans.over(...pts[i], (h, _, __, ___, m) => { if (m !== n && h < top[i] - 2) hit = true; });

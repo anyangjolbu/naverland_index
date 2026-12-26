@@ -5,45 +5,45 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { crossless } from "./tour-faith.js?v=20261227mark12";
+import { crossless } from "./tour-faith.js?v=20261227third1";
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { stringAlleys } from "./tour-alley.js?v=20261227mark12";
-import { paintBeds } from "./tour-bed.js?v=20261227mark12";
-import { STYLES } from "./tour-core.js?v=20261227mark12";
-import { tread } from "./tour-folk.js?v=20261227mark12";
-import { Glow } from "./tour-glow.js?v=20261227mark12";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261227mark12";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261227mark12";
-import { paveOf } from "./tour-pave.js?v=20261227mark12";
-import { weave } from "./tour-lane.js?v=20261227mark12";
-import { drawLight } from "./tour-life.js?v=20261227mark12";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261227mark12";
-import { furnish, Kits } from "./tour-props.js?v=20261227mark12";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261227mark12";
-import { sheetOf } from "./tour-homes.js?v=20261227mark12";
-import { boardsOf } from "./tour-sight.js?v=20261227mark12";
-import { Mason } from "./tour-mason.js?v=20261227mark12";
-import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261227mark12";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261227mark12";
-import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261227mark12";
-import { bare, steps } from "./tour-tiles.js?v=20261227mark12";
-import { forget, tier, use } from "./tour-tier.js?v=20261227mark12";
-import { slim } from "./tour-afar.js?v=20261227mark12";
-import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261227mark12";
-import { rowsOf } from "./tour-shrub.js?v=20261227mark12";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261227mark12";
-import { Trees } from "./tour-tree.js?v=20261227mark12";
-import { Footing } from "./tour-walk.js?v=20261227mark12";
-import { hangWalls } from "./tour-wall.js?v=20261227mark12";
-import { parkCars, SAID } from "./tour-park.js?v=20261227mark12";
-import { rocksOf } from "./tour-wild.js?v=20261227mark12";
-import { Words } from "./tour-word.js?v=20261227mark12";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261227mark12";
-import { layYard } from "./tour-yard.js?v=20261227mark12";
+import { stringAlleys } from "./tour-alley.js?v=20261227third1";
+import { paintBeds } from "./tour-bed.js?v=20261227third1";
+import { STYLES } from "./tour-core.js?v=20261227third1";
+import { tread } from "./tour-folk.js?v=20261227third1";
+import { Glow } from "./tour-glow.js?v=20261227third1";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261227third1";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261227third1";
+import { paveOf } from "./tour-pave.js?v=20261227third1";
+import { weave } from "./tour-lane.js?v=20261227third1";
+import { drawLight } from "./tour-life.js?v=20261227third1";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261227third1";
+import { furnish, Kits } from "./tour-props.js?v=20261227third1";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261227third1";
+import { sheetOf } from "./tour-homes.js?v=20261227third1";
+import { boardsOf } from "./tour-sight.js?v=20261227third1";
+import { Mason } from "./tour-mason.js?v=20261227third1";
+import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261227third1";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261227third1";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261227third1";
+import { bare, steps } from "./tour-tiles.js?v=20261227third1";
+import { forget, tier, use } from "./tour-tier.js?v=20261227third1";
+import { slim } from "./tour-afar.js?v=20261227third1";
+import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261227third1";
+import { rowsOf } from "./tour-shrub.js?v=20261227third1";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261227third1";
+import { Trees } from "./tour-tree.js?v=20261227third1";
+import { Footing } from "./tour-walk.js?v=20261227third1";
+import { hangWalls } from "./tour-wall.js?v=20261227third1";
+import { parkCars, SAID } from "./tour-park.js?v=20261227third1";
+import { rocksOf } from "./tour-wild.js?v=20261227third1";
+import { Words } from "./tour-word.js?v=20261227third1";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261227third1";
+import { layYard } from "./tour-yard.js?v=20261227third1";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 
-import { entries } from "./tour-homes.js?v=20261227mark12"; // 걸어 들어갈 공동현관
+import { entries } from "./tour-homes.js?v=20261227third1"; // 걸어 들어갈 공동현관
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
 const BARE = { bands: [], isles: [], flyovers: [] };
 
@@ -202,9 +202,9 @@ async function wideGround(parts, px, py, ground) {
 }
 
 // 조각 [ox, oy] 안의 큰 건물을 짓는다. 모양 하나가 잘못되어도 동네는 그대로 선다
-async function monuments(parts, ox, oy, lod, ground, piles) {
-  const mason = new Mason(...PLOT([ox, oy]), lod, ground, piles);
-  for (const part of parts) try { (await shapeOf(part))(mason); } catch (error) { console.error(part.shape, error); }
+async function monuments(parts, ox, oy, lod, ground, piles, spans = null) {
+  const mason = Object.assign(new Mason(...PLOT([ox, oy]), lod, ground, piles), { spans, strips: [] }); // spans: 한강 다리의 겉모양(tour-bridge.js)이 따라갈 판, strips: 그 다리가 제 교각을 세워 지도의 기둥을 뺄 곳
+  for (const part of parts) try { mason.part = part; (await shapeOf(part))(mason); } catch (error) { console.error(part.shape, error); }
   return mason;
 }
 
@@ -238,7 +238,7 @@ async function near(name, model, ox, oy) {
   clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
-  const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
+  const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow }, shape.spans);
   const pave = paveOf([{ pile: grand.grand }, { pile: stuff, painted: true }], grand.ground, grand.decks); // 아직 큰 건물만 쌓여 있을 때 읽는다
   shape.garden = grand.trees;
   const land = layPiece({ ...shape, around: [...shape.around.filter((_, i) => !lost.has(i)), ...grand.solids, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
@@ -264,7 +264,7 @@ async function near(name, model, ox, oy) {
   const named = [...boardsOf(data, { ...shape, tunnels: shape.tunnels.filter((t) => !t.made) }, ground, stuff), ...grand.boards];
   for (const make of [buildBridges, buildQuay, buildRails]) make(stuff, shape, ground);
   buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
-  if (shape.spans) buildSpans(shape.spans, stuff, ground);
+  if (shape.spans) buildSpans(shape.spans, stuff, ground, false, grand.strips);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
   const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits, (x, y) => x >= -SIDE / 2 && x < SIDE / 2 && y >= -SIDE / 2 && y < SIDE / 2);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
@@ -407,9 +407,9 @@ async function mid(name, model, ox, oy) {
     plate(out, "plate", ground.at, cx, cy, 25, 16, 3, spot);
     out.pile("town", raiseFar(groups[q], base.looks, [px, py]), spot);
     const spans = decks.length ? new Spans(decks, ground) : null;
-    if (spans) buildSpans(spans, pile, ground, true);
     const parts = sites.parts.filter(({ at: [x, y] }) => (x >= px) * 2 + (y >= py) === q);
-    const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }) : null;
+    const grand = parts.length ? await monuments(parts, ox, oy, 1, ground, { stuff: pile }, spans) : null;
+    if (spans) buildSpans(spans, pile, ground, true, grand?.strips);
     if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
     const flat = Array.from(new Int16Array(Uint8Array.from(atob(model.trees[q]), (c) => c.charCodeAt(0)).buffer), (v, i) => v / 10 + [cx, cy, 0][i % 3]), wood = { trees: sites.any ? wooded(flat, sites, px, py) : flat, spans };
@@ -428,8 +428,9 @@ async function far(name, block, i0, j0) {
     plate(out, "plate", ground.at, 0, 0, side, 80, 12, spot);
     for (const b of houses) b.ring = slim(b.ring, 1.2);
     out.pile("town", raiseFar(houses, base.looks, [px, py], false), spot);
-    if (decks.length) buildSpans(new Spans(decks, ground), pile, ground, true);
-    if (tall.length) out.pile("grand", (await monuments(tall, ox, oy, 2, ground, { stuff: pile })).grand, spot);
+    const spans = decks.length ? new Spans(decks, ground) : null, grand = tall.length ? await monuments(tall, ox, oy, 2, ground, { stuff: pile }, spans) : null;
+    if (spans) buildSpans(spans, pile, ground, true, grand?.strips);
+    if (grand) out.pile("grand", grand.grand, spot);
     out.pile("stuff", pile, spot);
     parts.push(...out.parts);
     given.push(...out.given);
@@ -563,8 +564,8 @@ const JOBS = {
   async core({ name }) { return core(name); },
   async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
   // 가까운 가게의 안(tour-shop.js)과 거기 붙는 인쇄물. 거리에 선 뒤에야 쓰므로 그때 받는다
-  async shop({ one }) { return (await import("./tour-shop.js?v=20261227mark12")).buildShop(one); },
-  async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261227mark12"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
+  async shop({ one }) { return (await import("./tour-shop.js?v=20261227third1")).buildShop(one); },
+  async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261227third1"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
   async sheet(ask) { return sheet(ask); },
   async light(ask) { return light(ask); },
   async ink({ name, first }) { // 간판 글자 여덟 줄

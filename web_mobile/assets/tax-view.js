@@ -1,10 +1,11 @@
 // 단지 창의 "보유세". 기본으로 1주택 실거주와 갭투자를 나란히 보여 주고, 사용자가 자기 조건을 더할 수 있다.
 //
-// 세금은 tax.js 가 셈한다. 앱에는 공시가격이 없어 시세로 어림하고 "추정"이라고 적으며, 사용자가 실제 값을 적으면 그 값을 쓴다.
+// 세금은 tax.js 가 셈한다. 공시가격은 국토교통부 자료에서 그 면적의 가운데 값을 쓴다(server/gongsi.py). 자료에 없는 새 단지는
+// 시세로 어림하고 "추정"이라고 적는다. 사용자가 자기 집의 값을 적으면 그 값을 쓴다.
 // 조건과 가정은 이 기기(localStorage)에만 남고 모든 단지에 똑같이 쓴다. 직접 적은 공시가격만 단지와 면적마다 따로 남는다.
 
 import { loadDetail } from "./detail.js?v=20261226tax1";
-import { FIRST_YEAR, LAST_YEAR, guessPrice, plan, pricePath } from "./tax.js?v=20261226tax1";
+import { FIRST_YEAR, LAST_YEAR, guessPrice, plan, pricePath } from "./tax.js?v=20261227gongsi1";
 
 const KEY = "tax", MOST_OWN = 3, MOST_OTHERS = 4;
 const COLORS = ["#2563EB", "#EA580C", "#0F9F8F", "#A855F7", "#B7791F"]; // 색을 못 가려도 갈리게 고른 차례. 조건마다 제 색을 지킨다
@@ -58,7 +59,12 @@ function createPanel(l, key, { area, esc, manwon }) {
   let base = null, year = head, editing = null;
 
   const cases = () => [...BASIC, ...store.own];
-  const known = () => ({ 2026: store.prices[key] || base.guess });
+  /** 해마다의 공시가격. 직접 적은 값은 2026년 것이라, 다른 해는 이 단지의 가운데 값이 움직인 만큼 옮긴다 */
+  const known = () => {
+    const own = store.prices[key], mid = base.official[2026]?.[0];
+    if (!mid) return { 2026: own || base.guess };
+    return Object.fromEntries(Object.entries(base.official).map(([y, [p]]) => [y, own ? (own * p) / mid : p]));
+  };
   const home = () => ({
     prices: pricePath({ known: known(), worth: base.worth, grow: store.grow }),
     old: l.build_year ? l.build_year <= 2022 : base.old,
@@ -67,11 +73,11 @@ function createPanel(l, key, { area, esc, manwon }) {
 
   async function start() {
     try {
-      const { monthly, deals } = await loadDetail(l.complex_no, area), { worth, now, jeonse } = worthOf(monthly);
+      const { monthly, deals, gongsi } = await loadDetail(l.complex_no, area), { worth, now, jeonse } = worthOf(monthly);
       const value = worth[2026] || now || deals[0]?.price || l.price;
       base = {
         worth, jeonse, now: now || l.price, old: monthly.some((m) => m.sise && m.ym < "2023-06"),
-        guess: guessPrice(value),
+        official: gongsi || {}, guess: guessPrice(value),
       };
       frame();
       paint();
@@ -99,6 +105,7 @@ function createPanel(l, key, { area, esc, manwon }) {
       <details class="tax-rules"><summary>계산에 쓴 법과 가정</summary>
         <h4>정해진 것</h4>
         <ul>
+          <li>2026년 공시가격은 국토교통부가 공개한 이 단지 같은 면적 집들의 가운데 값입니다. 층과 동마다 다르니 내 집의 값을 적으면 더 정확합니다. 새 단지는 아직 공시가격이 없어 시세로 어림합니다.</li>
           <li>2026년은 지금 법, 2027년부터는 2026년 12월 22일에 공포된 종합부동산세법으로 셈합니다.</li>
           <li>1주택은 공시가격이 14억을 넘을 때만 종부세를 냅니다. 그 집에 살면 14억, 살지 않으면 12억을 빼고 매깁니다.</li>
           <li>나이와 햇수에 따른 공제는 2027년 800만원, 2028년부터 600만원까지입니다. 2028년부터는 산 햇수만 봅니다.</li>
@@ -171,7 +178,7 @@ function createPanel(l, key, { area, esc, manwon }) {
         <div class="metric-sub">${now ? `올해 ${money(now)} <b class="${up < 0 ? "gap-down" : "gap-up"}">${Math.abs(up) < 0.5 ? "비슷" : `${up < 0 ? "▼" : "▲"}${Math.abs(up).toFixed(0)}%`}</b>` : "처음 내는 해"}</div></div>`;
     }).join("");
     $(".tax-chart").innerHTML = chart(all, year, esc);
-    $(".tax-table").innerHTML = `<table><caption>해마다 내는 보유세(만원). 해를 누르면 내역이 펼쳐집니다.</caption>
+    $(".tax-table").innerHTML = `<table><caption>해마다 내는 보유세(만원), ${FIRST_YEAR + 1}년부터 예상. 해를 누르면 내역이 나옵니다.</caption>
       <thead><tr><th scope="col">해</th><th scope="col">공시가격</th>${all.map((c) => `<th scope="col">${dot(c)}${esc(c.label)}</th>`).join("")}</tr></thead>
       <tbody>${YEARS.map((y, i) => `<tr data-year="${y}" class="${y === year ? "on" : ""}"><th scope="row"><button type="button" aria-pressed="${y === year}">${y}</button></th><td>${y < built ? "–" : eokShort(h.prices[y])}</td>${all.map((c) => `<td><b>${y < built ? "–" : won(c.years[i].total)}</b></td>`).join("")}</tr>`).join("")}
       <tr class="sum"><th scope="row">합계</th><td>${YEARS.filter((y) => y >= built).length}년</td>${all.map((c) => `<td>${won(c.years.reduce((a, r) => a + r.total, 0))}</td>`).join("")}</tr></tbody></table>`;
@@ -184,9 +191,10 @@ function createPanel(l, key, { area, esc, manwon }) {
     $(".tax-cases").innerHTML = `${store.own.map((c) => `<button type="button" class="tax-case ${editing === c.id ? "on" : ""}" data-case="${esc(c.id)}" aria-expanded="${editing === c.id}">${dot(c)}${esc(nameOf(c))} <span>${editing === c.id ? "닫기" : "고치기"}</span></button>`).join("")}
       ${store.own.length < MOST_OWN ? `<button type="button" class="tax-add">+ 내 조건 추가</button>` : ""}`;
 
-    $(".tax-price").placeholder = (base.guess / 10000).toFixed(2).replace(/\.?0+$/, "");
+    $(".tax-price").placeholder = ((base.official[2026]?.[0] || base.guess) / 10000).toFixed(2).replace(/\.?0+$/, "");
+    const from = base.official[2026];
     $(".tax-from").innerHTML = mine ? "직접 적은 값"
-      : `시세로 어림한 추정치 · <a href="https://www.realtyprice.kr" target="_blank" rel="noopener noreferrer">내 집 찾기 ↗</a>`;
+      : `${from ? `이 면적의 가운데 값${from[2] > from[1] ? ` (${eokShort(from[1])}~${eokShort(from[2])})` : ""}<br>` : "시세로 어림한 추정치 · "}<a href="https://www.realtyprice.kr" target="_blank" rel="noopener noreferrer">내 집 찾기 ↗</a>`;
     body.querySelectorAll("[data-grow]").forEach((b) => { const on = Number(b.dataset.grow) === store.grow; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
     $(".tax-keep").checked = store.keep;
   }
