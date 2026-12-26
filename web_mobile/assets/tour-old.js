@@ -4,11 +4,11 @@ import {
   DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial,
   RepeatWrapping, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226span6";
-import { PANE } from "./tour-facade.js?v=20261226span6";
-import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261226span6";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226span6";
-import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261226span6";
+import { dress } from "./tour-air.js?v=20261226span7";
+import { PANE } from "./tour-facade.js?v=20261226span7";
+import { MATTER, MATTER_GLSL, matter } from "./tour-matter.js?v=20261226span7";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226span7";
+import { inside, MADE, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb } from "./tour-world.js?v=20261226span7";
 
 const TAU = Math.PI * 2;
 const steel = (hex) => paint(hex, MADE.metal);
