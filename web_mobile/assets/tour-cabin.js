@@ -1,8 +1,8 @@
 // 3D 임장의 차량 내부: 차를 빼앗아 탈 때 열린 문 안으로 보이는 실내와 1인칭 운전석의 대시보드, 계기판, 운전대, 좌석, 문 안쪽 내장재.
 // 차의 겉면이 열린 문 자리에서 오려지므로, 실내의 모든 요소는 차체 외곽 안쪽에 맞추어 배치하고 문이 열린 쪽 내장판만 감춘다.
 import { Group, Mesh } from "./vendor/three.js?v=188c";
-import { gear } from "./tour-arms.js?v=20261226smooth1";
-import { paint, Pile } from "./tour-world.js?v=20261226smooth1";
+import { gear } from "./tour-arms.js?v=20261226inside17";
+import { paint, Pile } from "./tour-world.js?v=20261226inside17";
 
 const SKIN = paint("#2B2D31", 0.05), SOFT = paint("#1C1D20", 0.03), SEAM = paint("#4E5258", 0.16), TRIM = paint("#9EA3AC", 0.25), RUG = paint("#151619"), ROOF = paint("#8C8982");
 const SEAT = paint("#302D2A", 0.05), BOLSTER = paint("#1F1E1D", 0.04), SPORT_SEAT = paint("#1E2024", 0.05), SPORT_RED = paint("#521114", 0.07), BUS_SEAT = paint("#254A7C", 0.06), BUS_POLE = paint("#E0B028", 0.14);

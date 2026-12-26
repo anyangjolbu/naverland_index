@@ -5,8 +5,8 @@ import {
   CanvasTexture, Color, DataTexture, DepthTexture, HemisphereLight, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat,
   RepeatWrapping, RGBAFormat, ShaderChunk, ShaderMaterial, SunLight, SunLightShadow, UnsignedShortType, Vector2, Vector3, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { cover, shrink } from "./tour-matter.js?v=20261226smooth1";
-import { soon, tier } from "./tour-tier.js?v=20261226smooth1";
+import { cover, shrink } from "./tour-matter.js?v=20261226inside17";
+import { soon, tier } from "./tour-tier.js?v=20261226inside17";
 
 const RAD = Math.PI / 180;
 const slide = (from, to, v) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
