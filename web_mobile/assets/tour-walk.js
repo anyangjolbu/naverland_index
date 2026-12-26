@@ -1,9 +1,9 @@
 // 3D 임장에서 발로 딛는 세상: 어디를 디딜 수 있고 무엇에 막히는지, 어느 길로 가는지, 지금 있는 곳의 이름.
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
-import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, lidOf, openOf, spans } from "./tour-world.js?v=20261226inside10";
-import { ISLET } from "./tour-sight.js?v=20261226inside10";
-import { laid, SKIRT } from "./tour-span.js?v=20261226inside10";
-import { postsOf } from "./tour-town.js?v=20261226inside10";
+import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, lidOf, openOf, railRuns, spans } from "./tour-world.js?v=20261226mark11";
+import { ISLET } from "./tour-sight.js?v=20261226mark11";
+import { laid, SKIRT } from "./tour-span.js?v=20261226mark11";
+import { postsOf } from "./tour-town.js?v=20261226mark11";
 
 const ROAD = 0; // tour-span.js의 찻길 다리
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
@@ -49,10 +49,10 @@ export class Footing {
         if (ground.at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < top - 1.2) this.wall(a, b, top - 1, top + 1);
       });
     }
-    for (const { half, a, dir: [ux, uy], from, to } of gaps) {
-      const at = (s, o) => [a[0] + ux * s - uy * o, a[1] + uy * s + ux * o];
+    for (const gap of gaps) {
+      const { half, a, dir: [ux, uy], from, to } = gap, at = (s, o) => [a[0] + ux * s - uy * o, a[1] + uy * s + ux * o];
       this.deck([at(from, half), at(from, -half), at(to, -half), at(to, half)], FOOTBRIDGE);
-      for (const o of [half, -half]) this.wall(at(from + half * 2, o), at(to - half * 2, o), FOOTBRIDGE - 1, FOOTBRIDGE + 1);
+      for (const side of [1, -1]) for (const [s, e] of railRuns(shape, gaps, gap, side, half * 2)) this.wall(at(s, side * half), at(e, side * half), FOOTBRIDGE - 1, FOOTBRIDGE + 1);
     }
     for (const { ring, houses } of floats) {
       this.deck(ring, ISLET);
@@ -174,7 +174,7 @@ export class Footing {
   // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
   // riding이면 차의 보닛과 지붕도 디딘다
   floor(x, y, h, riding = false) {
-    let land = this.ground.foot(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
+    let land = this.ground.foot(x, y, h + STEP), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
     const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
     for (const t of this.tunnels) {
       const f = this.under(t, x, y);

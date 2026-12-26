@@ -85,6 +85,29 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 `2026-12-30`)을 넣는다. 서울은 하루 3번(8:10, 14:10, 20:10), 경기는 1번(15:30), 10분에 40회 이하로 단지마다 한 번씩 묻는다. 거절을 받으면 완전히
 멈추고, 그 뒤에는 날짜를 새로 넣어야 다시 켜진다. 까닭은 `/api/status`의 `richgo.refused`에 나온다. 이렇게 받은 호가는 지수 계산에는 아직 들어가지 않는다.
 
+**네이버 직접 수집(`server/naver_offers.py`)**: `fin.land.naver.com`의 `/front-api/v1`에서 단지별 평형 그룹과 매매 호가를
+직접 읽는다. 2026-12-26 확인 결과 **Railway US West** 에서는 `fin/m/new.land.naver.com` 이 TCP·TLS 연결까지는 되지만
+HTTP 응답이 오지 않고(read timeout) `www.naver.com` 만 정상이었다. 반면 같은 Railway 프로젝트의
+**Southeast Asia(싱가포르, `asia-southeast1`)** 서비스에서는 `fin.land.naver.com` 이 **200 OK** 로 응답했다.
+그래서 상시 수집은 Railway 싱가포르 워커 서비스 **`naver-crawler-sg`**(같은 저장소, `NAVERLAND_ROLE=crawler`)가 맡는다.
+KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고, 앱 설정의 **관심 단지(`alerts.watch`)는 5분마다** 가볍게 다시
+확인한다(관심 단지가 늘면 요청 비율을 일정하게 유지하도록 간격이 자동으로 늘어남). 수집 결과는 `/api/ingest/offers`로 보내며
+메인 앱(US West, 볼륨 유지)이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의 `NAVERLAND_INGEST_TOKEN` 환경변수와
+집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다. 집 PC의 데스크톱 앱은 수동 보조 수집기로 그대로 쓸 수 있다.
+
+**안전 수집 규칙**: 요청 간격은 1.5초 + 0~0.7초 랜덤 지터(고정 리듬 없음), 한 번에 하나의 수집만 실행(관심 단지 폴링과 전체 수집 동시 실행 금지).
+401/403/451/HTML 차단 페이지를 받으면 **그 즉시 수집을 멈추고 12시간 쿨다운**, 429는 Retry-After/지수 백오프로 최대 3회만 재시도 후 중단.
+일반 오류가 5곳 연속이면 중단. 차단·중단된 회차는 다음 날을 건너뛰고 하루 더 쉰다(워커). 같은 규칙이 데스크톱 앱에도 적용된다.
+서버 재배포 때마다 자동으로 긁지 않도록 워커는 시작 시 바로 전체 수집하지 않고(`NAVERLAND_CRAWL_NOW=0`) 정해진 시각만 기다린다.
+관심 단지는 워커 시작 직후와 이후 `NAVERLAND_HOT_MINUTES`(기본 5분)마다 갱신된다.
+
+**호가수집기 데스크톱 앱(`naver_crawler.py`)이 기본 수집 방법이다.** 바탕화면 `네이버 호가 수집기` 바로가기나
+`scripts\naver_crawler.bat`로 실행한다(의존성: `requirements-desktop.txt` — customtkinter·pillow·pystray). 웹앱과 같은
+밝은 카드형 화면에 전체 폰트는 Pretendard이며, 상단 **최신화 대시보드**(도넛·스택바·마지막 반영 시각·서울/경기·59/84㎡별
+최신화·미수집), **가격대 분포·지역별 최신화·최근 7일 추이 그래프**가 한눈에 들어온다. 단지별 표에는 지역·세대수·최근 호가·
+최신화 시간이 나오고, 범위(전체/앞 20곳/직접 입력)와 평형(59·84㎡)을 골라 버튼으로 수집한다. 창을 닫으면 시스템 트레이로
+숨고, 대시보드 데이터는 Railway의 `GET /api/offers/freshness`에서 60초마다 자동 갱신된다.
+
 서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
 하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는
 `complexes_lots.json`에 있고 `python scripts\build_lots.py`로 만든다. 경기도 거래는 국토교통부 인증키가 있어야 해서 12월 22일에 멈춰 있다.
@@ -133,6 +156,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour-fence.js` | 오래된 동네의 담장과 철대문, 담장 너머의 나무. 골목 가장자리에서 집까지 빈 땅을 재서 낮은 집의 마당으로 보이는 곳에만 두른다. 차를 세우기 전에 `tour-park.js`가 부른다. 몸을 막는 높이는 1m라서 뛰면 넘을 수 있고, 눈은 실제 높이까지 막는다. |
 | `tour-rain.js` | 비 오는 날의 빗줄기, 바닥에 튀는 물방울, 시민의 우산. 젖은 길에 비치는 빛과 흐린 하늘은 `tour-air.js`에 있다 |
 | `tour-strew.js`, `tour-clutter.js` | 골목의 살림살이: 화분, 라바콘, 주차금지 표지, 의류수거함, 음식물 수거통, 상자, 자전거, 쓰레기봉투. `tour-strew.js`가 조각을 지을 때 빈 자리를 골라 하나에 여섯 수씩 넘기고, `tour-clutter.js`가 꼴을 종류마다 하나씩만 만들어 둘레의 것만 그린다. 차로 치면 날아가고 걸어가 닿으면 밀린다. 쓰레기봉투는 저녁 7시부터 새벽 5시 반까지만 내놓는다 |
+| `tour-shops.js`, `tour-shop.js`, `tour-shop-prints.js`, `tour-skins.js` | 유리창 너머로 보이는 1층 가게의 안. 가까운 몇 곳만 일꾼이 방과 소품을 짓고(`tour-shop.js`의 `PLANS`에 업종마다 하나), 직원과 손님을 세운다. 방은 벽 뒤에 있으므로 깊이만 유리 앞으로 옮겨 그리고, 유리가 트인 자리는 `tour-stores.js`의 `STORE_FRONT`로 안다. 업종을 더하려면 `PLANS`와 `tour-stores.js`의 `FITTED`에 적는다. `tour-skins.js`는 건물 안과 같이 쓰는 겉감의 무늬다 |
 | `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 겉모습은 `scripts/hero_look.py`가 만든다: 생김새와 옷은 그대로 두고 MakeHuman의 CC0 자료(`scripts/makehuman.py`)에서 살갗의 사진 결과 천의 주름을 옮겨 색 그림 `tour/hero.webp`와 기울기 그림 `tour/hero-fine.webp`에 모으고, 머리카락은 가는 다발 1,373개로 눕힌다. |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
@@ -178,6 +202,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 `107613.json`이고 나머지는 `tour/t/<동>_<북>.json.br`이다. 있는 구역의 목록은 `tour/t/tiles.json`에 있다.
 
 - **로딩 화면 없는 이어 걷기 (`tour-stream.js`, `tour-maker.js`)**: `scripts/tour_pieces.py`가 각 구역을 400m 근거리 조각(`tour/t/n/`), 800m 중거리(`tour/t/m/`), 3.2km 원거리(`tour/t/f/`)와 색인(`tour/t/pieces.json.br`)으로 나누고 `tiles.json`에 `"pieces": 1`을 적는다. 워커를 지원하는 브라우저에서는 진행 방향 앞쪽 조각을 백그라운드에서 미리 짓고 지나온 조각을 치우며 로딩 화면 없이 계속 걸어 다닌다. 워커를 지원하지 않는 환경에서는 기존처럼 구역 단위로 이어서 연다(`tour-tiles.js`). 손으로 다듬은 세 단지(아크로리버파크, 원펜타스, 원베일리)의 집과 정원은 `scripts/tour_core.py`가 단지마다 `tour/t/c/<번호>.json.br`로 뽑고, 그 땅의 조각이 필요해질 때 워커가 함께 지어 얹는다(`tour-core.js`). 다른 단지를 이렇게 다듬을 때는 `tour_core.py`의 `GROUNDS`에 한 줄, `tour-core.js`의 `STYLES`에 생김새를 더하고, 그 땅이 든 구역만 `tour_pieces.py --only`로 다시 자르면 된다. 구를 다시 만들지 않는다.
+- **끊기지 않게 하는 규칙**: 조각이 서는 동안에도 차는 달린다. 화면을 그리는 쪽의 일 하나는 몇 ms를 넘지 않게 `tray`에 잘게 나눠 넣고, 글자를 그리는 것 같은 셈은 일꾼(`tour-maker.js`)에 맡긴다. 숫자로 된 큰 그림은 `slices`(`tour-feed.js`)로 0.5MB씩 올린다. 셰이더는 마지막 재료가 버려질 때 함께 사라지고 다음에 다시 지어지므로(PC에서 0.1~0.9초), 생겼다 없어지는 것의 재료는 종류마다 하나를 쥐고 있는다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
 땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_level.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.

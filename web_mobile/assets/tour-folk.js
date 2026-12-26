@@ -1,9 +1,9 @@
 // 3D 임장의 행인. 길과 보도를 따라 걷고 횡단보도는 신호를 지켜 건넌다. 총소리에 놀라면 달아나거나 웅크리고, 맞으면 휘청이거나 쓰러진다.
 // 일정 수준 이상 총이나 큰 충격을 맞은 사람은 다시 일어나지 않는다. 모두 어른이고, 학교 안에는 세우지 않는다. 멀어진 사람은 내 둘레의 길로 옮겨 늘 거리에 사람이 있게 한다.
-import { dice, ease, mix } from "./tour-mold.js?v=20261226inside10";
-import { stride } from "./tour-gait.js?v=20261226inside10";
-import { dressed, passer } from "./tour-look.js?v=20261226inside10";
-import { inside } from "./tour-world.js?v=20261226inside10";
+import { dice, ease, mix } from "./tour-mold.js?v=20261226mark11";
+import { stride } from "./tour-gait.js?v=20261226mark11";
+import { dressed, passer } from "./tour-look.js?v=20261226mark11";
+import { inside } from "./tour-world.js?v=20261226mark11";
 
 const FOOT = new Set(["footway", "pedestrian", "cycleway", "path"]);
 const NEAR = 42, FAR = 135; // 새로 세우는 거리(m)
@@ -242,6 +242,23 @@ export class Folk {
       if (me && near < 1 && p.mood !== "down" && p.mood !== "rise") {
         if (me.ride > 0.5 && me.speed > 7) { if (this.hit(p, me.vx + (p.x - me.x) * 9, me.vy + (p.y - me.y) * 9, Math.min(3, me.speed / 9), [me.x, me.y])) this.event("crash", p); }
         else if (near < 0.62 && me.speed > 3 && p.mood === "walk") { p.push = [(p.x - me.x) * 4 + me.vx * 0.12, (p.y - me.y) * 4 + me.vy * 0.12]; this.mood(p, "hurt", 0.5); this.say(p, "bump"); this.event("bump", p); }
+      }
+      // 친구 차·공유 주차 차량이 다가오거나 서 있으면 시민이 뚫고 가지 않고 비켜 간다
+      const peerCars = this.cars?.extra;
+      if (peerCars?.length && p.mood !== "down" && p.mood !== "rise") {
+        for (const c of peerCars) {
+          if (Math.abs(p.x - c.x) > 18 || Math.abs(p.y - c.y) > 18 || Math.abs(p.h - c.h) > 1.8) continue;
+          const dx = p.x - c.x, dy = p.y - c.y, a = dx * c.ux + dy * c.uy, b = dy * c.ux - dx * c.uy, hl = (c.long || 4.6) / 2, hw = (c.wide || 1.9) / 2, s = Math.sign(b) || 1, out = [-c.uy * s, c.ux * s], v = Math.abs(c.go || 0), way = Math.sign(c.go || 1);
+          const on = a * way - hl;
+          if (Math.abs(a) < hl + 0.55 && Math.abs(b) < hw + 0.55) {
+            const over = hw + 0.6 - Math.abs(b);
+            p.push = [out[0] * (1.8 + over * 4), out[1] * (1.8 + over * 4)];
+            if (v > 2.2) pace = 0;
+          } else if (v > 2.5 && on > 0 && on < v * 1.1 + 1.4 && Math.abs(b) < hw + 0.75 && p.clock > (p.dodged || 0)) {
+            p.dodged = p.clock + 1.6;
+            this.dodge(p, out[0] * 6.5, out[1] * 6.5, [c.x, c.y]);
+          }
+        }
       }
 
       // 길을 따라간다. 밀려난 몫(off)은 걷는 동안 천천히 줄어든다

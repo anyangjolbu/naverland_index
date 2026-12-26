@@ -35,6 +35,9 @@ COLLECT = os.environ.get("NAVERLAND_COLLECT", "").strip() == "1"
 RICHGO_PERMIT = os.environ.get("NAVERLAND_RICHGO_PERMIT", "").strip()
 RICHGO_RUNS = {"seoul": ((8, 10), (14, 10), (20, 10)), "gyeonggi": ((15, 30),)}  # their values change between 12 and 14 h
 
+# Shared secret for offers pushed from the home PC (Naver blocks cloud IPs, see server/naver_offers.py).
+INGEST_TOKEN = os.environ.get("NAVERLAND_INGEST_TOKEN", "").strip()
+
 # 전용 59㎡ / 84㎡ 로 보는 범위
 AREA_MIN = 56.0
 AREA_MAX = 62.0

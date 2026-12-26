@@ -1,7 +1,7 @@
 // 국회의사당의 안: 앞 계단 위의 정문에서 붉은 중앙계단을 올라 돔 아래의 로텐더홀로, 거기서 왼쪽 문으로 본회의장에 든다.
 // 본회의장의 부채꼴 책상과 흰 의자, 짙은 나무 골 벽, 금빛 테를 두른 둥근 빛천장, 크림색 앞벽의 금빛 문장, 붉은 의장석은 공개된 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261226inside10";
-import * as D from "./tour-decor.js?v=20261226inside10";
+import { box4, skin } from "./tour-nook.js?v=20261226mark11";
+import * as D from "./tour-decor.js?v=20261226mark11";
 
 // 문은 겉모습(tour-site-assembly.js의 assembly)에서 7m 들어간 정문 벽 [a 0, b -36.2]. 바닥은 계단 위의 기단(땅에서 4.6m)이다
 export const SITE = {

@@ -1,9 +1,9 @@
 // 큰 병원: 풍납동의 서울아산병원 세 동과 일원동의 삼성서울병원 본관, 별관, 암센터
 // 자리와 크기는 지도의 도형과 항공사진에서 재었다.
-import { rect } from "./tour-mason.js?v=20261226inside10";
-import { awning, helipad, inset, lobby, mass, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261226inside10";
-import { put } from "./tour-site-hanok.js?v=20261226inside10";
-import { MADE, paint } from "./tour-world.js?v=20261226inside10";
+import { rect } from "./tour-mason.js?v=20261226mark11";
+import { awning, helipad, inset, lobby, mass, plant, sheet, WHITE } from "./tour-site-kit.js?v=20261226mark11";
+import { put } from "./tour-site-hanok.js?v=20261226mark11";
+import { MADE, paint } from "./tour-world.js?v=20261226mark11";
 
 const near = (m) => m.lod < 2, STONE = paint("#C6C4BD", MADE.stone), CREST = paint("#D8D7D1", MADE.stone), CROSS = paint("#3C8A5C", 1.1);
 
