@@ -1,4 +1,4 @@
-"""3D 임장에서 내가 조종하는 사람의 몸, 옷, 동작을 묶어 web_mobile/assets/tour/hero.bin 과 hero.webp 로 만든다.
+"""3D 임장에서 내가 조종하는 사람의 몸, 옷, 동작을 묶어 web_mobile/assets/tour/hero.bin 과 hero.webp, hero-fine.webp 로 만든다.
 
     python scripts/build_hero.py <작업 폴더>
 
@@ -22,6 +22,8 @@ from scipy.ndimage import gaussian_filter
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
+
+import hero_look as look
 
 OUT = Path(__file__).resolve().parent.parent / "web_mobile" / "assets" / "tour"
 TYPE = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
@@ -300,8 +302,8 @@ def load(folder):
     hair = Gltf(body, one(body, "Origin at 0/glTF (Godot)/Hair_SimpleParted.gltf"))
     clips = Gltf(moves, one(moves, "Unreal-Godot/UAL1_Standard.glb"))
     colour = Image.open(io.BytesIO(body.read(one(body, "Base Characters/Textures/T_Superhero_Male_Ligh.png")))).convert("RGB")
-    lock = Image.open(io.BytesIO(body.read(one(body, "Base Characters/Textures/T_Hair_1_BaseColor.png")))).convert("L")
-    return man, hair, clips, colour, lock
+    bump = Image.open(io.BytesIO(body.read(one(body, "Base Characters/Textures/Normals Unity - Godot/T_Superhero_Male_Normal.png")))).convert("RGB")
+    return man, hair, clips, colour, bump
 
 
 class Bones:
@@ -441,11 +443,11 @@ def clothes(cloud):
     leg = Room(cloud, [-0.27, 0.05, -0.24], [0.27, 1.08, 0.18], 0.0095)
     a, y, z = leg.a, leg.y - LIFT, leg.z
     tight, loose = leg.soft(0.012), leg.soft(0.022)
-    slack = 0.012 + 0.012 * ease(0.95, 0.7, y) * ease(0.1, 0.3, y) - 0.004 * ease(0.3, 0.14, y)
+    slack = 0.009 + 0.010 * ease(0.95, 0.7, y) * ease(0.4, 0.58, y) - 0.006 * ease(0.55, 0.42, y)
     crease = 0.0045 * wave(y * 88 + 20 * a + 9 * z) * (ease(0.66, 0.56, y) * ease(0.42, 0.52, y)) + 0.005 * wave(y * 105 + 12 * z) * ease(0.27, 0.16, y) + 0.003 * wave(y * 60 - 40 * a) * ease(0.8, 0.9, y) * ease(0.99, 0.93, y)
     pocket = 0.013 * ease(0.128, 0.142, a) * ease(0.6, 0.607, y) * ease(0.775, 0.768, y) * ease(0.055, 0.045, np.abs(z + 0.035))
-    straight = np.minimum(tube(leg, (0.112, 0.74, -0.03), (0.113, 0.53, -0.032), 0.088, 0.079), tube(leg, (0.113, 0.53, -0.032), (0.114, 0.12, -0.078), 0.079, 0.063))  # 무릎 아래로 곧게 떨어지는 통
-    d = melt(np.minimum(tight - 0.006, loose - slack), straight, 0.03) - crease - pocket
+    straight = np.minimum(tube(leg, (0.112, 0.74, -0.03), (0.113, 0.53, -0.032), 0.087, 0.079), tube(leg, (0.113, 0.53, -0.032), (0.114, 0.12, -0.078), 0.079, 0.062))  # 무릎 아래로 곧게 떨어지는 통
+    d = melt(np.minimum(tight - 0.003 - 0.003 * ease(0.42, 0.55, y), loose - slack), straight, 0.03) - crease - pocket
     middle = 0.0105 - a + 0.3 * np.maximum(0, y - 0.86)  # 두 가랑이가 붙지 않게
     sew(leg, np.maximum.reduce([d, y - 1.0, 0.105 - y, np.where(y < 0.86, middle * 0.8, -1)]), PANTS, 5)
     sew(leg, np.maximum(np.abs(leg.soft(0.016) - 0.0165) - 0.005, np.abs(y - 0.985) - 0.019), BELT, 3)
@@ -453,11 +455,11 @@ def clothes(cloud):
     foot = Room(cloud, [-0.23, -0.02, -0.2], [0.23, 0.26, 0.2], 0.0068)
     f = foot
     y = f.y
-    upper = melt(tube(f, (0.116, 0.07, -0.1), (0.126, 0.052, 0.062), 0.047, 0.041, 1.0), tube(f, (0.126, 0.05, 0.062), (0.124, 0.042, 0.098), 0.041, 0.03, 1.2), 0.03)
+    upper = melt(tube(f, (0.116, 0.07, -0.1), (0.126, 0.047, 0.062), 0.047, 0.037, 1.0), tube(f, (0.126, 0.045, 0.062), (0.123, 0.036, 0.106), 0.038, 0.024, 1.25), 0.03)
     shaft = tube(f, (0.115, 0.1, -0.086), (0.115, 0.17, -0.086), 0.046, 0.042, 0.95, 1.05)
     tongue = tube(f, (0.117, 0.13, -0.03), (0.116, 0.175, -0.04), 0.022, 0.02, 1.5, 0.7)
     boot = np.maximum.reduce([melt(melt(upper, shaft, 0.045), tongue, 0.02), 0.012 - y, y - 0.17 - 0.12 * np.maximum(0, f.z + 0.06)])
-    plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.126, 0.02, 0.066), 0.053, 0.05), tube(f, (0.126, 0.02, 0.066), (0.124, 0.02, 0.102), 0.05, 0.036, 1.18))
+    plan = np.minimum(tube(f, (0.116, 0.02, -0.1), (0.126, 0.02, 0.066), 0.049, 0.046), tube(f, (0.126, 0.02, 0.066), (0.123, 0.02, 0.112), 0.046, 0.029, 1.2))
     arch = 0.007 * ease(-0.075, -0.04, f.z) * ease(0.03, -0.01, f.z)
     sole = np.maximum.reduce([plan, y - 0.033 - 0.008 * ease(0.09, 0.14, f.z), arch - y + 0.001])
     sew(foot, np.minimum(boot, sole), SHOE, 3)
@@ -478,11 +480,12 @@ def dress_up(bones, body):
             for _ in range(10 if kind == JACKET else 5):
                 own = 0.5 * own + 0.5 * (m @ own)
         y, sway = p[:, 1] - LIFT, np.zeros(len(p))
-        if kind == JACKET:  # 아랫단은 다리를 따라가지 않고 골반에 매달려 흔들린다
-            hang = ease(1.08, 0.95, y)[:, None]
+        if kind != SHOE:  # 허리와 아랫단은 다리를 따라가지 않고 골반에 매달린다. 바지는 허리만 그렇다
+            hang = (ease(0.88, 0.97, y) if kind == PANTS else ease(1.08, 0.95, y))[:, None]
             still = np.zeros_like(own)
             still[:, at("pelvis")], still[:, at("spine_01")] = 0.75, 0.25
             own = own * (1 - hang) + still * hang
+        if kind == JACKET:
             open_ = ease(0.0, 0.08, p[:, 2]) * ease(0.2, 0.08, np.abs(p[:, 0]))
             sway = np.maximum(ease(1.2, 0.9, y), 0.45 * open_ * ease(1.42, 1.1, y)) * ease(0.24, 0.2, np.abs(p[:, 0]))
         if kind == SHOE:
@@ -518,15 +521,10 @@ def glove(bones, body):
     return out
 
 
-def face(body):
-    """얼굴에 지저분한 그늘이 지지 않게 결을 둥글게 편다."""
-    p = body["at"] - [0, LIFT, 0]
-    round_ = p - [0, 1.655, -0.035]
-    round_[:, 1] *= 0.55
-    round_ /= np.linalg.norm(round_, axis=1)[:, None]
-    k = (ease(0.02, 0.055, p[:, 2]) * ease(1.55, 1.575, p[:, 1]) * ease(0.095, 0.07, np.abs(p[:, 0])) * (0.75 + 0.22 * ease(0.018, 0.034, np.abs(p[:, 0]))))[:, None]
-    n = body["normal"] * (1 - k) + round_ * k
-    body["normal"] = n / np.linalg.norm(n, axis=1)[:, None]
+def lash_line(at, on):
+    """속눈썹 띠의 아랫선. 옆으로 3mm 안에서 가장 낮은 곳을 잇는다."""
+    p = at[on]
+    return np.array([p[np.abs(p[:, 0] - x) < 0.003, 1].min() for x in p[:, 0]])
 
 
 def tidy(q):
@@ -609,26 +607,47 @@ def shade(parts):
 
 
 def main(folder):
-    man, hair, clips, colour, lock = load(folder)
+    man, hair, clips, colour, bump = load(folder)
     bones = Bones(man)
     body, eyes, brows = piece(man, 2, bones, SKIN), piece(man, 1, bones, EYE), piece(man, 0, bones, BROW)
-    locks = piece(hair, 0, bones, HAIR)
-    tone = np.asarray(lock, float) / 255
-    for q in (locks, brows):  # 머리카락 그림의 명암은 점에 적는다
-        u, v = np.clip((q["uv"] % 1) * (np.array(lock.size) - 1), 0, None).astype(int).T
-        q["uv"] = np.stack([gaussian_filter(tone, 6)[v, u], np.zeros(len(u))], 1)
+    hull = piece(hair, 0, bones, HAIR)
     for s in (1, -1):  # 눈동자의 가운데가 (0.5, 0.5)에 오게 한다
         here = np.flatnonzero(eyes["at"][:, 0] * s > 0)
         front = here[eyes["at"][here, 2].argmax()]
         eyes["uv"][here] = np.clip(0.5 + (eyes["uv"][here] - np.round(eyes["uv"][front] * 2) / 2) * [s, 1], 0, 1)
-    locks["sway"] = 0.3 * ease(1.77, 1.85, locks["at"][:, 1])
+    # 눈썹 덩이는 털로 그려 넣고, 눈꺼풀 끝의 속눈썹만 남긴다
+    f = brows["index"]
+    _, group = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 0]], np.r_[f[:, 1], f[:, 2]])), (len(brows["at"]),) * 2), False)
+    low = np.array([brows["at"][group == g, 1].mean() for g in range(group.max() + 1)])[group]
+    brow = brows["at"][low > 1.7265]
+    brows["index"] = f[(low <= 1.7265)[f].all(1)]
+    lash = np.flatnonzero(low <= 1.7265)
+    brows["at"][lash, 1] -= 0.5 * np.maximum(0, brows["at"][lash, 1] - lash_line(brows["at"], lash))  # 눈화장처럼 굵지 않게
+    lash = sprinkle(brows["at"], brows["normal"], brows["index"], 0.0004)[0]
+    # 머리: 덩이는 속으로 조금 들이고 그 위에 가는 다발을 눕힌다
+    v, n, uv, tri, sway = look.locks(hull, sprinkle)
+    hull = look.finer(hull, 1)
+    hull["at"] = hull["at"] - hull["normal"] * 0.0022
+    hull["uv"][:] = np.array(look.UNDER) / look.SIZE
+    hull["sway"] = 0.3 * ease(1.77, 1.85, hull["at"][:, 1])
+    head = np.zeros((len(v), len(bones.names)))
+    head[:, bones.names.index("Head")] = 1
+    comb = dict(at=v, normal=n, uv=uv, index=tri, weight=head, part=np.full(len(v), HAIR), sway=np.maximum(sway, 0) * 0.6, shine=np.ones(len(v)))
     worn = dress_up(bones, body)
     y, a = body["at"][:, 1] - LIFT, np.abs(body["at"][:, 0])
     show = ((y > 1.47) & (a < 0.13)) | (a > 0.3) | ((y > 1.42) & (a < 0.1) & (body["at"][:, 2] > -0.02))
-    face(body)
     gloves = glove(bones, body)
     body["index"] = body["index"][show[body["index"]].any(1)]
-    parts = [tidy(q) for q in (body, eyes, brows, locks, gloves, *worn)]
+    body = tidy(body)
+    body["uv"] = look.place(body["uv"], body["index"])
+    body = look.finer(body, 0.2)
+    names = {JACKET: lambda p: np.where((np.abs(p[:, 0]) > 0.255) & (p[:, 1] > 1.3), np.where(p[:, 0] > 0, "sleeve_l", "sleeve_r"), "torso"), TEE: lambda p: np.full(len(p), "torso"), PANTS: lambda p: np.where(p[:, 0] > 0, "leg_l", "leg_r")}
+    worn = [look.wrap(q, names[q["part"][0]]) if q["part"][0] in names else q for q in worn]
+    parts = [tidy(q) for q in (body, eyes, brows, hull, comb, gloves, *worn)]
+    model = look.Model(folder)
+    sheet, fine = look.skin_picture(parts[0], colour, bump, model, brow, lash, sprinkle(hull["at"], hull["normal"], hull["index"], 0.002)[0])
+    look.fold_picture(fine, model)
+    look.save(OUT, sheet, fine)
     shade(parts)
     parts[1]["shine"][:] = parts[2]["shine"][:] = 1
     for q in parts:
@@ -672,7 +691,6 @@ def main(folder):
     text = json.dumps(head, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     (OUT / "hero.bin").write_bytes(struct.pack("<I", len(text)) + text + b"".join(blocks))
-    colour.resize((1024, 1024), Image.LANCZOS).save(OUT / "hero.webp", quality=86, method=6)
     print("points", n, "faces", len(index), "bytes", size + len(text), "rest", {k: bones.rest[bones.names.index(k)].round(4).tolist() for k in ("upperarm_l", "lowerarm_l", "hand_l", "thigh_l")})
 
 

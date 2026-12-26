@@ -2,8 +2,8 @@
 // 1층 세 구획, 말굽꼴로 감싼 2~4층, 계단처럼 물러나는 옆 박스석은 예술의전당이 공개한 좌석 배치도와 사진을 보고 지었다.
 // 문은 겉모습의 바깥 기둥 둘 사이(가운데에서 196.4도)에 낸다. 앞으로 좌우 1.7m가 비어 광장에서 문이 바로 보인다.
 // 로비는 건물의 가운데 C(0, YC)를, 객석은 무대 앞의 한 점 P(0, YP)를 가운데로 돈다. 객석의 자리는 [오른쪽 x, 무대에서 객석 쪽으로 d]로 적는다.
-import { box4, skin } from "./tour-nook.js?v=20261226hero3";
-import * as D from "./tour-decor.js?v=20261226hero3";
+import { box4, skin } from "./tour-nook.js?v=20261226offers3";
+import * as D from "./tour-decor.js?v=20261226offers3";
 
 export const SITE = {
   name: "예술의전당 오페라하우스", short: "오페라극장", at: [1701.19, -3015.6], n: [-0.9593, -0.2823], h: 50.9, wide: 6, tall: 2.9, porch: 7,
