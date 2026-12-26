@@ -216,11 +216,11 @@ export class Cabin {
   // 운전대를 잡은 두 손목의 자리 [왼손, 오른손]: 차를 기준으로 [왼쪽, 높이, 앞]
   grips(kind, turn) {
     const [ex, eh, ez] = this.eyes[kind], bus = kind === this.bus, sport = !bus && this.sizes[kind].tall < 1.36;
-    const r = (bus ? 0.23 : sport ? 0.165 : 0.18) + 0.015, tilt = bus ? BUS_TILT : TILT, held = Math.max(-0.5, Math.min(0.5, turn * 0.6));
+    const r = (bus ? 0.23 : sport ? 0.165 : 0.18), tilt = bus ? BUS_TILT : TILT, held = Math.max(-0.5, Math.min(0.5, turn * 0.6));
     const wy = eh - (bus ? 0.44 : sport ? 0.28 : 0.39), wz = ez + (bus ? 0.42 : sport ? 0.38 : 0.45);
     return [1, -1].map((s) => {
       const by = s * 1.35 - held, x = Math.sin(by) * r, up = Math.cos(by) * r;
-      return [ex + x, wy + up * Math.cos(tilt) + 0.05 * Math.sin(tilt), wz + up * Math.sin(tilt) - 0.075];
+      return [ex + x, wy + up * Math.cos(tilt), wz + up * Math.sin(tilt)];
     });
   }
 }
