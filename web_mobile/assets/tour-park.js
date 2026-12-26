@@ -23,7 +23,7 @@ const cast = (grid, pts, pad, it) => pts.slice(1).forEach((b, i) => { const a = 
 export function parkCars(shape, beside, ground, props, { paths, doors, plans, poles, stuff, age, plots = [], words, spot, calm = () => false }) {
   const luck = dice(Math.abs(Math.round(spot[0] * 3 + spot[1] * 7)) + 5), homes = new Grid(), busy = new Grid(), taken = new Grid(), rows = [], paint = new Paint(ground, HALF * 4), { street } = shape;
   [...shape.around, ...beside].forEach(({ ring, style }, i) => {
-    if (style === 7) return;
+    if (style >= 7) return;
     const box = span(ring);
     if (box[0] < HALF + 20 && box[2] > -HALF - 20 && box[1] < HALF + 20 && box[3] > -HALF - 20) homes.put(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, { ring, box, i: i < shape.around.length ? i : -1 });
   });
@@ -121,7 +121,7 @@ export function parkCars(shape, beside, ground, props, { paths, doors, plans, po
   for (const r of shape.roads) if (r.level === 0 && r.width >= 3.4 && r.kind !== "footway" && r.kind !== "steps") cast(roads, r.pts, r.width / 2 + 5, { half: r.width / 2 });
   const onRoad = (x, y) => meets(x, y, null, -0.2), reach = (x, y) => roads.at(x, y).some(({ a, b, half }) => apart(a, b, x, y)[0] < half + 2.2); // 길에서 바로 드나들 수 있는지
   for (const { ring, height, style } of shape.around) {
-    if (style === 7 || height < 3) continue;
+    if (style >= 7 || height < 3) continue;
     const area = ring.reduce((s, [x, y], i) => { const [a, b] = ring[(i + 1) % ring.length]; return s + x * b - a * y; }, 0), way = area > 0 ? 1 : -1, keen = luck();
     if (Math.abs(area) > 4000) continue; // 큰 건물은 지하에 댄다
     ring.forEach((a, i) => {

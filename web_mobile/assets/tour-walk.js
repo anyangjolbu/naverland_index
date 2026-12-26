@@ -3,7 +3,7 @@
 import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, lidOf, openOf, railRuns, spans } from "./tour-world.js?v=20261227afar3";
 import { ISLET } from "./tour-sight.js?v=20261227afar3";
 import { laid, SKIRT } from "./tour-span.js?v=20261227afar3";
-import { postsOf } from "./tour-town.js?v=20261227afar3";
+import { OVER, pillarsOf, postsOf, SPAN } from "./tour-town.js?v=20261227afar3";
 
 const ROAD = 0; // tour-span.js의 찻길 다리
 const LEVEL = 1.3; // 이보다 높이가 다른 길끼리는 바로 잇지 않는다
@@ -36,7 +36,7 @@ export class Footing {
     const { blocks, around, areas, water, pools, rails, tunnels, bridges, floats, trees } = shape;
     const near = (ring) => ring.some(([x, y]) => Math.hypot(x, y) < 950), gaps = spans(shape, ground);
     for (const { wings } of blocks) for (const { ring, top } of wings) this.solid(ring, top);
-    for (const { ring, style, base, height } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1, base + height); else this.solid(ring, base + height); } // 지붕만 있는 곳은 기둥만 막는다
+    for (const { ring, style, base, height } of around) if (near(ring)) { if (style === 7) for (const [x, y] of postsOf(ring)) this.post(x, y, 0.1, base + height); else if (style === OVER) for (const [x, y] of pillarsOf(ring, shape.street?.drives || [])) this.post(x, y, 0.45, base + SPAN); else this.solid(ring, base + height); } // 지붕만 있는 곳은 기둥만 막는다
     for (const { ring, tall } of porches) this.ring(ring, -2, tall); // 현관의 돌 문틀
     for (const [kind, polygons] of areas) if (kind === "works") for (const [ring] of polygons) if (near(ring) && Math.abs(bent(ring)) > 4000) this.ring(ring, -99, 8); // 공사장 가림막
     for (const polygon of water) for (const ring of polygon) if (near(ring)) this.ring(ring, -99, -6.6);

@@ -129,7 +129,7 @@ function costume({ ring, height, style, look }, looks, luck, at) {
 // 벽마다 층을 나눠 붙인다. 돌려주는 값은 1층 위가 시작하는 높이와 한 층의 높이로, 간판을 달 자리를 잡을 때 쓴다
 function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이 아니면 멀어서 보이지 않는 벽 조각을 빼고, rough면 벽 하나를 한 장으로 붙인다
   const luck = dice(b.luck + 3), { ring, base, height } = b, [kitName, paintName] = costume(b, looks, luck, at), kit = KITS[kitName], kind = kit.kind || kitName, seed = luck() * 0.96 + 0.02, color = PAINT[paintName];
-  const top = base + height, low = base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
+  const top = base + height, low = b.over ? base : base - (base > 6 ? 10 : 1), roof = top - (kit.crown > 1 ? 1.1 : 0.7), short = height < 5.4;
   const look = (row, tint = color) => [row, tint, seed, base], world = [snap(ring[0][0]) + at[0], snap(ring[0][1]) + at[1]], deck = deckOf(kind, b, ageOf(...world), toneOf(...world), dice(b.luck * 509 + 1009)), sloped = !!deck?.steep;
   const skin = (name, wall = false) => [wall ? PLAIN : ROOF, PAINT[name], seed, base], floor = deck ? skin(deck.skin) : look(ROOF), brim = deck?.wet ? floor : look(PLAIN), out = { kit: kind, paint: paintName, foot: kit.foot, seed, base, top, first: base + (kit.foot ? storyOf(kit.foot) : 0.5), story: storyOf(kit.front), n: 1, walls: [] };
   const walls = sides(ring), edge = deck && whole && !sloped && walls.map((w, k) => { const v = walls.at(k - 1), t = 0.18 / Math.max(0.35, 1 + v.nx * w.nx + v.ny * w.ny); return [w.a[0] - (v.nx + w.nx) * t, w.a[1] - (v.ny + w.ny) * t]; }); // 난간벽의 안쪽 줄. 두께가 있어야 하늘에서 테두리가 보인다
@@ -148,7 +148,7 @@ function raise(pile, b, i, looks, at, whole = true, rough = false) { // whole이
       continue;
     }
     const trim = kitName === "curtain" || kitName === "modern" || kitName === "mall" ? TRIM : PLAIN;
-    let y = base, foot = short ? (kit.foot || (kitName === "slab" ? null : kit.front)) : kit.foot || (side.long > 4 && kit.under);
+    let y = base, foot = b.over ? null : short ? (kit.foot || (kitName === "slab" ? null : kit.front)) : kit.foot || (side.long > 4 && kit.under);
     if (foot === "hall" && row === kit.side && kit.side !== kit.front && side.long < 17) foot = null;
     if (blank && trim === PLAIN) { // 창이 없는 좁은 벽: 아랫단과 그 위, 두 장이면 된다
       y = foot ? base + (short ? height - 0.6 : storyOf(foot)) : whole ? base + 0.5 : base;
@@ -235,6 +235,29 @@ function steeple(pile, stuff, b, { look, roof, walls }) {
   stuff.box(...m, dir, 1.9, 0.24, top + 11.1, top + 11.36, neon, true);
 }
 
+// 큰길 위에 떠 있는 건물(지상 전철역 따위). 차는 그 밑으로 지난다. 번호와 높이는 tour_pieces.py의 opened()와 같다
+export const OVER = 8, SPAN = 5.8;
+const raised = (b) => ({ ...b, style: 6, base: b.base + SPAN, height: b.height - SPAN, over: true });
+// 그 건물을 받치는 기둥의 자리: 테두리를 따라 서되 차가 지나는 자리는 비운다
+export function pillarsOf(ring, drives) {
+  const out = [], free = (x, y) => drives.every(({ pts, deck }) => deck || pts.every(([ax, ay], i) => {
+    if (!i) return true;
+    const [bx, by] = pts[i - 1], dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + dx * t - x, ay + dy * t - y) > 2.1;
+  }));
+  for (const { a, b, long, nx, ny } of sides(ring)) for (let n = Math.max(1, Math.round(long / 13)), k = 0; k < n; k++) {
+    const t = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * t - nx * 0.7, y = a[1] + (b[1] - a[1]) * t - ny * 0.7;
+    if (long > 5 && free(x, y)) out.push([x, y]);
+  }
+  return out;
+}
+function bridgeOver(pile, stuff, house, i, looks, at, drives) {
+  const b = raised(house), gray = paint("#A7A9A6");
+  stuff.cap(b.ring, b.base, paint("#8F9290"), true);
+  for (const [x, y] of pillarsOf(b.ring, drives)) stuff.rod([x, y, house.base - 1], [x, y, b.base], 0.45, 0.45, gray, 10);
+  return raise(pile, b, i, looks, at);
+}
+
 // 기둥 위에 지붕만 있는 곳. 밑으로 지나다닐 수 있다
 export const postsOf = (ring) => { const [cx, cy] = ring.reduce(([a, b], [x, y]) => [a + x / ring.length, b + y / ring.length], [0, 0]); return ring.filter((p, i) => { const q = ring[(i + 1) % ring.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]) > 2.4; }).map(([x, y]) => { const l = Math.hypot(cx - x, cy - y) || 1; return [x + ((cx - x) / l) * 0.5, y + ((cy - y) / l) * 0.5]; }); };
 
@@ -285,6 +308,7 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
       return;
     }
     if (b.style === 7) { shelter(stuff, b); return; }
+    if (b.style === OVER) { crown(near, stuff, b, bridgeOver(near, stuff, b, i, data.looks, at, shape.street.drives)); return; }
     if (b.height > 500) { spire(near, b); return; }
     if (known.has(i) && estate(b)) { // 단지마다의 생김새로 짓는다. 간판을 달 자리만 여느 집처럼 셈한다
       const [home, floors, number] = known.get(i), block = homeOf(b, home, floors, number);
@@ -309,6 +333,7 @@ export function raiseTown(data, shape, ground, stuff, glow, skip = [], lost = ne
 export function raiseFar(list, looks, at, whole = true, pile = new Walls(20000)) {
   list.forEach((b, i) => {
     if (b.style === 7) return;
+    if (b.style === OVER) b = raised(b);
     if (b.height > 500) { spire(pile, b); return; }
     if (b.home && estate(b)) { b.hue = "#A9A9A4"; raiseAfar(pile, b, whole); return; }
     const plan = raise(pile, b, i, looks, at, false, true);
@@ -327,6 +352,7 @@ export function buildTown(data, shape, ground, renderer, stuff, skip = [], glow 
   shape.around.forEach((b, i) => {
     const away = Math.hypot(...b.ring[0]);
     if (b.style === 7) { if (away < 1300) shelter(stuff, b); return; }
+    if (b.style === OVER) { bridgeOver(near, stuff, b, i, data.looks, [0, 0], shape.street.drives); return; }
     if (b.height > 500) { spire(away < NEAR ? near : far, b); return; }
     if (skip.includes(data.looks[b.look - 1]?.[0]) && names.has(i)) return;
     if (away < NEAR && data.looks[b.look - 1]?.[1] === "old") { // 수십 년 된 상가는 창과 배관까지 하나씩 만든다

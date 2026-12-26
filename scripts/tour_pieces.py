@@ -25,7 +25,7 @@ import numpy as np
 import shapely
 from shapely import STRtree, make_valid
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 from tour_fold import bare, curve, steps, unfold
 
@@ -433,6 +433,64 @@ def pared(model: dict) -> dict:
     return {**model, "around": around, "gone": gone}
 
 
+CAR, SPAN, OVER = 1.1, 5.8, 8  # metres: half the width that a car needs, and the room below a house that stands over a street; the style of such a house
+
+
+def opened(model: dict) -> dict:
+    """Without houses in the way of the cars: a house that reaches into a lane loses that corner, one that a street runs through stands over it,
+    and where neither will do the lane ends before the house and goes on behind it."""
+    around, gone, known = list(model["around"]), model.get("gone", ()), model.get("homes", {})
+    lanes_, slabs = [], []  # number of the drive, how fast, the part of it that lies on the ground, where that begins
+    for d, (_, speed, _, flat, _, *high) in enumerate(model["street"]["drives"]):
+        deck, on = (high + [0, []])[:2] if high else (0, [])
+        if deck:
+            continue
+        line, at = LineString(out_of(flat, 100)), 0.0
+        for a, b in [*((a / 10, b / 10) for a, b in zip(on[1::2], on[2::2])), (line.length, line.length)]:
+            if a - at > 1:
+                lanes_.append((d, speed, part := substring(line, at, a), at))
+                slabs.append(part.buffer(CAR, cap_style="flat"))
+            at = max(at, b)
+    if not slabs:
+        return model
+    tree, dress, shut = STRtree(slabs), {i: (use, look) for i, use, look in model["dress"]}, {}
+    for i, row in enumerate(around):
+        if i in gone or (dress.get(i, (0,))[0] or row[2]) == 7:
+            continue
+        ring = Polygon(out_of(row[0], 10))
+        ring = ring if ring.is_valid else ring.buffer(0)
+        met = [k for k in tree.query(ring, "intersects") if slabs[k].intersection(ring).area > 0.3]
+        if not met:
+            continue
+        way = unary_union([slabs[k] for k in met])
+        left = max(parts(ring.difference(way.buffer(0.1, join_style="mitre")).simplify(0.1), "Polygon"), key=lambda p: p.area, default=None)
+        if left is not None and left.area > 20 and left.area > (0.9 if i in known else 0.6) * ring.area:
+            around[i] = [into(left.exterior.coords[:-1], 10), *row[1:]]
+        elif i not in known and row[1] / 10 > SPAN + 3 and any(lanes_[k][1] >= 8 and lanes_[k][2].intersection(ring).length > 10 for k in met):
+            dress[i] = (OVER, dress.get(i, (0, 0))[1])
+        else:
+            for k in met:
+                d, _, line, start = lanes_[k]
+                for part in parts(line.intersection(ring.buffer(CAR)), "LineString"):
+                    a, b = sorted(start + line.project(Point(part.coords[n])) for n in (0, -1))
+                    shut.setdefault(d, []).append((a - 3, b + 3))
+    drives = []
+    for d, (bus, speed, share, flat, gates, *high) in enumerate(model["street"]["drives"]):
+        if d not in shut:
+            drives.append(model["street"]["drives"][d])
+            continue
+        line, at = LineString(out_of(flat, 100)), 0.0
+        for a, b in [*sorted(shut[d]), (line.length, line.length)]:
+            if a - at > 45:
+                part, more = substring(line, at, a), list(high)
+                if len(more) > 1 and more[1]:
+                    ends = [v for p, q in zip(more[1][1::2], more[1][2::2]) if q > at * 10 and p < a * 10 for v in (max(0, round(p - at * 10)), round(min(q, a * 10) - at * 10))]
+                    more[1] = [more[1][0], *ends] if ends else []
+                drives.append([bus, speed, share, into(part.coords, 100), [[round(s - at * 10), *rest] for s, *rest in gates if at * 10 < s < a * 10], *more])
+            at = max(at, b)
+    return {**model, "around": around, "dress": [[i, *v] for i, v in dress.items()], "street": {**model["street"], "drives": drives}}
+
+
 class Ground:
     """The heights of a finished model: the finest of its grids that reaches there."""
 
@@ -481,6 +539,7 @@ def split(folder: Path, name: str, step: int, lent: list[tuple[int, int]]) -> tu
     i, j = map(int, name.split("_"))
     model = pared(load(folder, name))
     model["homes"] = dwellings(model, i, j, step, folder.parent / "homes.json")
+    model = opened(model)
     ground, far, size = Ground(model), {}, 0
     from tour_core import GROUNDS, graft, held
 

@@ -118,7 +118,7 @@ export function stringAlleys(shape, beside, ground, props, kits, spot, calm = ()
   for (const [list, known] of [[shape.around, true], [beside, false]]) for (const { ring, base = 0, height = 0, style } of list) {
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     if (Math.max(x0, y0) > HALF + 40 || Math.min(x1, y1) < -HALF - 40) continue;
-    homes.put(x0 - 9, y0 - 9, x1 + 9, y1 + 9, { ring, x0, y0, x1, y1, small: Math.hypot(x1 - x0, y1 - y0) < 42, high: known ? height : 0, top: known ? base + height : 999, known, open: style === 7 });
+    homes.put(x0 - 9, y0 - 9, x1 + 9, y1 + 9, { ring, x0, y0, x1, y1, small: Math.hypot(x1 - x0, y1 - y0) < 42, high: known ? height : 0, top: known ? base + height : 999, known, open: style >= 7 });
   }
   const line = (grid, pts, pad, more) => pts.slice(1).forEach((b, i) => { const a = pts[i]; grid.put(Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[0], b[0]) + pad, Math.max(a[1], b[1]) + pad, { a, b, ...more }); });
   const dot = (x, y, gap) => busy.put(x - gap, y - gap, x + gap, y + gap, { a: [x, y], b: [x, y], gap });

@@ -28,7 +28,7 @@ export function strew(around, plans, poles, { fits, claim, reach, high, seed }) 
   }
   around.forEach(({ height, style }, i) => {
     const plan = plans.get(i);
-    if (!plan || style === 7 || height > 24 || height < 3) return;
+    if (!plan || style >= 7 || height > 24 || height < 3) return;
     const home = plan.kit === "villa", shop = plan.foot === "shop";
     if (!home && !shop) return;
     for (const w of plan.walls) {
