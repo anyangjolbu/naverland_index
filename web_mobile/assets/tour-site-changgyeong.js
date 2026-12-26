@@ -1,9 +1,9 @@
 // 창경궁과 종묘: 동쪽을 보는 홍화문과 명정전, 흰 철골의 대온실, 열아홉 칸이 한 지붕 아래 이어진 종묘 정전과 영녕전
-import { circle, rect } from "./tour-mason.js?v=20261226rain1";
-import { sheet, WHITE } from "./tour-site-kit.js?v=20261226rain1";
-import { balustrade, court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261226rain1";
-import { land, small, stage, world } from "./tour-site-changdeok.js?v=20261226rain1";
-import { MADE, paint } from "./tour-world.js?v=20261226rain1";
+import { circle, rect } from "./tour-mason.js?v=20261226rain2";
+import { sheet, WHITE } from "./tour-site-kit.js?v=20261226rain2";
+import { balustrade, court, fence, hall, house, put, wing } from "./tour-site-hanok.js?v=20261226rain2";
+import { land, small, stage, world } from "./tour-site-changdeok.js?v=20261226rain2";
+import { MADE, paint } from "./tour-world.js?v=20261226rain2";
 
 const STONE = paint("#CBC7BD", MADE.stone), HEDGE = paint("#46563A"), PATH = paint("#6E675C", MADE.stone);
 

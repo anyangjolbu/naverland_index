@@ -1,8 +1,8 @@
 // 3D 임장의 담장과 대문: 오래된 동네에서 집과 골목 사이의 마당을 두른 벽돌담, 기와를 얹은 철대문, 담장 너머의 나무.
 // 자료에는 담장이 없다. 골목 가장자리에서 집까지 비어 있는 땅을 재서, 낮은 집의 마당으로 보이는 곳에만 두른다. 거리뷰에서 본 높이와 재료를 따른다.
-import { doorway } from "./tour-alley.js?v=20261226rain1";
-import { tier } from "./tour-tier.js?v=20261226rain1";
-import { MADE, paint } from "./tour-world.js?v=20261226rain1";
+import { doorway } from "./tour-alley.js?v=20261226rain2";
+import { tier } from "./tour-tier.js?v=20261226rain2";
+import { MADE, paint } from "./tour-world.js?v=20261226rain2";
 
 const STEP = 0.6, FLUSH = 1.15, DEEP = 9.4, THICK = 0.2; // 골목을 짚는 간격, 이보다 가까우면 길에 붙은 집, 마당의 가장 깊은 곳, 담의 두께(m)
 const BRICKS = ["#5F2F26", "#6B3A2E", "#553029", "#75503F", "#5E3E34"].map((c) => paint(c, MADE.brick)), PLAIN = ["#BEB9AC", "#A9A294", "#97958D", "#B5AE9B", "#A3A99E"].map((c) => paint(c)), GRANITE = ["#8E8A82", "#A29C90"].map((c) => paint(c, MADE.stone));
