@@ -209,7 +209,7 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
 - **끊기지 않게 하는 규칙**: 조각이 서는 동안에도 차는 달린다. 화면을 그리는 쪽의 일 하나는 몇 ms를 넘지 않게 `tray`에 잘게 나눠 넣고, 글자를 그리는 것 같은 셈은 일꾼(`tour-maker.js`)에 맡긴다. 숫자로 된 큰 그림은 `slices`(`tour-feed.js`)로 0.5MB씩 올린다. 셰이더는 마지막 재료가 버려질 때 함께 사라지고 다음에 다시 지어지므로(PC에서 0.1~0.9초), 생겼다 없어지는 것의 재료는 종류마다 하나를 쥐고 있는다.
 
 건물의 윤곽, 층수, 높이, 쓰임은 국토교통부의 [GIS건물통합정보](https://www.vworld.kr/dtmk/dtmk_ntads_s002.do?svcCde=NA&dsId=18)(CC BY)에서, 길과
-땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.
+땅, 단지 이름은 OpenStreetMap에서 온다. 대장보다 늦게 지은 단지는 지도의 것을 쓴다(`scripts/tour_register.py`). 화면에 뜨는 동 이름은 대장의 건물마다 적힌 법정동이다(`scripts/tour_dongs.py <AL_D010_11_….zip>`이 `tour/dongs.json.br`과 `tiles.json`의 이름을 고친다). 다리와 고가의 높이는 자료에 없어 이어지는 길과 밑을 지나는 것에서 셈한다(`scripts/tour_decks.py`). 한강과 개천가의 자전거길과 산책로는 물가에서 푹 꺼지는 땅을 따라가지 않도록, 땅 위에 매끈한 띠로 따로 깐다(`scripts/tour_paths.py`, 조각의 `decks`에서 종류 4와 5, 높이는 cm). 화면 아래에 두 출처를 함께 적는다.
 
 1. 브이월드에 로그인해 GIS건물통합정보의 서울특별시 전체데이터(SHP)를 받는다.
 2. `pip install osmium shapely pillow brotli pyshp pyproj`

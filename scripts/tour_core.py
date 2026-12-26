@@ -2,12 +2,13 @@
 
     python scripts/tour_core.py work/tiles 107613=garden.json
 
-A complex gets the detail of 아크로리버파크 in three steps, and no district is built again for it:
+A complex gets the detail of 아크로리버파크 in four steps, and no district is built again for it:
 1. a row in GROUNDS: the model it was made in, where that stands, the tiles its grounds reach into, and the styles of its houses
    (a module like tour-acro.js, listed in STYLES of tour-core.js);
 2. this script, which writes c/<id>.json.br from the model and from garden.json, what the browser planted there (plots, trees, pines, spots);
-3. tour_pieces.py --only <those tiles>, which cuts their near pieces again with graft(): out go the plain houses and trees on the plots.
-tour-core.js puts up the houses and the gardens when one of those pieces is wanted, and takes them down after the last one.
+3. tour_pieces.py --only <those tiles>, which cuts their near pieces again with graft(): out go the plain houses and trees on the plots;
+4. its plots in PLOTS of tour-core.js, in whole metres, so that the plain houses of the far blocks go too when its towers stand.
+tour-core.js puts up the gardens when one of those pieces is wanted, and takes them down after the last one. The towers stand as far as the city is drawn.
 Metres in a file count from `at`, which counts from the middle of tile 0,0.
 """
 

@@ -940,6 +940,22 @@ def test_hills_have_a_forest_floor_bushes_and_rocks():
     assert "if (!AROUND.some(([u, v]) => ground.wildAt(" in wild and "if (!on) {" in wild
 
 
+def test_the_hand_built_towers_stand_as_far_as_the_city():
+    import brotli
+
+    core, maker, stream = CODE["tour-core.js"], CODE["tour-maker.js"], CODE["tour-stream.js"]
+    # 탑과 마당을 따로 세운다. 탑은 먼 도시가 보이는 데까지 서 있고, 마당은 그 땅과 함께 오간다
+    assert "export class Hull" in core and "async function hull(id)" in maker and "d <= FAR[tier.level]) out.push({ kind: \"hull\"" in stream
+    assert "gap(gx, gy, box) > FAR[tier.level] + 900) this.strip(id)" in stream
+    # 탑이 서면 그 자리의 흔한 집들을 감춘다. 중간 거리의 것도 먼 거리의 것도
+    assert "mesh.userData.core ? !this.hulls.has(mesh.userData.core)" in stream and "&& !this.hulls.has(mesh.userData.core);" in stream
+    # 먼 집 가운데 어느 것이 단지의 것인지 가리는 땅의 금은 단지의 자료와 같다
+    plots = json.loads(re.sub(r",(\s*[\]}])", r"\1", re.search(r"PLOTS = \{ 107613: (\[.*?\n\]) \}", core, re.S)[1]))
+    real = json.loads(brotli.decompress((ASSETS / "tour/t/c/107613.json.br").read_bytes()))
+    assert real["at"] == [0, 0] and [len(r) for r in plots] == [len(r) for r in real["plots"]]
+    assert all(abs(a - b) <= 0.51 for r, s in zip(plots, real["plots"]) for p, q in zip(r, s) for a, b in zip(p, q))
+
+
 def test_wires_hang_on_poles_and_leaves_stay_outside():
     alley, tree, maker = CODE["tour-alley.js"], CODE["tour-tree.js"], CODE["tour-maker.js"]
     # 금 위의 전봇대는 제 줄이 없어도 선다. 옆 조각의 줄이 거기에 걸려 있다
