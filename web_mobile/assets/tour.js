@@ -934,7 +934,7 @@ class Tour {
   // 1층 가게의 안(tour-shops.js). 거리에 서고 조금 뒤에 받는다
   stores(dt) {
     if (this.shops) this.shops.tick(dt);
-    else if (!this.shopping && this.stream && this.mode === "walk" && (this.stood = (this.stood || 0) + dt) > 1.5) this.shopping = import("./tour-shops.js?v=20261226shops1").then(({ Shops }) => { if (this.scene) this.shops = new Shops(this); }, (e) => console.warn("가게 안을 받지 못했다", e));
+    else if (!this.shopping && this.stream && this.mode === "walk" && (this.stood = (this.stood || 0) + dt) > 1.5) this.shopping = import("./tour-shops.js?v=20261226shops1").then(({ Shops }) => { if (this.scene) this.shops = new Shops(this); }, (e) => { console.warn("가게 안을 받지 못했다", e); setTimeout(() => { this.shopping = null; }, 8000); });
   }
 
   // 건물 안(tour-inside.js). 걷기 시작하고 조금 뒤에 받는다
