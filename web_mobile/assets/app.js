@@ -1,4 +1,4 @@
-import { mountReportTab } from "./report.js?v=20261222a";
+import { mountReportTab } from "./report.js?v=20261227a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
@@ -6,9 +6,9 @@ import { drawHistory } from "./history.js?v=20261227bridge1";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
-import { taxPanel } from "./tax-view.js?v=20261226tax1";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261227bridge1";
-import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227bridge1";
+import { taxPanel } from "./tax-view.js?v=20261227gongsi1";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261227links";
+import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227cars2";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
@@ -1287,7 +1287,7 @@ function openSheet(complexNo) {
       </div>
       <div class="price-col num">
         <div class="price-now" style="font-size:22px;">${esc(fmtEok(l.price))}</div>
-        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 리치고`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
+        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 기준`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
       </div>
     </div>
 
@@ -1417,7 +1417,6 @@ function openSheet(complexNo) {
 
   document.getElementById("sheet-footer").innerHTML = `
     <button id="sheet-star-btn" class="sheet-star" style="color:${l.watched ? "#F59E0B" : "#94A3B8"};">${l.watched ? "★" : "☆"}</button>
-    <a href="https://m.richgo.ai/realty/danji/${esc(l.richgo_id)}" target="_blank" rel="noopener noreferrer" class="sheet-link-sec">리치고 ↗</a>
     <a href="https://fin.land.naver.com/complexes/${esc(l.complex_no)}" target="_blank" rel="noopener noreferrer" class="sheet-link-pri">네이버 부동산 매물 확인 ↗</a>
   `;
   document.getElementById("sheet-star-btn").onclick = () => toggleWatch(l.complex_no);
@@ -2131,8 +2130,9 @@ connectSSE();
   const q = new URLSearchParams(location.search), room = q.get("room") || "";
   if (!/^[A-Za-z0-9_-]{8,32}$/.test(room)) return;
   const tile = q.get("t") || "", x = Number(q.get("x")), y = Number(q.get("y"));
+  const h = q.has("h") ? Number(q.get("h")) : NaN; // 친구가 선 발의 높이
   const town = /^-?\d{1,2}_-?\d{1,2}$/.test(tile) && Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1000 && Math.abs(y) <= 1000
-    ? { name: "함께 임장", place: "초대 링크", tile, at: [x, y] }
+    ? { name: "함께 임장", place: "초대 링크", tile, at: Number.isFinite(h) && Math.abs(h) <= 1000 ? [x, y, h] : [x, y] }
     : null;
   openVisit(VISITS[0].no, town);
 })();

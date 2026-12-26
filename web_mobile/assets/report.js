@@ -1399,7 +1399,6 @@ function renderBargainSection(root, d) {
             <span style="padding:1px 6px;border-radius:6px;background:#E2E8F0;color:#334155;font-weight:700;">고점(${fmtEok(b.peakP)}) ${b.peak}%</span>
           </div>
           <div style="display:flex;gap:8px;">
-            <a href="https://m.richgo.ai/realty/danji/${esc(b.rid)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#475569;">리치고↗</a>
             <a href="https://fin.land.naver.com/complexes/${esc(b.cno)}" target="_blank" rel="noopener noreferrer" style="font-weight:800;color:#2563EB;">네이버↗</a>
           </div>
         </div>

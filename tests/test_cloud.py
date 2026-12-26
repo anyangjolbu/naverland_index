@@ -101,6 +101,7 @@ def test_work_keeps_it_awake(db_path, monkeypatch):
     sched, inside, go = MonitorScheduler(db_path), threading.Event(), threading.Event()
     monkeypatch.setattr("server.scheduler.market_data.refresh", lambda path: (inside.set(), go.wait(5)))
     monkeypatch.setattr("server.scheduler.seoul_deals.refresh", lambda path: [])
+    monkeypatch.setattr("server.scheduler.gongsi.refresh", lambda path: False)
     monkeypatch.setattr(sched, "_prepare_market", lambda: None)
     assert not sched.at_work()
     worker = threading.Thread(target=sched._update_statistics)

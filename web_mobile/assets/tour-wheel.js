@@ -301,7 +301,7 @@ export class Wheel {
 
   place(x, y) { // 차에서 나온 몸을 그 자리에 세운다
     const { me, footing, hero, pivot } = this.tour, h = footing.floor(x, y, me.h + 0.3);
-    Object.assign(me, { x, y, h: h.place === "high" ? this.tour.standHigh(x, y) : h.h, vx: 0, vy: 0, vh: 0, speed: 0, up: false, on: null });
+    Object.assign(me, { x, y, h: h.place === "high" ? this.tour.standHigh(x, y, me.h) : h.h, vx: 0, vy: 0, vh: 0, speed: 0, up: false, on: null });
     Object.assign(pivot, { x, y, h: me.h });
     hero.reset();
   }
@@ -683,7 +683,7 @@ export class Wheel {
     const free = footing.clear(pivot.x, pivot.y, up, tx, ty, th), near = free < 1 ? Math.max(0.12, free - 0.3 / far) : 1, b = view.back = free < view.back ? near : drift(view.back, near, 4, dt), x = mix(pivot.x, tx, b), y = mix(pivot.y, ty, b), low = footing.floor(x, y, car.h);
     tour.hidden = false;
     view.gap = far * b;
-    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.35), low.roof - 0.22), heading: H, pitch: P, fov: (wide ? 54 : 70) + 18 * fast };
+    return { x, y, h: Math.min(Math.max(mix(up, th, b), low.h + 0.35), low.roof - 0.22), heading: H, pitch: P, fov: (360 / Math.PI) * Math.atan(Math.tan(((wide ? 54 : 70) + 18 * fast) * (Math.PI / 360)) / view.near) };
   }
 
   // ── 구역을 넘거나 다시 열 때 ──────────────────────────────

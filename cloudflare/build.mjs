@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFi
 import { createHash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild"; // comes with wrangler
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, ".."), MADE = join(HERE, "made"), PUBLIC = join(MADE, "public");
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(join(dir, f.name)) : [join(dir, f.name)]));
@@ -13,14 +14,16 @@ rmSync(MADE, { recursive: true, force: true });
 mkdirSync(PUBLIC, { recursive: true });
 cpSync(join(REPO, "web_mobile/assets"), join(PUBLIC, "mobile/assets"), { recursive: true });
 cpSync(join(REPO, "web/assets"), join(PUBLIC, "assets"), { recursive: true });
-copyFileSync(join(REPO, "web_mobile/index.html"), join(PUBLIC, "index.html"));
-copyFileSync(join(REPO, "web/index.html"), join(PUBLIC, "desktop.html"));
+// Not as .html: Pages would send /index.html on to / by itself, and answer every unknown address with it
+mkdirSync(join(PUBLIC, "pages"));
+copyFileSync(join(REPO, "web_mobile/index.html"), join(PUBLIC, "pages/home.txt"));
+copyFileSync(join(REPO, "web/index.html"), join(PUBLIC, "pages/desktop.txt"));
 
 const files = walk(PUBLIC), large = files.filter((f) => statSync(f).size > 25 * 1024 * 1024);
 if (large.length || files.length > 100_000) throw new Error(`too large for Cloudflare: ${large.join(", ") || files.length + " files"}`);
 
 const tags = new Set();
-for (const f of files) if (/\.(js|html|css|json)$/.test(f)) {
+for (const f of files) if (/\.(js|txt|css|json)$/.test(f)) {
   const text = readFileSync(f, "utf8");
   for (const [, tag] of text.matchAll(/[?&]v=([\w.-]+)/g)) tags.add(tag);
   for (const [, tag] of text.matchAll(/_VER\s*=\s*"([\w.-]+)"/g)) tags.add(tag);
@@ -34,4 +37,7 @@ for (const [name, f] of inside) sum.update(name + "\0").update(readFileSync(f, "
 const code = sum.digest("hex").slice(0, 16);
 
 writeFileSync(join(MADE, "build.js"), `export const CODE = ${JSON.stringify(code)};\nexport const TAGS = ${JSON.stringify([...tags].sort())};\n`);
+// The front door as Pages wants it: one file beside the others. A plain Worker must not send it as a file
+await build({ entryPoints: [join(HERE, "front.js")], outfile: join(PUBLIC, "_worker.js"), bundle: true, format: "esm", logLevel: "error" });
+writeFileSync(join(PUBLIC, ".assetsignore"), "_worker.js\n");
 console.log(`${files.length} files, ${tags.size} tags, server ${code}`);

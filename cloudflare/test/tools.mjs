@@ -13,11 +13,11 @@ let bad = 0;
 
 export function python(program, env) { return spawn(process.env.PYTHON || "python", ["-c", program], { cwd: REPO, env: { ...process.env, ...env }, stdio: ["ignore", "ignore", out] }); }
 
-/** Starts the front as the settings file says and waits until it answers. Returns the program. */
+/** Starts the front and waits until it answers: as Pages does it, or as a Worker with this settings file. Returns the program. */
 export async function front(settings, ...more) {
   const few = join(spare, "public"); // not all files, so that it starts quickly
-  for (const f of ["index.html", "desktop.html", "mobile/assets/app.js", "mobile/assets/tour/t/pieces.json.br", "assets/icon.svg"]) { mkdirSync(dirname(join(few, f)), { recursive: true }); copyFileSync(join(HERE, "../made/public", f), join(few, f)); }
-  const program = spawn(process.execPath, [join(HERE, "../node_modules/wrangler/bin/wrangler.js"), "dev", "-c", join(HERE, settings), "--assets", few, "--port", String(FRONT), "--persist-to", join(spare, "store"), "--test-scheduled", "--show-interactive-dev-session=false", ...more], { env: { ...process.env, CI: "1", IMJANG_TRIAL: "1", WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" }, stdio: ["ignore", out, out] });
+  for (const f of ["pages/home.txt", "pages/desktop.txt", "_worker.js", ".assetsignore", "mobile/assets/app.js", "mobile/assets/tour/t/pieces.json.br", "assets/icon.svg"]) { mkdirSync(dirname(join(few, f)), { recursive: true }); copyFileSync(join(HERE, "../made/public", f), join(few, f)); }
+  const program = spawn(process.execPath, [join(HERE, "../node_modules/wrangler/bin/wrangler.js"), ...(settings ? ["dev", "-c", join(HERE, settings), "--assets", few, "--test-scheduled"] : ["pages", "dev", few, "--compatibility-date", "2026-12-20"]), "--port", String(FRONT), "--persist-to", join(spare, "store"), "--show-interactive-dev-session=false", ...more], { cwd: settings ? undefined : spare, env: { ...process.env, CI: "1", IMJANG_TRIAL: "1", WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" }, stdio: ["ignore", out, out] });
   if (!await until(() => fetch(at + "/assets/icon.svg").then((r) => r.ok, () => false), 25000)) { program.kill(); throw new Error("the front did not start"); }
   return program;
 }

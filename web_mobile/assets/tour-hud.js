@@ -4,6 +4,8 @@ const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>'),
+  moon: svg('<path d="M19.8 14.2A8.2 8.2 0 0 1 9.8 4.2a8.2 8.2 0 1 0 10 10z"/>'),
+  rain: svg('<path d="M7.2 14.6a4 4 0 0 1-.3-8 5.3 5.3 0 0 1 10.1 1.2 3.4 3.4 0 0 1 .3 6.800z"/><path d="M8.600 17.600l-1 2.600M12.600 17.600l-1 2.600M16.600 17.600l-1 2.600"/>'),
   pin: svg('<path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
   drone: svg('<circle cx="5.6" cy="6.6" r="2.6"/><circle cx="18.4" cy="6.6" r="2.6"/><circle cx="5.6" cy="17.4" r="2.6"/><circle cx="18.4" cy="17.4" r="2.6"/><path d="M7.6 8.5l2.6 2M16.4 8.5l-2.6 2M7.6 15.5l2.6-2M16.4 15.5l-2.6-2"/><rect x="10" y="10" width="4" height="4" rx="1"/>'),
   board: svg('<circle cx="5.4" cy="18.6" r="2.2"/><circle cx="18.8" cy="18.6" r="2.2"/><path d="M12.6 3.6h3.1l2.6 12.8M7.6 18.6h5.6c1.9 0 2.4-2.2 5.1-2.2"/>'),
@@ -325,7 +327,11 @@ export class Hud {
 
   drive(on) { this.root.classList.toggle("driving", on); } // 운전하는 동안에는 오른쪽 단추가 페달로 바뀐다
 
-  clock(minute) { this.$("[data-clock]").textContent = clock(minute); }
+  clock(minute, sky = "sun") { // sky: 낮이면 sun, 해가 졌으면 moon, 비가 오면 rain
+    const at = this.$("[data-clock]");
+    at.textContent = clock(minute);
+    if ((at.dataset.sky || "sun") !== sky) { at.dataset.sky = sky; at.previousElementSibling.outerHTML = ICON[sky]; }
+  }
 
   pressed(name, on) { const b = this.$(`.tour-pad [data-do="${name}"]`); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }
 
@@ -558,13 +564,13 @@ export const DAYS = [["now", "지금"], ["spring", "봄"], ["summer", "여름"],
 
 export function timeHtml({ day, minute, playing, note, rain }) {
   return `<header><h2>날짜와 시간</h2><button data-do="shut" aria-label="닫기">${ICON.close}</button></header>
-  <div class="tour-chips">${DAYS.map(([key, name]) => `<button data-day="${key}" class="${key === day ? "on" : ""}">${name}</button>`).join("")}</div>
-  <div class="tour-chips" style="grid-template-columns:1fr 1fr;margin-top:6px"><button data-do="dry" class="${rain ? "" : "on"}">맑음</button><button data-do="rain" class="${rain ? "on" : ""}">비</button></div>
+  <div class="tour-when"><div class="tour-chips">${DAYS.map(([key, name]) => `<button data-day="${key}" class="${key === day ? "on" : ""}">${name}</button>`).join("")}</div>
+  <div class="tour-chips two"><button data-do="dry" class="${rain ? "" : "on"}">맑음</button><button data-do="rain" class="${rain ? "on" : ""}">비</button></div></div>
   <p class="tour-hour num"><b>${clock(minute)}</b><span>${safe(note)}</span></p>
   <input type="range" data-slide="hour" min="300" max="1430" step="5" value="${minute}" aria-label="시각" />
   <div class="tour-ticks num"><span>5시</span><span>9시</span><span>13시</span><span>17시</span><span>21시</span></div>
-  <div class="tour-chips slim"><button data-do="noon">한낮</button><button data-do="dusk">해 질 녘</button><button data-do="night">야경</button></div>
-  <button class="tour-play" data-do="play">${playing ? `${ICON.stop}<span>멈추기</span>` : `${ICON.play}<span>하루 빠르게 보기</span>`}</button>`;
+  <div class="tour-quick"><div class="tour-chips slim"><button data-do="noon">한낮</button><button data-do="dusk">해 질 녘</button><button data-do="night">야경</button></div>
+  <button class="tour-play" data-do="play">${playing ? `${ICON.stop}<span>멈추기</span>` : `${ICON.play}<span>하루 빠르게 보기</span>`}</button></div>`;
 }
 
 // 창밖을 볼 때와 드론에서 창을 골랐을 때 아래에 놓이는 카드
@@ -606,9 +612,6 @@ const CUTS = [
   { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261227day", cls: "cut", tag: "아크로리버파크 · 반포동" },
   { img: "load-one-m.webp", wide: "load-one-w.webp", v: "20261227day", cls: "cut", tag: "래미안 원베일리 · 반포동" },
   { img: "load-han-m.webp", wide: "load-han-w.webp", v: "20261227day", cls: "cut", tag: "한강 전망 · 성수동 트리마제" },
-  { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
-  { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },
-  { img: "load-geunjeong-m.webp", wide: "load-geunjeong-w.webp", v: "20261226cuts", cls: "cut", tag: "경복궁 근정전" },
 ];
 const TURN = "tour-cut", HOLD = 4200; // 다음에 열 때 먼저 보일 컷을 적어 두는 이름, 한 컷을 보이는 시간(ms)
 function lineup() { // 여는 동안 두세 컷만 지나가므로, 열 때마다 다른 컷부터 보인다

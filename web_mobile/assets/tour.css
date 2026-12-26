@@ -112,7 +112,7 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 
 /* PC: 마우스로 둘러보는 동안의 가운데 점, 자판 이름, 조작 안내 */
 .tour-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.25px rgba(0, 0, 0, 0.45); pointer-events: none; display: none; }
-.tour.desk.mine[data-mode="walk"] .tour-dot { display: block; }
+.tour.desk[data-mode="walk"]:is(.mine, :not(.driving)) .tour-dot { display: block; }
 .tour-cross:not([hidden]) ~ .tour-dot { display: none !important; }
 .tour.desk .tour-stick, .tour:not(.desk) :is(.tour-keys, .tour-help) { display: none; }
 .tour kbd { display: inline-block; min-width: 23px; padding: 1px 6px 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.35); font: inherit; font-size: 12px; font-weight: 700; text-align: center; }
@@ -156,7 +156,7 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-legend em i { width: 12px; height: 12px; border-radius: 4px; }
 
 /* 집 카드 */
-.tour-card { position: absolute; left: var(--left); right: var(--right); bottom: calc(var(--bottom) + 8px); padding: 14px 16px; border-radius: 22px; background: rgba(13, 17, 23, 0.84); box-shadow: inset 0 0 0 1px var(--line); }
+.tour-card { position: absolute; left: var(--left); right: var(--right); bottom: calc(var(--bottom) + 16px); padding: 14px 16px; border-radius: 22px; background: rgba(13, 17, 23, 0.84); box-shadow: inset 0 0 0 1px var(--line); }
 .tour-card header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .tour-card header b { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
 .tour-card header button { width: 46px; height: 44px; display: grid; place-items: center; border-radius: 13px; }
@@ -166,6 +166,8 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-floor { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 13px; font-weight: 700; }
 .tour-floor input { flex: 1; min-width: 0; }
 .tour-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tour-chips.two { grid-template-columns: 1fr 1fr; }
+.tour-when { display: grid; gap: 6px; }
 .tour-chips button { height: 44px; padding: 0 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .tour-chips button.on { background: #fff; color: #10141A; font-weight: 800; }
 .tour-sheet[data-name="towns"] .tour-chips { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
@@ -220,7 +222,8 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-sheet[data-name="time"] .tour-chips.slim { margin-bottom: 14px; }
 .tour-play { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 50px; border-radius: 15px; background: rgba(255, 255, 255, 0.12) !important; font-size: 15.5px; font-weight: 800; }
 .tour-sheet[data-name="time"] .tour-sheet-back { background: none; }
-.tour-sheet[data-name="time"] section { background: rgba(16, 21, 28, 0.9); }
+.tour-sheet[data-name="time"] section { background: rgba(16, 21, 28, 0.9); overflow-y: auto; }
+.tour-sheet[data-name="time"] section > * { flex: none; }
 
 .tour input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; margin: 0; background: none; touch-action: none; cursor: pointer; }
 .tour input[type="range"]::-webkit-slider-runnable-track { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.24); }
@@ -345,6 +348,11 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 @media (orientation: portrait) and (max-height: 700px) {
   .tour-say { top: calc(var(--top) + 226px); }
 }
+/* 집 정보 카드가 오른쪽 위 단추들과 만나는 키. 단추 왼쪽에 놓는다 */
+@media (orientation: portrait) and (max-height: 860px) and (max-width: 699px) {
+  .tour[data-mode="walk"] .tour-card { right: calc(var(--right) + 66px); }
+  .tour[data-mode="walk"] .tour-card dd { flex-wrap: wrap; gap: 0 10px; }
+}
 /* 가로로 든 폰 */
 @media (orientation: landscape) and (max-height: 560px) {
   .tour-radar { width: 100px; height: 100px; }
@@ -357,6 +365,8 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
   .tour-say { top: calc(var(--top) + 122px); }
   .tour-stick { left: 128px; }
   .tour-card, .tour[data-mode="drone"] .tour-card { left: auto; right: var(--right); bottom: calc(var(--bottom) + 2px); width: 350px; padding: 8px 14px 12px; }
+  .tour[data-mode="home"] .tour-card { bottom: calc(var(--bottom) + 16px); }
+  .tour[data-mode="walk"] .tour-card { left: calc(50% - 175px); right: auto; bottom: calc(var(--bottom) + 78px); }
   .tour-card dl { margin-top: 6px; }
   .tour-card footer { margin-top: 8px; }
   .tour-card footer button { height: 44px; }
@@ -369,6 +379,10 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
   .tour-scroll, .tour-sheet[data-name="places"] footer { grid-column: 2; }
   .tour-scroll h3:first-child { margin-top: 0 !important; }
   .tour-sheet[data-name="time"] section { padding-top: 6px; }
+  .tour-when { grid-template-columns: 5fr 2fr; }
+  .tour-quick { display: flex; align-items: center; gap: 10px; }
+  .tour-sheet[data-name="time"] .tour-quick .slim { flex: none; margin: 0; padding: 0; }
+  .tour-play { flex: 1; width: auto; height: 44px; }
   .tour-load-foot { display: none; }
   .tour-load-panel { max-width: 460px; padding: 10px 14px; margin-bottom: 8px; }
 }
@@ -394,6 +408,7 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 .tour-tag.peer::after { border-top-color: rgba(16, 24, 38, 0.86); }
 .tour-tools [data-do="multi"].mp-on { background: rgba(16, 185, 129, 0.88); color: #052014; box-shadow: none; }
 .tour-tools [data-do="multi"].mp-wait { background: rgba(245, 158, 11, 0.86); color: #201703; box-shadow: none; }
+.tour-mp-body, .tour-mp-field, .tour-mp-card { grid-template-columns: minmax(0, 1fr); } /* 폭 360에서도 넘치지 않게 */
 .tour-mp-body { display: grid; gap: 12px; padding-bottom: 6px; }
 .tour-mp-status { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-size: 13.5px; }
 .tour-mp-status i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #94A3B8; }

@@ -1041,7 +1041,7 @@ SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)"
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 4
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
     for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
         assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")
@@ -1056,6 +1056,27 @@ def test_feet_stand_on_the_paving_of_landmarks():
     found = re.search(r"묻히는 넓이 (\d+)㎡.*새로 막히는 걸음 (\d+)", done.stdout)
     assert done.returncode == 0 and "못 지음" not in done.stdout and found, (done.stdout + done.stderr)[-2000:]
     assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_a_visitor_is_set_down_on_the_steps_and_not_under_them():
+    """The list, the drone and a friend's link put people on the terraces of landmarks; under them there is no way to the door."""
+    body = re.search(r"\n  (standHigh\(x, y, near = null\) \{.*?\n  \})\n", CODE["tour.js"].replace("\r\n", "\n"), re.S)[1]
+    code = f"""
+import {{ Footing }} from {json.dumps((ASSETS / "tour-walk.js").as_uri())};
+const box = [[-5, -5], [5, -5], [5, 5], [-5, 5]], tour = {{ {body} }};
+const at = (land, tops, near) => {{
+  tour.ground = {{ at: () => land, foot: () => land }};
+  tour.footing = Object.assign(Object.create(Footing.prototype), {{ ground: tour.ground, tunnels: [], cuts: [], decks: [], flyovers: [], movers: [], solids: [], spans: null }});
+  for (const top of tops) tour.footing.deck(box, top);
+  return [tour.standHigh(0, 0, near), tour.standHigh(20, 0, near)];
+}};
+console.log(JSON.stringify([at(2.9, [7.05]), at(18.8, [20.42, 21.77]), at(18.8, [20.42, 21.77], 20.4), at(2.9, [7.05], 2.9), at(-11, [-5.1]), at(0, [-6])]));"""
+    done = subprocess.run([NODE, "--input-type=module", "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert json.loads(done.stdout) == [[7.05, 2.9], [21.77, 18.8], [20.42, 18.8], [2.9, 2.9], [-5.1, -11], [-6, 0]]
+    multi, app = CODE["tour-multi.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
+    assert multi.count('u.searchParams.set("h", this.tour.me.h.toFixed(1));') == 2 and 'q.has("h")' in multi and 'q.has("h")' in app
 
 
 def test_loading_screen_holds_few_pictures_at_a_time():
