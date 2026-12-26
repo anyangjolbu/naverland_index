@@ -1,8 +1,8 @@
 // 세종문화회관 대극장 안: 트래버틴 기둥이 선 로비에서 붉은 융단의 굽은 계단이 2층으로 오르고, 뒷문을 열면 주황빛 나무벽의 큰 객석이다.
 // 자주색 판에 금빛 박쥐를 붙인 난간, 금빛 문살 창, 붉은 의자와 세 층의 객석, 무대를 볼 때 오른쪽 벽의 파이프오르간은 사진을 보고 지었다.
 // 객석의 줄은 무대 안쪽의 한 점 O(0, 72)를 가운데로 돈다. pol(r, t)는 O에서 r, 가운데에서 오른쪽으로 t도인 자리다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227cars2";
-import * as D from "./tour-decor.js?v=20261227cars2";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227cuts4";
+import * as D from "./tour-decor.js?v=20261227cuts4";
 
 export const SITE = {
   name: "세종문화회관 대극장", short: "세종대극장", at: [-1572.5, 7358.92], n: [0.99982, 0.0192], h: 13.89, wide: 6, tall: 3, porch: 6.8,
