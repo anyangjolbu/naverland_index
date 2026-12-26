@@ -1,7 +1,7 @@
 // 서울고속버스터미널 경부선 1층의 안: 매표소와 대합실을 지나 유리문 밖 승차장까지.
 // 짙은 나무 벽과 긴 매표대, 그 위에 이어진 검은 전광판과 크림색 벽의 흰 글자, 나무 살 칸막이와 길쭉한 천장등, 붉은 바닥의 승차장은 2020년 서울시가 올린 사진의 모습을 따랐다.
-import { box4, skin, tint } from "./tour-nook.js?v=20261226inside17";
-import * as D from "./tour-decor.js?v=20261226inside17";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227day";
+import * as D from "./tour-decor.js?v=20261227day";
 
 // 문은 겉모습(tour-site-banpo.js의 express)의 서쪽 1층 유리벽, 버팀벽 사이의 한가운데 [a 2.8, b -16.5]
 export const SITE = {
