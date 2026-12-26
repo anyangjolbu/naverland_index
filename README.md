@@ -86,10 +86,13 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 멈추고, 그 뒤에는 날짜를 새로 넣어야 다시 켜진다. 까닭은 `/api/status`의 `richgo.refused`에 나온다. 이렇게 받은 호가는 지수 계산에는 아직 들어가지 않는다.
 
 **네이버 직접 수집(`server/naver_offers.py`)**: `fin.land.naver.com`의 `/front-api/v1`에서 단지별 평형 그룹과 매매 호가를
-직접 읽는다. 인증·토큰 없이 집 PC IP에서만 되고, **Railway(해외 클라우드 IP)에서는 부동산 도메인이 응답하지 않는다**
-(2026-12-26 확인: `fin/m.land/new.land.naver.com` 은 read timeout, `www.naver.com` 은 정상). 집 PC에서 실행한 수집기가
-`/api/ingest/offers`로 보내면 Railway 앱이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의
-`NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
+직접 읽는다. 2026-12-26 확인 결과 **Railway US West** 에서는 `fin/m/new.land.naver.com` 이 TCP·TLS 연결까지는 되지만
+HTTP 응답이 오지 않고(read timeout) `www.naver.com` 만 정상이었다. 반면 같은 Railway 프로젝트의
+**Southeast Asia(싱가포르, `asia-southeast1`)** 서비스에서는 `fin.land.naver.com` 이 **200 OK** 로 응답했다.
+그래서 상시 수집은 Railway 싱가포르 워커 서비스 **`naver-crawler-sg`**(같은 저장소, `NAVERLAND_ROLE=crawler`)가 맡는다.
+KST 08:10·14:10·20:10 에 전체 단지를 수집해 `/api/ingest/offers`로 보내며, 메인 앱(US West, 볼륨 유지)이 그 값을 DB에
+저장해 화면에 반영한다. 수집 토큰은 Railway의 `NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
+집 PC의 데스크톱 앱은 수동 보조 수집기로 그대로 쓸 수 있다.
 
 **호가수집기 데스크톱 앱(`naver_crawler.py`)이 기본 수집 방법이다.** 바탕화면 `네이버 호가 수집기` 바로가기나
 `scripts\naver_crawler.bat`로 실행한다(의존성: `requirements-desktop.txt` — customtkinter·pillow·pystray). 웹앱과 같은

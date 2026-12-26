@@ -24,6 +24,7 @@
 - `fin.land.naver.com/front-api/v1`의 `complex/pyeongGroups`·`complex/asking-price`로 평형별 매매 호가를 직접 받는 `server/naver_offers.py`를 추가했다. 평형 그룹의 모든 하위 평형을 합쳐 59·84㎡ 최저 호가와 매물 수를 계산한다.
 - Railway 클라우드 IP에서는 `fin.land.naver.com`·`m.land.naver.com`·`new.land.naver.com` 이 응답하지 않고 read timeout 이 난다(`www.naver.com` 은 정상). 그래서 Railway가 직접 긁지 않고, 집 PC에서 실행한 수집기가 `POST /api/ingest/offers`(토큰 `NAVERLAND_INGEST_TOKEN`)로 결과를 보내 저장하는 구조로 바꿨다. `scripts\naver_sync.bat`로 전체 단지를 돌릴 수 있다.
 - 헬리오시티·파크리오·올림픽파크포레온 3곳으로 시험 전송해 라이브 화면에 네이버 값(예: 헬리오시티 59㎡ 230,000만원·172건)이 반영되는 것을 확인했다.
+- **서버 직접 접근 원인 규명 및 싱가포르 워커**: Railway US West 컨테이너에서 TCP 138ms·TLS 140ms 로 연결은 되지만 HTTP 응답이 0바이트인 채 timeout 됐다. 같은 저장소를 Railway Southeast Asia(싱가포르) 서비스로 띄우자 `fin.land.naver.com` 이 200 OK 를 돌려줬다(지역 IP 대역 차단). 이를 이용해 싱가포르 워커 서비스 `naver-crawler-sg`(`NAVERLAND_ROLE=crawler`, `server/crawler_worker.py`)를 상시 운영한다. KST 08:10·14:10·20:10 전체 수집 → `/api/ingest/offers` 전송, 메인 US West 앱·볼륨은 그대로 둔다.
 - **데스크톱 GUI(`naver_crawler.py`)**: 웹앱(GTA임장)과 같은 밝은 카드형 테마, 전 화면 Pretendard 폰트, 진한 글자색으로 가독성을 높였다. 상단 **최신화 대시보드**(도넛·스택바·강조된 마지막 반영 배지·서울/경기·59/84㎡별·미수집)와 **가격대 분포·지역별 최신화·최근 7일 추이 그래프**를 추가하고, 단지 표에 지역·세대수·최신화 시간을 넣어 빈 공간을 줄였다. `GET /api/offers/freshness`가 지역별(`districts`)·가격대(`price_bands`)·일별(`daily`) 데이터를 함께 주며 60초 자동 새로고침한다. 이제 배치/백그라운드 수집 대신 이 GUI로 직접 수집·전송한다. 실행은 바탕화면 바로가기 또는 `scripts\naver_crawler.bat`.
 
 ## 2026-12-26 — 3D 임장: N서울타워, 서울식물원, 고척스카이돔, 서울시청, 세종문화회관, 전쟁기념관의 안
