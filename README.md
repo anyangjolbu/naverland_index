@@ -90,14 +90,16 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 HTTP 응답이 오지 않고(read timeout) `www.naver.com` 만 정상이었다. 반면 같은 Railway 프로젝트의
 **Southeast Asia(싱가포르, `asia-southeast1`)** 서비스에서는 `fin.land.naver.com` 이 **200 OK** 로 응답했다.
 그래서 상시 수집은 Railway 싱가포르 워커 서비스 **`naver-crawler-sg`**(같은 저장소, `NAVERLAND_ROLE=crawler`)가 맡는다.
-KST **09:10 하루 한 번** 전체 단지를 수집해 `/api/ingest/offers`로 보내며, 메인 앱(US West, 볼륨 유지)이 그 값을 DB에
-저장해 화면에 반영한다. 수집 토큰은 Railway의 `NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
-집 PC의 데스크톱 앱은 수동 보조 수집기로 그대로 쓸 수 있다.
+KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고, 앱 설정의 **관심 단지(`alerts.watch`)는 5분마다** 가볍게 다시
+확인한다(관심 단지가 늘면 요청 비율을 일정하게 유지하도록 간격이 자동으로 늘어남). 수집 결과는 `/api/ingest/offers`로 보내며
+메인 앱(US West, 볼륨 유지)이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의 `NAVERLAND_INGEST_TOKEN` 환경변수와
+집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다. 집 PC의 데스크톱 앱은 수동 보조 수집기로 그대로 쓸 수 있다.
 
-**안전 수집 규칙**: 요청 간격은 1.5초 + 0~0.7초 랜덤 지터(고정 리듬 없음), crawl은 한 번에 하나씩 순차 요청.
-401/403/451/HTML 차단 페이지를 받으면 **그 즉시 전체 수집을 멈추고**, 429는 Retry-After/지수 백오프로 최대 3회만 재시도 후 중단.
+**안전 수집 규칙**: 요청 간격은 1.5초 + 0~0.7초 랜덤 지터(고정 리듬 없음), 한 번에 하나의 수집만 실행(관심 단지 폴링과 전체 수집 동시 실행 금지).
+401/403/451/HTML 차단 페이지를 받으면 **그 즉시 수집을 멈추고 12시간 쿨다운**, 429는 Retry-After/지수 백오프로 최대 3회만 재시도 후 중단.
 일반 오류가 5곳 연속이면 중단. 차단·중단된 회차는 다음 날을 건너뛰고 하루 더 쉰다(워커). 같은 규칙이 데스크톱 앱에도 적용된다.
-서버 재배포 때마다 자동으로 긁지 않도록 워커는 시작 시 바로 수집하지 않고(`NAVERLAND_CRAWL_NOW=0`) 정해진 시각만 기다린다.
+서버 재배포 때마다 자동으로 긁지 않도록 워커는 시작 시 바로 전체 수집하지 않고(`NAVERLAND_CRAWL_NOW=0`) 정해진 시각만 기다린다.
+관심 단지는 워커 시작 직후와 이후 `NAVERLAND_HOT_MINUTES`(기본 5분)마다 갱신된다.
 
 **호가수집기 데스크톱 앱(`naver_crawler.py`)이 기본 수집 방법이다.** 바탕화면 `네이버 호가 수집기` 바로가기나
 `scripts\naver_crawler.bat`로 실행한다(의존성: `requirements-desktop.txt` — customtkinter·pillow·pystray). 웹앱과 같은

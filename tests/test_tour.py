@@ -895,13 +895,25 @@ def test_low_houses_are_not_all_alike():
     assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
 
 
+SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)[ \w]*", tag: "([^"]+)" \}', CODE["tour-hud.js"])
+
+
 def test_loading_screen_has_gta_slides_and_seamless_entry():
-    """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
+    """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    for name in ("load-1-m.webp", "load-1-w.webp", "load-2.webp", "load-3.webp"):
-        assert name in hud, name
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
-    assert "load-1-m.webp" in app and "load-1-w.webp" in app
+    for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
+        assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")
+    assert {p.name for p in (ASSETS / "tour").glob("load-*.webp")} == {name for s in SLIDES for name in s[:2]}
+    assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
+
+
+def test_loading_screen_holds_few_pictures_at_a_time():
+    """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
+    body = CODE["tour-hud.js"].split("export function curtain(")[1]
+    assert '${i ? "" : art(s, true)}' in body and 'fetchpriority="low"' in body
+    assert "el.replaceChildren()" in body and ".decode().then(" in body
 
 
 def test_seamless_streaming_integrates_exotics_and_crossing():
@@ -978,7 +990,7 @@ def test_every_room_of_every_home_can_be_walked_to():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
+    slides = [f"tour/{name}" for s in SLIDES for name in s[:2]]
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/hero-fine.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")

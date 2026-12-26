@@ -2,14 +2,14 @@
 // 방은 건물 벽 뒤에 있으므로 그대로 그리면 벽에 가린다. 그래서 깊이만 유리 바로 앞으로 옮기고, 유리가 트인 자리에서만 그린다.
 // 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226inside10";
-import { People } from "./tour-body.js?v=20261226inside10";
-import { stride } from "./tour-gait.js?v=20261226inside10";
-import { dressed } from "./tour-look.js?v=20261226inside10";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226inside10";
-import { SKINS } from "./tour-skins.js?v=20261226inside10";
-import { STORE_FRONT } from "./tour-stores.js?v=20261226inside10";
-import { tier } from "./tour-tier.js?v=20261226inside10";
+import { air, AIR } from "./tour-air.js?v=20261226shops1";
+import { People } from "./tour-body.js?v=20261226shops1";
+import { stride } from "./tour-gait.js?v=20261226shops1";
+import { dressed } from "./tour-look.js?v=20261226shops1";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226shops1";
+import { SKINS } from "./tour-skins.js?v=20261226shops1";
+import { STORE_FRONT } from "./tour-stores.js?v=20261226shops1";
+import { tier } from "./tour-tier.js?v=20261226shops1";
 
 const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
 const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
@@ -215,7 +215,7 @@ const spread = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i
 
 export class Shops {
   constructor(tour) {
-    Object.assign(this, { tour, all: new Map(), clock: 0, looked: 0, making: null, group: new Group(), late: new Map() });
+    Object.assign(this, { tour, all: new Map(), clock: 0, looked: 0, since: 0, making: null, group: new Group(), late: new Map() });
     this.month = tour.date?.[1] || new Date().getMonth() + 1;
     this.shared = { uShopSky: { value: new Color() }, uShopLamp: { value: new Color() }, uPrint: { value: null } };
     this.people = new People(CROWD[tier.level], tour.clothes, { people: tour.people, uniforms: this.shared, order: -3, ...PERSON(tier.smooth ? ".02" : ".5") });
@@ -250,9 +250,10 @@ export class Shops {
       this.looked = this.clock + 0.3;
       const above = eye.h - tour.ground.at(eye.x, eye.y), idle = tour.mode === "fly" || tour.inside?.now, want = above < HIGH && !idle ? this.near() : [], wanted = new Set(want.map((s) => s.one)), pace = tour.mode === "walk" ? me.speed || 0 : 0;
       for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(); this.all.delete(one); } }
-      if (!this.making && !stream.making && !stream.tray.length && pace < FAST && this.all.size < MOST[tier.level] + 1) {
-        const next = want.find((s) => !this.all.has(s.one) && (this.late.get(s.one) || 0) < this.clock);
-        if (next) this.making = this.build(next.one).catch((e) => { this.late.set(next.one, this.clock + 20); console.warn("가게 안을 짓지 못했다", e); }).finally(() => { this.making = null; });
+      const next = pace < FAST && this.all.size < MOST[tier.level] + 1 && want.find((s) => !this.all.has(s.one) && (this.late.get(s.one) || 0) < this.clock);
+      if (!next) this.since = this.clock;
+      if (next && !this.making && ((!stream.making && !stream.tray.length) || (next.far < 14 && this.clock - this.since > 1.5))) { // 동네를 짓는 일이 먼저다. 코앞의 가게만 그 사이에 끼어든다
+        this.making = this.build(next.one).catch((e) => { this.late.set(next.one, this.clock + 20); console.warn("가게 안을 짓지 못했다", e); }).finally(() => { this.making = null; });
       }
       const list = [...this.all.values()], s = list[(this.turn = ((this.turn || 0) + 1) % Math.max(1, list.length))], sun = air.uSun.value; // 해가 드는지는 한 번에 한 곳씩 살핀다
       if (s) { const x = s.mid[0] + s.n[0] * 0.5, y = s.mid[1] + s.n[1] * 0.5, h = s.h + 1.3; s.sunny = sun.y > 0.03 && sun.x * s.n[0] - sun.z * s.n[1] > 0.02 && tour.footing.clear(x, y, h, x + sun.x * 150, y - sun.z * 150, h + sun.y * 150) === 1 ? 1 - air.uWet.value : 0; }
