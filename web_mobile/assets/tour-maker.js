@@ -5,45 +5,45 @@
 //   far   3.2km: 스카이라인과 산. 800m씩 나눠 둔다
 //   sheet 멀리까지의 땅 그림, net 차와 사람이 다니는 길
 // 조각 안에서는 조각의 가운데를 원점으로 짓고, 넘기기 바로 전에 세상의 자리로 옮긴다.
-import { crossless } from "./tour-faith.js?v=20261227cuts4";
+import { crossless } from "./tour-faith.js?v=20261227mark12";
 import { BufferAttribute, BufferGeometry } from "./vendor/three.js?v=188c";
-import { stringAlleys } from "./tour-alley.js?v=20261227cuts4";
-import { paintBeds } from "./tour-bed.js?v=20261227cuts4";
-import { STYLES } from "./tour-core.js?v=20261227cuts4";
-import { tread } from "./tour-folk.js?v=20261227cuts4";
-import { Glow } from "./tour-glow.js?v=20261227cuts4";
-import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261227cuts4";
-import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261227cuts4";
-import { paveOf } from "./tour-pave.js?v=20261227cuts4";
-import { weave } from "./tour-lane.js?v=20261227cuts4";
-import { drawLight } from "./tour-life.js?v=20261227cuts4";
-import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261227cuts4";
-import { furnish, Kits } from "./tour-props.js?v=20261227cuts4";
-import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261227cuts4";
-import { sheetOf } from "./tour-homes.js?v=20261227cuts4";
-import { boardsOf } from "./tour-sight.js?v=20261227cuts4";
-import { Mason } from "./tour-mason.js?v=20261227cuts4";
-import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261227cuts4";
-import { shapeOf, sitesIn } from "./tour-sites.js?v=20261227cuts4";
-import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261227cuts4";
-import { bare, steps } from "./tour-tiles.js?v=20261227cuts4";
-import { forget, tier, use } from "./tour-tier.js?v=20261227cuts4";
-import { slim } from "./tour-afar.js?v=20261227cuts4";
-import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261227cuts4";
-import { rowsOf } from "./tour-shrub.js?v=20261227cuts4";
-import { buildEstates, buildTowers } from "./tour-tower.js?v=20261227cuts4";
-import { Trees } from "./tour-tree.js?v=20261227cuts4";
-import { Footing } from "./tour-walk.js?v=20261227cuts4";
-import { hangWalls } from "./tour-wall.js?v=20261227cuts4";
-import { parkCars, SAID } from "./tour-park.js?v=20261227cuts4";
-import { rocksOf } from "./tour-wild.js?v=20261227cuts4";
-import { Words } from "./tour-word.js?v=20261227cuts4";
-import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261227cuts4";
-import { layYard } from "./tour-yard.js?v=20261227cuts4";
+import { stringAlleys } from "./tour-alley.js?v=20261227mark12";
+import { paintBeds } from "./tour-bed.js?v=20261227mark12";
+import { STYLES } from "./tour-core.js?v=20261227mark12";
+import { tread } from "./tour-folk.js?v=20261227mark12";
+import { Glow } from "./tour-glow.js?v=20261227mark12";
+import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261227mark12";
+import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261227mark12";
+import { paveOf } from "./tour-pave.js?v=20261227mark12";
+import { weave } from "./tour-lane.js?v=20261227mark12";
+import { drawLight } from "./tour-life.js?v=20261227mark12";
+import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261227mark12";
+import { furnish, Kits } from "./tour-props.js?v=20261227mark12";
+import { buildBridges, buildIslets, buildQuay } from "./tour-river.js?v=20261227mark12";
+import { sheetOf } from "./tour-homes.js?v=20261227mark12";
+import { boardsOf } from "./tour-sight.js?v=20261227mark12";
+import { Mason } from "./tour-mason.js?v=20261227mark12";
+import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261227mark12";
+import { shapeOf, sitesIn } from "./tour-sites.js?v=20261227mark12";
+import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261227mark12";
+import { bare, steps } from "./tour-tiles.js?v=20261227mark12";
+import { forget, tier, use } from "./tour-tier.js?v=20261227mark12";
+import { slim } from "./tour-afar.js?v=20261227mark12";
+import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261227mark12";
+import { rowsOf } from "./tour-shrub.js?v=20261227mark12";
+import { buildEstates, buildTowers } from "./tour-tower.js?v=20261227mark12";
+import { Trees } from "./tour-tree.js?v=20261227mark12";
+import { Footing } from "./tour-walk.js?v=20261227mark12";
+import { hangWalls } from "./tour-wall.js?v=20261227mark12";
+import { parkCars, SAID } from "./tour-park.js?v=20261227mark12";
+import { rocksOf } from "./tour-wild.js?v=20261227mark12";
+import { Words } from "./tour-word.js?v=20261227mark12";
+import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261227mark12";
+import { layYard } from "./tour-yard.js?v=20261227mark12";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
 
-import { entries } from "./tour-homes.js?v=20261227cuts4"; // 걸어 들어갈 공동현관
+import { entries } from "./tour-homes.js?v=20261227mark12"; // 걸어 들어갈 공동현관
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
 const BARE = { bands: [], isles: [], flyovers: [] };
 
@@ -563,8 +563,8 @@ const JOBS = {
   async core({ name }) { return core(name); },
   async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
   // 가까운 가게의 안(tour-shop.js)과 거기 붙는 인쇄물. 거리에 선 뒤에야 쓰므로 그때 받는다
-  async shop({ one }) { return (await import("./tour-shop.js?v=20261227cuts4")).buildShop(one); },
-  async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261227cuts4"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
+  async shop({ one }) { return (await import("./tour-shop.js?v=20261227mark12")).buildShop(one); },
+  async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261227mark12"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
   async sheet(ask) { return sheet(ask); },
   async light(ask) { return light(ask); },
   async ink({ name, first }) { // 간판 글자 여덟 줄
