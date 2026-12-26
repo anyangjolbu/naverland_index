@@ -250,10 +250,13 @@ def collect(
     bands: Iterable[str] = ("59", "84"),
     client: NaverClient | None = None,
     progress: Callable[[str], None] = log.info,
+    on_batch: Callable[[list[dict[str, Any]]], None] | None = None,
+    batch: int = 20,
 ) -> list[dict[str, Any]]:
     own = client is None
     cli = client or NaverClient()
     rows: list[dict[str, Any]] = []
+    pending: list[dict[str, Any]] = []
     try:
         for i, c in enumerate(complexes, 1):
             no, name = str(c["complex_no"]), c.get("name") or c.get("complex_name") or ""
@@ -264,19 +267,19 @@ def collect(
                 rows.append({"complex_no": no, "name": name, "error": str(e)})
                 continue
             for band, offer in found.items():
-                rows.append(
-                    {
-                        "complex_no": no,
-                        "name": name,
-                        "band": band,
-                        "min_price": offer.min_price,
-                        "listing_count": offer.listing_count,
-                        "max_price": offer.max_price,
-                        "book": {str(k): v for k, v in offer.book.items()},
-                        "pyeongs": list(offer.pyeongs),
-                        "observed_on": offer.observed_on,
-                    }
-                )
+                row = {
+                    "complex_no": no,
+                    "name": name,
+                    "band": band,
+                    "min_price": offer.min_price,
+                    "listing_count": offer.listing_count,
+                    "max_price": offer.max_price,
+                    "book": {str(k): v for k, v in offer.book.items()},
+                    "pyeongs": list(offer.pyeongs),
+                    "observed_on": offer.observed_on,
+                }
+                rows.append(row)
+                pending.append(row)
             if found:
                 parts = " · ".join(
                     f"{b}㎡ {o.min_price:,}만원({o.listing_count}건)" for b, o in found.items()
@@ -284,8 +287,13 @@ def collect(
             else:
                 parts = "59/84 매물 없음"
             progress(f"[{i}/{len(complexes)}] {name}({no}): {parts}")
+            if on_batch and len(pending) >= batch:
+                on_batch(pending)
+                pending = []
             if i < len(complexes):
                 cli.sleep(PAUSE)
+        if on_batch and pending:
+            on_batch(pending)
     finally:
         if own:
             cli.close()
@@ -371,7 +379,20 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--complex, --sample, --all 중 하나를 지정하세요")
 
     bands = tuple(args.band) if args.band else ("59", "84")
-    rows = collect(targets, bands=bands)
+    pushed = 0
+    if args.push:
+        token = _token(args.token)
+        if not token:
+            p.error("--push 에는 NAVERLAND_INGEST_TOKEN 환경변수나 data/ingest_token.txt 가 필요합니다")
+
+        def _flush(batch_rows: list[dict[str, Any]]) -> None:
+            nonlocal pushed
+            pushed += push_offers(batch_rows, args.push, token)
+            log.info("Railway 전송 누적 %d건", pushed)
+
+        rows = collect(targets, bands=bands, on_batch=_flush)
+    else:
+        rows = collect(targets, bands=bands)
     ok = [r for r in rows if "error" not in r]
     print(f"\n{len(ok)}개 가격 확인 / {len(targets)}개 단지")
     for r in ok:
@@ -384,11 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"저장: {args.out}")
     if args.push:
-        token = _token(args.token)
-        if not token:
-            p.error("--push 에는 NAVERLAND_INGEST_TOKEN 환경변수나 data/ingest_token.txt 가 필요합니다")
-        saved = push_offers(ok, args.push, token)
-        print(f"Railway 전송 완료: {saved}건")
+        print(f"Railway 전송 완료: {pushed}건")
     return 0 if ok else 1
 
 
