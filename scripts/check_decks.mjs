@@ -121,7 +121,7 @@ async function drive({ dir, names, paths }) {
               const car = { kind: 0, x, y, ux, uy, h, go: 0, slip: 0, spin: 0, bend: 0, nose: 0, tilt: 0, fixed: 1, axle }, note = (cause) => { if (on - last > 6) found.push([cause, Math.round(x + i * SIDE - SIDE / 2), Math.round(y + j * SIDE - SIDE / 2), +h.toFixed(1), +(h - at(x, y)).toFixed(1)]); last = on; };
               wheel.walls(car);
               if (Math.hypot(car.x - x, car.y - y) > 0.1) { note(what({ x, y, h })); axle = null; continue; }
-              if (!wheel.ride(car, 0.016)) { const { front } = { front: 1.4 }; note(footing.blocked(x + ux * front, y + uy * front) || footing.blocked(x - ux * front, y - uy * front) ? "건물 안" : "턱"); axle = null; continue; }
+              if (!wheel.ride(car, 0.016)) { const both = [1.4, -1.4].map((s) => [x + ux * s, y + uy * s]); if (!both.some(([a, b]) => footing.ground.at(a, b) > h + 3)) note(both.some(([a, b]) => footing.blocked(a, b)) ? "건물 안" : "턱"); axle = null; continue; } // 산속으로 들어가는 끝은 터널의 어귀라 막혀 있는 것이 맞다
               axle = car.axle;
               if (Math.abs(axle[0] - h) > 1.2 || Math.abs(axle[1] - h) > 1.2) axle = null;
             }

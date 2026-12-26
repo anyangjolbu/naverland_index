@@ -5,7 +5,7 @@ import { DOORS } from "./tour-car.js?v=20261226cards13";
 import { Gearbox } from "./tour-motor.js?v=20261226cards13";
 import { SHAPE } from "./tour-drive.js?v=20261226cards13";
 import { DRIVERS } from "./tour-look.js?v=20261226cards13";
-import { brush, BODY, reach } from "./tour-walk.js?v=20261226cards13";
+import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261226cards13";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),
@@ -464,11 +464,11 @@ export class Wheel {
 
   // 네 바퀴가 디딜 높이에 차를 맞춘다(오토바이는 앞뒤 두 바퀴). 디딜 수 없으면 false
   ride(car, dt) {
-    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [];
+    const { footing } = this.tour, body = SHAPE[car.kind], slope = Math.sin(car.nose || 0), was = car.axle, ends = [], step = footing.aloft(car.x, car.y, car.h) ? STEP : KERB; // 다리 위에는 턱이 없다. 진입로가 어긋난 자리는 넘어간다
     for (const [i, along] of [body.front, body.rear].entries()) { // axle: 앞바퀴와 뒷바퀴가 조금 전에 디딘 높이
       const x = car.x + car.ux * along, y = car.y + car.uy * along, high = Math.max(car.h + slope * along, was ? was[i] : -99), f = footing.floor(x, y, high);
       if (footing.beyond(x, y)) { if (car === this.car) this.say("edge", "여기까지 둘러볼 수 있어요"); return false; }
-      if (f.place === "high" || footing.blocked(x, y, 0, f.h) || (was && f.h - high > KERB)) return false;
+      if (f.place === "high" || footing.blocked(x, y, 0, f.h) || (was && f.h - high > step)) return false;
       ends.push(f);
     }
     car.axle = ends.map((f) => f.h);

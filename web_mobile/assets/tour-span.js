@@ -76,7 +76,7 @@ export class Spans {
         const [a, b] = [i, i + 1].map((j) => [d.pts[j][0] + d.side[j][0] * d.half * k, d.pts[j][1] + d.side[j][1] * d.half * k]), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], high = (t) => d.top[i] + (d.top[i + 1] - d.top[i]) * t, aside = [d.way[i][1] * k * 0.5, -d.way[i][0] * k * 0.5];
         for (let p = 0; p < parts; p++) {
           const s = p / parts, e = (p + 1) / parts, m = (s + e) / 2, low = (t) => { const [u, v] = at(t); return Math.min(ground.at(u, v), ground.at(u + aside[0], v + aside[1])); }, deep = high(m) - Math.min(low(s), low(m), low(e));
-          const joins = (t) => { let any = false; const [u, v] = at(t); this.over(u + aside[0], v + aside[1], (h, { kind }, __, ___, o) => { if (o !== n && Math.abs(h - high(t)) < (kind === ROAD ? 1.6 : 0.7)) any = true; }); return any; }; // 이어지는 다른 길이 있는지
+          const joins = (t) => { let any = false; const [u, v] = at(t); this.over(u + aside[0], v + aside[1], (h, { kind }, __, ___, o) => { if (o !== n && (kind === ROAD ? h - high(t) < 1.6 : Math.abs(h - high(t)) < 0.7)) any = true; }); return any; }; // 이어지는 다른 길이 있는지
           const next = joins(m), open = next || joins(s) || joins(e);
           out.push({ k, a: at(s), b: at(e), tops: [high(s), high(e)], lows: [low(s), low(e)], deep, next, open, rail: !open && deep > 1.5 });
         }

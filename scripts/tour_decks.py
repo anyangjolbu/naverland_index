@@ -12,6 +12,7 @@ import math
 from collections import defaultdict
 
 import numpy as np
+from scipy.spatial import cKDTree
 from shapely import STRtree, contains_xy, line_interpolate_point, line_locate_point, points
 from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
@@ -27,6 +28,7 @@ CLIMB = {ROAD: 0.07, FOOT: 0.14, RAIL: 0.035}
 ROOM, TIER, OVER_RIVER = 5.8, 6.0, 9.0  # metres from a street to the deck above it, from deck to deck, from the river
 WALK_ROOM = {ROAD: 3.8, FOOT: 3.2, RAIL: 4.1}  # from a path to a deck above it, by the kind of the deck
 SHARED = {ROAD: 1.4, FOOT: 0.6, RAIL: 0.6}  # metres that two decks side by side may overlap before they have to be one surface; with less they are made narrower
+CLASH = 2.2  # metres between two decks that a car does not fit through
 MOUTH = 45  # metres before a tunnel where the ground of the map is that of the hill above it
 LANES = 0.87  # the cosine of the angle up to which two ways run side by side
 
@@ -62,7 +64,8 @@ def spread(start: dict, links: dict, cost, sign: int) -> dict:
 
 
 def side_by_side(ways: list, halves: list[float], samples: list) -> list[tuple]:
-    """Where decks overlap: the number of a way and of its point, those of the way beside it, the metres along that one, and by how much too far."""
+    """Where decks overlap: the number of a way and of its point, that of the way beside it, the metres along that one, by how much, whether the two have
+    to be one surface, and whether they only cross."""
     tree, out = STRtree([w[2] for w in ways]), []
     for n, (kind, tags, line, nodes, far) in enumerate(ways):
         if kind is None or far > 1300:
@@ -80,8 +83,9 @@ def side_by_side(ways: list, halves: list[float], samples: list) -> list[tuple]:
             foot, ahead = line_interpolate_point(beside, s), line_interpolate_point(beside, [max(0, s - 2), min(beside.length, s + 2)])
             u = np.array([ahead[1].x - ahead[0].x, ahead[1].y - ahead[0].y])
             over = halves[n] + halves[m] - foot.distance(spot[a])
-            if over > 0 and abs(u @ way[a]) > LANES * np.hypot(*u):
-                out.append((n, int(a), int(m), s, over, bool(same) and over > SHARED[max(kind, other)]))
+            crossing = abs(u @ way[a]) <= LANES * np.hypot(*u)
+            if over > 0:
+                out.append((n, int(a), int(m), s, over, bool(same) and not crossing and over > SHARED[max(kind, other)], crossing))
     return out
 
 
@@ -218,7 +222,8 @@ def decks(found: dict, net, dry, river, land) -> list[list]:
     halves = [row[1] for row in rows]
     touching = side_by_side([(None if steps else w[0], *w[1:]) for w, (_, _, _, steps) in zip(ways, rows)], halves, samples)
     along = [np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))] for _, xy in samples]
-    pairs = [p[:4] for p in touching if p[5]]
+    pairs, crossings = [p[:4] for p in touching if p[5]], [p for p in touching if p[6]]
+    touching = [p[:6] for p in touching if not p[6]]
     for n, a, m, s in pairs:
         k = int(np.argmin(np.abs(along[m] - s)))
         one, two = samples[n][0][a], samples[m][0][k]
@@ -243,6 +248,22 @@ def decks(found: dict, net, dry, river, land) -> list[list]:
             done.add((n, a))
             if samples[n][0][a] not in samples[m][0]:
                 tall[samples[n][0][a]] = float(np.interp(s, along[m], [tall[k] for k in samples[m][0]]))
+    level = lambda m, s: float(np.interp(s, along[m], [tall[k] for k in samples[m][0]]))
+    for _ in range(3):  # two that meet at nearly the same height, whatever the map says about their layers, are made to meet
+        up, down = {}, {}
+        for n, a, m, s, over, *_ in [p for p in touching if p[5]] + crossings:
+            k, foot = samples[n][0][a], rows[n][0] == FOOT and rows[m][0] == ROAD
+            gap = level(m, s) - tall[k]
+            if 0.1 < gap < CLASH and (foot or rows[m][0] != FOOT):
+                up[k] = max(up.get(k, 0), gap)
+            elif foot and -CLASH < gap < -0.1:
+                down[k] = max(down.get(k, 0), -gap)
+        for way, by in ((1, up), (-1, down)):
+            for k, v in spread(by, links, lambda slope: 0.08, -1).items() if by else ():
+                if v > 0:
+                    tall[k] += way * v
+        if not up and not down:
+            break
     for n, a, m, s, over, one in touching:
         if not one and over < 0.5 * min(halves[n], halves[m]) and 0.3 < abs(tall[samples[n][0][a]] - float(np.interp(s, along[m], [tall[k] for k in samples[m][0]]))) < TIER:
             rows[n][1] = max(min(rows[n][1], halves[n] - over / 2 - 0.05), 0.8 * halves[n])
@@ -260,6 +281,8 @@ def tapers(rows: list[list]) -> list[list]:
         if kind == ROAD and len(pts) > 1:
             for p, h in ((np.array(pts, dtype=float), np.array(high)), (np.array(pts[::-1], dtype=float), np.array(high[::-1]))):
                 ends[tuple(np.round(p[0], 1))].append((half, p, h, np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]))
+    dots = [(q, half, float(np.interp(math.dist(p[0], q), [0, max(math.dist(*p), 1e-9)], h))) for kind, half, pts, high in rows if kind == ROAD for *p, h in zip(pts, pts[1:], zip(high, high[1:])) for q in np.linspace(p[0], p[1], 2 + int(math.dist(*p) / 4))]
+    tree = cKDTree([q for q, _, _ in dots]) if dots else None
     for met in ends.values():
         for wide, p, _, _ in met:
             u = (p[0] - p[1]) / max(math.dist(p[0], p[1]), 1e-9)
@@ -275,8 +298,12 @@ def tapers(rows: list[list]) -> list[list]:
                 highs = [[float(np.interp(t, w[3], w[2])) for t in (s, e)] for w in on]
                 a, b = (np.mean([q[k] for q in spots], axis=0) for k in (0, 1))
                 off = [((q[1] - b) @ side, w[0]) for q, w in zip(spots, on)]
-                if half <= min(max(o + r for o, r in off), max(r - o for o, r in off)) or max(np.ptp([h[k] for h in highs]) for k in (0, 1)) > 0.25:
+                if half <= min(max(o + r for o, r in off), max(r - o for o, r in off)):
                     break
-                out.append([ROAD, round(half, 1), [tuple(a), tuple(b)], [float(np.mean([h[k] for h in highs])) - 0.01 for k in (0, 1)]])
+                high = [float(np.mean([h[k] for h in highs])) - 0.01 for k in (0, 1)]
+                about = [(dots[k], (np.array(dots[k][0]) - a) @ (b - a) / max(math.dist(a, b), 1e-9) ** 2) for k in tree.query_ball_point((a + b) / 2, half + 8)]
+                if any(-0.5 < t < 1.5 and math.dist(q, a + (b - a) * t) < half + r and 0.2 < abs(h - high[0] - (high[1] - high[0]) * t) < CLASH for (q, r, h), t in about):
+                    break  # those that follow part in height
+                out.append([ROAD, round(half, 1), [tuple(a), tuple(b)], high])
                 s = e
     return out
