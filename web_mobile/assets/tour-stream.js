@@ -66,6 +66,7 @@ class Floor extends Footing {
     if (!found) {
       found = [];
       for (const { walls } of this.stream.stood()) { const more = walls.get(spot); if (more) found = found.length ? found.concat(more) : more; }
+      if (found.length && rim(x, y, 24)) found = this.sift(found);
       this.cells.set(spot, found);
     }
     return found;
@@ -83,6 +84,8 @@ class Floor extends Footing {
     this.flyovers = near.flatMap((p) => p.out.flyovers.map((f) => (f.built ||= new Flyover(f, this.ground))));
   }
 }
+
+const rim = (x, y, most) => [x, y].some((v) => Math.abs(v - Math.round(v / SIDE) * SIDE) < most); // 조각의 금 언저리
 
 // 지도에 횡단보도가 없어 끊긴 길들을 잇는다: 벽이 막지 않는 가장 가까운 두 자리끼리. 찻길을 건너는 셈이라 멀리 치고, 횡단보도가 있으면 그리로 간다
 function bridge(web, most = 60) {
@@ -486,7 +489,7 @@ export class Stream {
 
   fence(p, { walls, solids = [], floors }) { // 벽은 수천 개라 나눠서 세운다
     const book = Object.assign(Object.create(Footing.prototype), { cells: p.walls });
-    for (let from = 0; from < walls.length; from += 9 * 600) this.tray.push(() => { for (let i = from; i < Math.min(walls.length, from + 9 * 600); i += 9) book.wall([walls[i], walls[i + 1]], [walls[i + 2], walls[i + 3]], walls[i + 4], walls[i + 5], walls[i + 6], !!walls[i + 7], walls[i + 8]); });
+    for (let from = 0; from < walls.length; from += 9 * 600) this.tray.push(() => { for (let i = from; i < Math.min(walls.length, from + 9 * 600); i += 9) book.wall([walls[i], walls[i + 1]], [walls[i + 2], walls[i + 3]], walls[i + 4], walls[i + 5], walls[i + 6], !!(walls[i + 7] & 1), walls[i + 8], !!(walls[i + 7] & 2)); });
     this.tray.push(() => {
       const pad = Object.assign(Object.create(Footing.prototype), { solids: [], decks: [], ring() {} });
       for (const ring of solids) pad.solid(ring);
@@ -557,6 +560,7 @@ export class Stream {
 
   plant() { // 가까운 조각의 나무와, 그 밖의 먼 나무
     this.trees = [...this.near.values()].flatMap((p) => p.out.trees);
+    if (this.footing?.spans) this.trees = this.trees.filter((t) => !rim(t.x, t.y, 4) || this.footing.spans.room(t.x, t.y, t.h ?? this.ground.at(t.x, t.y), 1) > t.tall); // 옆 조각의 다리에 걸리는 나무
     this.tend();
     const [x, y] = this.eye || this.spot, rest = []; // 가까운 숲부터. 멀리서 그릴 수 있는 나무의 수가 정해져 있다
     for (const m of this.mids.values()) m.out.woods.forEach((list, q) => { if (!this.near.has(key(m.i * 2 + (q >> 1), m.j * 2 + (q & 1)))) rest.push([Math.hypot(m.x + (q >> 1 ? 200 : -200) - x, m.y + (q & 1 ? 200 : -200) - y), list]); });

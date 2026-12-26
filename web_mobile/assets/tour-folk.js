@@ -98,7 +98,7 @@ export class Folk {
     this.cast(p);
     const { luck } = this, [x, y, ux, uy] = this.on(way, s), back = luck() < 0.5, lane = (luck() - 0.5) * Math.max(0.6, way.width - 1.1);
     Object.assign(p, { way, s, back, lane, wait: 0, x: x - uy * lane, y: y + ux * lane, off: [0, 0], push: [0, 0], mood: "walk", clock: 0, alarm: 0, sore: 0, wound: 0, dead: false, bled: false, fall: 0, rise: 0, cower: 0, fear: 0, hurt: 0, words: "", turn: Math.atan2(ux * (back ? -1 : 1), -uy * (back ? -1 : 1)), speed: p.pace });
-    p.h = this.footing.ground.at(p.x, p.y);
+    p.h = this.footing.base(p.x, p.y);
   }
 
   // 멀어진 사람을 at 둘레의 길로 옮긴다. seen(x, y)이면 눈앞이라 세우지 않는다. all이면 한꺼번에 모두
@@ -264,7 +264,7 @@ export class Folk {
       p.x = px;
       p.y = py;
       p.step += stride(p.speed) * dt;
-      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.ground.at(p.x, p.y))).h;
+      p.h = this.footing.floor(p.x, p.y, Math.min(p.h, this.footing.base(p.x, p.y))).h;
     }
     for (const w of this.zebras) { // 차가 보고 선다. 나도 횡단보도에 다가서면 차가 서지만, 마냥 서 있으면 지나간다
       w.mine = me && over(w, me) ? (w.mine || 0) + dt : 0;
