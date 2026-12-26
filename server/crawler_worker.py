@@ -48,12 +48,12 @@ def _serve_health() -> None:
 
 def next_run(now: datetime) -> datetime:
     hours = []
-    for part in os.environ.get("NAVERLAND_CRAWL_HOURS", "8,14,20").split(","):
+    for part in os.environ.get("NAVERLAND_CRAWL_HOURS", "9").split(","):
         part = part.strip()
         if part.isdigit() and 0 <= int(part) <= 23:
             hours.append(int(part))
     if not hours:
-        hours = [8, 14, 20]
+        hours = [9]
     for day_offset in (0, 1):
         for hour in sorted(set(hours)):
             cand = now.replace(hour=hour, minute=10, second=0, microsecond=0) + timedelta(days=day_offset)
@@ -62,15 +62,20 @@ def next_run(now: datetime) -> datetime:
     return now + timedelta(hours=6)
 
 
-def crawl_once() -> int:
-    """One full Naver pass for every seed, pushing offers in batches. Returns complexes processed."""
+def crawl_once() -> bool:
+    """One polite Naver pass for every seed, pushing offers in batches.
+
+    Returns True when Naver blocked/throttled us or failures piled up, so the caller should
+    back off instead of returning at the next schedule.
+    """
     base = os.environ.get("NAVERLAND_INGEST_URL", DEFAULT_BASE).rstrip("/")
     token = os.environ.get("NAVERLAND_INGEST_TOKEN", "").strip()
     if not token:
         log.error("NAVERLAND_INGEST_TOKEN is not set; cannot push offers")
-        return 0
+        return True
     seeds = _seeds()
     pushed = 0
+    status: dict = {}
 
     def progress(msg: str) -> None:
         m = _PROGRESS_RE.match(msg)
@@ -86,31 +91,44 @@ def crawl_once() -> int:
         pushed += saved
         log.info("pushed %d offers (total %d)", saved, pushed)
 
-    rows = collect(seeds, on_batch=flush, progress=progress)
+    try:
+        rows = collect(seeds, on_batch=flush, progress=progress, out_status=status)
+    except Exception:
+        log.exception("crawl pass failed; backing off")
+        return True
     ok = [r for r in rows if "error" not in r]
     bad = len(rows) - len(ok)
-    log.info("crawl finished: seed complexes=%d, offers=%d, failed=%d, pushed=%d", len(seeds), len(ok), bad, pushed)
-    return len(ok)
+    blocked = bool(status.get("blocked") or status.get("aborted"))
+    log.info(
+        "crawl finished: processed=%d/%d, offers=%d, failed=%d, pushed=%d%s",
+        status.get("processed", len(seeds)), len(seeds), len(ok), bad, pushed,
+        f" — STOPPED ({status.get('reason')})" if blocked else "",
+    )
+    return blocked
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     threading.Thread(target=_serve_health, name="health", daemon=True).start()
-    log.info("crawler worker started (region=%s)", os.environ.get("RAILWAY_REGION", "?"))
+    log.info(
+        "crawler worker started (region=%s, hours=%s, pause=%.1fs)",
+        os.environ.get("RAILWAY_REGION", "?"), os.environ.get("NAVERLAND_CRAWL_HOURS", "9"),
+        float(os.environ.get("NAVERLAND_NAVER_PAUSE", "1.2")),
+    )
+    backoff = False
+    if os.environ.get("NAVERLAND_CRAWL_NOW", "0").strip() == "1":
+        backoff = crawl_once()
     while True:
-        try:
-            crawl_once()
-        except Exception:
-            log.exception("crawl pass failed")
         now = datetime.now(KST)
-        nxt = next_run(now)
-        log.info("next crawl at %s KST", nxt.strftime("%Y-%m-%d %H:%M"))
+        nxt = next_run(now + timedelta(hours=24)) if backoff else next_run(now)
+        log.info("next crawl at %s KST%s", nxt.strftime("%Y-%m-%d %H:%M"), " (backoff)" if backoff else "")
         while True:
             remaining = (nxt - datetime.now(KST)).total_seconds()
             if remaining <= 0:
                 break
             time.sleep(min(remaining, 300.0))
+        backoff = crawl_once()
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ import httpx
 from PIL import Image, ImageDraw, ImageTk
 
 from server import config
-from server.naver_offers import NaverClient, NaverError, _seeds, push_offers
+from server.naver_offers import NaverBlocked, NaverClient, NaverError, _seeds, push_offers
 
 try:  # 트레이는 있으면 좋고, 없어도 창은 그대로 돈다
     import pystray
@@ -146,6 +146,8 @@ class CrawlerWorker(threading.Thread):
         pushed = ok_complexes = ok_prices = failed = 0
         started = time.monotonic()
         total = len(self.targets)
+        consecutive = 0
+        aborted = False
         self.events.put(("started", total))
         try:
             for i, c in enumerate(self.targets, 1):
@@ -157,11 +159,24 @@ class CrawlerWorker(threading.Thread):
                     found = cli.offers(no, self.bands)
                 except _Cancelled:
                     raise
-                except NaverError as e:
+                except NaverBlocked as e:
                     failed += 1
+                    aborted = True
                     self.events.put(("result", i, no, name, None, str(e)))
                     self.events.put(("progress", i, total, 0, failed, ok_prices, pushed))
+                    self.events.put(("blocked", f"네이버 차단/제한 감지 — 수집 중단: {e}"))
+                    break
+                except NaverError as e:
+                    failed += 1
+                    consecutive += 1
+                    self.events.put(("result", i, no, name, None, str(e)))
+                    self.events.put(("progress", i, total, 0, failed, ok_prices, pushed))
+                    if consecutive >= 5:
+                        aborted = True
+                        self.events.put(("blocked", f"연속 실패 {consecutive}회 — 수집 중단: {e}"))
+                        break
                     continue
+                consecutive = 0
 
                 rows = [
                     {
@@ -197,9 +212,9 @@ class CrawlerWorker(threading.Thread):
                 except Exception as e:
                     self.events.put(("push_error", str(e)))
             self.events.put(
-                ("finished", {"stopped": False, "total": total, "ok_complexes": ok_complexes,
-                              "failed": failed, "ok_prices": ok_prices, "pushed": pushed,
-                              "seconds": time.monotonic() - started})
+                ("finished", {"stopped": aborted or self.stop_event.is_set(), "total": total,
+                              "ok_complexes": ok_complexes, "failed": failed, "ok_prices": ok_prices,
+                              "pushed": pushed, "seconds": time.monotonic() - started})
             )
         except _Cancelled:
             self.events.put(
@@ -1369,6 +1384,9 @@ class CrawlerApp(ctk.CTk):
         elif kind == "push_error":
             self._log(f"Railway 전송 실패: {ev[1]}")
             self._pill("전송 오류", AMBER, AMBER_SOFT)
+        elif kind == "blocked":
+            self._log(f"⚠ {ev[1]}")
+            self._pill("차단 감지", RED, RED_SOFT)
         elif kind == "finished":
             s = ev[1]
             self.start_btn.configure(state="normal", text="▶  수집 시작")

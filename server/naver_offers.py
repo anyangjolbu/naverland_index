@@ -21,6 +21,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
+import random
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -36,7 +38,8 @@ from .models import KST
 
 log = logging.getLogger("naverland.naver")
 
-BASE_URL = "https://fin.land.naver.com/front-api/v1"
+# Optional relay (e.g. Cloudflare Worker) can override the API base and send a token header.
+BASE_URL = os.environ.get("NAVERLAND_NAVER_API", "https://fin.land.naver.com/front-api/v1").rstrip("/")
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -48,7 +51,8 @@ HEADERS = {
     "x-page-url": "https://fin.land.naver.com/",
 }
 TIMEOUT = 20.0
-PAUSE = 1.2  # seconds between requests; the site is generous from a home IP but do not race it
+PAUSE = float(os.environ.get("NAVERLAND_NAVER_PAUSE", "1.2"))  # seconds between requests
+JITTER = float(os.environ.get("NAVERLAND_NAVER_JITTER", "0.5"))  # extra random spacing, never fixed rhythm
 RETRIES = 3
 
 # (band, min exclusive area, max exclusive area)
@@ -60,6 +64,10 @@ BANDS: tuple[tuple[str, float, float], ...] = (
 
 class NaverError(Exception):
     """Naver gave no usable answer."""
+
+
+class NaverBlocked(NaverError):
+    """Naver refused or throttled us (401/403/451/429/HTML block page): stop the whole run."""
 
 
 @dataclass(frozen=True)
@@ -92,7 +100,11 @@ class NaverClient:
 
     def __post_init__(self) -> None:
         if self.http is None:
-            self.http = httpx.Client(headers=HEADERS, timeout=TIMEOUT, follow_redirects=True)
+            headers = dict(HEADERS)
+            token = os.environ.get("NAVERLAND_RELAY_TOKEN", "").strip()
+            if token:
+                headers["x-relay-token"] = token
+            self.http = httpx.Client(headers=headers, timeout=TIMEOUT, follow_redirects=True)
 
     def close(self) -> None:
         if self.http is not None:
@@ -103,20 +115,33 @@ class NaverClient:
         last = "unknown"
         for attempt in range(RETRIES):
             if self.requests:
-                self.sleep(PAUSE * (2 ** attempt if attempt else 1))
+                wait = PAUSE * (2 ** attempt if attempt else 1)
+                if JITTER > 0:
+                    wait += random.uniform(0, JITTER)
+                self.sleep(wait)
             self.requests += 1
             try:
                 r = self.http.get(BASE_URL + path, params=params)
             except httpx.RequestError as e:
                 last = f"{type(e).__name__}: {e}"
                 continue
+            if r.status_code in (401, 403, 451):
+                raise NaverBlocked(f"HTTP {r.status_code}: 접근 차단 응답")
             if r.status_code == 429:
                 last = "HTTP 429"
                 wait = float(r.headers.get("Retry-After") or (5 * 2**attempt))
                 self.sleep(min(wait, 60.0))
+                if attempt == RETRIES - 1:
+                    raise NaverBlocked("요청 제한(HTTP 429)이 계속됩니다")
+                continue
+            if r.status_code >= 500:
+                last = f"HTTP {r.status_code}"
                 continue
             if r.status_code != 200:
                 raise NaverError(f"HTTP {r.status_code}: {r.text[:200]}")
+            ctype = r.headers.get("content-type", "")
+            if "text/html" in ctype:
+                raise NaverBlocked("HTML 차단 페이지가 돌아왔습니다")
             try:
                 payload = r.json()
             except ValueError as e:
@@ -124,6 +149,8 @@ class NaverClient:
             if not isinstance(payload, dict) or not payload.get("isSuccess", True):
                 raise NaverError(f"응답 오류: {str(payload)[:200]}")
             return payload.get("result")
+        if last == "HTTP 429":
+            raise NaverBlocked(f"요청 실패 ({last})")
         raise NaverError(f"요청 실패 ({last})")
 
     def pyeong_groups(self, complex_no: str) -> list[Pyeong]:
@@ -252,20 +279,41 @@ def collect(
     progress: Callable[[str], None] = log.info,
     on_batch: Callable[[list[dict[str, Any]]], None] | None = None,
     batch: int = 20,
+    out_status: dict[str, Any] | None = None,
+    max_consecutive_failures: int = 5,
 ) -> list[dict[str, Any]]:
     own = client is None
     cli = client or NaverClient()
     rows: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
+    status = out_status if out_status is not None else {}
+    status.setdefault("blocked", False)
+    status.setdefault("aborted", False)
+    status["processed"] = 0
+    streak = 0
     try:
         for i, c in enumerate(complexes, 1):
             no, name = str(c["complex_no"]), c.get("name") or c.get("complex_name") or ""
             try:
                 found = cli.offers(no, bands)
-            except NaverError as e:
-                progress(f"[{i}/{len(complexes)}] {name}({no}): 실패 {e}")
+            except NaverBlocked as e:
+                progress(f"[{i}/{len(complexes)}] {name}({no}): 차단 감지 — 수집 즉시 중단 ({e})")
                 rows.append({"complex_no": no, "name": name, "error": str(e)})
+                status["blocked"] = True
+                status["reason"] = str(e)
+                break
+            except NaverError as e:
+                streak += 1
+                progress(f"[{i}/{len(complexes)}] {name}({no}): 실패 {e} (연속 {streak}회)")
+                rows.append({"complex_no": no, "name": name, "error": str(e)})
+                if streak >= max_consecutive_failures:
+                    progress(f"연속 실패 {streak}회 — 피해를 줄이기 위해 수집을 중단합니다")
+                    status["aborted"] = True
+                    status["reason"] = str(e)
+                    break
                 continue
+            streak = 0
+            status["processed"] = i
             for band, offer in found.items():
                 row = {
                     "complex_no": no,
