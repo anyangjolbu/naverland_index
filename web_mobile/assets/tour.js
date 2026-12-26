@@ -620,8 +620,10 @@ class Tour {
     this.trees.wear([FRESH[date[1]], FALL[date[1]], LEAVES[date[1]]]);
     this.jets.set(date, this.minute);
     if (this.folk) this.folk.month = date[1];
-    this.hud.clock(this.minute);
+    this.showClock();
   }
+
+  showClock() { this.hud.clock(this.minute, this.rain ? "rain" : this.sky.altitude < -0.8 ? "moon" : "sun"); }
 
   dayNote() {
     const { altitude: high, azimuth } = this.sky;
@@ -1095,9 +1097,8 @@ class Tour {
 
   // 집으로 들어간다. ride면 1층에서 엘리베이터를 타고 올라간다
   goHome(block, { floor, spot, ride = false } = {}) {
-    const spots = this.spotsOf(block);
-    let i = 0;
-    if (spot) { i = spots.findIndex((s) => s.wall === spot.wall && s.bay === spot.bay); if (i < 0) { spots.unshift({ ...spot, heading: Math.atan2(spot.wall.nx, spot.wall.ny), name: sideOf(Math.atan2(spot.wall.nx, spot.wall.ny)) }); i = 0; } }
+    let spots = this.spotsOf(block), i = 0;
+    if (spot) { i = spots.findIndex((s) => s.wall === spot.wall && s.bay === spot.bay); if (i < 0) { const heading = Math.atan2(spot.wall.nx, spot.wall.ny), name = sideOf(heading); spots = [{ ...spot, heading, name }, ...spots.filter((s) => s.name !== name)]; i = 0; } } // 고른 창이 그 쪽을 대신한다
     const most = storeysAt(spots[i]), to = hold(floor || Math.round(most * 0.7), 1, most);
     this.home = { block, spots, spot: i, floor: to, at: ride ? 1 : to, ride, heading: this.facing(spots[i], to), pitch: -0.05, zoom: 1 };
     this.setRoom();
@@ -1535,7 +1536,7 @@ class Tour {
     if (name === "credits") hud.sheet(creditsHtml(), "credits");
     if (name === "day") { this.day = value; if (value === "now") { const seoul = new Date(Date.now() + 9 * 36e5); this.minute = seoul.getUTCHours() * 60 + seoul.getUTCMinutes(); } this.setTime(); this.openTime(); }
     if (name === "noon" || name === "dusk" || name === "night") { this.playing = false; this.minute = name === "noon" ? 750 : this.sky.when(this.date, name === "dusk" ? 4 : -9); this.setTime(); this.openTime(); }
-    if (name === "rain" || name === "dry") { this.rain = name === "rain"; this.openTime(); }
+    if (name === "rain" || name === "dry") { this.rain = name === "rain"; this.showClock(); this.openTime(); }
     if (name === "hour") { this.playing = false; this.minute = value; this.setTime(); this.tellTime(); }
     if (name === "play") { this.playing = !this.playing; if (this.playing && (this.minute > 1260 || this.minute < 300)) this.minute = 330; this.openTime(); }
     if (name === "places") this.openPlaces();
@@ -1579,6 +1580,8 @@ class Tour {
   // 이동 창 위의 지도. 핀을 누르면 고른다
   drawPlan(canvas, all) {
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(3, devicePixelRatio), c = canvas.getContext("2d"), [x0, y0, span] = this.atlasBox;
+    const goal = all.find((p) => p.id === this.placed), drawn = ([x, y]) => x > x0 && x < x0 + span && y > y0 && y < y0 + span; // 지도를 아직 그리지 않은 곳에는 점도 찍지 않는다. 목록에는 있다
+    all = all.filter((p) => p === goal || drawn(p.at));
     const pts = [...all.map((p) => p.at), [this.me.x, this.me.y]], box = [Math.min(...pts.map((p) => p[0])) - 60, Math.min(...pts.map((p) => p[1])) - 60, Math.max(...pts.map((p) => p[0])) + 60, Math.max(...pts.map((p) => p[1])) + 60];
     const k = Math.min(w / (box[2] - box[0]), h / (box[3] - box[1])), mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, at = ([x, y]) => [w / 2 + (x - mx) * k, h / 2 - (y - my) * k];
     canvas.width = w * dpr;
@@ -1590,7 +1593,6 @@ class Tour {
     c.drawImage(this.atlas, ...at([x0, y0 + span]), span * k, span * k);
     c.font = '700 11.5px Pretendard, "Apple SD Gothic Neo", sans-serif';
     c.textBaseline = "middle";
-    const goal = all.find((p) => p.id === this.placed);
     for (const p of all) {
       if (p.block !== undefined || p === goal) continue;
       const [x, y] = at(p.at);
