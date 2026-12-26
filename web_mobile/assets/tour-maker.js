@@ -461,7 +461,7 @@ function shrink(whole, n, short = false) {
     const w = m * 2, to = short ? new Uint16Array(m * m) : new Uint8Array(m * m * 4);
     if (short) for (let j = 0, o = 0; j < m; j++) for (let i = 0; i < m; i++, o++) {
       const p = (j * w + i) * 2, a = from[p], b = from[p + 1], c = from[p + w], d = from[p + w + 1];
-      to[o] = ((((a >> 11) + (b >> 11) + (c >> 11) + (d >> 11) + 2) >> 2) << 11) | ((((a >> 6 & 31) + (b >> 6 & 31) + (c >> 6 & 31) + (d >> 6 & 31) + 2) >> 2) << 6) | ((((a >> 1 & 31) + (b >> 1 & 31) + (c >> 1 & 31) + (d >> 1 & 31) + 2) >> 2) << 1);
+      to[o] = ((((a >> 11) + (b >> 11) + (c >> 11) + (d >> 11) + 2) >> 2) << 11) | ((((a >> 6 & 31) + (b >> 6 & 31) + (c >> 6 & 31) + (d >> 6 & 31) + 2) >> 2) << 6) | ((((a >> 1 & 31) + (b >> 1 & 31) + (c >> 1 & 31) + (d >> 1 & 31) + 2) >> 2) << 1) | ((a & 1) + (b & 1) + (c & 1) + (d & 1) > 1);
     }
     else for (let j = 0, o = 0; j < m; j++) for (let i = 0; i < m; i++) { const p = (j * w + i) * 8; for (let k = 0; k < 4; k++, o++) to[o] = (from[p + k] + from[p + 4 + k] + from[p + w * 4 + k] + from[p + w * 4 + 4 + k] + 2) >> 2; }
     out.push(from = to);

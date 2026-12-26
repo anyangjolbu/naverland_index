@@ -48,6 +48,7 @@ const COLOR = {
   works: "#A08A6D", pitch: "#4F7E50", playground: "#B0704A", parking: "#68696B", walk: "#A29B8F", asphalt: "#4B4C4E", cycle: "#8B5847",
 };
 const SOFT = new Set(["site", "home", "park", "wood", "garden"]);
+const WILD = "rgb(20,0,255)"; // 숲 바닥. 풀이되, 옅은 빨강으로 가려 둔다
 const DRIVE = { trunk: 2, motorway: 2, primary: 2, secondary: 2, tertiary: 1, residential: 1, unclassified: 1, trunk_link: 0, motorway_link: 0, primary_link: 0 };
 
 function trace(ctx, rings) {
@@ -116,10 +117,14 @@ export function paintGround(shape, box, size, kindSize, ramps) {
   const seen = (pts, extra = 10) => pts.some(([x, y]) => x > x0 - extra && x < x0 + span + extra && y > y0 - extra && y < y0 + span + extra);
   const fine = px > 1.5, level = "rgb(90,0,0)"; // 걸어 다니는 곳만 자세히 그린다
 
-  for (const [name, polygons] of shape.areas) {
-    const sort = SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
+  const lay = (name, polygons) => {
+    const sort = name === "wood" ? WILD : SOFT.has(name) ? "rgb(0,0,255)" : name === "parking" ? "rgb(0,0,0)" : level;
     both((ctx, look) => { ctx.fillStyle = look; for (const p of polygons) { trace(ctx, p); ctx.fill("evenodd"); } }, COLOR[name], sort);
-  }
+  }, woods = shape.areas.filter(([name]) => name === "wood"), last = shape.areas.findLastIndex(([name]) => name === "park");
+  shape.areas.forEach(([name, polygons], i) => {
+    lay(name, polygons);
+    if (i === last) for (const wood of woods) lay(...wood); // 산에 있는 공원은 숲이다
+  });
 
   const near = shape.around.filter(({ ring }) => seen(ring, 0)).map(({ ring }) => ring);
   const own = shape.blocks.flatMap((b) => b.wings.map((w) => w.ring));

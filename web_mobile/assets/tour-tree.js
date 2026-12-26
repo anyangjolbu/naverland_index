@@ -721,7 +721,9 @@ export class Grass {
       const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, a = s - Math.floor(s), t = Math.sin(i * 269.5 + j * 183.3) * 23421.631, b = t - Math.floor(t);
       const px = (i + a - 0.5) * step, py = (j + b - 0.5) * step;
       if ((px - x) ** 2 + (py - y) ** 2 > 140 || a > 0.9 || ground.kindAt(px, py) !== 2 || [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([u, v]) => ground.kindAt(px + u, py + v) !== 2) || bare(px, py)) continue;
-      this.herd.add(px, ground.at(px, py) - 0.01, py, mix(0.7, 1.3, b), a * 9, b);
+      const wild = ground.wildAt?.(px, py); // 숲에는 풀이 드문드문 길게 난다
+      if (wild && a > 0.22) continue;
+      this.herd.add(px, ground.at(px, py) - 0.01, py, mix(0.7, 1.3, b) * (wild ? 2.1 : 1), a * 9, b);
     }
     this.herd.done();
   }
