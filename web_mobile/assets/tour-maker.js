@@ -14,6 +14,7 @@ import { tread } from "./tour-folk.js?v=20261226inside11";
 import { Glow } from "./tour-glow.js?v=20261226inside11";
 import { buildFlyovers, Flyover } from "./tour-fly.js?v=20261226inside11";
 import { firmGround, groundOf, landGeometry, layPiece, skirt } from "./tour-land.js?v=20261226inside11";
+import { paveOf } from "./tour-pave.js?v=20261226inside11";
 import { weave } from "./tour-lane.js?v=20261226inside11";
 import { drawLight } from "./tour-life.js?v=20261226inside11";
 import { paintGround, paintPlan, shapes } from "./tour-paint.js?v=20261226inside11";
@@ -235,6 +236,7 @@ async function near(name, model, ox, oy) {
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
   const stuff = new Pile(20000), glow = new Glow(2000), grand = await monuments(sites.parts, ox, oy, 0, await wideGround(sites.parts, px, py, ground), { stuff, glow });
+  const pave = paveOf([{ pile: grand.grand }, { pile: stuff, painted: true }], grand.ground, grand.decks); // 아직 큰 건물만 쌓여 있을 때 읽는다
   shape.garden = grand.trees;
   const land = layPiece({ ...shape, around: [...shape.around.filter((_, i) => !lost.has(i)), ...grand.solids, ...beside] }, ground, [-HALF, -HALF, HALF * 2], fine, kinds, garden || undefined, SAID);
   out.add("top", land.top);
@@ -309,7 +311,7 @@ async function near(name, model, ox, oy) {
     land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
     words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
-    parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
+    parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), pave: pave?.map(([key, high]) => [key, out.give(high)]), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
     flyovers: shape.street.flyovers.map((f) => ({ ...f, line: out.ring(f.line) })),
     seats: own ? props.seats.map(([x, y, n]) => [x + n[0] * 0.5 + ox, y + n[1] * 0.5 + oy, 1.2]) : [], mall: mall && (({ plan, group }) => { const { data: wear, width } = group.children[0].userData.textures[0].image; return { floor: [plan.base, plan.first, plan.story, plan.top - plan.base], wear: out.give(wear.slice()), size: width }; })(mall),

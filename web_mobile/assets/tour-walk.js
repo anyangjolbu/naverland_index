@@ -172,7 +172,7 @@ export class Footing {
   // (x, y)에서 디딜 수 있는 높이. h는 지금 발의 높이다. roof는 머리 위 천장
   // riding이면 차의 보닛과 지붕도 디딘다
   floor(x, y, h, riding = false) {
-    let land = this.ground.foot(x, y), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
+    let land = this.ground.foot(x, y, h + STEP), best = -1e9, lowest = 1e9, place = "land", roof = 1e9;
     const offer = (v, name) => { if (v <= h + STEP && v > best) { best = v; place = name; } if (v < lowest) lowest = v; };
     for (const t of this.tunnels) {
       const f = this.under(t, x, y);

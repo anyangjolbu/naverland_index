@@ -893,6 +893,14 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
     assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
 
 
+def test_feet_stand_on_the_paving_of_landmarks():
+    """Courtyards are drawn a few cm above the ground: feet stand on what is drawn, and no step that was open gets blocked."""
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_floors.mjs"), "--only", "palace,deoksu,jongno,gates,seodaemun", "--jobs", "4"], capture_output=True, text=True, encoding="utf-8", timeout=200)
+    found = re.search(r"묻히는 넓이 (\d+)㎡.*새로 막히는 걸음 (\d+)", done.stdout)
+    assert done.returncode == 0 and "못 지음" not in done.stdout and found, (done.stdout + done.stderr)[-2000:]
+    assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
+
+
 def test_loading_screen_holds_few_pictures_at_a_time():
     """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
     body = CODE["tour-hud.js"].split("export function curtain(")[1]
