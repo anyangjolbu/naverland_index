@@ -1,9 +1,9 @@
 // 덕수궁: 대한문과 중화전, 함녕전과 석어당, 정관헌, 석조전과 서관, 돈덕전, 그리고 돌담길
-import { arc, circle, rect } from "./tour-mason.js?v=20261226span1";
-import { mix } from "./tour-site-kit.js?v=20261226span1";
-import { court, fence, GRANITE, hall, house, put, SOOT, wing } from "./tour-site-hanok.js?v=20261226span1";
-import { cornice, crown, hip, pediment, pillar, row, stairs, STONE } from "./tour-site-stone.js?v=20261226span1";
-import { MADE, paint } from "./tour-world.js?v=20261226span1";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226span2";
+import { mix } from "./tour-site-kit.js?v=20261226span2";
+import { court, fence, GRANITE, hall, house, put, SOOT, wing } from "./tour-site-hanok.js?v=20261226span2";
+import { cornice, crown, hip, pediment, pillar, row, stairs, STONE } from "./tour-site-stone.js?v=20261226span2";
+import { MADE, paint } from "./tour-world.js?v=20261226span2";
 
 const AX = -12.8, TEAL = paint("#3E7F74", 0.1), GOLD = paint("#B08A36", 0.12), BASIN = paint("#4C93B5"), LEAD = paint("#4A5257", MADE.metal);
 const land = (m) => m.frame(0, 0, 1, 0, 0, 0.5);
