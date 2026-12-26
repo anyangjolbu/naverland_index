@@ -1,14 +1,14 @@
 // 창덕궁: 돈화문에서 꺾어 들어가는 길, 인정전과 그 마당, 푸른 기와의 선정전, 희정당과 대조전, 단청 없는 낙선재, 부용지의 주합루
 // 집의 자리와 크기는 지도의 도형과 항공사진에서 재었고, 칸수와 지붕의 꼴은 알려진 그대로 따랐다.
-import { rect } from "./tour-mason.js?v=20261226pave1";
-import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226pave1";
-import { MADE, paint } from "./tour-world.js?v=20261226pave1";
+import { rect } from "./tour-mason.js?v=20261226smooth1";
+import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226smooth1";
+import { MADE, paint } from "./tour-world.js?v=20261226smooth1";
 
 const GOLD = paint("#C9A24B", 0.12), STONE = paint("#CBC7BD", MADE.stone);
 export const world = (m, [a, b]) => { const [x, y] = m.at([a, b]); return [x + m.ox, y + m.oy]; }; // 이 집의 자리를 세상의 자리로
 export const land = (m) => m.frame(0, 0, 1, 0, 0, 0.5);
 // 돌로 쌓은 넓은 단과 그 앞의 계단
-export const stage = (m, a0, b0, a1, b1, h, { deep = 3, skin = "gidan", steps = [] } = {}) => { const r = rect(a0, b0, a1, b1); m.ring(r, -deep, h, skin); m.cap(r, h, "paving"); m.solid(r, h); m.deck(r, h); if (!m.lod) for (const [a, wide, from = Math.min(0, m.foot(a - wide / 2, b0 - 2), m.foot(a + wide / 2, b0 - 2))] of steps) { const n = Math.max(1, Math.ceil((h - from) / 0.17)), up = (h - from) / n; for (let i = 1; i < n; i++) m.box(a, b0 - (i - 0.5) * 0.32, wide, 0.32, from - 0.5, h - i * up, GRANITE); for (const s of [1, -1]) m.box(a + s * (wide / 2 + 0.2), b0 - (n * 0.32) / 2, 0.4, n * 0.32 + 0.2, from - 0.5, from + (h - from) * 0.45, GRANITE); } };
+export const stage = (m, a0, b0, a1, b1, h, { deep = 3, skin = "gidan", steps = [] } = {}) => { const r = rect(a0, b0, a1, b1); m.ring(r, -deep, h, skin); m.cap(r, h, "paving"); r.forEach((p, i) => m.fence(p, r[(i + 1) % 4], -99, h)); m.deck(r, h); if (!m.lod) for (const [a, wide, from = Math.min(0, m.foot(a - wide / 2, b0 - 2), m.foot(a + wide / 2, b0 - 2))] of steps) { const n = Math.max(1, Math.ceil((h - from) / 0.17)), up = (h - from) / n; for (let i = 1; i < n; i++) { m.box(a, b0 - (i - 0.5) * 0.32, wide, 0.32, from - 0.5, h - i * up, GRANITE); m.deck(rect(a - wide / 2, b0 - i * 0.32, a + wide / 2, b0 - (i - 1) * 0.32), h - i * up); } for (const s of [1, -1]) m.box(a + s * (wide / 2 + 0.2), b0 - (n * 0.32) / 2, 0.4, n * 0.32 + 0.2, from - 0.5, from + (h - from) * 0.45, GRANITE); } };
 // 작은 집들: [x, y, deg, W, D]. 좁고 길면 줄행랑, 아니면 팔작지붕
 export const small = (m, list, { plain = false } = {}) => list.forEach(([x, y, t, W, D], i) => (D < 8.2 && W > D * 1.9 ? wing(m, x, y, W, D, t, i % 3 ? null : 0, {}) : house(m, x, y, t, W, D, { nx: Math.max(3, Math.round(W / 3.4)), ny: Math.max(2, Math.round(D / 4)), foot: 0.6, tall: 3.1, plain })));
 
@@ -29,7 +29,7 @@ export function donhwamun(m) {
 // ── 인정전 ──
 export function injeong(m) {
   put(m, -259.9, 8117.4, 5.7, 34, 60); m.base += m.foot(0, -10) - 1.95; const at = m.base; court(m, -26, -67, 27, -14, "paving"); stage(m, -19, -31, 19, 16.5, 1.05, { steps: [[0, 6], [-11, 3.4], [11, 3.4]] }); stage(m, -17, -25.5, 17, 15, 2.1, { steps: [[0, 6, 1.05], [-11, 3.4, 1.05], [11, 3.4, 1.05]] }); m.base += 2.1;
-  const top = hall(m, { w: 24.6, d: 17.6, nx: 5, ny: 4, foot: 0.7, apron: 1.4, tall: 5.4, bracket: 1.65, eave: 4.5, rise: 6.6, G: 9.6, f: 0.4, lift: 1.4, white: true, beasts: 7, big: 1.4, r: 0.33, door: "danGold", upper: { w: 19.6, d: 12.4, tall: 2.2, nx: 5, ny: 4, bracket: 1.5, eave: 4.4 }, title: "仁 政 殿", titleWide: 4.4, ink: "#E9E2CF", board: "#121212", wash: true });
+  const top = hall(m, { climb: true, w: 24.6, d: 17.6, nx: 5, ny: 4, foot: 0.7, apron: 1.4, tall: 5.4, bracket: 1.65, eave: 4.5, rise: 6.6, G: 9.6, f: 0.4, lift: 1.4, white: true, beasts: 7, big: 1.4, r: 0.33, door: "danGold", upper: { w: 19.6, d: 12.4, tall: 2.2, nx: 5, ny: 4, bracket: 1.5, eave: 4.4 }, title: "仁 政 殿", titleWide: 4.4, ink: "#E9E2CF", board: "#121212", wash: true });
   if (!m.lod) for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) m.lathe(k * 3.2, s * 0.3, [[0, top.high + 0.35], [0.42, top.high + 0.42], [0.42, top.high + 0.5], [0, top.high + 0.6]], GOLD, { n: 5 }); // 용마루의 오얏꽃
   m.base = at; if (!m.lod) { for (const s of [1, -1]) for (let i = 0; i < 12; i++) { const b = -34 - i * 2.7, a = s * 5.6, h = m.foot(a, b); m.box(a, b, 0.42, 0.34, h - 0.2, h + 0.85, STONE); } for (const a of [-13, 13]) m.lathe(a, -22, [[0.8, 2.1], [0.8, 2.4], [0.5, 2.5], [0.75, 3.1], [0.9, 3.5], [0.78, 3.6]], paint("#4B4A42", MADE.metal), { n: 12 }); }
   // 마당을 두른 행각과 인정문

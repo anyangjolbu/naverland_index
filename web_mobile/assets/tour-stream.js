@@ -4,32 +4,33 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261226pave1";
-import { wireMaterial } from "./tour-alley.js?v=20261226pave1";
-import { glowMaterial } from "./tour-glow.js?v=20261226pave1";
-import { SITES, VISITS } from "./tour-sites.js?v=20261226pave1";
-import { grandMaterial } from "./tour-grand.js?v=20261226pave1";
-import { slices } from "./tour-feed.js?v=20261226pave1";
-import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226pave1";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226pave1";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226pave1";
-import { Lane } from "./tour-lane.js?v=20261226pave1";
-import { Lamps } from "./tour-life.js?v=20261226pave1";
-import { matter } from "./tour-matter.js?v=20261226pave1";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226pave1";
-import { unpack } from "./tour-paint.js?v=20261226pave1";
-import { isletGlass } from "./tour-river.js?v=20261226pave1";
-import { paintMaterial } from "./tour-road.js?v=20261226pave1";
-import { buildFar } from "./tour-sight.js?v=20261226pave1";
-import { Baker, breakSign, signMaterials, signSheet, STRIP } from "./tour-signs.js?v=20261226pave1";
-import { Spans } from "./tour-span.js?v=20261226pave1";
-import { storesMaterial } from "./tour-stores.js?v=20261226pave1";
-import { tier } from "./tour-tier.js?v=20261226pave1";
-import { townMaterial } from "./tour-town.js?v=20261226pave1";
-import { season } from "./tour-tree.js?v=20261226pave1";
-import { CELL, Footing, namer, Paths } from "./tour-walk.js?v=20261226pave1";
-import { wordMaterial } from "./tour-word.js?v=20261226pave1";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226pave1";
+import { air } from "./tour-air.js?v=20261226smooth1";
+import { wireMaterial } from "./tour-alley.js?v=20261226smooth1";
+import { glowMaterial } from "./tour-glow.js?v=20261226smooth1";
+import { SITES, VISITS } from "./tour-sites.js?v=20261226smooth1";
+import { grandMaterial } from "./tour-grand.js?v=20261226smooth1";
+import { slices } from "./tour-feed.js?v=20261226smooth1";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261226smooth1";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261226smooth1";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261226smooth1";
+import { paveAt } from "./tour-pave.js?v=20261226smooth1";
+import { Lane } from "./tour-lane.js?v=20261226smooth1";
+import { Lamps } from "./tour-life.js?v=20261226smooth1";
+import { matter } from "./tour-matter.js?v=20261226smooth1";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261226smooth1";
+import { unpack } from "./tour-paint.js?v=20261226smooth1";
+import { isletGlass } from "./tour-river.js?v=20261226smooth1";
+import { paintMaterial } from "./tour-road.js?v=20261226smooth1";
+import { buildFar } from "./tour-sight.js?v=20261226smooth1";
+import { Baker, breakSign, signMaterials, signSheet, STRIP } from "./tour-signs.js?v=20261226smooth1";
+import { Spans } from "./tour-span.js?v=20261226smooth1";
+import { storesMaterial } from "./tour-stores.js?v=20261226smooth1";
+import { tier } from "./tour-tier.js?v=20261226smooth1";
+import { townMaterial } from "./tour-town.js?v=20261226smooth1";
+import { season } from "./tour-tree.js?v=20261226smooth1";
+import { CELL, Footing, namer, Paths, STEP } from "./tour-walk.js?v=20261226smooth1";
+import { wordMaterial } from "./tour-word.js?v=20261226smooth1";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261226smooth1";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -79,6 +80,7 @@ class Floor extends Footing {
     this.cells.clear();
     this.solids = list.flatMap((p) => p.solids);
     this.decks = list.flatMap((p) => p.floors);
+    this.stream.paves = near.filter((p) => p.pave);
     this.spans = decks.length ? new Spans(decks, this.ground, 1e9) : null;
     this.tunnels = [...cores.flatMap((c) => c.tunnels), ...near.flatMap((p) => p.out.tunnels)];
     this.cuts = [...cores.flatMap((c) => c.cuts), ...near.flatMap((p) => p.out.cuts)];
@@ -123,13 +125,13 @@ export class Stream {
   // pieces: pieces.json, tile: 처음 연 구역, start: 처음 설 자리(그 구역에서 본 x, y)
   constructor(tour, pieces, tile, start) {
     const [i, j] = at(tile), home = [i * TILE + start[0], j * TILE + start[1]], origin = home.map((v) => Math.round(v / BLOCK) * BLOCK);
-    Object.assign(this, { tour, pieces, origin, shift: [i * TILE - origin[0], j * TILE - origin[1]], near: new Map(), mids: new Map(), fars: new Map(), grounds: new Map(), making: null, tray: [], dirty: new Set(), waits: new Map(), late: new Map(), goal: null, keep: new Map(), used: new Set() });
+    Object.assign(this, { tour, pieces, origin, shift: [i * TILE - origin[0], j * TILE - origin[1]], near: new Map(), mids: new Map(), fars: new Map(), grounds: new Map(), making: null, tray: [], dirty: new Set(), waits: new Map(), late: new Map(), paves: [], goal: null, keep: new Map(), used: new Set() });
     this.spot = [home[0] - origin[0], home[1] - origin[1]]; // 처음 설 자리(세상의 자리)
     this.lists = { near: new Set(pieces.near), mid: new Set(pieces.mid), far: new Set(pieces.far) };
     this.hearts = new Map(); // 손으로 다듬은 단지의 땅이 든 조각과 그 단지들
     for (const [id, { near }] of Object.entries(pieces.cores || {})) for (const name of near) this.hearts.set(name, [...(this.hearts.get(name) || []), id]);
     this.cores = new Map(); // 서 있는 단지. own이 tour-core.js의 Core다
-    this.ground = { at: this.high, foot: (x, y) => { const p = this.under(x, y); return p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y); }, sink: (x, y) => { const p = this.under(x, y); return p ? p.ground.sink(x - p.x, y - p.y) : 0; }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, farKind: () => 0 };
+    this.ground = { at: this.high, foot: (x, y, most) => { const p = this.under(x, y); return this.paved(x, y, p ? p.ground.foot(x - p.x, y - p.y) : this.high(x, y), most); }, sink: (x, y) => { const p = this.under(x, y); return p ? p.ground.sink(x - p.x, y - p.y) : 0; }, kindAt: (x, y) => { const p = this.under(x, y); return p ? p.ground.kindAt(x - p.x, y - p.y) : 1; }, farKind: () => 0 };
     this.footing = new Floor(this);
     const stream = this;
     this.shape = { ...NONE, get blocks() { return stream.tour.core?.blocks || NONE.blocks; }, get spans() { return stream.footing.spans; }, get around() { return stream.around ||= [...stream.near.values()].flatMap((p) => p.out.around); } };
@@ -174,7 +176,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261226pave1", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261226smooth1", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);
@@ -508,7 +510,15 @@ export class Stream {
     }
   }
 
-  fence(p, { walls, solids = [], floors }) { // 벽은 수천 개라 나눠서 세운다
+  // 큰 건물이 깐 바닥이 있으면 그 높이. 마당은 조각의 금을 넘어 뻗기도 해서 둘레의 조각까지 본다. most보다 높아 올라설 수 없는 바닥은 없는 셈 친다
+  paved(x, y, low, most = low + STEP) {
+    let best = low;
+    for (const p of this.paves) { const h = paveAt(p.pave, x - p.x, y - p.y); if (h !== null && h > best && h <= most) best = h; }
+    return best;
+  }
+
+  fence(p, { walls, solids = [], floors, pave }) { // 벽은 수천 개라 나눠서 세운다
+    p.pave = pave ? new Map(pave) : null;
     const book = Object.assign(Object.create(Footing.prototype), { cells: p.walls });
     for (let from = 0; from < walls.length; from += 9 * 600) this.tray.push(() => { for (let i = from; i < Math.min(walls.length, from + 9 * 600); i += 9) book.wall([walls[i], walls[i + 1]], [walls[i + 2], walls[i + 3]], walls[i + 4], walls[i + 5], walls[i + 6], !!(walls[i + 7] & 1), walls[i + 8], !!(walls[i + 7] & 2)); });
     this.tray.push(() => {

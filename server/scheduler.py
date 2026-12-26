@@ -6,7 +6,9 @@ import asyncio
 import logging
 import re
 import threading
+from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,22 @@ log = logging.getLogger("naverland.scheduler")
 
 STALE_FULL = timedelta(hours=3)
 PROGRESS_RE = re.compile(r"^\[(\d+)/(\d+)\]\s*(.+)$")
+
+
+def _work(job: Callable[..., None]) -> Callable[..., None]:
+    """Counts the job as work while it runs: a server that sleeps when nobody is there must not go to sleep over it."""
+
+    @wraps(job)
+    def counted(self: "MonitorScheduler", *args: Any) -> None:
+        with self._count:
+            self._working += 1
+        try:
+            job(self, *args)
+        finally:
+            with self._count:
+                self._working -= 1
+
+    return counted
 
 
 class EventBus:
@@ -73,6 +91,8 @@ class MonitorScheduler:
         self._external_source = source
         self.bus = bus or EventBus()
         self._lock = threading.Lock()
+        self._count = threading.Lock()
+        self._working = 0
         self._scheduler = BackgroundScheduler(timezone=KST)
         self._started = False
         self._running_mode: str | None = None
@@ -148,6 +168,9 @@ class MonitorScheduler:
             return None
         return min(times).astimezone(KST).isoformat(timespec="seconds")
 
+    def at_work(self) -> bool:
+        return self._working > 0
+
     def bootstrap_state(self) -> dict[str, Any]:
         return dict(self._bootstrap)
 
@@ -192,6 +215,7 @@ class MonitorScheduler:
         else:
             self._bootstrap["message"] = msg
 
+    @_work
     def _startup_prepare(self) -> None:
         if not self._lock.acquire(blocking=False):
             return
@@ -296,6 +320,7 @@ class MonitorScheduler:
                         (info.lat, info.lng, info.dong, r["complex_no"]),
                     )
 
+    @_work
     def _run_locked(self, mode: str) -> None:
         source, owned = self._get_source()
         try:
@@ -313,6 +338,7 @@ class MonitorScheduler:
         if mode != "canary":
             self._prepare_market()
 
+    @_work
     def _update_statistics(self) -> None:
         try:
             market_data.refresh(self.db_path)
@@ -324,6 +350,7 @@ class MonitorScheduler:
             log.exception("실거래 갱신 중 오류")
         self._prepare_market()
 
+    @_work
     def _ask_richgo(self, region: str) -> None:
         try:
             if richgo_offers.refresh(region, self.db_path):

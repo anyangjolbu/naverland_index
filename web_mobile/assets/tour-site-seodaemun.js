@@ -1,10 +1,10 @@
 // 서대문: 독립문, 붉은 벽돌의 서대문형무소, 땅을 가른 유리 골짜기 이화여대 ECC, 흰 격자 벽이 휜 세브란스병원
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리에서 찍은 사진에서 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226pave1";
-import { DARK, helipad, inset, mass, mix, plant, plot, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226pave1";
-import { put } from "./tour-site-hanok.js?v=20261226pave1";
-import { cornice, gable, hip } from "./tour-site-stone.js?v=20261226pave1";
-import { MADE, paint } from "./tour-world.js?v=20261226pave1";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226smooth1";
+import { DARK, helipad, inset, mass, mix, plant, plot, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226smooth1";
+import { put } from "./tour-site-hanok.js?v=20261226smooth1";
+import { cornice, gable, hip } from "./tour-site-stone.js?v=20261226smooth1";
+import { MADE, paint } from "./tour-world.js?v=20261226smooth1";
 
 const COPING = paint("#BDB7AA", MADE.stone), TIMBER = paint("#7C6A55", MADE.wood), DOOR = paint("#7E97A1", MADE.metal), GLAZE = paint("#B9C6C8", MADE.metal);
 
@@ -57,7 +57,7 @@ export function jailyard(m) { // 격벽장: 부챗살로 나눈 운동장
 // ── 이화여대 ECC: 언덕을 갈라 만든 골짜기. 양쪽은 세로 날개를 단 유리벽이고 위에는 뜰이 있다 ──
 export function ecc(m) {
   put(m, -4200, 6085, 54.2, 0, 0); m.base = 0; m.base = m.foot(0, 0); const n = [28, 14, 7][m.lod], a0 = -112, a1 = 112, half = 11, F = (a, b) => m.foot(a, b), at = (i) => a0 + ((a1 - a0) * i) / n, rise = (a) => { const t = (a - a0) / (a1 - a0); return Math.max(F(a, half) + 0.4, F(a, -half) + 0.4, F(a0, 0) + 0.8 + 14.6 * Math.min(1, t * 1.55)); }, wide = (a, s) => (s > 0 ? 27 : 29) - Math.max(0, -a - 90) * 0.2 - Math.max(0, a - 70) * (s > 0 ? 0.05 : 0.25);
-  for (let i = 0; i < n; i++) { const p = at(i), q = at(i + 1); m.plate([[p, -half, F(p, -half) + 0.12], [q, -half, F(q, -half) + 0.12], [q, half, F(q, half) + 0.12], [p, half, F(p, half) + 0.12]], q > 52 ? "eccStep" : "eccFloor");
+  for (let i = 0; i < n; i++) { const p = at(i), q = at(i + 1), cuts = m.lod ? 1 : 5; for (let k = 0; k < cuts; k++) { const u = -half + (2 * half * k) / cuts, v = u + (2 * half) / cuts; m.plate([[p, u, F(p, u) + 0.08], [q, u, F(q, u) + 0.08], [q, v, F(q, v) + 0.08], [p, v, F(p, v) + 0.08]], q > 52 ? "eccStep" : "eccFloor"); } // 가운데가 낮은 땅을 따라 깔아야 발이 묻히지 않는다
     for (const s of [1, -1]) { const w0 = s * half, w1 = s * (half + wide(p, s)), w2 = s * (half + wide(q, s)), hp = rise(p), hq = rise(q), gp = Math.min(hp - 0.6, F(p, w1) + 0.3), gq = Math.min(hq - 0.6, F(q, w2) + 0.3); const g = [[p, w0, hp], [q, w0, hq], [q, w2, gq], [p, w1, gp]]; m.plate(s > 0 ? g : [...g].reverse(), "eccLawn"); // 뜰: 바깥은 땅에 닿고 골짜기 쪽이 높다
       const bot = Math.min(F(p, w0), F(q, w0)) - 0.5, W = s > 0 ? [[[p, w0], [q, w0]], hp, hq] : [[[q, w0], [p, w0]], hq, hp]; m.wall(...W[0], bot, W[1], "eccGlass", { highB: W[2], v: 0 }); if (m.lod < 2) { m.rod([p, w0, hp + 0.15], [q, w0, hq + 0.15], 0.28, COPING, { sides: 4 }); m.rod([p, w0 + s * 0.6, hp + 1.1], [q, w0 + s * 0.6, hq + 1.1], 0.05, STEEL, { sides: 4 }); } if (!m.lod) for (let k = 0; k < 4; k++) { const a = p + ((q - p) * k) / 4, h = hp + ((hq - hp) * k) / 4, f = F(a, w0); if (h - f > 1) m.box(a, w0 - s * 0.2, 0.09, 0.42, f, h, GLAZE); }
       m.solid([[p, w0], [q, w0], [q, w2], [p, w1]].map((c) => c), Math.max(hp, hq)); } }
