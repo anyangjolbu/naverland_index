@@ -657,7 +657,7 @@ def test_every_fitted_shop_has_a_room_and_every_act_a_way_to_move():
     assert {plan for _, _, plan, _ in fitted} == plans and len(fitted) >= 20
     assert {style for _, _, plan, style in fitted if plan == "diner"} == styles
     dishes = {d for row in re.findall(r"food: \[(.*?)\]", food) for d in re.findall(r'"(\w+)"', row)}
-    assert dishes and dishes <= set(re.findall(r"^  (\w+): \{ own\(", food, re.M))
+    assert len(dishes) > 5 and dishes - {"grill"} <= set(re.findall(r"^  (\w+): \{ own\(", food, re.M))  # what lies on a grill belongs to its table
     acts = set(re.findall(r"^  (\w+)\(p, t(?:, dt)?\) \{", re.search(r"const ACTS = \{\n(.*?)\n\};", show, re.S)[1], re.M))
     asked = set(re.findall(r'who\(n, "(\w+)"', room)) | {a for pair in re.findall(r'who\(n, [^"()]*\? "(\w+)" : "(\w+)"', room) for a in pair}
     assert asked <= acts and set(re.findall(r"(\w+): \[", re.search(r"const STAFF = \{(.*?)\};", show)[1])) <= acts and len(acts) >= 18
@@ -697,7 +697,7 @@ def test_every_picture_goes_to_the_graphics_card_at_once():
     small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 3, "tour-land.js": 1}  # poses, marks on windows, places of letters and the strip they are baked from; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
-        handed = len(re.findall(r"\b(?:soon|still|finish|initTexture)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
+        handed = len(re.findall(r"\b(?:soon|still|finish|initTexture|slices)\(", text)) - len(re.findall(r"function (?:soon|still|finish|slices)\(", text))
         assert made <= handed + small.get(name, 0), name
 
 

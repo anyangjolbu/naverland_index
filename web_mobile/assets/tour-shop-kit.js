@@ -3,7 +3,7 @@ import * as D from "./tour-decor.js?v=20261227shops3";
 import { box4, skin, tint } from "./tour-nook.js?v=20261227shops3";
 import { PRINTS, SHEET } from "./tour-shop-prints.js?v=20261227shops3";
 
-export const { steel, dark, black, white, ceramic, chrome } = D.METAL;
+export const steel = D.METAL.steel, dark = D.METAL.dark, black = D.METAL.black, white = D.METAL.white, ceramic = D.METAL.ceramic, chrome = D.METAL.chrome;
 export const plain = (hex, gloss = 0.25) => skin(hex, "plain", { gloss }), glow = (hex, emit = 1) => skin(hex, "plain", { emit }), wood = (hex, gloss = 0.3) => skin(hex, "grain", { gloss });
 
 // 사람이 설 자리. to는 바라보는 곳, seat는 앉는 높이, focus는 손이 가는 곳, path는 돌아다니는 자리들
