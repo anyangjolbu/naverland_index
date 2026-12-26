@@ -210,6 +210,73 @@ def create_app(
         with db.session(db_path) as conn:
             return queries.offer_freshness(conn)
 
+    @app.get("/api/debug/net")
+    def api_debug_net(host: str = Query("fin.land.naver.com"), ip: str = Query(""),
+                      path: str = Query("/front-api/v1/complex/pyeongGroups?complexNumber=111515")) -> dict[str, Any]:
+        """Temporary network diagnosis: DNS -> TCP -> TLS -> HTTP stage timings from this container."""
+        import socket
+        import ssl
+        import time as _time
+
+        if not (host == "naver.com" or host.endswith(".naver.com")):
+            raise HTTPException(status_code=400, detail="naver.com host only")
+        out: dict[str, Any] = {"host": host, "path": path}
+        try:
+            infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        except Exception as e:
+            return {"error": f"DNS: {type(e).__name__}: {e}"}
+        addrs = []
+        for fam, _, _, _, sockaddr in infos:
+            if sockaddr[0] not in addrs:
+                addrs.append(sockaddr[0])
+        out["resolved"] = addrs
+        out["family"] = {a: ("ipv6" if ":" in a else "ipv4") for a in addrs}
+        targets = [ip] if ip else addrs
+        tests = []
+        ctx = ssl.create_default_context()
+        req = (
+            f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\r\n"
+            "Accept: application/json, text/plain, */*\r\nAccept-Language: ko-KR,ko;q=0.9\r\n"
+            "Referer: https://fin.land.naver.com/\r\nConnection: close\r\n\r\n"
+        ).encode()
+        for target in targets:
+            rec: dict[str, Any] = {"ip": target}
+            t0 = _time.monotonic()
+            try:
+                raw = socket.create_connection((target, 443), timeout=5)
+                rec["tcp_ms"] = int((_time.monotonic() - t0) * 1000)
+                rec["local_ip"] = raw.getsockname()[0]
+                raw.settimeout(5)
+                t1 = _time.monotonic()
+                tls = ctx.wrap_socket(raw, server_hostname=host)
+                rec["tls_ms"] = int((_time.monotonic() - t1) * 1000)
+                rec["tls_version"] = tls.version()
+                rec["cipher"] = tls.cipher()[0] if tls.cipher() else None
+                rec["alpn"] = tls.selected_alpn_protocol()
+                t2 = _time.monotonic()
+                tls.sendall(req)
+                tls.settimeout(6)
+                data = b""
+                try:
+                    while len(data) < 4096:
+                        chunk = tls.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
+                except socket.timeout:
+                    rec["read_timeout"] = True
+                rec["read_ms"] = int((_time.monotonic() - t2) * 1000)
+                rec["bytes"] = len(data)
+                rec["head"] = data[:240].decode("utf-8", "replace").replace("\r\n", " | ")
+                tls.close()
+            except Exception as e:
+                rec["error"] = f"{type(e).__name__}: {e}"
+                rec["ms"] = int((_time.monotonic() - t0) * 1000)
+            tests.append(rec)
+        out["tests"] = tests
+        return out
+
     @app.get("/api/summary")
     def api_summary() -> dict[str, Any]:
         with db.session(db_path) as conn:
