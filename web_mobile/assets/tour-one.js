@@ -1,10 +1,10 @@
 // 3D 임장: 래미안 원베일리(101~123동)의 생김새. 회백색 격자·자두빛·숯빛·청회색 유리 모서리,
 // 한강변 쌍둥이 회색 격자 탑과 듀얼 스카이브릿지, 옥상 열린 틀과 빛나는 푸른 유리 상자.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226mark9";
-import { STAIR } from "./tour-facade.js?v=20261226mark9";
-import { oneBridge } from "./tour-mark.js?v=20261226mark9";
-import { paint, sides } from "./tour-world.js?v=20261226mark9";
+import { GRANITE, GRAVEL, LOBBY, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226cards28";
+import { STAIR } from "./tour-facade.js?v=20261226cards28";
+import { oneBridge } from "./tour-mark.js?v=20261226cards28";
+import { paint, sides } from "./tour-world.js?v=20261226cards28";
 
 const T = 3.05, P = 5.6, LOW = 0.46, HIGH = 2.56;
 const clear = paint("#9FB4BE"), railTint = paint("#7B97A4"), clearRail = paint("#A9C3C4");
@@ -954,6 +954,6 @@ export const one = {
     111: 14, 112: 32, 113: 21, 114: 26, 115: 33, 116: 33, 117: 33, 118: 33, 119: 34, 120: 34,
     121: 33, 122: 14, 123: 14,
   },
-  story: T, plinth: P, lift: 1.2,
+  story: T, plinth: P, lift: 1.2, year: 2023,
   cells, paints, plan, foot, mass, trim, roof, night, marks,
 };

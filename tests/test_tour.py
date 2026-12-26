@@ -786,6 +786,50 @@ def test_round_things_share_their_points():
     assert not re.search(r"this\.(quad|face)\(put\(", rod)
 
 
+def test_ground_and_shade_use_values_that_were_free():
+    """Wheel tracks and dirt at the foot of walls cost no memory: they hide in numbers nobody else reads."""
+    land, world, air = (CODE[f"tour-{name}.js"] for name in ("land", "world", "air"))
+    looks = [int(n) for n in re.findall(r"\[(?:parks|sites), (\d+)\]", land)]
+    middle, step, reach = 215, 21, 1.9  # value on the middle of a lane, per metre, metres to both sides
+    assert f"= {middle} + Math.round(d * {step})" in land and f"(lay.y * 255. - {middle}.) / {step}." in land and f".fill({reach})" in land
+    low, high = middle - round(reach * step), middle + round(reach * step)
+    assert max(looks) < low and high <= 255  # parks and yards keep their own numbers
+    assert max(looks) / 255 < 0.68 < low / 255 and land.count("lay.y > .68") == 2
+    assert "-1 - Math.max(-0.9," in world and "if (vWall.z < -.05)" in world  # lengths of walls are never below zero
+    for name in ("fence", "wall"):
+        code = CODE[f"tour-{name}.js"]
+        assert "stuff.foot(" in code and code.index("= stuff.count") < code.index("stuff.foot(")
+    assert "indirectDiffuse *= bounced(" in air and "smoothstep(.02, .2, uSun.y)" in air  # nothing bounces at night
+    dim = float(re.search(r"uSunColor\.value\.multiplyScalar\(([\d.]+)\)", CODE["tour-inside.js"])[1])  # the hero in a room is drawn with this much sun
+    strongest = max(float(n) for n in re.findall(r'^  \[-?\d+, (?:"#\w+", ){4}([\d.]+),', air, re.M))
+    assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
+
+
+def test_rain_stops_at_a_roof_and_costs_nothing_on_a_dry_day():
+    """The rain is a choice: with the sun out nothing of it is drawn, and it never falls indoors or under a bridge."""
+    rain, air, body, tour, hud, sound = (CODE[name] for name in ("tour-rain.js", "tour-air.js", "tour-body.js", "tour.js", "tour-hud.js", "tour-sound.js"))
+    assert 'data-do="dry"' in hud and 'data-do="rain"' in hud
+    assert "if (fall < .01) return c;" in air and "uNight > .3 && uWet < .5" in air  # no wet road on a dry day, no stars behind rain clouds
+    pour = tour[tour.index("  pour(dt) {"):].split("\n  }\n")[0]
+    assert "if (!was && !goal) return" in pour and "falls.visible = false" in pour
+    assert "this.falls.visible = wet > 0.02 && !inside && !buried" in rain and "drops.visible = wet > 0.1 && low && !inside && !buried" in rain
+    roof = re.search(r"this\.under = .*", rain)[0]
+    assert roof.startswith("this.under = inside ||") and "floor(eye.x" in roof and "floor(me.x" in roof  # the eye may hang outside the bridge that covers the walker
+    # while it rains the sun's shadow map looks along the falling rain, so whatever it cannot see is under a roof
+    drop = [float(v) for v in re.search(r"drop = vec3\(([\d.-]+), ([\d.-]+) - [\d.]+ \* aSeed\.w, ([\d.-]+)\)", rain).groups()]
+    light = [float(v) for v in re.search(r"if \(falling\) this\.sun\.position\.set\(([\d.-]+), ([\d.-]+), ([\d.-]+)\)", air).groups()]
+    assert light[0] == -drop[0] and light[2] == -drop[2] and 0 < light[1] + drop[1] < 2.2
+    assert "roofOver(p)" in rain and "roofOver(aSpot.xyz" in rain and "* (1. - roofed)" in air and "if (!bare) for (const t of this.all)" in CODE["tour-tree.js"]
+    assert "trees.castFrom(box.x, -box.z, sky.falling)" in tour and "if (falling !== this.falling) { this.falling = falling; shade = true; }" in air
+    streaks, drops = (json.loads(re.search(rf"{name} = (\[[\d, ]+\])", rain)[1]) for name in ("STREAKS", "DROPS"))
+    assert len(streaks) == len(drops) == 4 and streaks == sorted(streaks) and streaks[1] <= 3000 and drops[0] == 0  # one number for each kind of device
+    assert "InstancedBufferGeometry," not in rain and "isInstancedBufferGeometry: true" in rain  # our three.js leaves the class out
+    lend, handed, drawn = (tour.index(f"this.{call}(rows)") for call in ("shower.lend", "people.draw", "shower.open"))
+    assert lend < handed < drawn  # the arm goes up before the umbrella is put into the hand
+    assert "p.grip = null;" in body and all(f'"{hold}"' in re.search(r"EMPTY = new Set\((.*?)\)", rain)[1] for hold in ("parcel", "back", "cane"))
+    assert '"lowpass"' in sound[sound.index("  rain(power, under)"):][:1600]
+
+
 def test_roofs_differ_from_quarter_to_quarter():
     """The deck of a house comes from the house and its quarter alone, so it stays the same near and far and on every visit."""
     roof, town, facade, world = (CODE[f"tour-{name}.js"] for name in ("roof", "town", "facade", "world"))
@@ -851,18 +895,24 @@ def test_new_complexes_are_put_in_from_their_plan():
     pytest.importorskip("shapely")
     sys.path.insert(0, str(ROOT / "scripts"))
     from shapely.geometry import Polygon
+    from shapely.ops import unary_union
     from tour_fresh import FRESH, metres, put
 
     for new in FRESH:
         to = metres(new.marks)
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
-        blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
+        parts = {}  # a block whose lines end at different storeys is drawn in parts: "101-1", "101-2"
+        for name, (_, line) in new.blocks.items():
+            parts.setdefault(name.split("-")[0], []).append(Polygon(to(line)))
+        assert all(p.is_valid and p.area > 50 for one in parts.values() for p in one)
+        assert all(a.intersection(b).area < 1 for one in parts.values() for i, a in enumerate(one) for b in one[:i])
+        blocks = [unary_union(one) for one in parts.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
         assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice
-        assert len(found["areas"]) == 1 + len(blocks) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) and len(found["lines"]) == len(new.roads)
         assert found["areas"][0][1]["landuse"] == "residential"
 
 
@@ -883,7 +933,8 @@ def test_every_book_of_plans_and_every_open_building_is_on_its_list():
     plans = re.findall(r'^  \["([^"]+)","([\w-]+)",(\d+),', CODE["tour-plans.js"], re.M)
     assert {book for _, book, _ in plans} == {name[:-3] for name in CODE if name.startswith("tour-plan-")}
     for book in {book for _, book, _ in plans}:
-        names = re.findall(r'^\s+(?:\{ )?name: "([^"]+)"', CODE[f"{book}.js"], re.M)
+        rows = re.findall(r'^\s+(?:\{ )?name: (\[[^\]]+\]|"[^"]+")', CODE[f"{book}.js"], re.M)  # one plan may serve a complex the map splits in two
+        names = [name for row in rows for name in re.findall(r'"([^"]+)"', row)]
         assert names == [name for name, other, _ in plans if other == book], book
         assert len(re.findall(r"\bsure: [012]\b", CODE[f"{book}.js"])) >= len(names), book  # what is real and what is a guess is told on the screen
     sites = [json.loads(line.strip().rstrip(",")) for line in CODE["tour-in.js"].splitlines() if line.startswith('  {"file"')]

@@ -1,7 +1,8 @@
 // 3D 임장의 담장과 대문: 오래된 동네에서 집과 골목 사이의 마당을 두른 벽돌담, 기와를 얹은 철대문, 담장 너머의 나무.
 // 자료에는 담장이 없다. 골목 가장자리에서 집까지 비어 있는 땅을 재서, 낮은 집의 마당으로 보이는 곳에만 두른다. 거리뷰에서 본 높이와 재료를 따른다.
-import { tier } from "./tour-tier.js?v=20261226mark9";
-import { MADE, paint } from "./tour-world.js?v=20261226mark9";
+import { doorway } from "./tour-alley.js?v=20261226cards28";
+import { tier } from "./tour-tier.js?v=20261226cards28";
+import { MADE, paint } from "./tour-world.js?v=20261226cards28";
 
 const STEP = 0.6, FLUSH = 1.15, DEEP = 9.4, THICK = 0.2; // 골목을 짚는 간격, 이보다 가까우면 길에 붙은 집, 마당의 가장 깊은 곳, 담의 두께(m)
 const BRICKS = ["#5F2F26", "#6B3A2E", "#553029", "#75503F", "#5E3E34"].map((c) => paint(c, MADE.brick)), PLAIN = ["#BEB9AC", "#A9A294", "#97958D", "#B5AE9B", "#A3A99E"].map((c) => paint(c)), GRANITE = ["#8E8A82", "#A29C90"].map((c) => paint(c, MADE.stone));
@@ -30,7 +31,7 @@ function gable(pile, a, b, half, low, rise, look) {
 // shape: 조각의 길과 집, alleys: 골목(tour-park.js), plans: 집마다의 외벽, age(x, y): 동네가 얼마나 오래됐는지(0~1)
 // whose(x, y)는 그 자리에 선 집의 번호(옆 조각의 집은 -1, 없으면 undefined), taken(x, y)은 비워 둘 자리인지, claim은 차지했다는 표시, keep은 앞을 비워 두라는 표시
 export function raiseFences({ shape, ground, stuff, props, alleys, plans, age, whose, taken, meets, claim, keep, high, luck }) {
-  const lean = tier.level < 2, garden = (shape.garden ||= []), styles = new Map(), walled = new Map(), gated = new Set();
+  const first = stuff.count, lean = tier.level < 2, garden = (shape.garden ||= []), styles = new Map(), walled = new Map(), gated = new Set(), free = doorway(shape, props.posts);
   const styleOf = (i) => {
     if (!styles.has(i)) {
       const r = luck(), brick = BRICKS[Math.floor(luck() * 5)], plain = PLAIN[Math.floor(luck() * 5)];
@@ -125,6 +126,13 @@ export function raiseFences({ shape, ground, stuff, props, alleys, plans, age, w
       const narrow = l < 2.1, wide = narrow ? Math.min(1.1, l - 0.5) : l > 5.2 && luck() < 0.42 ? 2.2 : 1.05, need = wide / 2 + (narrow ? (l - wide) / 2 : 0.36);
       let at = null;
       if (wide > 0.6 && (narrow || !gated.has(part.who))) for (let t = 0; t < 6 && at === null; t++) { const s = narrow ? (part.from + part.to) / 2 : part.from + need + 0.1 + luck() * Math.max(0, l - need * 2 - 0.2), q = line.spot(s, (o - 0.75) * side); if (l >= need * 2 - 0.01 && !taken(q.x, q.y, true)) at = s; }
+      // 전봇대나 표지판이나 가로수가 앞을 가리면 담을 따라 가장 가까운 트인 자리로 비켜 낸다. 비킬 데가 없으면 대문 없이 담만 두른다
+      const clear = (s) => { const { x, y, u, n } = line.spot(s, o * side); return free(x, y, u, [-n[0] * side, -n[1] * side], wide / 2); };
+      if (at !== null && !clear(at)) {
+        const first = at, low = part.from + need + 0.1, most = part.to - need - 0.1;
+        at = null;
+        for (let d = 0.25; d < l && at === null; d += 0.25) for (const s of [first - d, first + d]) if (at === null && s >= low && s <= most && clear(s)) { const q = line.spot(s, (o - 0.75) * side); if (!taken(q.x, q.y, true)) at = s; }
+      }
       if (at === null) lay(part.from, part.to, style, true);
       else {
         const { x, y, u, n } = line.spot(at, o * side), v = [n[0] * side, n[1] * side];
@@ -198,4 +206,5 @@ export function raiseFences({ shape, ground, stuff, props, alleys, plans, age, w
       i = j;
     }
   }
+  stuff.foot(first, (x, y) => ground.foot(x, y));
 }

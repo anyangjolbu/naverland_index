@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261226mark9";
-import { dress } from "./tour-air.js?v=20261226mark9";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark9";
-import { CURB, paintGround } from "./tour-paint.js?v=20261226mark9";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261226mark9";
-import { season } from "./tour-tree.js?v=20261226mark9";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261226mark9";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261226cards28";
+import { dress } from "./tour-air.js?v=20261226cards28";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226cards28";
+import { CURB, paintGround } from "./tour-paint.js?v=20261226cards28";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261226cards28";
+import { season } from "./tour-tree.js?v=20261226cards28";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261226cards28";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -155,7 +155,8 @@ float near = exp(-far / 24.), mid = exp(-far / 130.);
 const mat2 SPIN = mat2(.8, .6, -.6, .8);
 vec2 o = SPIN * p, ox = SPIN * gx, oy = SPIN * gy; // 다른 방향으로 한 번 더 겹쳐 되풀이되는 티를 없앤다
 vec4 n1 = texture2D(uNoise, p * .013), n2 = texture2D(uNoise, p * .11), n3 = texture2D(uNoise, o * .037);
-vec2 lay = in0 > .5 ? textureLod(uLay, q0, 0.).rg : vec2(uTurn, 0.), slope = vec2(0.);
+vec2 many = vec2(textureSize(uLay, 0)), slot = floor(q0 * many);
+vec2 lay = in0 > .5 ? texelFetch(uLay, ivec2(slot), 0).rg : vec2(uTurn, 0.), slope = vec2(0.);
 float turn = lay.x * 3.14159265;
 vec2 u = vec2(cos(turn), sin(turn)), w = vec2(-u.y, u.x), s = vec2(dot(p, u), dot(p, w)), sx = vec2(dot(gx, u), dot(gx, w)), sy = vec2(dot(gy, u), dot(gy, w)); // 길이 뻗은 쪽을 따라 잰 자리
 vec3 c = vec3(0.);
@@ -171,7 +172,7 @@ if (turf > .003) {
   slope += turf * blade.slope * near * 1.3;
 }
 if (paved > .003) {
-  int look = int(lay.y * 3. + .5), kind = look == 1 ? ${MATTER.slab} : look == 2 ? ${MATTER.block} : ${MATTER.parquet};
+  int look = lay.y > .68 ? 0 : int(lay.y * 3. + .5), kind = look == 1 ? ${MATTER.slab} : look == 2 ? ${MATTER.block} : ${MATTER.parquet};
   Skin a = skinOf(kind, s, sx, sy);
   vec2 cell = look == 1 ? floor(s / vec2(.58333, .29167)) : floor(s / vec2(.8, .4));
   vec3 tile = land * mix(vec3(1.), patternOf(kind, a.color), .92) * (1. + (hash(cell) - .5) * (look == 1 ? .22 : .1) * mid);
@@ -192,6 +193,12 @@ if (rest > .003) {
     if (h > .86) { vec2 e = min(f, 1. - f) * vec2(11., 3.1) - vec2(h - .8, .12); float at = min(e.x, e.y); road *= 1. - .2 * smoothstep(-.02, .02, at) - .25 * smoothstep(.05, .0, abs(at)) * mid; }
     float crack = abs(texture2D(uNoise, p * .045).g + texture2D(uNoise, o * .19).r * .3 - .66);
     road *= 1. - .38 * smoothstep(.005, .001, crack) * smoothstep(.55, .75, n1.b) * near;
+    if (lay.y > .68) { // 차로: 바퀴가 지나는 두 줄은 닳아 반들거리고, 그 사이로 기름이 떨어진다
+      float off = (lay.y * 255. - 215.) / 21. + dot(q0 - (slot + .5) / many, w) * uBox0.z, side = abs(off) - .72;
+      float rut = exp(-side * side / .045) * smoothstep(.2, .7, n3.r), oil = exp(-off * off / .058) * smoothstep(.34, .66, n2.g);
+      road *= 1. - (.3 * rut + .2 * oil) * smoothstep(110., 50., far);
+      a.slope *= 1. - .5 * rut;
+    }
     c += rest * road;
     slope += rest * a.slope * near * .8;
   } else { // 흙마당, 고무 바닥, 자전거길
@@ -208,6 +215,7 @@ if (lawn > .003) { // 해를 보고 서면 풀잎이 비쳐 밝고, 등지면 �
   vec3 v = normalize(vAt - cameraPosition);
   outgoingLight *= 1. + lawn * (.3 * pow(max(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.), 2.) - .06) * (1. - uNight) * smoothstep(1., .5, uSun.y);
 }
+outgoingLight = rained(outgoingLight, 1. - min(lawn * 1.4, 1.) * .97, mix(.56, .84, lawn));
 if (water > .003) {
   vec3 v = normalize(vAt - cameraPosition);
   // 물결은 서로 비껴 놓인 네 겹이고, 멀어서 뭉개진 잔물결은 거칠기로 남는다
@@ -387,6 +395,7 @@ export function curbMaterial() {
         bent = normalize(vFace + vec3(0., step(q.y, 0.), 0.) * exp(q.y * 70.) + vec3(0., 0., 0.));
       }
       diffuseColor.rgb = c;`,
+    light: "outgoingLight = rained(outgoingLight, vFace.y > .5 ? .7 : 0., .72);",
   });
 }
 
@@ -492,6 +501,19 @@ function layOf(shape, [x0, y0, span], base, n = LAY) {
       }
     });
   }
+  const lane = new Float32Array(n * n).fill(1.9); // 차로 한가운데에서 옆으로 떨어진 거리를 175~255에 적는다
+  for (const { pts, deck } of shape.street?.drives || []) if (!deck) pts.slice(1).forEach((b, i) => {
+    const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 0.01) return;
+    const ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, look = code(ux, uy), t = (look / 255) * Math.PI, sign = ux * Math.cos(t) + uy * Math.sin(t) < 0 ? -1 : 1, slot = (v, from) => Math.min(n - 1, Math.max(0, Math.floor((v - from) / cell)));
+    for (let j = slot(Math.min(a[1], b[1]) - 1.9, y0); j <= slot(Math.max(a[1], b[1]) + 1.9, y0); j++) for (let k = slot(Math.min(a[0], b[0]) - 1.9, x0); k <= slot(Math.max(a[0], b[0]) + 1.9, x0); k++) {
+      const px = x0 + (k + 0.5) * cell - a[0], py = y0 + (j + 0.5) * cell - a[1], s = px * ux + py * uy, d = (py * ux - px * uy) * sign, o = j * n + k;
+      if (s < -cell || s > l + cell || Math.abs(d) >= lane[o]) continue;
+      lane[o] = Math.abs(d);
+      out[o * 2] = look;
+      out[o * 2 + 1] = 215 + Math.round(d * 21);
+    }
+  });
   const texture = new DataTexture(out, n, n, RGFormat);
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.needsUpdate = true;

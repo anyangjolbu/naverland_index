@@ -27,6 +27,7 @@ COMPLEX_EVENTS = 50
 
 DEALS_SINCE = "2020-01-01"
 COVID_UNTIL = "2022-12-31"  # prices peaked in the autumn of 2021 and had fallen by the end of 2022
+LOW_FLOOR = 4
 SIMILAR = 0.9  # a deal at 90% of the highest one or more backs it up
 
 
@@ -60,6 +61,16 @@ class _Complex:
 
     def price_on(self, day: str) -> int | None:
         return _combine(s for t in self.used if (s := t.at(day)))[0]
+
+    @property
+    def hand_date(self) -> str | None:
+        """The day of the price in force, if somebody noted it by hand."""
+        return next((s["observed_at"][:10] for s in self.now if "by_hand" in s.keys() and s["by_hand"]), None)
+
+    @property
+    def bookless(self) -> bool:
+        """Only the lowest price and the number of listings are known, not how many there are at each price."""
+        return any("by_hand" in s.keys() for s in self.now)
 
     def change_since(self, day: str) -> dict[str, Any]:
         """Change from the end of ``day`` until now. Unknown unless every type had a snapshot by then."""
@@ -120,7 +131,49 @@ def _load(
         """,
         which,
     )
-    return [_Complex(r, types[r["complex_no"]]) for r in rows]
+    out = [_Complex(r, types[r["complex_no"]]) for r in rows]
+    single: dict[str, list[Row]] = defaultdict(list)
+    for h in conn.execute(
+        """
+        SELECT * FROM (
+            SELECT complex_no, area_band, noted_at AS at, min_price, listing_count, floor_type, 1 AS by_hand FROM hand_offers
+             UNION ALL
+            SELECT complex_no, area_band, date || 'T23:59:59+09:00', min_price, listing_count, NULL, 0 FROM richgo_offers
+        ) WHERE area_band = :band AND (:no IS NULL OR complex_no = :no) ORDER BY at
+        """,
+        which,
+    ):
+        single[h["complex_no"]].append(h)
+    for c in out:
+        for h in single.get(c.row["complex_no"], ()):
+            _put_in(c, h)
+    return out
+
+
+def _put_in(c: _Complex, h: Row) -> None:
+    """Let a price that came without its order book follow on the snapshots, as if the whole complex had been seen then.
+
+    One from before the last full look is left out: that one knows better. So is one that is only known to be of the same day.
+    """
+    checked = max((t.row["checked_at"] or "" for t in c.used), default="")
+    if not c.used or h["at"] <= checked or (not h["by_hand"] and h["at"][:10] == checked[:10]):
+        return
+    cheapest = min(c.used, key=lambda t: (t.history and t.history[-1]["min_price"]) or 1_000_000_000)
+    mode = _mode_price(c.now)  # the price most listings ask is not known now, but that wall moves slowly
+    for t in c.used:
+        seen = t is cheapest
+        t.history.append(
+            {
+                "unit_type_id": t.row["id"],
+                "observed_at": h["at"],
+                "listing_count": h["listing_count"] if seen else 0,
+                "min_price": h["min_price"] if seen else None,
+                "mode_price": max(mode or 0, h["min_price"]) if seen else None,
+                "book": json.dumps([[h["min_price"], 1]] if seen else []),
+                "floor_type": h["floor_type"] if seen else None,
+                "by_hand": bool(h["by_hand"]),
+            }
+        )
 
 
 def _combine(snapshots: Iterable[Row]) -> tuple[int | None, int]:
@@ -191,16 +244,16 @@ def _last_deals(conn: sqlite3.Connection, complex_no: str | None = None, area_ba
     return {r["complex_no"]: r for r in rows}
 
 
-_top_cache: dict[tuple[str, str], tuple[int | None, dict[str, dict[str, Any]]]] = {}
+_top_cache: dict[tuple[str, str], tuple[tuple, dict[str, dict[str, Any]]]] = {}
 
 
 def _top_deals(conn: sqlite3.Connection, area_band: str) -> dict[str, dict[str, Any]]:
     """Per complex the highest deal since 2020 (``top_deal``) and the highest one of 2020-2022 (``covid_deal``).
 
-    Going through all deals takes a while and the answer only changes when one is added, so it is kept until then.
+    Going through all deals takes a while and the answer only changes when one is added or taken out, so it is kept until then.
     """
     key = (conn.execute("PRAGMA database_list").fetchone()["file"], area_band)
-    newest = conn.execute("SELECT MAX(id) FROM deals").fetchone()[0]
+    newest = tuple(conn.execute("SELECT MAX(id), COUNT(*) FROM deals").fetchone())
     if key not in _top_cache or _top_cache[key][0] != newest:
         found: dict[str, dict[str, Any]] = defaultdict(lambda: {"top_deal": None, "covid_deal": None})
         for name, until in (("top_deal", "9999"), ("covid_deal", COVID_UNTIL)):
@@ -230,7 +283,7 @@ def _highest(conn: sqlite3.Connection, area_band: str, since: str, until: str) -
     return ((r["complex_no"], {k: r[k] for k in ("price", "date", "floor", "similar")}) for r in rows)
 
 
-_quarter_cache: dict[tuple[str, str], tuple[tuple[int | None, int], dict[str, dict[str, list]]]] = {}
+_quarter_cache: dict[tuple[str, str], tuple[tuple, dict[str, dict[str, list]]]] = {}
 
 
 def _deal_quarters(conn: sqlite3.Connection, area_band: str) -> dict[str, dict[str, list]]:
@@ -241,7 +294,7 @@ def _deal_quarters(conn: sqlite3.Connection, area_band: str) -> dict[str, dict[s
     first, today = date.fromisoformat(DEALS_SINCE), _today()
     count = (today.year - first.year) * 4 + (today.month - 1) // 3 + 1
     key = (conn.execute("PRAGMA database_list").fetchone()["file"], area_band)
-    state = (conn.execute("SELECT MAX(id) FROM deals").fetchone()[0], count)
+    state = (*conn.execute("SELECT MAX(id), COUNT(*) FROM deals").fetchone(), count)
     if key not in _quarter_cache or _quarter_cache[key][0] != state:
         prices: dict[str, list[list[int]]] = defaultdict(lambda: [[] for _ in range(count)])
         for complex_no, price, day in conn.execute(
@@ -372,7 +425,11 @@ def summary(conn: sqlite3.Connection, sweep: dict[str, Any], next_check_at: str 
     types = [t for c in everything for t in c.types]
     return {
         "updated_at": max((t.history[-1]["observed_at"] for t in types if t.history), default=None),
-        "checked_at": max((t.row["checked_at"] for t in types if t.row["checked_at"]), default=None),
+        "checked_at": max(
+            [t.row["checked_at"] for t in types if t.row["checked_at"]]
+            + [s["observed_at"] for t in types for s in t.history[-1:] if "by_hand" in s.keys() and not s["by_hand"]],
+            default=None,
+        ),
         "next_check_at": next_check_at,
         "sweep": sweep,
         "index": {
@@ -594,7 +651,7 @@ def _parse_floor(ft: str | None) -> tuple[str | None, str | None]:
     digits = s[:-1] if s.endswith("층") else s
     if digits.isdigit():
         n = int(digits)
-        tier = "저층" if n <= 4 else ("중층" if n <= 12 else "고층")
+        tier = "저층" if n <= LOW_FLOOR else ("중층" if n <= 12 else "고층")
         return tier, f"{n}층"
     return s, s
 
@@ -635,6 +692,32 @@ def _region_counts(conn: sqlite3.Connection) -> dict[str, dict[str, int]]:
         if pool == "seoul_top100" and band in out["seoul_top100"]:
             out["seoul_top100"][band] += cnt
     return out
+
+
+DROP_DAYS = 45  # a deal may be reported 30 days late
+DROP_BEFORE = 180
+
+
+def _drop(deals: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+    """The recent deal that was the cheapest against the median of the half year before it.
+
+    Direct deals (often within a family) and low floors stay out on both sides, and one earlier deal is no yardstick.
+    """
+    fair = [d for d in deals if d["type"] != "직거래" and (d["floor"] is None or d["floor"] > LOW_FLOOR)]
+    since = (today - timedelta(days=DROP_DAYS)).isoformat()
+    found = None
+    for d in fair:
+        if d["date"] < since:
+            continue
+        start = (date.fromisoformat(d["date"]) - timedelta(days=DROP_BEFORE)).isoformat()
+        before = [b["price"] for b in fair if start <= b["date"] < d["date"]]
+        if len(before) < 2:
+            continue
+        usual = round(median(before))
+        gap = _pct(d["price"], usual)
+        if found is None or gap < found["gap"]:
+            found = {k: d[k] for k in ("date", "price", "floor")} | {"usual": usual, "count": len(before), "gap": gap}
+    return found
 
 
 def mobile_dashboard(
@@ -782,7 +865,7 @@ def mobile_dashboard(
         prev_snap = min_type.history[-2] if (min_type and len(min_type.history) >= 2) else None
 
         cur_book = dict(json.loads(now_snap["book"])) if now_snap else {}
-        prev_book = dict(json.loads(prev_snap["book"])) if prev_snap else cur_book
+        prev_book = dict(json.loads(prev_snap["book"])) if prev_snap and not c.bookless else cur_book
         book_levels = [
             {"price": p, "count": cur_book.get(p, 0), "delta": cur_book.get(p, 0) - prev_book.get(p, 0)}
             for p in sorted(cur_book.keys() | prev_book.keys())
@@ -981,6 +1064,10 @@ def mobile_dashboard(
                 "event_body": ev["body"] if ev else None,
                 "last_deal": last_deal,
                 "gap_pct": gap,
+                "drop": _drop(cx_deals, today),
+                "by_hand": c.hand_date,
+                "bookless": c.bookless,
+                "seen_on": max((s["observed_at"] if c.bookless else t.row["checked_at"] or "" for t in c.used for s in t.history[-1:]), default="")[:10] or None,
                 **top_deals.get(cx_no, {"top_deal": None, "covid_deal": None}),
                 "deals": cx_deals[:4],
                 "quarters": quarters.get(cx_no),

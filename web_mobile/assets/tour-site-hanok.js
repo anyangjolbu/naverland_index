@@ -1,8 +1,8 @@
 // 궁궐과 성문을 짓는 꼴: 휘어진 기와지붕, 서까래와 공포와 단청, 기둥과 문살, 돌 기단과 난간, 무지개문이 난 돌 축대, 기와 얹은 담장.
 // 집은 지금 자리(frame)의 한가운데에 선다. a는 긴 쪽, -b가 앞이다. 치수는 모두 m.
-import { arc, rect } from "./tour-mason.js?v=20261226mark9";
-import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261226mark9";
-import { MADE, paint } from "./tour-world.js?v=20261226mark9";
+import { arc, rect } from "./tour-mason.js?v=20261226cards28";
+import { inset, long, mix, out, sheet, shift } from "./tour-site-kit.js?v=20261226cards28";
+import { MADE, paint } from "./tour-world.js?v=20261226cards28";
 
 export const LIME = paint("#D8D5CB", MADE.stone), TILES = paint("#474C50"), RED = paint("#662A20", 0.09), PINE = paint("#33604A"), GRANITE = paint("#CBC3B4", MADE.stone), WOOD = paint("#6B4A35"), SOOT = paint("#1D1B1A");
 const SIDES = [(s, o) => [s, -o], (s, o) => [o, s], (s, o) => [-s, o], (s, o) => [-o, -s]]; // 앞, 오른쪽, 뒤, 왼쪽: 벽을 따라 s, 바깥으로 o
@@ -110,13 +110,13 @@ function top(m, [W, D, E], { roof, rise, G, f, lift, bow, n, white, plainRidge, 
 
 // 집 한 채
 //   w, d 몸채, nx, ny 칸, foot 기단, tall 기둥, bracket 공포, eave 처마가 나온 길이, rise 용마루까지, G 용마루 길이의 반, f 합각이 시작하는 높이(0~1), lift 귀가 들린 높이
-//   white 양성바름, open 벽 없는 누각, upper 위층 { w, d, tall }, title 현판, steps 계단이 놓이는 쪽
+//   white 양성바름, open 벽 없는 누각, upper 위층 { w, d, tall }, title 현판, steps 계단이 놓이는 쪽, climb 기단에 걸어 올라선다(안에 들어가는 집)
 export function hall(m, o) {
-  const { w, d, nx = 5, ny = 3, foot = 0.8, tall = 3.6, bracket = 0.5, eave = 1.9, roof = "paljak", white = false, open = false, upper = null, beasts = 0, title = null, ink = "#E9E2CF", tablet = null, hang = [0, 0, 0.92], steps = [0], apron = 1.1, plinth = "gidan", deep = 2.5, plainRidge = false, wash = false, tile = "giwa" } = o;
+  const { w, d, nx = 5, ny = 3, foot = 0.8, tall = 3.6, bracket = 0.5, eave = 1.9, roof = "paljak", white = false, open = false, upper = null, beasts = 0, title = null, ink = "#E9E2CF", tablet = null, hang = [0, 0, 0.92], steps = [0], apron = 1.1, plinth = "gidan", deep = 2.5, plainRidge = false, wash = false, tile = "giwa", climb = false } = o;
   const n = m.lod > 1 ? 4 : m.lod ? 6 : o.n || (w > 16 ? 14 : 10), lift = o.lift ?? Math.min(1.1, 0.35 + w * 0.02), bow = lift * 0.55, W0 = w + eave * 2, D0 = d + eave * 2;
   if (foot > 0.01) {
-    const base = rect(-w / 2 - apron, -d / 2 - apron, w / 2 + apron, d / 2 + apron); m.ring(base, -deep, foot, plinth); m.cap(base, foot, "paving"); m.solid(base, foot); m.deck(base, foot);
-    if (!m.lod) for (const k of steps) for (let i = 1; i * 0.3 < foot; i++) { const off = (k % 2 ? w : d) / 2 + apron + (i - 0.5) * 0.36, [a, b] = SIDES[k](0, off), wide = Math.min(6, (k % 2 ? d : w) * 0.4); m.box(a, b, k % 2 ? 0.36 : wide, k % 2 ? wide : 0.36, -0.5, foot - i * 0.3, GRANITE); }
+    const base = rect(-w / 2 - apron, -d / 2 - apron, w / 2 + apron, d / 2 + apron); m.ring(base, -deep, foot, plinth); m.cap(base, foot, "paving"); if (climb) base.forEach((p, i) => m.fence(p, base[(i + 1) % 4], -99, foot)); else m.solid(base, foot); m.deck(base, foot);
+    if (!m.lod) for (const k of steps) for (let i = 1; i * 0.3 < foot; i++) { const off = (k % 2 ? w : d) / 2 + apron + (i - 0.5) * 0.36, [a, b] = SIDES[k](0, off), wide = Math.min(6, (k % 2 ? d : w) * 0.4); m.box(a, b, k % 2 ? 0.36 : wide, k % 2 ? wide : 0.36, -0.5, foot - i * 0.3, GRANITE); if (climb) { const p = (k % 2 ? 0.36 : wide) / 2, q = (k % 2 ? wide : 0.36) / 2; m.deck(rect(a - p, b - q, a + p, b + q), foot - i * 0.3); } }
   }
   body(m, w, d, nx, ny, foot, foot + tall, o);
   if (!open) m.solid(rect(-w / 2, -d / 2, w / 2, d / 2), foot + tall + 3);

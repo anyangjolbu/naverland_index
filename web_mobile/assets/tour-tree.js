@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { air, dress, SHADE } from "./tour-air.js?v=20261226mark9";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mark9";
-import { tier } from "./tour-tier.js?v=20261226mark9";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226mark9";
-import { Streets } from "./tour-road.js?v=20261226mark9";
-import { inside, rgb } from "./tour-world.js?v=20261226mark9";
+import { air, dress, SHADE } from "./tour-air.js?v=20261226cards28";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226cards28";
+import { tier } from "./tour-tier.js?v=20261226cards28";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226cards28";
+import { Streets } from "./tour-road.js?v=20261226cards28";
+import { inside, rgb } from "./tour-world.js?v=20261226cards28";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -35,7 +35,7 @@ const KINDS = [
   { name: "배롱나무", leaf: LEAF.box, fork: 0.5, limbs: 12, rise: 54, low: 0.46, wide: 0.48, round: dome(0.15, 0.92, 0.68), fat: 0.0185, puffs: 28, puff: 0.134, card: 0.13, lead: 0 },
 ];
 export const SCULPT = 5; // 조형소나무
-const PINE = 3, LACE = 6, CRAPE = 7;
+const PLANE = 1, PINE = 3, LACE = 6, CRAPE = 7;
 
 // 3점·4점 베지어 곡선으로 구불구불한 줄기와 가지를 만든다
 function curve(pts, steps) {
@@ -300,13 +300,14 @@ class Body {
   }
 
   // 밑동 p에서 grow 쪽으로 자란 잔가지 사진 한 장. face는 사진이 보는 쪽, soft는 빛을 받는 쪽, swell은 사진 한 장이 공처럼 둥글게 빛을 받는 정도다
-  card(p, grow, face, soft, size, shade, luck, wide = size, swell = 0.55) {
+  // fold는 사진을 대각선으로 접어 두 세모가 서로 다른 쪽을 보게 하는 정도, tile은 사진 한 장에 되풀이해 담는 잔가지의 수(한 변)다
+  card(p, grow, face, soft, size, shade, luck, wide = size, swell = 0.55, fold = 0, tile = 1) {
     const n = this.at.length / 3, across = unit(cross(grow, face)), hub = add(p, grow, size * 0.5);
     for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const q = add(add(p, across, (s - 0.5) * wide), grow, t * size);
-      this.at.push(...q);
+      this.at.push(...add(q, face, (s === t ? -fold : fold) * size));
       this.normal.push(...unit(add(soft, add(q, hub, -1), swell / size)));
-      this.uv.push(luck < 0.5 ? s : 1 - s, t);
+      this.uv.push((luck < 0.5 ? s : 1 - s) * tile, t * tile);
       this.tone.push(shade, luck);
     }
     this.index.push(n, n + 1, n + 2, n, n + 2, n + 3);
@@ -367,7 +368,7 @@ function treeGeometry(tree, level) {
       let cardLuck = luck();
       // 배롱나무는 바깥·윗쪽 잔가지에 분홍 꽃송이가 군데군데 핀다
       if (crape) cardLuck = d[1] > -0.15 && deep(p) > 0.42 && luck() < 0.46 ? mix(0.66, 0.99, luck()) : mix(0.01, 0.58, luck());
-      body.card(foot, grow, face, soft, size, mix(0.56, 1, deep(p)) * mix(0.74, 1, (d[1] + 1) / 2) * mix(0.88, 1.1, luck()), cardLuck, size, tree.kind === PINE ? 0.18 : 0.55);
+      body.card(foot, grow, face, soft, size, mix(0.56, 1, deep(p)) * mix(0.74, 1, (d[1] + 1) / 2) * mix(0.88, 1.1, luck()), cardLuck, size, tree.kind === PINE ? 0.18 : 0.55, tree.kind === PLANE ? (cardLuck < 0.5 ? 0.2 : -0.2) : 0, tree.kind === PLANE && level ? 2 : 1); // 양버즘나무는 잎이 커서 모로 선 사진이 붓자국처럼 보인다. 접어서 한쪽이 모로 서도 다른 쪽은 보이게 하고, 큰 사진을 쓰는 성긴 나무도 잎은 실제 크기로 둔다
     }
   }
   return body.geometry();
@@ -391,6 +392,7 @@ vec4 leafAt(int kind, vec2 q, float luck) {
   int cell = bare ? ${LEAF.bare} : crapeFlower ? ${LEAF.azalea} : CELL[kind];
   vec2 dx = dFdx(q), dy = dFdy(q), r = q;
   if (conifer || kind == 0 || kind == 2 || kind == 4) { r = fract(q * 2.); if (mod(floor(q.x * 2.) + floor(q.y * 2.), 2.) > .5) r.x = 1. - r.x; dx *= 2.; dy *= 2.; } // 솔잎과 잎이 작은 나무(느티, 은행, 단풍)는 사진 한 장에 네 송이를 담아 실제 크기로 줄인다
+  else if (kind == ${PLANE}) { r = fract(q); if (mod(floor(q.x) + floor(q.y), 2.) > .5) r.x = 1. - r.x; } // 양버즘나무는 성긴 나무만 네 송이다(q가 0~2)
   vec4 t = textureGrad(uLeaf, (vec2(float(cell % 4), float(cell / 4)) + vec2(r.x, 1. - r.y)) * vec2(.25, .5), dx * vec2(.25, .5), dy * vec2(.25, .5));
   t.a *= 1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 262144.)) * (bare ? .4 : conifer ? .13 : .24); // 작게 줄여도 성겨 보이지 않게
   if (bare) return vec4(t.rgb * 1.25, t.a * step(fract(luck * 13.7), .5));
@@ -423,7 +425,7 @@ vec3 barkAt(int kind, vec3 pattern, float up, float spot) {
 }
 vec3 treeTint(vec4 luck) { return mix(vec3(.86, .9, .92), vec3(1.14, 1.08, .98), luck.x) * mix(vec3(1.), vec3(mix(.78, 1.16, luck.z), mix(1.1, .86, luck.z), .9), uSeason.y * .6); }`;
 
-const BODY_HEAD = `attribute vec2 aTone; attribute vec4 aLuck; uniform float uTime; varying vec4 vLeaf; varying vec2 vTone; varying vec4 vLuck; varying vec3 vOut;`;
+const BODY_HEAD = `attribute vec2 aTone; attribute vec4 aLuck; uniform float uTime; uniform sampler2D uNoise; varying vec4 vLeaf; varying vec2 vTone; varying vec4 vLuck; varying vec3 vOut;`;
 // aSince는 이 단계로 나타난 시각이고, 0보다 작으면 이 단계에서 물러난 시각이다. vKeep은 점묘에서 남길 [아래, 위]이며 두 단계가 서로 빈틈없이 맞물린다
 const BLEND = `attribute float aSince; varying vec2 vKeep;
 vec2 blend(float now) { float t = clamp((now - abs(aSince)) * 2.4, 0., 1.); return aSince < 0. ? vec2(t, 2.) : vec2(-1., t >= 1. ? 2. : t); }`;
@@ -432,9 +434,11 @@ vec3 o = instanceMatrix[3].xyz; float tall = instanceMatrix[1].y, away = distanc
 vLeaf = vec4(aTone.x < 0. && aTone.y < 1.5 ? uv * tall : uv, position.y, 0.); vTone = aTone; vLuck = aLuck; vOut = normalize(mat3(instanceMatrix) * normal);
 vKeep = blend(uTime);
 if (vKeep.x >= 1.) transformed *= 0.;
-float wind = sin(uTime * 1.1 + o.x * .13 + o.z * .1) * .6 + sin(uTime * 2.7 + o.x * .5 + position.y * 3.) * .4;
-transformed.xz += vec2(.010, .007) * wind * position.y * position.y;
-if (aTone.x > 0.) transformed.xyz += sin(uTime * vec3(2.9, 2.3, 3.4) + position.zxy * 23. + aTone.y * 40. + o.x) * .0032 * uv.y;`;
+vec3 way = vec3(.82, 0., .57) * mat3(instanceMatrix) / tall; // 나무가 어느 쪽으로 돌아 서 있든 모두 바람을 따라 같은 쪽으로 휜다
+float gust = smoothstep(.3, .8, textureLod(uNoise, (o.xz - uTime * vec2(4.1, 2.85)) * .011, 0.).r); // 초속 5m로 동네를 지나가는 돌풍
+float wind = (.25 + 1.5 * gust) * (1. + .22 * sin(uTime * 1.35 + aLuck.x * 6.3));
+transformed += way * .011 * wind * position.y * position.y;
+if (aTone.x > 0.) transformed.xyz += sin(uTime * vec3(2.9, 2.3, 3.4) + position.zxy * 23. + aTone.y * 40. + o.x) * .0032 * min(uv.y, 1.);`;
 
 const GRAIN = `fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))`; // 화소마다 고르게 흩어진 0~1
 
@@ -450,7 +454,9 @@ if (vTone.x < 0.) {
   bent = normalize(n + (t * a.slope.x + cross(n, t) * a.slope.y) * exp(-distance(cameraPosition, vAt) / 16.) * (kind == ${CRAPE} ? .28 : 1.));
 } else {
   vec4 t = leafAt(kind, vLeaf.xy, vTone.y);
-  t.a *= smoothstep(.08, .34, abs(dot(normalize(cross(dFdx(vAt), dFdy(vAt))), normalize(vAt - cameraPosition)))); // 모로 선 사진은 실처럼 보이므로 뺀다
+  float facing = abs(dot(normalize(cross(dFdx(vAt), dFdy(vAt))), normalize(vAt - cameraPosition)));
+  if (kind == ${PLANE}) t.a = min(t.a, 1.) * smoothstep(-.08, .08, facing - .41 - .09 * sin(vLeaf.x * 19. + vTone.y * 40.) * sin(vLeaf.y * 17. + vTone.y * 23.)); // 잎이 큰 양버즘나무는 두세 배로 눌린 잎부터 뺀다. 잎만 한 얼룩마다 빠지는 때가 달라 사진이 통째로 사라지지 않는다
+  else t.a *= smoothstep(.08, .34, facing); // 모로 선 사진은 실처럼 보이므로 뺀다
   diffuseColor = vec4(t.rgb * treeTint(vLuck) * vTone.x, t.a * mix(.3, 1., smoothstep(uNear * .8, uNear + .6, distance(vAt, cameraPosition))));
 }`;
 
@@ -657,10 +663,10 @@ export class Trees {
     for (const h of [...near, ...some, ...extra, far]) h.done();
   }
 
-  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다
-  castFrom(x, y) {
+  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다. bare면 고르지 않는다: 나무는 비를 막지 못한다
+  castFrom(x, y, bare = false) {
     for (const h of [...this.shade.flat(), ...this.extraShade]) h.clear();
-    for (const t of this.all) {
+    if (!bare) for (const t of this.all) {
       const d = Math.hypot(t.x - x, t.y - y);
       if (d >= 700) continue;
       const tier = d < 165 ? 0 : 1;

@@ -7,9 +7,9 @@ const found = new Map();
 // 그 동에서 고를 수 있는 집들. 단지의 평면도가 없으면 비슷한 때 지은 흔한 평면(sure 0)을 준다
 export function bookOf(block) {
   if (found.has(block)) return found.get(block);
-  shelf ||= new Map(LIST.filter((r) => !r[3]).map((r) => [plain(r[0]), r]));
-  const name = plain(block.name), own = shelf.get(name) || [...shelf].find(([k]) => k.length > 3 && (name.includes(k) || k.includes(name)) && name.length > 3)?.[1], no = String(block.number || "").replace(/\D/g, ""), year = block.year || 2012;
-  const rows = own ? [own] : LIST.filter((r) => r[3] && year >= r[3][0] && year < r[3][1]), out = [];
+  if (!shelf) { shelf = new Map(); for (const r of LIST) if (!r[3]) (shelf.get(plain(r[0])) || shelf.set(plain(r[0]), []).get(plain(r[0]))).push(r); } // 한 단지의 평면이 여러 책에 나뉘어 있어도 된다
+  const name = plain(block.name) /* 이름이 꼭 같아야 한다: 반포자이와 신반포자이는 다른 곳 */, own = shelf.get(name), no = String(block.number || "").replace(/\D/g, ""), year = block.year || 2012;
+  const rows = own || LIST.filter((r) => r[3] && year >= r[3][0] && year < r[3][1]), out = [];
   for (const [, book, plan, common, units] of rows.length ? rows : LIST.slice(0, 1)) units.forEach(([id, area, sure, wide, front, lines], unit) => {
     const line = lines && Object.entries(lines).find(([k]) => k.split(",").includes(no))?.[1]; // 이 동에 이 타입이 몇 호인지 아는 곳
     out.push({ book, plan, unit, sure: common || !own ? 0 : sure, known: !!line, line: line?.[0], front, unit_: { id: common || !own ? `${Math.round(area)}㎡` : id, area, size: [wide], sure } });
@@ -25,4 +25,15 @@ const LIST = [
   ["2009년부터 지은 흔한 평면","tour-plan-common",0,[2009,2100],[["84",84.9,0,14.5,2.5,0],["59",59.9,0,10.6,1.02,0],["114",114.9,0,16.9,2.83,0]]],
   ["1996~2008년에 지은 흔한 평면","tour-plan-common",1,[1996,2009],[["84",84.9,0,11.7,1,0],["59",59.9,0,9,0.97,0]]],
   ["1995년까지 지은 흔한 평면","tour-plan-common",2,[0,1996],[["84",84.5,0,10.9,0.95,0],["106",106,0,13.5,1.02,0]]],
+  ["래미안원베일리","tour-plan-seocho1",0,0,[["84A",84.98,2,14.51,11.28,{"102":[3,5],"103":[1],"117":[2],"118":[1,2],"122":[4],"113, 123":[2,3]}],["133D",133.95,2,19.72,6.27,0],["46A",46.93,2,7.06,2.83,0]]],
+  ["래미안원펜타스","tour-plan-seocho1",1,0,[["84C",84.9,2,9.69,8.06,0],["84B",84.81,2,10.55,7.7,0],["84A",84.9,1,15.02,2.88,0]]],
+  ["래미안트리니원","tour-plan-seocho1",2,0,[["84B",84.96,1,10.85,8.75,0],["84A",84,2,14.89,11.22,0],["112A",112,2,15.31,5.76,0],["126A",126,2,17.09,3.19,0],["142A",142,2,17.6,14.66,0]]],
+  ["신반포메이플자이1단지","tour-plan-seocho1",3,0,[["84A",84.26,2,14.73,3.03,0],["43A",43.05,2,6.45,2.5,0],["80B",80.3,2,11.08,3.6,0],["49A",49.28,2,10.31,2.47,0],["49B",49.69,2,8.76,1.85,0]]],
+  ["신반포메이플자이2단지","tour-plan-seocho1",3,0,[["84A",84.26,2,14.73,3.03,0],["43A",43.05,2,6.45,2.5,0],["80B",80.3,2,11.08,3.6,0],["49A",49.28,2,10.31,2.47,0],["49B",49.69,2,8.76,1.85,0]]],
+  ["반포자이","tour-plan-seocho1",4,0,[["84",84.94,2,14,3.96,0],["59A",59.98,2,10.51,2.96,0]]],
+  ["신반포자이","tour-plan-seocho1",5,0,[["59A",59.93,2,11.47,2.74,0]]],
+  ["디에이치방배","tour-plan-seocho1",6,0,[["84A",84.98,1,14.54,11.44,0],["59A",59.72,2,10.89,2.55,0]]],
+  ["서초그랑자이","tour-plan-seocho1",7,0,[["84A",84.9,1,15.05,11.75,0]]],
+  ["아크로리버파크","tour-plan-seocho1",8,0,[["112A",112.99,2,15.15,15.05,0],["112E",112.98,2,11.37,8.65,0]]],
+  ["레미안 원페를라","tour-plan-seocho1",9,0,[["59A",59,1,10.44,8.02,0],["59B",59,1,9.25,1.53,0],["59C",59,1,10.99,10.89,0],["84A",84,1,12.9,2.89,0],["84B",84,1,11.61,9.2,0],["84C",84,1,15.4,3,0],["84D",84,1,13.05,10.12,0],["84E",84,1,15.43,1.75,0],["106A",106,1,16.81,2.96,0],["106B",106,1,14.57,5.27,0],["120",120,1,18.71,15.8,0]]],
 ];

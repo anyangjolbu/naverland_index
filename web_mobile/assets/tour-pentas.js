@@ -1,9 +1,9 @@
 // 3D 임장: 래미안 원펜타스의 생김새. 짙은 청회색 슬레이트 바탕에 층마다 두른 구릿빛 턱, 모서리의 물결 리브, V자 스카이브릿지.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226mark9";
-import { STAIR } from "./tour-facade.js?v=20261226mark9";
-import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261226mark9";
-import { paint, sides } from "./tour-world.js?v=20261226mark9";
+import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226cards28";
+import { STAIR } from "./tour-facade.js?v=20261226cards28";
+import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261226cards28";
+import { paint, sides } from "./tour-world.js?v=20261226cards28";
 
 const T = 3.05, LOW = 0.28, HIGH = 2.68;
 const clear = paint("#9FB4C2"), railTint = paint("#7A96A8");
@@ -370,14 +370,16 @@ function night(kit, block, wings) {
 // ── 동을 넘나드는 구조: 1층 필로티, 물결 리브, 스카이브릿지 ──
 
 function marks(kit, blocks) {
-  const walls = [], lights = [];
+  const walls = [], lights = [], doors = [];
   const collect = (res) => { if (!res) return; walls.push(...(res.walls || [])); lights.push(...(res.lights || [])); };
   const byName = Object.fromEntries(blocks.map((b) => [b.name, b]));
 
   // 1) 여섯 동 1층 필로티(구릿빛 3단 처마 + V/U자 틀 + 화강석 기둥)
   for (const b of blocks) {
     const wing = b.wings[0];
-    collect(pentasFoot(kit, { ring: wing.ring, h: b.base, tall: b.plinth - b.base }));
+    const foot = pentasFoot(kit, { ring: wing.ring, h: b.base, tall: b.plinth - b.base });
+    collect(foot);
+    doors.push(...foot.doors.map((d) => [b.name, d]));
   }
 
   // 2) 북동 모서리 물결 구릿빛 살(101동 2번 벽, 106동 4번 벽, 105동 5번 벽)
@@ -404,7 +406,7 @@ function marks(kit, blocks) {
       deep: 6.8,
     }));
   }
-  return { walls, lights };
+  return { walls, lights, doors };
 }
 
 const planting = { deep: [1.4, 3.6], open: 0.2, fill: 0.3, trim: 0.36 };
@@ -412,6 +414,6 @@ const planting = { deep: [1.4, 3.6], open: 0.2, fill: 0.3, trim: 0.36 };
 export const pentas = {
   beds: planting,
   name: "pentas", of: "래미안원펜타스", visits: [["래미안 원펜타스 정원", 30, -214, 215]], skin: "slate", rail: { high: 0.55, tint: clear },
-  floors: { 101: 29, 102: 28, 103: 29, 104: 28, 105: 32, 106: 33 }, story: T, plinth: 6.5, lift: 1.2,
+  floors: { 101: 29, 102: 28, 103: 29, 104: 28, 105: 32, 106: 33 }, story: T, plinth: 6.5, lift: 1.2, year: 2024,
   cells, paints, plan, mass, trim, roof, night, marks,
 };

@@ -12,12 +12,12 @@
 import {
   DataTexture, Group, Mesh, MeshLambertMaterial, RGBAFormat, ShapeUtils, Vector2, Vector4,
 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark9";
-import { glazed, GRANITE, GRAVEL, HOLES, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226mark9";
-import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226mark9";
-import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226mark9";
-import { trim } from "./tour-trim.js?v=20261226mark9";
-import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226mark9";
+import { dress } from "./tour-air.js?v=20261226cards28";
+import { FOLD, glazed, GRANITE, GRAVEL, HOLES, INKS, lay, LOBBY, MAP, SEDUM, Sheet, still, storeys } from "./tour-cell.js?v=20261226cards28";
+import { HOME, INDOORS, STAIR } from "./tour-facade.js?v=20261226cards28";
+import { matter, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226cards28";
+import { trim } from "./tour-trim.js?v=20261226cards28";
+import { bytes, inside, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, rgb, sides } from "./tour-world.js?v=20261226cards28";
 
 // ── 면 붙이기 ───────────────────────────────────────────────
 
@@ -387,7 +387,7 @@ vec3 polished(vec3 c, vec3 hit) {
 const TOWER_COLOR = /* glsl */ `
 int code = int(vLook.x + .5), id = (int(floor(vWall.y) + 64.) & 1) == 0 ? code & 255 : code >> 8, layer = id >> 1;
 float flip = (id & 1) == 1 ? -1. : 1., seed = vLook.z;
-ivec2 ink = ivec2(0, int(vLook.y + .5));
+int dye = int(vLook.y + .5); ivec2 ink = ivec2(dye % ${FOLD} * ${INKS}, dye / ${FOLD});
 vec4 wallP = texelFetch(uInk, ink, 0), altP = texelFetch(uInk, ink + ivec2(1, 0), 0), frameP = texelFetch(uInk, ink + ivec2(2, 0), 0), glassP = texelFetch(uInk, ink + ivec2(3, 0), 0), moreP = texelFetch(uInk, ink + ivec2(4, 0), 0);
 vec3 face = normalize(vFace), toward = vAt - cameraPosition;
 bool lying = abs(face.y) > .5;
@@ -606,7 +606,7 @@ export function buildTowers(data, shape, renderer, style, glow) {
 
 // 둘레의 이름난 단지들. 멀찍이서 보는 일이 많아 칸 그림은 작게 굳힌다. stuff는 무늬 없는 것을 모으는 더미, bars는 사람이 지나가지 못하는 벽이다
 export function buildEstates(data, shape, renderer, styles, stuff, glow) {
-  const names = new Map(data.labels), empty = blank(1, 1), meshes = [], boards = [], porches = [], walls = [], bars = [], lights = [];
+  const names = new Map(data.labels), empty = blank(1, 1), meshes = [], boards = [], porches = [], walls = [], bars = [], lights = [], gates = []; // gates: 걸어 들어갈 공동현관(tour-inside.js)
   for (const style of styles) {
     const look = data.looks.findIndex(([name]) => name === style.of) + 1, { floors, story, plinth, lift = 1.2 } = style;
     const blocks = shape.around.flatMap(({ ring, base, look: own }, i) => {
@@ -616,10 +616,14 @@ export function buildEstates(data, shape, renderer, styles, stuff, glow) {
     const made = raise(style, blocks, renderer, [192, 320], glow), glassAt = glassOf(made.kit), more = style.marks?.({ solid: stuff, glass: made.rails, boards: made.boards, glow }, blocks);
     bars.push(...made.bars, ...(more?.walls || []));
     lights.push(...made.lamps, ...(more?.lights || []));
+    for (const b of blocks) {
+      const { ring, levels } = b.wings[0], faces = sides(ring), doors = more?.doors?.filter(([name]) => name === b.name).map(([, d]) => d) || b.doors.map(([i, s]) => { const f = faces[i], half = Math.min(3.2, s - 0.2, f.long - s - 0.2); return { at: [f.a[0] + f.ux * s + f.nx * 0.05, f.a[1] + f.uy * s + f.ny * 0.05], n: [f.nx, f.ny], h: b.base + 0.035, wide: half * 2 - 0.5, tall: 3.4 }; });
+      if (doors.length) gates.push({ name: style.of, number: `${b.name}동`, set: "lux", year: style.year, base: b.base, plinth: b.plinth, story, levels, doors, ring });
+    }
     meshes.push(...meshesOf(made, { uCells: { value: empty }, uMarks: { value: empty }, uShow: { value: 0 }, uPick: { value: new Vector4() }, uFloor: { value: new Vector2(plinth, story) } }));
     boards.push(...made.boards);
     porches.push(...made.porches);
     walls.push(...made.walls.map((w) => ({ ...w, glassAt, of: style.of })));
   }
-  return { meshes, boards, porches, walls, bars, lights };
+  return { meshes, boards, porches, walls, bars, lights, gates };
 }

@@ -104,7 +104,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 ```jsonc
 // GET /api/summary
 {"updated_at": "…", "checked_at": "…", "next_check_at": "…",
- "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null, "paused": false},
+ "sweep": {"running": false, "mode": "full", "started_at": "…", "finished_at": "…", "checked": 117, "changed": 12, "failed": 0, "error": null, "paused": false, "manual": true},
  "index": {"date": "2026-12-20", "mean": 207451, "median": 189000, "p25": 165000, "p75": 239500, "valid_count": 98, "total": 100, "level": 96.6,
            "change": {"1d": -0.02, "7d": -0.4, "30d": -1.1}},          // %, 계산 불가면 null
  "listings": {"total": 3550, "change_1d": 21},
@@ -151,6 +151,17 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
  "channels": {"windows": {"enabled": true}, "telegram": {"enabled": false, "bot_token_set": false, "chat_id": ""}, "discord": {"enabled": false, "webhook_url_set": false}}}
 // 비밀값은 절대 돌려주지 않는다. PUT 에서 bot_token / webhook_url 을 보내면 저장, 생략하면 유지, "" 이면 삭제
 
+// PUT /api/offers/{no} {"area": "59" | "84", "price": 228000, "count": 6, "floor": "저" | "중" | "고" | null, "sure": false}
+//   눈으로 본 최저 호가(만원)와 매물 수. 그날 것은 하나뿐이라 다시 보내면 바뀐다 → {…보낸 값, "complex_no", "noted_at"}
+//   422 잘못 적은 값, 404 그 면적이 없는 단지, 409 지난 값과 40% 넘게 다르다("sure": true 로 다시 보내면 받는다)
+// DELETE /api/offers/{no}?area=59|84 {}         → {"removed": true}   오늘 적은 것만 지운다
+//   적은 값은 hand_offers 에 따로 두고, 마지막 수집(checked_at)보다 뒤에 적은 것만 스냅샷 뒤에 잇는다(queries._put_in). 지수에는 넣지 않는다
+// /api/mobile/dashboard 의 listings: "by_hand": 직접 적은 날 | null, "seen_on": 호가를 본 날,
+//   "drop": {"date", "price", "floor", "usual", "count", "gap"} | null    최근 45일 실거래 가운데 앞선 180일 중간값보다 가장 싼 것(직거래와 4층 이하 제외)
+// GET /api/status 의 "deals_at": 서울시 실거래를 마지막으로 다 받은 날, "deals_error": {"at", "why"} 마지막 시도가 실패한 까닭 | null,
+//   "richgo": {"on": 무료 창구에서 받는지, "refused": {"permit", "at", "why"} | null}. 받은 값은 richgo_offers 에 기준일마다 하나씩 둔다
+//   sweep 의 "paused" 는 어디서도 호가를 받지 않는다는 뜻, "manual" 은 수집 단추를 쓸 수 있다는 뜻. listings 의 "bookless" 는 가격대별 건수를 모르는 값
+
 // POST /api/alerts/test {"channel": "windows"}  → {"ok": true} | 400 {"detail": "사람이 읽을 이유"}
 // POST /api/sweep {}                            → 202 {"started": true} | 409 {"detail": "이미 수집 중입니다" 또는 멈춘 까닭}
 // GET  /api/health                              → {"ok": true, "last_sweep_at", "last_error"}
@@ -162,7 +173,7 @@ def create_app(db_path=None, source=None, start_scheduler=True) -> FastAPI
 
 알림 대상: `rank <= top_n` 이거나 `watch` 에 있는 단지. 한 번의 수집에서 개별 알림은 `max_individual` 개까지(중요한 것 먼저), 나머지는 요약 1건. 조용한 시간에 나온 알림과 모든 채널이 실패해 전달하지 못한 알림은 버리지 않고 보류했다가, 다음에 보낼 수 있을 때 함께 보낸다(24시간이 지난 것은 피드에만 남긴다). 그래서 `dispatch` 는 새 이벤트가 없어도 **모든 수집이 끝날 때마다** 부른다.
 
-**보안**: 기본 바인딩은 `127.0.0.1:5959`. `Host` 가 허용 목록(localhost, 127.0.0.1, [::1], `ALLOWED_HOSTS`)에 없으면 거절. POST/PUT 은 `Content-Type: application/json` 필수, `Origin` 이 있으면 `Host` 와 같아야 한다. CORS 헤더 없음. CSP `default-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `frame-ancestors 'none'`.
+**보안**: 기본 바인딩은 `127.0.0.1:5959`. `Host` 가 허용 목록(localhost, 127.0.0.1, [::1], `ALLOWED_HOSTS`)에 없으면 거절. POST/PUT/DELETE 는 `Content-Type: application/json` 필수, `Origin` 이 있으면 `Host` 와 같아야 한다. CORS 헤더 없음. CSP `default-src 'self'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `frame-ancestors 'none'`.
 
 ## 5. 화면
 
