@@ -1,6 +1,6 @@
 // 동부이촌동: 래미안첼리투스의 세 탑을 17층에서 잇는 유리 구름다리. 탑은 다른 단지처럼 tour-homes.js가 짓고, 여기서는 다리와 그 높이의 흰 띠만 단다.
 // 2017년의 항공 사진에서 다리가 101동에서 102동과 103동으로 갈라지는 것을 보았고, 높이는 층수로 어림했다.
-import { inset, long, mix, out, plot, shift, WHITE } from "./tour-site-kit.js?v=20261227hem2";
+import { inset, long, mix, out, plot, shift, WHITE } from "./tour-site-kit.js?v=20261227shops4";
 
 const TOWERS = [ // 건물 자료의 윤곽
   [[-1284.4, 1161], [-1272.9, 1133.7], [-1245.2, 1145.3], [-1256.8, 1172.6]],

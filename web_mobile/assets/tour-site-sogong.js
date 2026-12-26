@@ -1,9 +1,9 @@
 // 소공동과 남대문로: 신세계 본점(본관의 큰 전광판, 신관, 옛 제일은행), 한국은행과 화폐박물관, 롯데백화점과 롯데호텔, 에비뉴엘
-import { arc, circle, rect } from "./tour-mason.js?v=20261227hem2";
-import { DARK, helipad, inset, mass, mix, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261227hem2";
-import { put } from "./tour-site-hanok.js?v=20261227hem2";
-import { cornice, crown, dome, hip, IRON, pediment, pillar, row, stairs, STONE } from "./tour-site-stone.js?v=20261227hem2";
-import { MADE, paint } from "./tour-world.js?v=20261227hem2";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227shops4";
+import { DARK, helipad, inset, mass, mix, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops4";
+import { put } from "./tour-site-hanok.js?v=20261227shops4";
+import { cornice, crown, dome, hip, IRON, pediment, pillar, row, stairs, STONE } from "./tour-site-stone.js?v=20261227shops4";
+import { MADE, paint } from "./tour-world.js?v=20261227shops4";
 
 const GOLD = paint("#B59A62", MADE.metal), LEAD = paint("#5C6561"), RED = "#D8232A", GLASS = paint("#6E8C86", MADE.glass);
 

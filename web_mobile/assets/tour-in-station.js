@@ -1,7 +1,7 @@
 // 서울역의 안: 광장 쪽 문을 지나 계단과 에스컬레이터를 오르면 선로 위에 활처럼 휘어 앉은 맞이방이다.
 // 높은 유리벽과 은빛 관을 엮은 트러스 지붕, 여러 관을 묶은 기둥, 파란 띠의 표 사는 곳, 열차 안내 전광판, 난간이 휘어 도는 위층 맞이방과 나무 의자는 공개된 사진의 모습을 따랐다.
-import { dice, skin } from "./tour-nook.js?v=20261227hem2";
-import * as D from "./tour-decor.js?v=20261227hem2";
+import { dice, skin } from "./tour-nook.js?v=20261227shops4";
+import * as D from "./tour-decor.js?v=20261227shops4";
 
 // 겉모습(tour-site-station.js의 station)은 가운데 [2.5, 73.2]를 두른 반지름 131~167, 각 236~306도의 활꼴. 문은 306도 끝벽의 [반지름 148.1]
 export const SITE = {

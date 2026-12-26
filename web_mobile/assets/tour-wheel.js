@@ -1,11 +1,11 @@
 // 3D 임장의 운전: 달리거나 서 있는 차, 버스, 오토바이에 다가가 운전자를 내리게 하고 몰다가 아무 데나 세워 두고 내린다.
 // 차로를 벗어난 차는 모두 여기서 구른다. 벽과 나무와 다른 차에 부딪히면 우그러지며 튕기고, 사람은 넘어지고, 강에 빠지면 길로 나온다.
-import { Cabin } from "./tour-cabin.js?v=20261227hem2";
-import { DOORS } from "./tour-car.js?v=20261227hem2";
-import { Gearbox } from "./tour-motor.js?v=20261227hem2";
-import { SHAPE } from "./tour-drive.js?v=20261227hem2";
-import { DRIVERS } from "./tour-look.js?v=20261227hem2";
-import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261227hem2";
+import { Cabin } from "./tour-cabin.js?v=20261227shops4";
+import { DOORS } from "./tour-car.js?v=20261227shops4";
+import { Gearbox } from "./tour-motor.js?v=20261227shops4";
+import { SHAPE } from "./tour-drive.js?v=20261227shops4";
+import { DRIVERS } from "./tour-look.js?v=20261227shops4";
+import { brush, BODY, reach, STEP } from "./tour-walk.js?v=20261227shops4";
 
 // 차종마다의 성능. 차종별로 최고 속도·가속력·배기 성격을 뚜렷하게 나눴다. 고속 주행 시 스트리밍이 앞쪽 진행 방향만 길게 선행 로드하므로 메모리를 넘기지 않고 달린다
 // name 단추 이름, top과 back 앞뒤 최고 시속(km/h), pull 가속(m/s²), stop 브레이크(m/s²), lock 조향각(라디안), grip 코너 그립(m/s²), mass 무게(t),

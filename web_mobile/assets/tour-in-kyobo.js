@@ -1,7 +1,7 @@
 // 교보문고 강남점의 안: 두 탑 사이 유리 골의 회전문으로 들어서서 에스컬레이터를 타고 지하 1층 서점으로 내려간다.
 // 스테인리스 원통에 글자를 새긴 회전문, 붉은 갈색 돌바닥, 칸이 들쭉날쭉한 호두나무 책장, 나무 천장의 네모난 등, 검고 휜 안내판, 짙은 회색의 낮은 서가는 다녀간 이들이 올린 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261227hem2";
-import * as D from "./tour-decor.js?v=20261227hem2";
+import { box4, skin } from "./tour-nook.js?v=20261227shops4";
+import * as D from "./tour-decor.js?v=20261227shops4";
 
 // 문은 겉모습(tour-site-gangnam.js의 kyobo)에서 두 탑 사이, 강남대로 쪽 유리 현관의 한가운데 [a 16, b 0]
 export const SITE = {
