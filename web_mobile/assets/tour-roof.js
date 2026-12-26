@@ -2,7 +2,7 @@
 // 자료에는 옥상이 없다. 항공 사진에서 본 비율로 섞되 같은 때 지은 동네는 비슷해지게 한다. 아파트와 손으로 지은 건물의 옥상은 여기서 다루지 않는다.
 // 같은 집은 멀리서나 가까이에서나 같은 칠이다. 그래서 칠은 집의 luck과 동네만 보고 고른다.
 import { tier } from "./tour-tier.js?v=20261226roof4";
-import { inside, MADE, paint } from "./tour-world.js?v=20261226roof4";
+import { inside, MADE, paint } from "./tour-world.js?v=20261226jong2";
 
 // 바닥 칠의 이름(tour-facade.js의 PAINTS)과 무게: 오래된 동네, 새 동네
 const HOUSE = [["deckJade", 26, 13], ["deckTeal", 13, 7], ["deckMoss", 13, 4], ["deckMint", 6, 5], ["deckSnow", 11, 34], ["deckPearl", 11, 24], ["deckAsh", 11, 9], ["deckDirt", 9, 3], ["deckBrick", 3, 1]];

@@ -1,10 +1,10 @@
 // 대학과 병원, 건대입구의 큰 건물: 경희대 평화의전당, 연세대 언더우드관과 두 석조관, 고려대 본관과 옛 도서관, 서울대병원과 대한의원, 건대 스타시티, 이화여대 대강당과 파이퍼홀
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226jong1";
-import { awning, helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226jong1";
-import { court, put } from "./tour-site-hanok.js?v=20261226jong1";
-import { cornice, gable, hip, IRON, spire, stairs } from "./tour-site-stone.js?v=20261226jong1";
-import { MADE, paint } from "./tour-world.js?v=20261226roof4";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226jong2";
+import { awning, helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226jong2";
+import { court, put } from "./tour-site-hanok.js?v=20261226jong2";
+import { cornice, gable, hip, IRON, spire, stairs } from "./tour-site-stone.js?v=20261226jong2";
+import { MADE, paint } from "./tour-world.js?v=20261226jong2";
 
 const TRIM = paint("#B9AC97", MADE.stone), PALE = paint("#C4BEB1", MADE.stone), BRONZE = paint("#4F4A3C", MADE.metal), DIM = paint("#1E1D1B"), HEDGE = paint("#46542F", 0.02), PINE = paint("#4C5B37", 0.02), BARK = paint("#5B4A3B", MADE.wood), NAVY = paint("#2B3F6B", 0.03), CRIMSON = paint("#7E2B33", 0.03), JET = paint("#38332F", MADE.metal), PLASTER = paint("#DBD8CF", MADE.stone), DIAL = paint("#EDEAE0", 0.7);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
@@ -280,7 +280,7 @@ export function ewhahall(m) {
   for (const s of [1, -1]) { const u = s > 0 ? x1 - 1 : x0 + 1; pier(m, u, F, 3, [[-12, 6.6, 2, 1.7], [6.6, 19.6, 1.9, 1.2], [19.6, 20.2, 2.1, 1.35]], S); pier(m, s > 0 ? x1 : x0, F + 1.2, s > 0 ? 0 : 2, [[-12, 6.6, 2, 1.4], [6.6, 19.6, 1.9, 0.9]], S); m.box(s > 0 ? x1 : x0, F + 0.6, 1.4, 1.6, 22, 22.7, PALE); }
   m.box(o, F - 0.15, 0.24, 0.24, 23, 25, PALE); m.box(o, F - 0.15, 1.2, 0.24, 24, 24.24, PALE); m.box(o, F - 0.9, 11.4, 1.8, -3, 3.7, S, { roof: PALE }); merlons(m, rect(o - 5.7, F - 1.8, o + 5.7, F), 3.7, { w: 0.9, tall: 0.6, thick: 0.4, skin: S, only: [0] }); const f = [o - 5.7, F - 1.8], g = [o + 5.7, F - 1.8]; for (const t of [-3.4, 0, 3.4]) { const k = t ? 0.95 : 1.25; lancet(m, f, g, 5.7 + t, k * 2, 0, 1.6, 1, DIM, { trim: 0.35, stone: PALE }); win(m, f, g, 5.7 + t, k * 1.7, 0, 1.9, "door", 0.16); } for (const t of [-1.9, 1.9]) pin(m, o + t, F - 1.9, 0.6, -0.4, 4, 5.4, PALE);
   // 앞의 남은 벽과 옆벽: 층마다 세 짝 창, 서쪽 처마 위의 작은 지붕창
-  for (const [a, k] of [[-17.8, 3], [-11.4, 3], [13, 3], [19.2, 3]]) for (const h of [0.8, 4.6, 8.6]) win(m, M[0], M[1], a + 21.5, k * 1.15, h, 2.6, W); ivy(m, M[0], M[1], [[30.6, 32.6, 12.6], [36.6, 38.8, 12.2], [42.8, 45.2, 11.6], [32.8, 36.4, 7.9, 7.1]]); for (let i = 0; i < 7; i++) { const b = -23 + i * 7.6; for (const s of [1, -1]) { const x = s > 0 ? 23.7 : -21.5, u = [x, s > 0 ? -28.3 : 27], v = [x, s > 0 ? 27 : -28.3], l = s > 0 ? b + 28.3 : 27 - b; lancet(m, u, v, l, 2.4, 3.4, 8.6, 1.8, "gothGlass", { trim: 0.3, stone: PALE }); if (i < 6) pier(m, x, b + 3.8, s > 0 ? 0 : 2, [[-12, 6, 1.3, 1.5], [6, 11.6, 1.2, 0.9]], S); } if (i < 6 && !m.lod) m.box(-20.4, b + 3.8, 2, 2, 12.6, 14.8, K); }
+  for (const [a, k] of [[-17.8, 3], [-11.4, 3], [13, 3], [19.2, 3]]) for (const h of [0.8, 4.6, 8.6]) win(m, M[0], M[1], a + 21.5, k * 1.15, h, 2.6, W); ivy(m, M[0], M[1], [[30.4, 32.2, 9.4], [43.2, 45.2, 11.6]]); for (let i = 0; i < 7; i++) { const b = -23 + i * 7.6; for (const s of [1, -1]) { const x = s > 0 ? 23.7 : -21.5, u = [x, s > 0 ? -28.3 : 27], v = [x, s > 0 ? 27 : -28.3], l = s > 0 ? b + 28.3 : 27 - b; lancet(m, u, v, l, 2.4, 3.4, 8.6, 1.8, "gothGlass", { trim: 0.3, stone: PALE }); if (i < 6) pier(m, x, b + 3.8, s > 0 ? 0 : 2, [[-12, 6, 1.3, 1.5], [6, 11.6, 1.2, 0.9]], S); } if (i < 6 && !m.lod) m.box(-20.4, b + 3.8, 2, 2, 12.6, 14.8, K); }
   // 마흔다섯 단의 돌계단
   const drop = -m.foot(o, -58) - 0.35, E = rect(o - 8.4, -35.4, o + 8.4, -30); m.prism(E, -12, 0, "gidan", "paving"); m.solid(E, 0); m.deck(E, 0.02); m.base -= drop; stairs(m, o - 7.6, o + 7.6, -35.4, -58, drop, { cheek: 0.8, step: drop / 45 }); m.base += drop; if (!m.lod) { for (const t of [-6, 0, 6]) m.pool(o + t, -33.4, 7, 0.9); m.pool(o, -60, 10, 0.7); } m.wash([x0, F - 0.3], [x1, F - 0.3], 4, 22, "warm", { power: 0.2 });
 }

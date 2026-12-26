@@ -1,10 +1,10 @@
 // 종로의 큰 건물: 국립현대미술관 서울과 종친부, 헌법재판소, 조계사, 천도교 중앙대교당, 운현궁과 양관, 서울역사박물관, 경희궁
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 위키미디어의 사진을 보고 만들었다. 사진이 모자란 뒷면과 옥상은 어림이다.
-import { circle, rect } from "./tour-mason.js?v=20261226jong1";
-import { awning, inset, long, mass, mix, out, plant, sheet, shift, slab, WHITE } from "./tour-site-kit.js?v=20261226jong1";
-import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226jong1";
-import { cornice, dome, gable, pillar, stairs } from "./tour-site-stone.js?v=20261226jong1";
-import { MADE, paint } from "./tour-world.js?v=20261226roof4";
+import { circle, rect } from "./tour-mason.js?v=20261226jong2";
+import { awning, inset, long, mass, mix, out, plant, sheet, shift, slab, WHITE } from "./tour-site-kit.js?v=20261226jong2";
+import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226jong2";
+import { cornice, dome, gable, pillar, stairs } from "./tour-site-stone.js?v=20261226jong2";
+import { MADE, paint } from "./tour-world.js?v=20261226jong2";
 
 const near = (m) => m.lod < 2, PI = Math.PI, INK = paint("#25282A", MADE.metal), SMOKE = paint("#59666C", 0.16), CREAM = paint("#CBC3B1", MADE.stone), PLASTER = paint("#D9D6CD", MADE.stone), POLE = paint("#A9ADAE", MADE.metal), BRASS = paint("#A5884F", MADE.metal);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
@@ -146,9 +146,7 @@ export function jogyesa(m) {
 // 앞마당의 연등과 늙은 회화나무
 export function jogyelamps(m) {
   put(m, ...TEMPLE); lamps(m, -18, 19, -37, -18.4, 6.2); if (!near(m)) return;
-  const [a, b] = [12, -27.4], g = m.foot(a, b), twig = (p, q, r, t) => m.rod(p, q, r, BARK, { thin: t, sides: m.lod ? 4 : 7 }); m.box(a, b, 4.2, 4.2, g - 0.5, g + 0.35, GRANITE, { roof: "courtSand" }); twig([a, b, g], [a + 0.5, b + 0.2, g + 6.4], 0.95, 0.7); post(m, a, b, 0.95, g + 8);
-  const crown = (x, y, h, r) => m.lathe(x, y, [[0, h - r * 0.62], [r * 0.72, h - r * 0.42], [r, h], [r * 0.68, h + r * 0.5], [0, h + r * 0.72]], "pine", { n: m.lod ? 5 : 9, smooth: true });
-  for (let i = 0; i < 6; i++) { const t = i * 1.13 + 0.4, d = 3.6 + (i % 3), top = g + 11.5 + ((i * 1.7) % 4), p = [a + 0.5 + Math.cos(t) * d, b + 0.2 + Math.sin(t) * d, top], s = [a + 0.5, b + 0.2, g + 5.4 + (i % 2)]; twig(s, p, 0.42, 0.16); crown(p[0], p[1], top + 0.6, 2.5 + (i % 2) * 0.5); for (const k of [-0.7, 0.8]) { const c = s.map((v, j) => v + (p[j] - v) * 0.6), e = [c[0] + Math.cos(t + k) * 2.6, c[1] + Math.sin(t + k) * 2.6, c[2] + 2.2]; m.lod || twig(c, e, 0.15, 0.06); if (!m.lod) crown(e[0], e[1], e[2] + 0.4, 1.7 + (i % 3) * 0.25); } } crown(a + 0.6, b, g + 17, 3);
+  const [a, b] = [12, -27.4], g = m.foot(a, b); m.box(a, b, 4.2, 4.2, g - 0.5, g + 0.35, GRANITE, { roof: "courtSand" }); m.tree(a, b, 23, 0, g + 0.35); post(m, a, b, 0.6, g + 8);
   if (!m.lod) for (const p of [-14, 0, 14]) m.pool(p, -27, 10, 0.8);
 }
 // 극락전

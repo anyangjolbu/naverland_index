@@ -1,8 +1,8 @@
 // 한남더힐의 낮은 동들(103~113동): 언덕의 등고선을 따라 활처럼 굽은 3층짜리 흰 돌집. 3층은 뒤로 물러나 테라스가 되고, 얇은 옥빛 지붕이 그 위로 나온다.
 // 윤곽은 건물 자료의 도형이고, 층의 모양과 지붕의 빛깔은 2020년의 항공 사진과 해 질 녘 사진에서 보았다. 옥상 상자의 자리는 어림이다.
 // 높은 동은 다른 단지처럼 tour-homes.js가 짓는다.
-import { inset, long, mix, out, shift, WHITE } from "./tour-site-kit.js?v=20261226jong1";
-import { MADE, paint } from "./tour-world.js?v=20261226roof4";
+import { inset, long, mix, out, shift, WHITE } from "./tour-site-kit.js?v=20261226jong2";
+import { MADE, paint } from "./tour-world.js?v=20261226jong2";
 
 const JADE = paint("#A3BDB8", MADE.metal), RAIL = paint("#5B6467", MADE.metal);
 

@@ -1,7 +1,7 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226roof4";
+import { dress } from "./tour-air.js?v=20261226jong2";
 import { half } from "./tour-tier.js?v=20261226roof4";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));

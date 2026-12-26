@@ -2,7 +2,7 @@
 // 단지마다의 버릇은 모양 파일(tour-acro.js 따위)의 beds가 적는다. deep: 가장자리에서 화단이 들어가는 깊이 [얕게, 깊게](m),
 // open: 풀밭이 길까지 트인 몫, fill: 안쪽까지 관목으로 채우는 몫, trim: 길가의 맨 앞줄을 네모나게 깎은 산울타리로 두르는 몫(0~1), mix: 섞어 심는 종류와 몫
 import { ease, mix } from "./tour-mold.js?v=20261226roof4";
-import { SHADE_ID } from "./tour-shrub.js?v=20261226roof4";
+import { SHADE_ID } from "./tour-shrub.js?v=20261226jong2";
 
 const CELL = 0.5, HEDGE = 0.86; // 풀밭을 살피는 칸과 산울타리의 폭(m)
 const MIX = { box: 40, yew: 16, cover: 15, azalea: 17, gold: 5, red: 7 }; // 회양목, 눈주목, 맥문동, 철쭉, 황금사철, 홍가시

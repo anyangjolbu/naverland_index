@@ -1,8 +1,8 @@
 // 경복궁: 광화문과 흥례문, 근정전과 경회루, 침전과 동궁, 향원정과 건청궁, 동십자각, 국립민속박물관과 국립고궁박물관
-import { circle, rect } from "./tour-mason.js?v=20261226jong1";
-import { mix, sheet } from "./tour-site-kit.js?v=20261226jong1";
-import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226jong1";
-import { MADE, paint } from "./tour-world.js?v=20261226roof4";
+import { circle, rect } from "./tour-mason.js?v=20261226jong2";
+import { mix, sheet } from "./tour-site-kit.js?v=20261226jong2";
+import { balustrade, bastion, court, fence, GRANITE, hall, house, LIME, PINE, put, RED, ridge, SOOT, TILES, wing } from "./tour-site-hanok.js?v=20261226jong2";
+import { MADE, paint } from "./tour-world.js?v=20261226jong2";
 
 const BARK = paint("#6E4836"), AX = -2.7, UP = 87.3, POND = paint("#2F4A40", MADE.stone), DUST = "courtSand"; // 궁의 축: 동쪽에서 2.7도 기울었다
 const land = (m) => m.frame(0, 0, 1, 0, 0, 0.5);
@@ -111,7 +111,7 @@ export function east(m) {
 }
 
 // 섬에 둥글게 우거진 소나무 몇 그루
-const pines = (m, x, y, h, r) => { for (let k = 0; k < (m.lod ? 3 : 6); k++) { const t = k * 2.4, d = r * (0.35 + 0.6 * ((k * 0.618) % 1)), a = x + Math.cos(t) * d, b = y + Math.sin(t) * d, tall = 7 + ((k * 7) % 5) * 0.8; if (!m.lod) m.rod([a, b, h - 0.3], [a + 0.7, b + 0.3, h + tall * 0.75], 0.24, BARK, { thin: 0.12, sides: 5 }); for (let i = 0; i < (m.lod ? 1 : 5); i++) { const u = i * 1.9 + k, e = i ? 1.5 : 0, f = m.lod ? 0.75 : 0.62 + i * 0.09, w = (m.lod ? 3.4 : 2.1) - i * 0.12, p = a + 0.5 + Math.cos(u) * e, q = b + Math.sin(u) * e, z = h + tall * f; m.lathe(p, q, [[0, z - w * 0.18], [w * 0.8, z - w * 0.1], [w, z + w * 0.08], [w * 0.62, z + w * 0.34], [0, z + w * 0.42]], "pine", { n: m.lod ? 6 : 8, smooth: true }); } } };
+const pines = (m, x, y, h, r) => { for (let k = 0; k < 6; k++) { const t = k * 2.4, d = r * (0.35 + 0.6 * ((k * 0.618) % 1)); m.tree(x + Math.cos(t) * d, y + Math.sin(t) * d, 7.4 + ((k * 7) % 5) * 0.8, 3, h); } };
 
 // ── 경회루와 수정전 ──
 export function gyeonghoeru(m) {

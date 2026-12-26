@@ -3,8 +3,8 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261226roof4";
-import { hex } from "./tour-matter.js?v=20261226roof4";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261226jong2";
+import { hex } from "./tour-matter.js?v=20261226jong2";
 import { easel, soon, tier } from "./tour-tier.js?v=20261226roof4";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
