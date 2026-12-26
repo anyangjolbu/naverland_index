@@ -1,6 +1,6 @@
 // 건물 안을 짓는 일꾼. 문 앞에 다가섰을 때 켜고, 밖으로 멀어지면 끈다. 화면은 멈추지 않는다.
-import { Nook } from "./tour-nook.js?v=20261226hem1";
-import { buildHall, buildHome, buildLobby, flip } from "./tour-home.js?v=20261226hem1";
+import { Nook } from "./tour-nook.js?v=20261227day1";
+import { buildHall, buildHome, buildLobby, flip } from "./tour-home.js?v=20261227day1";
 
 const TAG = new URL(import.meta.url).search, bring = (name) => import(`./${name}.js${TAG}`);
 

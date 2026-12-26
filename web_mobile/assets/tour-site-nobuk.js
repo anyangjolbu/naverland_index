@@ -1,10 +1,10 @@
 // 서울 동북쪽 끝(도봉구, 노원구, 강북구, 성북구)의 큰 건물: 구청 둘, 북부 법원과 공소청, 로봇과학관, 서울과기대의 옛 교사, 둘리뮤지엄, 백화점들, 보화각
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261226hem1";
-import { inset, mass as body, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226hem1";
-import { put } from "./tour-site-hanok.js?v=20261226hem1";
-import { cornice, gable, stairs } from "./tour-site-stone.js?v=20261226hem1";
-import { MADE, paint } from "./tour-world.js?v=20261226hem1";
+import { circle, rect } from "./tour-mason.js?v=20261227day1";
+import { inset, mass as body, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227day1";
+import { put } from "./tour-site-hanok.js?v=20261227day1";
+import { cornice, gable, stairs } from "./tour-site-stone.js?v=20261227day1";
+import { MADE, paint } from "./tour-world.js?v=20261227day1";
 
 const near = (m) => m.lod < 2, INK = paint("#3A3D3F");
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
