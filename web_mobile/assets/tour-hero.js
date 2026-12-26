@@ -3,11 +3,11 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다.
 // 살갗의 땀구멍과 옷의 주름은 MakeHuman의 CC0 자료에서 옮겨 그림 두 장에 담았다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, Vector3 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226cards28";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226cards28";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226cards28";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226cards28";
-import { rgb } from "./tour-world.js?v=20261226cards28";
+import { dress } from "./tour-air.js?v=20261226mem1";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226mem1";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226mem1";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226mem1";
+import { rgb } from "./tour-world.js?v=20261226mem1";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -251,7 +251,7 @@ export class Hero {
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
     const paint = (p, wide) => Object.assign(soon(new CanvasTexture(fitted(p, wide))), { flipY: false, anisotropy: 4, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
     this.skin = paint(picture, tier.body);
-    this.fine = paint(fine, tier.body);
+    this.fine = paint(fine, tier.level > 1 ? tier.body : tier.body / 2); // 잔주름과 땀구멍은 폰에서 늘 이만큼 줄어 보인다
     this.sway = new Vector3();
     this.reset();
 

@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { air, dress, SHADE } from "./tour-air.js?v=20261226cards28";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226cards28";
-import { tier } from "./tour-tier.js?v=20261226cards28";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226cards28";
-import { Streets } from "./tour-road.js?v=20261226cards28";
-import { inside, rgb } from "./tour-world.js?v=20261226cards28";
+import { air, dress, SHADE } from "./tour-air.js?v=20261226mem1";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226mem1";
+import { tier } from "./tour-tier.js?v=20261226mem1";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226mem1";
+import { Streets } from "./tour-road.js?v=20261226mem1";
+import { inside, rgb } from "./tour-world.js?v=20261226mem1";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
@@ -502,10 +502,18 @@ class Album {
 
   shoot() {
     const { renderer, target } = this, before = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
+    if (this.shot) target.dispose(); // 깊이까지 새로 갖춘다
+    this.shot = true;
     renderer.setRenderTarget(target);
     renderer.setClearAlpha(0);
     renderer.clear();
     renderer.render(this.scene, this.camera);
+    const own = renderer.properties.get(target), depth = own.__webglDepthbuffer, gl = renderer.getContext();
+    if (depth) { // 앞뒤를 가리는 깊이는 찍을 때만 쓴다. 쥐고 있으면 그림만큼의 메모리가 든다
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null);
+      gl.deleteRenderbuffer(depth);
+      own.__webglDepthbuffer = null;
+    }
     renderer.setClearAlpha(alpha);
     renderer.setRenderTarget(before);
   }
