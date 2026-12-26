@@ -86,11 +86,25 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 멈추고, 그 뒤에는 날짜를 새로 넣어야 다시 켜진다. 까닭은 `/api/status`의 `richgo.refused`에 나온다. 이렇게 받은 호가는 지수 계산에는 아직 들어가지 않는다.
 
 **네이버 직접 수집(`server/naver_offers.py`)**: `fin.land.naver.com`의 `/front-api/v1`에서 단지별 평형 그룹과 매매 호가를
-직접 읽는다. 인증·토큰 없이 집 PC IP에서만 되고, **Railway(해외 클라우드 IP)에서는 부동산 도메인이 응답하지 않는다**
-(2026-12-26 확인: `fin/m.land/new.land.naver.com` 은 read timeout, `www.naver.com` 은 정상). 그래서 집 PC에서
-`python -m server.naver_offers --all --push https://naverlandindex-production.up.railway.app`(또는 `scripts\naver_sync.bat`)을
-돌려 `/api/ingest/offers`로 보내면 Railway 앱이 그 값을 DB에 저장해 화면에 반영한다. 수집 토큰은 Railway의
-`NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
+직접 읽는다. 2026-12-26 확인 결과 **Railway US West** 에서는 `fin/m/new.land.naver.com` 이 TCP·TLS 연결까지는 되지만
+HTTP 응답이 오지 않고(read timeout) `www.naver.com` 만 정상이었다. 반면 같은 Railway 프로젝트의
+**Southeast Asia(싱가포르, `asia-southeast1`)** 서비스에서는 `fin.land.naver.com` 이 **200 OK** 로 응답했다.
+그래서 상시 수집은 Railway 싱가포르 워커 서비스 **`naver-crawler-sg`**(같은 저장소, `NAVERLAND_ROLE=crawler`)가 맡는다.
+KST **09:10 하루 한 번** 전체 단지를 수집해 `/api/ingest/offers`로 보내며, 메인 앱(US West, 볼륨 유지)이 그 값을 DB에
+저장해 화면에 반영한다. 수집 토큰은 Railway의 `NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
+집 PC의 데스크톱 앱은 수동 보조 수집기로 그대로 쓸 수 있다.
+
+**안전 수집 규칙**: 요청 간격은 1.5초 + 0~0.7초 랜덤 지터(고정 리듬 없음), crawl은 한 번에 하나씩 순차 요청.
+401/403/451/HTML 차단 페이지를 받으면 **그 즉시 전체 수집을 멈추고**, 429는 Retry-After/지수 백오프로 최대 3회만 재시도 후 중단.
+일반 오류가 5곳 연속이면 중단. 차단·중단된 회차는 다음 날을 건너뛰고 하루 더 쉰다(워커). 같은 규칙이 데스크톱 앱에도 적용된다.
+서버 재배포 때마다 자동으로 긁지 않도록 워커는 시작 시 바로 수집하지 않고(`NAVERLAND_CRAWL_NOW=0`) 정해진 시각만 기다린다.
+
+**호가수집기 데스크톱 앱(`naver_crawler.py`)이 기본 수집 방법이다.** 바탕화면 `네이버 호가 수집기` 바로가기나
+`scripts\naver_crawler.bat`로 실행한다(의존성: `requirements-desktop.txt` — customtkinter·pillow·pystray). 웹앱과 같은
+밝은 카드형 화면에 전체 폰트는 Pretendard이며, 상단 **최신화 대시보드**(도넛·스택바·마지막 반영 시각·서울/경기·59/84㎡별
+최신화·미수집), **가격대 분포·지역별 최신화·최근 7일 추이 그래프**가 한눈에 들어온다. 단지별 표에는 지역·세대수·최근 호가·
+최신화 시간이 나오고, 범위(전체/앞 20곳/직접 입력)와 평형(59·84㎡)을 골라 버튼으로 수집한다. 창을 닫으면 시스템 트레이로
+숨고, 대시보드 데이터는 Railway의 `GET /api/offers/freshness`에서 60초마다 자동 갱신된다.
 
 서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
 하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는

@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from server.naver_offers import NaverClient, NaverError
+from server.naver_offers import NaverBlocked, NaverClient, NaverError, collect
 
 GROUPS = {
     "isSuccess": True,
@@ -97,3 +97,51 @@ def test_bad_response_raises() -> None:
     client = NaverClient(http=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
     with pytest.raises(NaverError):
         client.pyeong_groups("111515")
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(403, json={"statusCode": 403, "message": "blocked"}),
+        httpx.Response(200, text="<html>blocked</html>", headers={"content-type": "text/html; charset=utf-8"}),
+    ],
+)
+def test_refusal_or_html_page_marks_blocked(response: httpx.Response) -> None:
+    client = NaverClient(http=httpx.Client(transport=httpx.MockTransport(lambda _r: response)), sleep=lambda _: None)
+    with pytest.raises(NaverBlocked):
+        client.pyeong_groups("111515")
+
+
+def test_collect_stops_on_first_block_without_hammering() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(403, json={"statusCode": 403})
+
+    client = NaverClient(http=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    seeds = [{"complex_no": str(n), "name": f"단지{n}"} for n in range(1, 8)]
+    status: dict = {}
+    rows = collect(seeds, client=client, out_status=status)
+
+    assert status["blocked"] is True
+    assert status["processed"] == 0
+    assert len(seen) == 1  # 첫 차단 후 나머지 단지는 건드리지 않는다
+    assert len(rows) == 1 and "error" in rows[0]
+
+
+def test_collect_aborts_after_five_consecutive_failures() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return httpx.Response(500, text="oops")
+
+    client = NaverClient(http=httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda _: None)
+    seeds = [{"complex_no": str(n), "name": f"단지{n}"} for n in range(1, 12)]
+    status: dict = {}
+    rows = collect(seeds, client=client, out_status=status)
+
+    assert status["aborted"] is True and status["blocked"] is False
+    assert len(rows) == 5
+    assert len(seen) == 5 * 3  # 실패한 5곳에서만 재시도(3회씩), 나머지는 중단
