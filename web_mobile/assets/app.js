@@ -219,7 +219,9 @@ function fmtRelativeTime(iso) {
 
 function fmtClock(iso) {
   if (!iso) return "대기";
-  return iso.slice(11, 16);
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+  const [, month, day] = iso.slice(0, 10).split("-").map(Number);
+  return iso.slice(0, 10) === today ? iso.slice(11, 16) : `${month}월 ${day}일 호가`; // 지난 값이 오늘 것으로 보이지 않게
 }
 
 function peakTroughChipHTML(l) {
@@ -1623,6 +1625,7 @@ function renderStatus() {
     : fmtClock(sum.checked_at || sum.updated_at);
 
   const sweepBtn = document.getElementById("btn-sweep");
+  sweepBtn.classList.toggle("hidden", Boolean(sw.paused));
   sweepBtn.disabled = busy;
   sweepBtn.textContent = busy ? "수집 중..." : "수집 ↻";
 
