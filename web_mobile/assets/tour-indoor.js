@@ -45,6 +45,15 @@ export class Indoor {
     for (let s = 0; s <= parts; s++) this.near(x0 + (dx * s) / parts, y0 + (dy * s) / parts).forEach(test); this.gates().forEach(test);
     return best;
   }
+  // 눈과 몸 사이에 문틀 같은 가는 것이 와도 주인공이 가려지지 않게, 앞에 그려도 되는지. 낮은 가구 뒤에 섰을 때는 가구가 다리를 가려야 한다
+  veil(eye, me) {
+    const dx = me.x - eye.x, dy = me.y - eye.y, long = Math.hypot(dx, dy), parts = Math.max(2, Math.ceil(long / 0.45)), seen = new Set(); let tall = !this.space.site;
+    for (let s = 0; s <= parts; s++) for (const w of this.near(eye.x + (dx * s) / parts, eye.y + (dy * s) / parts)) {
+      if (!w.thin || seen.has(w)) continue; seen.add(w);
+      for (const o of [-0.3, 0, 0.3]) { const x1 = dx + (dy / long) * o, y1 = dy - (dx / long) * o, ex = w.bx - w.ax, ey = w.by - w.ay, k = x1 * ey - y1 * ex; if (Math.abs(k) < 1e-9) continue; const t = ((w.ax - eye.x) * ey - (w.ay - eye.y) * ex) / k, u = ((w.ax - eye.x) * y1 - (w.ay - eye.y) * x1) / k; if (t < 0.02 || t > 0.98 || u < 0 || u > 1) continue; if (w.high > eye.h + (me.h + 1.7 - eye.h) * t) tall = true; else if (w.high > eye.h + (me.h + 0.05 - eye.h) * t) return false; }
+    }
+    return tall;
+  }
   hit() { return null; }
 }
 const mixed = ([[a, b, c], [p, q, r]], x, y) => c + (r - c) * hold(((x - a) * (p - a) + (y - b) * (q - b)) / ((p - a) ** 2 + (q - b) ** 2), 0, 1);

@@ -1,10 +1,10 @@
 // 방배동: 방배롯데캐슬아르떼의 상가 세 채, 문주 둘과 경비실, 단지를 두른 화강석 담과 쇠 난간, 산울타리와 돌, 햇님어린이공원.
 // 자리와 크기는 시의 지도와 항공사진에서, 겉모습은 2026년 7월의 거리 사진에서 읽었다. 높이와 창의 칸 수는 층수와 사진으로 어림했다.
 // 담의 줄은 0_0에서 잰 자리로 적는다. 바깥(길)에서 볼 때 왼쪽에서 오른쪽으로 간다.
-import { circle, rect } from "./tour-mason.js?v=20261227afar3";
-import { BLACK, DARK, long, mix, out, shift, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227afar3";
-import { court } from "./tour-site-hanok.js?v=20261227afar3";
-import { MADE, paint } from "./tour-world.js?v=20261227afar3";
+import { circle, rect } from "./tour-mason.js?v=20261227bangbae3";
+import { BLACK, DARK, long, mix, out, shift, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227bangbae3";
+import { court } from "./tour-site-hanok.js?v=20261227bangbae3";
+import { MADE, paint } from "./tour-world.js?v=20261227bangbae3";
 
 const IRON = paint("#1E1F20", MADE.metal), COPING = paint("#B79C8A", MADE.stone), GOLD = paint("#B8924A", MADE.metal), PALE = paint("#C9C0B4", MADE.stone), RAIL = paint("#6F7579", MADE.metal);
 const rnd = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };

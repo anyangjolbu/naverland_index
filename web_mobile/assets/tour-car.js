@@ -1,9 +1,10 @@
 // 3D 임장의 서울 자동차 11종: 그랜저(GN7), 쏘렌토(MQ4), 카니발(KA4), 레이, 쏘나타 택시(DN8), 포터2 탑차, 저상버스, 배달 스쿠터(PCX), 자체 스포츠카, 람보르기니 아벤타도르 SVJ, 포르쉐 911 카레라 4S.
 // 앞이 +z, 위가 +y, 바닥이 y=0, 가운데가 원점이다. 왼쪽(운전석)은 +x, 오른쪽(보도쪽)은 -x.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, SRGBColorSpace } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227afar3";
-import { soon } from "./tour-tier.js?v=20261227afar3";
-import { trim } from "./tour-trim.js?v=20261227afar3";
+import { dress } from "./tour-air.js?v=20261227bangbae3";
+import { soon } from "./tour-tier.js?v=20261227bangbae3";
+import { trim } from "./tour-trim.js?v=20261227bangbae3";
+import { BRANDS } from "./tour-brands.js?v=20261227bangbae3";
 
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -94,6 +95,7 @@ export const CARS = [
     wheels: [[-0.835, 1.40, 0.345], [0.835, 1.40, 0.345], [-0.825, -1.27, 0.355], [0.825, -1.27, 0.355]],
     often: 0.04, paints: ["#B3121A", "#B3121A", "#B3121A", "#8E1016", "#8F969E", "#1B2A44", "#E9EAE6", "#15171A"],
   },
+  ...BRANDS, // 벤츠, BMW, 테슬라 같은 브랜드 차(tour-brands.js). 몸은 tour-brand.js가 그때그때 받아 편다
 ];
 
 // 앞문이 난 자리(앞바퀴 쪽이 경첩): z는 [뒤 끝, 앞 끝], y는 [아래, 위], pillar는 앞유리 기둥이 문을 비스듬히 자르는 선의 두 점 [z, y].
@@ -106,12 +108,13 @@ export const DOORS = [
   { z: [0.16, 0.9], y: [0.24, 1.58], pillar: [[1.14, 0.96], [0.54, 1.58]], leaf: true },
   { z: [-0.1, 0.8], y: [0.24, 1.35], pillar: [[0.9, 0.91], [0.17, 1.36]], leaf: true },
   { z: [1.32, 2.18], y: [0.36, 1.87], pillar: [[2.3, 1.18], [2.08, 1.87]], leaf: true },
-  { z: [3.94, 4.9], y: [0.36, 2.6], pillar: [[9, 0], [9, 3]], leaf: false },
+  { z: [3.94, 4.9], y: [0.36, 2.6], pillar: [[9, 0], [9, 3]], leaf: false, flat: true },
   null,
   { z: [-0.36, 0.7], y: [0.2, 1.075], pillar: [[0.7, 0.8], [-0.06, 1.09]], leaf: true, up: true },
   { z: [-0.40, 0.64], y: [0.28, 1.03], pillar: [[0.66, 0.78], [-0.06, 1.05]], leaf: true, up: true },
   { z: [-0.46, 0.64], y: [0.24, 1.18], pillar: [[0.72, 0.86], [0.08, 1.20]], leaf: true },
   { z: [-0.52, 0.56], y: [0.2, 1.16], pillar: [[0.60, 0.86], [-0.12, 1.17]], leaf: true },
+  ...BRANDS.map(({ door }) => ({ ...door, leaf: true })),
 ];
 
 // ── 단조 3차 보간 (Fritsch-Carlson PCHIP) ───────────────────
@@ -1826,7 +1829,7 @@ export function doorGeometry(kind, body, side) {
 // 그 차종이 입는 칠의 표
 const paintGlsl = ({ paints }) => `vec3 pickPaint(float u) { return ${paints.slice(0, -1).map((hex, i) => `u < ${((i + 1) / paints.length).toFixed(4)} ? ${rgb(hex)} : `).join("")}${rgb(paints[paints.length - 1])}; }`;
 
-const VERTEX_HEAD = /* glsl */ `
+export const VERTEX_HEAD = /* glsl */ `
 attribute vec2 aPart;
 attribute vec3 aWheel;
 attribute vec4 aLuck;
@@ -1855,7 +1858,7 @@ vec3 dented(vec3 p, inout float worn) {
 }
 `;
 
-const VERTEX_BODY = /* glsl */ `
+export const VERTEX_BODY = /* glsl */ `
 vRest = position;
 vRestNorm = normal;
 vPart = aPart;
@@ -3113,10 +3116,15 @@ if (kind != 7 && part != 2 && part != 3 && pt.x * sign(pt.x) > .45 && rn.x * sig
   float gate = step(GATE.x, q.x) * step(q.x, min(GATE.y, PILLAR.x + (q.y - PILLAR.y) * PILLAR.z)) * step(GATE.z, q.y) * step(q.y, GATE.w);
   if (gate > .5) discard;
 }
+if (kind != 7) { // 운전석에서 내다볼 때: 앞유리 아래 끝보다 뒤에 있는 겉몸의 속살(지붕 안쪽, 기둥, 모델에 든 운전대)은 그리지 않는다. 그 자리는 tour-cabin.js가 맡는다
+  vec3 eye = vRest - vViewLoc;
+  float q = pt.x / HALF.x;
+  if (abs(eye.x) < HALF.x - .15 && abs(eye.z) < HALF.y - .3 && eye.y > .5 && eye.y < 2.6 && (LOW || abs(pt.x) < HALF.x - .1 && (kind == 6 || pt.z < PILLAR.x + .34 * (1. - q * q)))) discard; // LOW는 보닛과 거울까지 tour-cabin.js가 그린다
+}
 diffuseColor.rgb = col;
 `;
 
-const FRAG_LIGHT = /* glsl */ `
+export const FRAG_LIGHT = /* glsl */ `
 vec3 vw = normalize(vAt - cameraPosition);
 vec3 m = normalize(bent);
 float ndv = max(dot(-vw, m), 0.0);
@@ -3147,6 +3155,14 @@ outgoingLight += cEmit * step(0., vLuck.y); // 사람이 타지 않은 차는 �
 
 const SAME = { "==": (a, b) => a === b, "!=": (a, b) => a !== b, "<=": (a, b) => a <= b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, ">": (a, b) => a > b };
 
+// 브랜드 차(tour-brand.js)가 나눠 쓰는 토막: 첫머리, 열린 문 안쪽의 내장재, 우그러진 자리와 열린 문
+const cut = (from, to) => FRAG_COLOR.slice(FRAG_COLOR.indexOf(from), to ? FRAG_COLOR.indexOf(to) : undefined), known = (kind) => (name, op, n) => (name === "kind" || name === "k" ? SAME[op](kind, n) : null);
+export const PRELUDE = cut("\n", "// ── B. 휠하우스"), TRIM_IN = cut("  // 열린 앞문 안쪽 내장재", "} else if (part == 12 && kind == 10)"), SCARS = trim(cut("if (vDent.w > .02)"), known(0));
+export const headFor = (kind) => trim(FRAG_HEAD, known(kind));
+
+// 운전석에서 볼 때 겉몸을 감추고 보닛을 따로 그리는 차. 보닛이 둥글지 않은 차(flat)와 버스는 제 몸의 앞쪽을 그대로 보인다
+export const lowSeat = ({ flat }) => !flat;
+
 // 차종마다 재질이 따로다. 셰이더 하나에 모두 담으면 굳히는 데 너무 오래 걸린다. bodies는 그 차종의 모양들
 export function carMaterial(kind, bodies, exotics = null) {
   const used = new Set(bodies.flatMap((g) => Array.from(g.attributes.aPart.array).filter((_, i) => i % 2 === 0).map(Math.round))), door = DOORS[kind] || { z: [9, 9], y: [9, 9], pillar: [[9, 0], [9, 1]] }, [[pz, py], [qz, qy]] = door.pillar, num = (...list) => list.map((v) => v.toFixed(4)).join(", ");
@@ -3163,7 +3179,7 @@ export function carMaterial(kind, bodies, exotics = null) {
     uniforms: tex ? { uExotic: { value: tex } } : {},
     vertexHead: `${hasUv ? "attribute vec2 aUv; varying vec2 vCarUv;\n" : ""}const vec2 HALF = ${half};\n${VERTEX_HEAD}`,
     vertex: `${hasUv ? "vCarUv = aUv;\n" : ""}${VERTEX_BODY}`,
-    head: `${hasUv ? "uniform sampler2D uExotic; varying vec2 vCarUv;\n" : ""}const int kind = ${sk};\nconst vec2 HALF = ${half};\nconst vec4 GATE = vec4(${num(...door.z, ...door.y)});\nconst vec3 PILLAR = vec3(${num(pz, py, (qz - pz) / (qy - py))});\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
+    head: `${hasUv ? "uniform sampler2D uExotic; varying vec2 vCarUv;\n" : ""}const int kind = ${sk};\nconst vec2 HALF = ${half};\nconst vec4 GATE = vec4(${num(...door.z, ...door.y)});\nconst vec3 PILLAR = vec3(${num(pz, py, (qz - pz) / (qy - py))});\nconst bool LOW = ${lowSeat(door)};\n${paintGlsl(CARS[kind])}\n${own(FRAG_HEAD)}`,
     color: own(FRAG_COLOR),
     light: FRAG_LIGHT,
   });

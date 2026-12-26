@@ -1,14 +1,14 @@
-import { mountReportTab } from "./report.js?v=20261222a";
+import { mountReportTab } from "./report.js?v=20261227a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
-import { drawHistory } from "./history.js?v=20261226tax1";
+import { drawHistory } from "./history.js?v=20261227bangbae3";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
-import { taxPanel } from "./tax-view.js?v=20261226tax1";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261227afar3";
-import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227afar3";
+import { taxPanel } from "./tax-view.js?v=20261227gongsi1";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261227links";
+import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227bangbae3";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
@@ -1287,7 +1287,7 @@ function openSheet(complexNo) {
       </div>
       <div class="price-col num">
         <div class="price-now" style="font-size:22px;">${esc(fmtEok(l.price))}</div>
-        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 리치고`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
+        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 기준`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
       </div>
     </div>
 
@@ -1417,7 +1417,6 @@ function openSheet(complexNo) {
 
   document.getElementById("sheet-footer").innerHTML = `
     <button id="sheet-star-btn" class="sheet-star" style="color:${l.watched ? "#F59E0B" : "#94A3B8"};">${l.watched ? "★" : "☆"}</button>
-    <a href="https://m.richgo.ai/realty/danji/${esc(l.richgo_id)}" target="_blank" rel="noopener noreferrer" class="sheet-link-sec">리치고 ↗</a>
     <a href="https://fin.land.naver.com/complexes/${esc(l.complex_no)}" target="_blank" rel="noopener noreferrer" class="sheet-link-pri">네이버 부동산 매물 확인 ↗</a>
   `;
   document.getElementById("sheet-star-btn").onclick = () => toggleWatch(l.complex_no);
@@ -1877,7 +1876,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261227afar3").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261227bangbae3").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1896,7 +1895,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261227afar3");
+    const { openTour } = await import("./tour.js?v=20261227bangbae3");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {

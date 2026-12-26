@@ -4,13 +4,13 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261227afar3";
-import { Indoor, within } from "./tour-indoor.js?v=20261227afar3";
-import { LAMP, SKY } from "./tour-nook.js?v=20261227afar3";
-import { bookOf } from "./tour-plans.js?v=20261227afar3";
-import { SKINS } from "./tour-skins.js?v=20261227afar3";
-import { SITES_IN } from "./tour-in.js?v=20261227afar3";
-import { tier } from "./tour-tier.js?v=20261227afar3";
+import { air, AIR } from "./tour-air.js?v=20261227bangbae3";
+import { Indoor, within } from "./tour-indoor.js?v=20261227bangbae3";
+import { LAMP, SKY } from "./tour-nook.js?v=20261227bangbae3";
+import { bookOf } from "./tour-plans.js?v=20261227bangbae3";
+import { SKINS } from "./tour-skins.js?v=20261227bangbae3";
+import { SITES_IN } from "./tour-in.js?v=20261227bangbae3";
+import { tier } from "./tour-tier.js?v=20261227bangbae3";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -183,7 +183,9 @@ export class Inside {
     this.mark = new Mesh(square(), new ShaderMaterial({ colorWrite: false, depthWrite: false, side: 2, vertexShader: "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", uniforms: { uTone: { value: new Color(0) } }, fragmentShader: "uniform vec3 uTone; void main() { gl_FragColor = vec4(uTone, 1.); }" })); this.mark.frustumCulled = false; this.marks = new Scene(); this.marks.add(this.mark);
     this.panel = new Panel(this);
     // 문 앞을 지날 때마다 셰이더를 새로 짓느라 화면이 멈추지 않게, 걷기 시작할 때 화면을 막지 않고 하나씩 지어 쥐고 있는다. 쓰던 것을 버려도 이것이 남아 다시 짓지 않는다
-    this.kept = new Scene(); this.kept.add(...[...skinsOf({ ...air }), inkOf(null)].map((m) => new Mesh(this.mark.geometry, m)));
+    // 셰이더는 꼴에 normal이 있는지에 따라 따로 지어지므로, 벽과 유리의 것은 진짜 방처럼 normal이 있는 꼴로 짓는다
+    const faced = square(); faced.setAttribute("normal", new BufferAttribute(new Float32Array(12), 3));
+    this.kept = new Scene(); this.kept.add(...skinsOf({ ...air }).map((m) => new Mesh(faced, m)), new Mesh(this.mark.geometry, inkOf(null)));
     this.warm = Promise.all([this.kept, this.marks].map((scene) => tour.renderer.compileAsync(scene, tour.camera))).catch(() => {});
     this.flip = new Matrix4(); this.twin = new PerspectiveCamera(); this.twin.matrixAutoUpdate = this.twin.matrixWorldAutoUpdate = false; // 거울에 비친 눈
   }
@@ -195,7 +197,7 @@ export class Inside {
 
   call(job, ask) {
     // 코드를 못 받은 일꾼은 답하지 않으므로, 잘못되면 버리고 다음에 새로 부른다
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261227afar3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); this.worker?.terminate(); this.worker = null; }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261227bangbae3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); this.worker?.terminate(); this.worker = null; }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -404,7 +406,9 @@ export class Inside {
     if (seen.length) this.stay = this.clock + 0.25;
     renderer.getClearColor(wash); const wet = renderer.getClearAlpha(); renderer.setClearColor(dusk.copy(air.uHorizon.value).multiplyScalar(0.55), 1); // 창을 놓친 순간에도 까만 구멍이 되지 않게
     renderer.autoClear = false; renderer.clear(); renderer.setClearColor(wash, wet); shadowMap.autoUpdate = false; if (tier.level) this.reflect(s, gl, x, y, h);
-    gl.depthRange(0, 0.12); renderer.render(s.scene, camera); this.figure(s);
+    gl.depthRange(0, 0.12); renderer.render(s.scene, camera);
+    if (!tour.hidden && !tour.multi?.indoorRows?.length && s.footing.veil(eye, tour.me)) gl.depthRange(0, 0.04); // 문틀이 몸을 세로로 가르지 않게 주인공을 앞에 그린다
+    this.figure(s);
     if (seen.length || this.clock < (this.stay || 0) || needs) {
       shadowMap.autoUpdate = true; gl.depthRange(0.12, 1); const shown = hero.group.map((m) => m.visible); hero.group.forEach((m) => { m.visible = false; });
       const was = camera.projectionMatrix.clone(), one = !s.under && seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
@@ -457,7 +461,7 @@ export class Inside {
     stencil.setLocked(false); stencil.setTest(false); renderer.autoClear = auto; renderer.shadowMap.autoUpdate = true;
   }
 
-  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); for (const { material } of this.kept.children) material.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); }
+  dispose() { this.stop.abort(); clearTimeout(this.later); this.dress(false); this.rest(); this.space?.dispose(); if (this.trip?.made && this.trip.made !== this.space) this.trip.made.dispose(); this.space = this.now = null; this.panel.dispose(); for (const { material, geometry } of this.kept.children) { material.dispose(); geometry.dispose(); } this.mark.geometry.dispose(); this.mark.material.dispose(); }
 }
 
 const SPOTS = [[0.5, 0.5], [0.03, 0.2], [0.97, 0.2], [0.03, 0.85], [0.97, 0.85], [0.26, 0.5], [0.74, 0.5]];
@@ -483,7 +487,7 @@ const STYLE = `.tour-floors{position:absolute;left:50%;bottom:calc(var(--bottom)
 .tour-floors .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;max-height:168px;overflow-y:auto;scrollbar-width:none}.tour-floors .rows button{height:46px;border-radius:12px;background:rgba(255,255,255,.12);font-size:16px;font-weight:700}
 .tour-floors .stops{display:grid;gap:7px;max-height:236px;overflow-y:auto}.tour-floors .stops button{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.12);font-size:15.5px;font-weight:700}.tour-floors .stops b{min-width:56px;font-size:17px;font-weight:800;text-align:left}
 .tour-floors button.on{background:var(--amber)!important;color:#201703!important}.tour-floors .down{width:100%;height:50px;margin-top:10px;border-radius:14px;background:rgba(255,255,255,.14);font-size:15px;font-weight:800}
-.tour.lifted :is(.tour-pad,.tour-act,.tour-credits){display:none!important}@media (max-height:560px){.tour-floors .rows{grid-template-columns:repeat(10,1fr);max-height:100px}.tour-floors{width:min(640px,calc(100% - 260px))}}`;
+.tour.lifted :is(.tour-pad,.tour-act,.tour-credits){display:none!important}.tour.lifted .tour-stick{top:calc(100% - var(--bottom) - var(--floors,150px) - 82px)}@media (max-height:560px){.tour.lifted .tour-stick{left:66px;top:calc(100% - var(--bottom) - 104px)}.tour-floors .rows{grid-template-columns:repeat(10,1fr);max-height:100px}.tour-floors{width:min(640px,calc(100% - 260px))}}`;
 
 class Panel {
   constructor(inside) { this.inside = inside; }
@@ -493,7 +497,7 @@ class Panel {
     box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.type) { this.type = +b.dataset.type; this.fill(this.space); } if (b.dataset.floor && this.space.site) this.inside.ride(+b.dataset.floor); else if (b.dataset.floor) { const list = this.inside.choices(this.space.block), pick = list[this.type]; this.inside.ride(+b.dataset.floor, +b.dataset.floor ? pick : null); } });
     this.inside.tour.root.append(style, box);
   }
-  show(on, space) { if (!!on === !!this.on && space === this.space) return; if (!on && !this.on) return; this.on = !!on; if (on) { if (!this.box) this.make(); document.exitPointerLock?.(); this.space = space; this.fill(space); } this.box.hidden = !on; this.inside.tour.root.classList.toggle("lifted", !!on); }
+  show(on, space) { if (!!on === !!this.on && space === this.space) return; if (!on && !this.on) return; this.on = !!on; if (on) { if (!this.box) this.make(); document.exitPointerLock?.(); this.space = space; this.fill(space); } this.box.hidden = !on; this.inside.tour.root.classList.toggle("lifted", !!on); if (on) this.inside.tour.root.style.setProperty("--floors", `${this.box.offsetHeight}px`); } // 스틱은 판 위로 올라간다
   fill(space) {
     if (space.site) { this.box.innerHTML = `<header><b>${space.site.short || space.site.name}</b><small>층을 고르세요</small></header><div class="stops">${space.site.floors.map((f, i) => `<button data-floor="${i}" class="${i === (space.level || 0) ? "on" : ""}"><b>${f.short}층</b>${f.name}</button>`).reverse().join("")}</div>`; return; }
     const { block, level = 0 } = space, list = this.inside.choices(block), up = this.inside.label(1, block) - 1, most = Math.max(1, block.levels), safe = (t) => String(t).replace(/[<&]/g, ""); this.type = Math.min(this.type ?? 0, list.length - 1);
