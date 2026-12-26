@@ -142,7 +142,7 @@ vec3 lampLight() {
 vec3 bounced(vec3 n, vec3 hit) {
   float lean = dot(n, uSun), whole = dot(uSunColor, vec3(.333)) * max(lean, .04);
   float shut = 1. - clamp(dot(hit, vec3(.333)) / max(whole, 1e-3), 0., 1.) * smoothstep(0., .15, lean);
-  return vec3(1.) + .9 * shut * mix(.45, 1., max(n.y, 0.)) * smoothstep(.02, .2, uSun.y) * vec3(1.1, 1., .86);
+  return vec3(1.) + .9 * shut * mix(.45, 1., max(n.y, 0.)) * smoothstep(.02, .2, uSun.y) * smoothstep(.28, .6, dot(uSunColor, vec3(.333))) * vec3(1.1, 1., .86); // 건물 안에서 주인공을 그릴 때는 햇빛을 스무 배 낮추므로 0이 된다
 }
 vec3 flashLight() {
   vec3 d = vAt - uFlash.xyz;

@@ -800,6 +800,9 @@ def test_ground_and_shade_use_values_that_were_free():
         code = CODE[f"tour-{name}.js"]
         assert "stuff.foot(" in code and code.index("= stuff.count") < code.index("stuff.foot(")
     assert "indirectDiffuse *= bounced(" in air and "smoothstep(.02, .2, uSun.y)" in air  # nothing bounces at night
+    dim = float(re.search(r"uSunColor\.value\.multiplyScalar\(([\d.]+)\)", CODE["tour-inside.js"])[1])  # the hero in a room is drawn with this much sun
+    strongest = max(float(n) for n in re.findall(r'^  \[-?\d+, (?:"#\w+", ){4}([\d.]+),', air, re.M))
+    assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
 
 
 def test_roofs_differ_from_quarter_to_quarter():
