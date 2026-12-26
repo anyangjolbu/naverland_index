@@ -151,10 +151,11 @@
 - Railway 요금이 비싸 Cloudflare로 옮긴다. 지금 사이트는 그대로 Railway에서 돌고, 옮길 집을 `cloudflare/`에 따로 지었다. 화면이나 기능은 바뀌지 않는다.
 - 화면과 3D 조각은 Cloudflare가 바로 보내고(전송료 없음), 파이썬 서버(`server/cloud.py`)는 누가 쓸 때만 켜진다. 5분 동안 아무도 없으면 꺼지고, 데이터는 서버 밖(Durable Object)에 묶음으로 남는다(`server/carry.py`). 멀티플레이어 방에 사람이 있거나 실거래를 받는 동안에는 켜져 있다. 호가 보고는 서버를 잠깐만 깨운다.
 - `server/move.py`는 이사할 때만 쓰는 문이다. 열쇠가 있어야 열리고 2027-01-15에 스스로 닫힌다. 이사가 끝나면 지운다.
-- 시험: `cd cloudflare && npm ci && npm test`(35가지: 켜지고 꺼지기, 데이터 보관, 두 사람이 한 방에서 보기, 카카오톡용 소켓 규칙)와 `tests/test_cloud.py`.
+- 시험: `cd cloudflare && npm ci && npm test`(36가지: 켜지고 꺼지기, 데이터 보관, 두 사람이 한 방에서 보기, 카카오톡용 소켓 규칙)와 `tests/test_cloud.py`.
 - 두 걸음으로 옮긴다. 첫걸음(`wrangler.jsonc`)은 화면과 3D 조각만 Cloudflare 무료로 보내고 서버는 Railway에 둔다. 둘째 걸음(`server.jsonc`, 월 5달러 요금제)은 서버와 데이터까지 옮긴다.
 - Railway의 실제 서버를 재 보니 메모리는 0.12GB, 저장 공간은 0.15GB만 쓴다.
-- 다음: Cloudflare에 시험 배포하고 데이터를 옮긴 뒤 주소를 바꾼다.
+- 12월 27일 첫걸음을 https://gta-imjang.pages.dev 에 시험으로 올렸다. 폰 크기로 3D와 "같이" 접속까지 열린다. KT 회선에서 첫 화면 1.4초(Railway 1.0초), 3D 조각 68개 1.5초(1.4초)다. 무료 주소는 한국에서 미국을 거치고, workers.dev는 조각 하나에 0.56초라 쓰지 않는다. 올리는 법: `cd cloudflare && node build.mjs && npx wrangler pages deploy --branch main`.
+- 다음: 실제 폰에서 확인하고, main에 푸시하면 Cloudflare에도 저절로 올라가게 한 뒤 주소를 바꾼다.
 
 ## 2026-12-26 — 3D 임장: 궁궐 마당에서 신발이 묻히지 않게
 
