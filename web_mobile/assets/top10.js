@@ -49,7 +49,7 @@ const VIEWS = {
       return [l.price, cut > 0 ? `▼${won(cut)}` : l.by_hand ? `${day(l.by_hand)} 적음` : "", cut > 0];
     },
     gap: (l, eok) => [l.gap_pct, `${eok(l.last_deal.price)}·${when(l.last_deal.date)}`],
-    source: (ctx) => ctx.richgoDay && `자료: 리치고(m.richgo.ai), ${day(ctx.richgoDay)} 기준. 단지 창에 리치고 링크가 있습니다`,
+    source: (ctx) => ctx.richgoDay && `자료: 리치고(m.richgo.ai), ${day(ctx.richgoDay)} 기준`,
     floor: (l, esc) => `<span class="${l.floor_type === "저층" ? "honey-low" : ""}">${esc(l.floor_label || l.floor_type || "층 미상")}</span>`,
   },
 };
