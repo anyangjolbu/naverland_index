@@ -836,7 +836,7 @@ a {
 .dist-pill.active .cnt { color: #93C5FD; }
 
 /* 오늘의 급매 TOP 10. 꿀매물 표의 줄 모양을 함께 쓴다 */
-.top10:empty { height: 582px; } /* 표가 그려지기 전부터 자리를 잡아 둔다 */
+.top10:empty { height: 603px; } /* 표가 그려지기 전부터 자리를 잡아 둔다 */
 .top10-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 0 4px 8px; }
 .top10-head h2 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; color: #0F172A; }
 .top10-head p { flex-basis: 100%; margin: 0; font-size: 12px; letter-spacing: -0.02em; color: #64748B; }

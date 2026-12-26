@@ -36,6 +36,7 @@ const VIEWS = {
     price: ({ drop }) => [drop.price, `${day(drop.date)}${drop.floor != null ? `·${drop.floor}층` : ""}`],
     gap: ({ drop }, eok) => [drop.gap, `${eok(drop.usual)}·${drop.count}건`],
     floor: () => "",
+    source: "자료: 서울 열린데이터광장 실거래가 (국토교통부 신고)", // 서울시 약관이 출처를 적으라고 한다
   },
   ask: {
     title: "오늘의 급매 TOP 10",
@@ -79,7 +80,7 @@ export function renderTop10(root, ctx) {
         </tr></thead>
         <tbody>${rows.join("")}</tbody>
       </table>` : empty}
-    </div>`;
+    </div>${view.source ? `<p class="honey-foot">${view.source}</p>` : ""}`;
   root.querySelectorAll("[data-top10]").forEach((tr) => tr.addEventListener("click", () => ctx.onOpen(tr.dataset.top10)));
   root.querySelectorAll("[data-top10-view]").forEach((b) => b.addEventListener("click", () => ctx.onView(b.dataset.top10View)));
   root.querySelector(".top10-note")?.addEventListener("click", ctx.onNote);

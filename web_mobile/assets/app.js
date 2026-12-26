@@ -6,7 +6,7 @@ import { drawHistory } from "./history.js?v=20261225home";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261226deals";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261226deals2";
 import { offerRow, renderOffers, wasNoting } from "./offers.js?v=20261226deals";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
