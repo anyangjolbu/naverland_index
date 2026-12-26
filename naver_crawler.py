@@ -61,8 +61,8 @@ RED_SOFT = "#FEF2F2"
 PURPLE = "#7C3AED"
 PURPLE_SOFT = "#F5F3FF"
 
-FONT = "Malgun Gothic"
-FONT_NUM = "Segoe UI"
+FONT = "Pretendard"
+FONT_NUM = "Pretendard"
 
 FRESH_BUCKETS = ("today", "yesterday", "week", "older", "none")
 BUCKET_COLORS = {"today": BLUE, "yesterday": CYAN, "week": AMBER, "older": "#F87171", "none": "#CBD5E1"}
@@ -93,7 +93,7 @@ def _write_token(token: str) -> None:
 
 
 def _load_settings() -> dict[str, Any]:
-    out = {"base_url": DEFAULT_URL, "scope": "전체", "bands": ["59", "84"], "push": True}
+    out = {"base_url": DEFAULT_URL, "scope": "전체", "custom": "", "bands": ["59", "84"], "push": True}
     try:
         stored = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
         if isinstance(stored, dict):
@@ -102,6 +102,10 @@ def _load_settings() -> dict[str, Any]:
         pass
     if not isinstance(out.get("bands"), list):
         out["bands"] = ["59", "84"]
+    if out.get("scope") not in ("전체", "앞 20곳", "직접 입력"):
+        out["scope"] = "전체"
+    if out["scope"] == "직접 입력" and not str(out.get("custom") or "").strip():
+        out["scope"] = "전체"
     return out
 
 
@@ -237,8 +241,8 @@ class CrawlerApp(ctk.CTk):
 
         self.title(APP_NAME)
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        w, h = min(1240, sw - 60), min(930, sh - 120)
-        x, y = (sw - w) // 2, max(8, (sh - h - 70) // 2)
+        w, h = min(1240, sw - 60), min(950, sh - 100)
+        x, y = (sw - w) // 2, max(4, (sh - h - 70) // 2)
         self.geometry(f"{w}x{h}+{x}+{y}")
         self.minsize(1040, 720)
         self.configure(fg_color=BG)
@@ -258,6 +262,17 @@ class CrawlerApp(ctk.CTk):
         if not _read_token():
             self._log("수집 토큰이 없습니다. 오른쪽 위 [설정]에서 Railway 토큰을 넣어 주세요.")
         self.refresh_freshness(initial=True)
+        self.after(120, self._bring_front)
+
+    def _bring_front(self) -> None:
+        try:
+            self.deiconify()
+            self.lift()
+            self.attributes("-topmost", True)
+            self.after(180, lambda: self.attributes("-topmost", False))
+            self.focus_force()
+        except Exception:
+            pass
 
     # ── window/tray plumbing ────────────────────────────────────────────────
 
@@ -396,11 +411,11 @@ class CrawlerApp(ctk.CTk):
         cols = ("no", "price59", "cnt59", "price84", "cnt84", "fresh", "state")
         self.tree = ttk.Treeview(tree_wrap, columns=cols, style="Crawler.Treeview", show="tree headings", height=8)
         self.tree.heading("#0", text="단지", anchor="w")
-        self.tree.column("#0", width=270, minwidth=170, stretch=True, anchor="w")
-        headings = {"no": ("단지번호", 90, "center"), "price59": ("59㎡ 최저가", 96, "center"),
-                    "cnt59": ("건수", 55, "center"), "price84": ("84㎡ 최저가", 96, "center"),
-                    "cnt84": ("건수", 55, "center"), "fresh": ("최신화", 80, "center"),
-                    "state": ("상태", 90, "center")}
+        self.tree.column("#0", width=250, minwidth=160, stretch=True, anchor="w")
+        headings = {"no": ("단지번호", 85, "center"), "price59": ("59㎡ 최저가", 94, "center"),
+                    "cnt59": ("건수", 50, "center"), "price84": ("84㎡ 최저가", 94, "center"),
+                    "cnt84": ("건수", 50, "center"), "fresh": ("최신화 시간", 104, "center"),
+                    "state": ("상태", 84, "center")}
         for key, (label, width, anchor) in headings.items():
             self.tree.heading(key, text=label, anchor=anchor)
             self.tree.column(key, width=width, minwidth=45, stretch=False, anchor=anchor)
@@ -430,8 +445,8 @@ class CrawlerApp(ctk.CTk):
         )
         self.footer_lbl = ctk.CTkLabel(l_head, text="", font=ctk.CTkFont(FONT, 10), text_color=DIM, anchor="e")
         self.footer_lbl.grid(row=0, column=1, sticky="e")
-        self.log_box = ctk.CTkTextbox(log_card, height=78, corner_radius=10, fg_color=SOFT, border_width=1,
-                                      border_color=BORDER, text_color=BODY, font=ctk.CTkFont("Consolas", 10),
+        self.log_box = ctk.CTkTextbox(log_card, height=70, corner_radius=10, fg_color=SOFT, border_width=1,
+                                      border_color=BORDER, text_color=BODY, font=ctk.CTkFont(FONT, 10),
                                       wrap="word")
         self.log_box.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
         self.log_box.configure(state="disabled")
@@ -476,21 +491,29 @@ class CrawlerApp(ctk.CTk):
         card.grid_columnconfigure(0, weight=1)
 
         top = ctk.CTkFrame(card, fg_color="transparent")
-        top.grid(row=0, column=0, sticky="ew", padx=18, pady=(12, 2))
+        top.grid(row=0, column=0, sticky="ew", padx=18, pady=(10, 0))
         top.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(top, text="전체 단지 최신화 현황", font=ctk.CTkFont(FONT, 14, "bold"), text_color=TEXT).grid(
             row=0, column=0, sticky="w"
         )
-        self.last_sync_lbl = ctk.CTkLabel(top, text="Railway 불러오는 중...", font=ctk.CTkFont(FONT, 10),
-                                          text_color=MUTED, anchor="e")
-        self.last_sync_lbl.grid(row=0, column=1, sticky="e")
+        stamp = ctk.CTkFrame(top, fg_color="transparent")
+        stamp.grid(row=0, column=1, sticky="e")
+        badge = ctk.CTkFrame(stamp, fg_color=BLUE_SOFT, corner_radius=12, border_width=1, border_color="#BFDBFE")
+        badge.grid(row=0, column=0, sticky="e")
+        self.last_sync_lbl = ctk.CTkLabel(
+            badge, text="●  마지막 반영 불러오는 중...", font=ctk.CTkFont(FONT, 12, "bold"),
+            text_color=BLUE, anchor="e", padx=12, pady=5,
+        )
+        self.last_sync_lbl.grid(row=0, column=0)
+        self.last_seen_lbl = ctk.CTkLabel(stamp, text="", font=ctk.CTkFont(FONT, 10), text_color=DIM, anchor="e")
+        self.last_seen_lbl.grid(row=0, column=1, sticky="e", padx=(8, 0))
 
         body = ctk.CTkFrame(card, fg_color="transparent")
-        body.grid(row=1, column=0, sticky="ew", padx=18, pady=(6, 14))
+        body.grid(row=1, column=0, sticky="ew", padx=18, pady=(6, 10))
         body.grid_columnconfigure(1, weight=1)
 
         # donut
-        self.donut = tk.Canvas(body, width=152, height=152, bg=CARD, highlightthickness=0)
+        self.donut = tk.Canvas(body, width=144, height=144, bg=CARD, highlightthickness=0)
         self.donut.grid(row=0, column=0, rowspan=2, padx=(0, 20))
         self._draw_donut({})
 
@@ -537,19 +560,19 @@ class CrawlerApp(ctk.CTk):
         ]
         for idx, (key, title, color) in enumerate(specs):
             mini = ctk.CTkFrame(right, fg_color=SOFT, corner_radius=12, border_width=1, border_color=BORDER,
-                                width=148, height=70)
+                                width=148, height=64)
             mini.grid(row=idx // 2, column=idx % 2, padx=(0 if idx % 2 == 0 else 8, 0),
-                      pady=(0 if idx < 2 else 8, 0))
+                      pady=(0 if idx < 2 else 6, 0))
             mini.grid_propagate(False)
-            bar = ctk.CTkFrame(mini, width=3, height=38, corner_radius=2, fg_color=color)
-            bar.grid(row=0, column=0, rowspan=3, padx=(10, 8), pady=10, sticky="ns")
+            bar = ctk.CTkFrame(mini, width=3, height=34, corner_radius=2, fg_color=color)
+            bar.grid(row=0, column=0, rowspan=3, padx=(10, 8), pady=9, sticky="ns")
             ctk.CTkLabel(mini, text=title, font=ctk.CTkFont(FONT, 9), text_color=MUTED, anchor="w").grid(
-                row=0, column=1, sticky="w", padx=(0, 8), pady=(8, 0)
+                row=0, column=1, sticky="w", padx=(0, 8), pady=(6, 0)
             )
-            val = ctk.CTkLabel(mini, text="—", font=ctk.CTkFont(FONT_NUM, 16, "bold"), text_color=TEXT, anchor="w")
+            val = ctk.CTkLabel(mini, text="—", font=ctk.CTkFont(FONT_NUM, 15, "bold"), text_color=TEXT, anchor="w")
             val.grid(row=1, column=1, sticky="w")
             sub = ctk.CTkLabel(mini, text="", font=ctk.CTkFont(FONT, 9), text_color=DIM, anchor="w")
-            sub.grid(row=2, column=1, sticky="w", padx=(0, 8), pady=(0, 6))
+            sub.grid(row=2, column=1, sticky="w", padx=(0, 8), pady=(0, 5))
             self.mini[key] = {"value": val, "sub": sub}
 
     def _build_controls(self, pad: int) -> None:
@@ -574,7 +597,10 @@ class CrawlerApp(ctk.CTk):
             placeholder_text="단지번호 (예: 111515, 22675)", font=ctk.CTkFont(FONT, 11), text_color=TEXT,
         )
         self.custom_entry.grid(row=0, column=2, padx=(0, 12), pady=10, sticky="w")
-        self.custom_entry.grid_remove()
+        if self.scope_var.get() == "직접 입력":
+            self.custom_entry.insert(0, str(self.settings.get("custom") or ""))
+        else:
+            self.custom_entry.grid_remove()
 
         self.cb59 = ctk.CTkCheckBox(ctl, text="59㎡", command=self._save_ui_settings, checkbox_width=20, checkbox_height=20,
                                     corner_radius=6, border_width=2, border_color="#94A3B8", fg_color=BLUE,
@@ -638,8 +664,8 @@ class CrawlerApp(ctk.CTk):
         c.delete("all")
         overall = data.get("overall") or {}
         total = int(data.get("total") or 0)
-        box = (14, 14, 138, 138)
-        width = 16
+        box = (13, 13, 131, 131)
+        width = 15
         c.create_oval(*box, outline="#E2E8F0", width=width)
         if total:
             active = [(k, int(overall.get(k) or 0)) for k in FRESH_BUCKETS if int(overall.get(k) or 0) > 0]
@@ -653,10 +679,10 @@ class CrawlerApp(ctk.CTk):
                                  outline=BUCKET_COLORS[key])
                     start += extent
         pct = float(overall.get("pct_today") or 0)
-        c.create_text(76, 62, text=f"{pct:.0f}%", fill=TEXT, font=(FONT_NUM, 23, "bold"))
-        c.create_text(76, 87, text="오늘 최신화", fill=MUTED, font=(FONT, 9))
+        c.create_text(72, 58, text=f"{pct:.0f}%", fill=TEXT, font=(FONT_NUM, 22, "bold"))
+        c.create_text(72, 82, text="오늘 최신화", fill=MUTED, font=(FONT, 9))
         today_n = int(overall.get("today") or 0)
-        c.create_text(76, 108, text=f"{today_n:,} / {total:,} 단지", fill=DIM, font=(FONT, 8))
+        c.create_text(72, 102, text=f"{today_n:,} / {total:,} 단지", fill=DIM, font=(FONT, 8))
 
     def _draw_stack_bar(self) -> None:
         c = self.stack_bar
@@ -699,7 +725,7 @@ class CrawlerApp(ctk.CTk):
 
     def _manual_refresh(self) -> None:
         self._log("Railway 최신화 현황을 새로고침합니다.")
-        self.last_sync_lbl.configure(text="Railway 불러오는 중...")
+        self.last_sync_lbl.configure(text="●  Railway 불러오는 중...")
         self.refresh_freshness()
 
     def _apply_freshness(self, data: dict[str, Any], quiet: bool = False) -> None:
@@ -746,7 +772,8 @@ class CrawlerApp(ctk.CTk):
                 last_txt = f"마지막 반영 {str(last)[:16]}"
         else:
             last_txt = "아직 전송된 호가 없음"
-        self.last_sync_lbl.configure(text=f"{last_txt}  ·  {datetime.now().strftime('%H:%M:%S')} 조회")
+        self.last_sync_lbl.configure(text=f"●  {last_txt}")
+        self.last_seen_lbl.configure(text=f"조회 {datetime.now().strftime('%H:%M:%S')}")
         self._apply_freshness_to_tree()
         if not quiet:
             self._log(
@@ -784,19 +811,22 @@ class CrawlerApp(ctk.CTk):
 
     def _fresh_label(self, cx: dict[str, Any]) -> tuple[str, str]:
         bucket = cx.get("bucket") or "none"
-        ages = [
-            b["age_days"]
-            for b in (cx.get("bands") or {}).values()
-            if b is not None and b.get("age_days") is not None
-        ]
-        age = min(ages) if ages else None
+        offers = [b for b in (cx.get("bands") or {}).values() if b is not None and b.get("age_days") is not None]
+        age = min((b["age_days"] for b in offers), default=None)
+        latest = min(offers, key=lambda b: b["age_days"]) if offers else None
+        hhmm = ""
+        if latest and latest.get("asked_at"):
+            asked = str(latest["asked_at"])
+            hhmm = asked[11:16] if len(asked) >= 16 else ""
         if bucket == "today":
-            return "오늘", "fresh"
+            return (f"오늘 {hhmm}".strip(), "fresh")
         if bucket == "yesterday":
-            return "어제", "recent"
+            return (f"어제 {hhmm}".strip(), "recent")
         if bucket == "week":
             return (f"{age}일 전" if age is not None else "7일 내"), "week"
         if bucket == "older":
+            if latest and latest.get("date"):
+                return str(latest["date"])[5:], "stale"
             return (f"{age}일 전" if age is not None else "오래됨"), "stale"
         return "미수집", "none"
 
@@ -844,26 +874,40 @@ class CrawlerApp(ctk.CTk):
             self._preview()
 
     def _preview(self) -> None:
-        """Show the complexes the chosen scope will visit, with their current freshness."""
+        """Show the complexes the chosen scope will visit, with their current freshness.
+
+        Never leaves the table empty: 직접 입력 with no numbers yet previews all complexes.
+        """
         seeds = _seeds()
+        by_no = {str(c["complex_no"]): c for c in seeds}
         scope = self.scope_var.get()
+        custom_empty = False
         if scope == "전체":
             targets = seeds
         elif scope == "앞 20곳":
             targets = seeds[:20]
         else:
-            targets = []
+            raw = self.custom_entry.get().replace("\n", ",").replace(" ", ",")
+            nos = [p.strip() for p in raw.split(",") if p.strip()]
+            if nos:
+                targets = [by_no.get(no, {"complex_no": no, "name": no}) for no in nos]
+            else:
+                targets = seeds
+                custom_empty = True
         self._fill_tree(targets)
         self.total = len(targets)
         if targets and not (self.worker and self.worker.is_alive()):
-            self.progress_msg.configure(
-                text=f"대기 중 — {len(targets):,}개 단지 · [수집 시작]을 누르면 진행 상황이 표시됩니다."
-            )
+            if custom_empty:
+                text = f"대기 중 — 직접 입력할 단지번호가 아직 없어 전체 {len(targets):,}곳을 미리 보여줍니다."
+            else:
+                text = f"대기 중 — {len(targets):,}개 단지 · [수집 시작]을 누르면 진행 상황이 표시됩니다."
+            self.progress_msg.configure(text=text)
         self._update_table_summary()
 
     def _save_ui_settings(self) -> None:
         self.settings.update({
             "scope": self.scope_var.get(),
+            "custom": self.custom_entry.get().strip(),
             "bands": [b for b, cb in (("59", self.cb59), ("84", self.cb84)) if cb.get()],
             "push": bool(self.push_var.get()),
         })
@@ -1102,7 +1146,7 @@ class CrawlerApp(ctk.CTk):
             self._apply_freshness(ev[1], quiet=bool(ev[2]) if len(ev) > 2 else False)
         elif kind == "freshness_error":
             _, detail, quiet, initial = ev
-            self.last_sync_lbl.configure(text="Railway 현황을 불러오지 못했습니다")
+            self.last_sync_lbl.configure(text="●  Railway 현황을 불러오지 못했습니다")
             if not quiet:
                 self._log(f"최신화 현황 조회 실패: {detail}")
         elif kind == "started":
