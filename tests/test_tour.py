@@ -893,6 +893,7 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
     assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
 
 
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
 def test_feet_stand_on_the_paving_of_landmarks():
     """Courtyards are drawn a few cm above the ground: feet stand on what is drawn, and no step that was open gets blocked."""
     done = subprocess.run([NODE, str(ROOT / "scripts" / "check_floors.mjs"), "--only", "palace,deoksu,jongno,gates,seodaemun", "--jobs", "4"], capture_output=True, text=True, encoding="utf-8", timeout=200)

@@ -1,6 +1,6 @@
 // 창덕궁 인정전의 안: 두 층으로 솟은 통칸에 노란 비단 커튼과 전등이 걸리고, 어긋 짠 마루 위에 어좌가 놓인 정전.
 // 순종 때 서양식으로 고친 모습 그대로다. 술 달린 등갓, 창마다 걸린 커튼, 유리창, 보개천장의 봉황 한 쌍, 어좌 뒤의 일월오봉도와 푸른 문판은 공개된 사진을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261226inside11";
+import { box4, skin } from "./tour-nook.js?v=20261226pave";
 
 // 문은 겉모습(tour-site-changdeok.js의 injeong)의 앞면 가운데 칸 [a 0, b -8.8], 바닥은 두 겹 월대와 기단 위
 export const SITE = {
