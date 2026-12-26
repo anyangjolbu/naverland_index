@@ -374,7 +374,7 @@ class Tour {
       Object.assign(this.sky.sun.shadow.boxes[1], { x: stream.spot[0], z: -stream.spot[1] });
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
       this.clutter = new Clutter();
-      this.shower = new Rain(this.scene);
+      this.shower = new Rain(this.scene, tier.folk);
       scene.add(...this.garage.group, ...this.clutter.group, stream.group);
     });
     step("동네를 세우는 중", async () => {
@@ -733,7 +733,7 @@ class Tour {
     }
     if (!was && !goal) return void (this.showered && (this.showered = false, this.shower.falls.visible = false, this.shower.drops && (this.shower.drops.visible = false), this.fight.sound.rain(0, false)));
     this.showered = true;
-    this.shower.move(dt, this.time, { eye, inside, close: this.mode === "home" ? 3.5 : cabin ? 2.4 : 0.6, low: this.mode !== "fly" && eye.h - this.ground.at(eye.x, eye.y) < 9, floor: (x, y, h) => this.footing.floor(x, y, h) });
+    this.shower.move(dt, this.time, { eye, me: this.mode === "walk" ? this.me : null, inside, close: this.mode === "home" ? 3.5 : cabin ? 2.4 : 0.6, low: this.mode !== "fly" && eye.h - this.ground.at(eye.x, eye.y) < 9, floor: (x, y, h) => this.footing.floor(x, y, h) });
     this.fight.sound.rain(air.uWet.value * (this.mode === "fly" ? 0.4 : 1), inside || cabin || this.mode === "home" || this.shower.under);
   }
 
@@ -801,7 +801,9 @@ class Tour {
     this.hero.draw((seen || walk) && (this.first || (!this.wheel.inside && !this.multi?.inside)) ? [body] : []);
     this.wheel.paint();
     this.multi?.paintCabin();
+    this.shower.lend(rows);
     this.people.draw(rows);
+    this.shower.open(rows);
     this.board.draw(this.me, seen);
     this.fight.place(seen || (walk && this.first));
     this.hero.shadow.visible = this.people.shaded = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다

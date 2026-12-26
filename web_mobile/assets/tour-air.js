@@ -90,7 +90,7 @@ vec3 mirrored(vec3 r, float high) {
   float roof = max(.05 + .42 * hash(vec2(cell, 3.)) * step(.12, f) + .12 * hash(vec2(floor(turn * 2.3), 8.)) - high * .0042, .015);
   vec3 sky = skyWhole(normalize(vec3(r.x, max(abs(r.y), .015), r.z)), 1.5);
   vec3 town = uHorizon * mix(.26, .5, hash(vec2(cell, 5.))) * (.8 + .2 * step(.45, fract(r.y * 46.))) + uSunColor * .018 * hash(vec2(cell, 7.));
-  if (uNight > .01) { // 건너편 동의 불 켜진 창들과 거리의 불빛
+  if (uNight > .01 && high > 0.) { // 건너편 동의 불 켜진 창들과 거리의 불빛. 젖은 길(high가 음수)에서는 거칠어 점점이 비치지 않는다
     vec2 g = vec2(turn * 17., r.y * 105.), e = fract(g) - .5;
     float s = hash(floor(g));
     town += uNight * (mix(vec3(1., .72, .42), vec3(.86, .93, 1.), step(.93, s)) * step(.7, s) * exp(-dot(e, e) * 17.) * (.06 + .16 * fract(s * 37.)) + vec3(1., .62, .34) * .035 * exp(-abs(r.y) * 9.));
@@ -143,19 +143,19 @@ vec3 lampLight() {
 vec3 rained(vec3 c, float even, float dark) {
   if (uWet < .01) return c;
   vec3 v = vAt - cameraPosition; float far = length(v); v /= far;
-  float pool = smoothstep(.56, .68, texture2D(uNoise, vAt.xz * .047).r * .7 + texture2D(uNoise, vAt.xz * .19).g * .3) * even;
-  vec2 lean = (texture2D(uNoise, vAt.xz * .83 + uTime * vec2(.11, .07)).xy - .5) * mix(.17, .05, pool) * smoothstep(90., 6., far);
-  vec3 r = reflect(v, normalize(vec3(lean.x, 1., lean.y))); r.y = max(abs(r.y), .012);
-  vec3 glass = mirrored(r, 1.5);
+  float pool = smoothstep(.5, .72, texture2D(uNoise, vAt.xz * .031).r * .8 + texture2D(uNoise, vAt.xz * .16).g * .2) * even;
+  vec2 lean = (texture2D(uNoise, vAt.xz * .83 + uTime * vec2(.11, .07)).xy - .5) * mix(.075, .022, pool) * smoothstep(45., 4., far);
+  vec3 r = reflect(v, normalize(vec3(lean.x, 1., lean.y))); r.y = max(abs(r.y), .03);
+  vec3 glass = mix(mirrored(r, -1.), uHorizon * (.55 + .35 * r.y), .45);
   if (uNight > .01 && far < 90.) for (int i = 0; i < 3; i++) { // 가게, 간판, 가로등 높이에 있는 불빛이 바닥에 길게 비친다
     vec2 d = r.xz / r.y * (i == 0 ? 1.6 : i == 1 ? 3.6 : 7.); d *= min(1., 60. / max(length(d), 1.));
     vec2 q = (vec2(vAt.x + d.x, -vAt.z - d.y) - uLampBox.xy) / uLampBox.z;
     if (min(q.x, q.y) < 0. || max(q.x, q.y) > 1.) continue;
     vec3 l = textureLod(uLamps, q, 0.).rgb;
-    glass += l * l * 1.1 * uNight;
+    glass += l * l * .75 * uNight;
   }
   float f = .03 + mix(.42, .97, pool) * pow(1. - clamp(-v.y, 0., 1.), 4.);
-  return mix(c * mix(1., mix(dark, dark * .8, pool), uWet), glass, clamp(f * even * uWet, 0., .92));
+  return mix(c * mix(1., mix(dark, dark * .88, pool), uWet), glass, clamp(f * even * uWet, 0., .92));
 }
 // 그늘은 하늘빛만 받는 것이 아니라 해가 든 땅과 벽에서 되비친 빛도 받는다. 그 몫을 그늘에만 더한다. 해가 지면 거둔다
 vec3 bounced(vec3 n, vec3 hit) {
@@ -292,7 +292,7 @@ void main() {
   vec3 c = skyColor(d);
   float up = max(d.y, 0.);
   // 별과 달
-  if (uNight > .3) {
+  if (uNight > .3 && uWet < .5) {
     vec2 g = vec2(atan(d.z, d.x) * 90., d.y * 130.);
     float s = hash(floor(g)), near = length(fract(g) - .5);
     c += step(.9955, s) * smoothstep(.2, .0, near) * (uNight - .3) * smoothstep(.15, .6, up) * .4;
@@ -378,19 +378,19 @@ export class Air {
     this.fill.intensity = value(6);
     const wet = air.uWet.value;
     if (wet > 0) { // 비구름이 하늘을 덮는다. 해는 거의 가려지고 빛은 온 하늘에서 고르게 온다
-      const far = air.uHorizon.value, g = (far.r * 0.3 + far.g * 0.59 + far.b * 0.11) * 0.74, city = new Color(0.05, 0.038, 0.03);
+      const far = air.uHorizon.value, low = 0.42 + 0.58 * Math.min(1, Math.max(0, (high + 4) / 30)), g = (far.r * 0.3 + far.g * 0.59 + far.b * 0.11) * 0.74 * low, city = new Color(0.05, 0.038, 0.03);
       const cloud = (k, t) => new Color(g * 0.95 * k, g * k, g * 1.06 * k).lerp(city, t * air.uNight.value);
-      const [low, high, lit, dim] = [cloud(1, 0.35), cloud(0.7, 0.2), cloud(1.02, 0.3), cloud(0.66, 0.25)];
-      air.uHorizon.value.lerp(low, 0.9 * wet);
-      air.uZenith.value.lerp(high, 0.95 * wet);
-      air.uCloudLit.value.lerp(lit, 0.92 * wet);
-      air.uCloudDim.value.lerp(dim, 0.92 * wet);
+      const [rim, top, lit, dim] = [cloud(1, 0.35), cloud(0.72, 0.2), cloud(0.94, 0.3), cloud(0.76, 0.25)];
+      air.uHorizon.value.lerp(rim, 0.92 * wet);
+      air.uZenith.value.lerp(top, 0.97 * wet);
+      air.uCloudLit.value.lerp(lit, 0.985 * wet);
+      air.uCloudDim.value.lerp(dim, 0.985 * wet);
       air.uGlow.value.multiplyScalar(1 - wet);
       air.uSunColor.value.multiplyScalar(1 - 0.95 * wet);
-      this.sun.intensity *= 1 - 0.93 * wet;
+      this.sun.intensity *= 1 - 0.985 * wet;
       const { color } = this.fill, light = color.r * 0.3 + color.g * 0.59 + color.b * 0.11;
       color.lerp(new Color(light * 0.97, light, light * 1.04), 0.8 * wet);
-      this.fill.intensity *= 1 + 0.45 * wet * (1 - air.uNight.value);
+      this.fill.intensity *= 1 + (1.5 * low - 1) * wet * (1 - air.uNight.value);
     }
     air.uHaze.value = (1 + 2.6 * wet) / 7000;
     this.renderer.toneMappingExposure = this.bright = value(8) * 1.5;

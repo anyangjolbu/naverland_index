@@ -178,6 +178,12 @@ function burden(a, { stoop = 0, hold, shape: [, fat] }, k) {
 
 function grasp(world, p, rig) {
   const { hold } = p.look, k = calm(p);
+  p.grip = null;
+  if (p.brolly && k > 0.4 && !p.sit?.k) { // 우산을 든 손. 다른 손에 든 것이 없으면 오른손이다(tour-rain.js)
+    const s = hold ? 1 : -1, upper = hold ? 3 : 5;
+    reach(world, upper, { at: spot(world[1], [0.1 * s, 1.27, 0.21]), want: 1, pole: [0.45, -1, -0.1] }, rig);
+    p.grip = spot(world[upper + 1], [rig.wrist[0] * s, rig.wrist[1], rig.wrist[2]].map((v, j) => v + (v - [rig.elbow[0] * s, rig.elbow[1], rig.elbow[2]][j]) * 0.28));
+  }
   if (hold === "cane") { const s = Math.sin(p.step - 0.3) * Math.min(1, p.speed); reach(world, 5, { at: [-0.27, 0.835 + 0.02 * Math.max(0, Math.cos(p.step)), 0.17 + 0.13 * s], want: k, pole: [0.8, -0.6, -0.8] }, rig); return; }
   HOLD[hold]?.forEach((hand, i) => { if (hand) reach(world, 3 + i * 2, { at: spot(world[1], hand[0]), want: k, pole: hand[1] }, rig); });
 }
@@ -448,8 +454,8 @@ export function flatShadow(name, uniforms = {}, head = "", move = "", sloped = f
         ${project}`)
       .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
       .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight;")
-      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight)");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight, uWet;")
+      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight) * (1. - .92 * uWet)");
   };
   flat.customProgramCacheKey = () => name;
   return flat;

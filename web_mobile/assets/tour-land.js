@@ -215,7 +215,7 @@ if (lawn > .003) { // 해를 보고 서면 풀잎이 비쳐 밝고, 등지면 �
   vec3 v = normalize(vAt - cameraPosition);
   outgoingLight *= 1. + lawn * (.3 * pow(max(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.), 2.) - .06) * (1. - uNight) * smoothstep(1., .5, uSun.y);
 }
-outgoingLight = rained(outgoingLight, 1. - lawn * .94, mix(.56, .84, lawn));
+outgoingLight = rained(outgoingLight, 1. - min(lawn * 1.4, 1.) * .97, mix(.56, .84, lawn));
 if (water > .003) {
   vec3 v = normalize(vAt - cameraPosition);
   // 물결은 서로 비껴 놓인 네 겹이고, 멀어서 뭉개진 잔물결은 거칠기로 남는다
