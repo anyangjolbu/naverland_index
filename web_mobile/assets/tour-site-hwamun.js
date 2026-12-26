@@ -1,9 +1,9 @@
 // 광화문광장과 그 둘레: 세종대왕과 충무공 동상, 세종문화회관, 교보생명, 정부서울청사, 서울파이낸스센터, 종로타워
-import { circle, rect } from "./tour-mason.js?v=20261226hill1";
-import { DARK, helipad, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226hill1";
-import { GRANITE, put } from "./tour-site-hanok.js?v=20261226hill1";
-import { STONE } from "./tour-site-stone.js?v=20261226hill1";
-import { MADE, paint } from "./tour-world.js?v=20261226mp3";
+import { circle, rect } from "./tour-mason.js?v=20261226cards21";
+import { DARK, helipad, inset, mass, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cards21";
+import { GRANITE, put } from "./tour-site-hanok.js?v=20261226cards21";
+import { STONE } from "./tour-site-stone.js?v=20261226cards21";
+import { MADE, paint } from "./tour-world.js?v=20261226cards21";
 
 const GOLD = "kingGold", BRONZE = "navyBronze", PIPE = paint("#D5DADB", MADE.metal);
 const ball = (m, a, b, h, r, skin, tall = r, n = 14) => m.lathe(a, b, Array.from({ length: 7 }, (_, i) => { const t = -Math.PI / 2 + (Math.PI * i) / 6; return [Math.max(i % 6 ? 0.01 : 0, Math.cos(t) * r), h + Math.sin(t) * tall]; }), skin, { n: m.lod ? 6 : n, smooth: true });
