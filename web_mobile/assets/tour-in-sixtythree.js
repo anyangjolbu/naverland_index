@@ -1,8 +1,8 @@
 // 63빌딩: 금빛 1층 로비에서 엘리베이터를 타고 60층 전망대로 올라간다.
 // 60층은 2026년 6월에 다시 연 '63 스카이 피크닉'의 기사와 후기를 따랐다: 거울이 가득한 데크, 떠 있는 빛의 공, 사방이 화면인 방, 창가의 찻집. 한강 쪽 창은 겉모습처럼 금빛이다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227day1";
-import * as D from "./tour-decor.js?v=20261227day1";
-import { CAR, lift } from "./tour-home.js?v=20261227day1";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227shops3";
+import * as D from "./tour-decor.js?v=20261227shops3";
+import { CAR, lift } from "./tour-home.js?v=20261227shops3";
 
 export const SITE = {
   name: "63빌딩", short: "63빌딩", at: [-4759.95, 1513.76], n: [-0.61291, 0.79016], h: 0, wide: 7, tall: 3.8,

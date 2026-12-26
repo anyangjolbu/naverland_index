@@ -1,8 +1,8 @@
 // 3D 임장의 1층 가게 안 가운데 먹고 마시는 집과 약국: 식당(한식, 고깃집, 분식, 국수, 일식, 중식, 양식, 술집, 치킨, 피자), 카페, 빵집, 약국. 자리와 빛의 약속은 tour-shop.js와 같다.
 // 어떤 업종인지는 상가 자료를 따르고, 차림과 손님은 그 업종에 있을 법하게 지어낸 것이다. 값은 적지 않는다.
-import * as D from "./tour-decor.js?v=20261227day1";
-import { box4, skin, tint } from "./tour-nook.js?v=20261227day1";
-import { black, bottle, bottles, ceramic, cooler, dark, globe, glow, panelLights, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227day1";
+import * as D from "./tour-decor.js?v=20261227shops3";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227shops3";
+import { black, bottle, bottles, ceramic, cooler, dark, globe, glow, panelLights, plain, print, rack, row, shell, spotRail, steel, stool, trailing, wallClock, who, wood } from "./tour-shop-kit.js?v=20261227shops3";
 
 const tile = (hex, size = 0.6, gloss = 0.45) => skin(hex, "tile", { gloss, size }), plank = (hex, size = 0.16) => skin(hex, "plank", { gloss: 0.32, size });
 const pick = (luck, list) => list[Math.floor(luck() * list.length)], hold = (v, a, b) => Math.max(a, Math.min(b, v));
