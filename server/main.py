@@ -142,7 +142,7 @@ def create_app(
             h = queries.health(conn)
             s = queries.summary(conn, sched.sweep_state(), sched.next_check_at())
             statistics_at = market_data.asked_at(conn)
-            deals_at = seoul_deals.asked_at(conn)
+            deals_at, deals_error = seoul_deals.asked_at(conn), seoul_deals.trouble(conn)
         return {
             "ok": h["ok"],
             "scheduler_running": start_scheduler,
@@ -151,6 +151,7 @@ def create_app(
             "last_error": h["last_error"],
             "statistics_at": statistics_at,
             "deals_at": deals_at,
+            "deals_error": deals_error,
             "next_check_at": s["next_check_at"],
             "index": s["index"],
             "today": s["today"],

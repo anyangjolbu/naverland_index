@@ -42,6 +42,7 @@ FORM = {
 NAME = {"User-Agent": "housing-statistics-reader/1.0"}
 MONTHS = 3  # this one and the two before
 ASKED = "deals.asked"  # setting: "2026-12-26 am", the half day of the last complete answer
+TROUBLE = "deals.trouble"  # setting: when and why the last try failed, or None
 SAME_AREA = 0.06  # ㎡; earlier deals came from another source, which rounded some areas
 
 Get = Callable[[str], bytes]
@@ -63,7 +64,7 @@ class Reported:
 
 
 def _get(month: str) -> bytes:
-    answer = httpx.post(URL, data=FORM | {"txtFilter": month}, headers=NAME, timeout=90)
+    answer = httpx.post(URL, data=FORM | {"txtFilter": month}, headers=NAME, timeout=httpx.Timeout(90, connect=15))
     answer.raise_for_status()
     return answer.content
 
@@ -174,6 +175,10 @@ def asked_at(conn: sqlite3.Connection) -> str | None:
     return asked and asked[:10]
 
 
+def trouble(conn: sqlite3.Connection) -> dict[str, str] | None:
+    return repo.get_setting(conn, TROUBLE)
+
+
 def refresh(db_path: Path | str | None = None, get: Get = _get, now: datetime | None = None) -> list[Event]:
     """Read the last months, at most twice a day. Returns the deals that are news."""
     now = now or datetime.now(KST)
@@ -193,11 +198,14 @@ def refresh(db_path: Path | str | None = None, get: Get = _get, now: datetime | 
                 raise DealsError(f"{month} 실거래가 비어 있습니다")
             reported += found
     except (httpx.HTTPError, DealsError) as e:
-        log.warning("서울시 실거래를 받지 못했습니다: %s", e)
+        log.warning("서울시 실거래를 받지 못했습니다: %s: %s", type(e).__name__, e)
+        with db.session(db_path) as conn:
+            repo.set_setting(conn, TROUBLE, {"at": now_iso(), "why": f"{type(e).__name__}: {e}"[:200]})
         return []
     with db.session(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE")
         events, gone = store(conn, reported, now_iso())
         repo.set_setting(conn, ASKED, _half_day(now))
+        repo.set_setting(conn, TROUBLE, None)
     log.info("서울시 실거래 %d건 확인: 새 거래 %d건, 해제 %d건", len(reported), len(events), gone)
     return events

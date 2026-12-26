@@ -131,6 +131,9 @@ def refused(month):
 def test_a_bad_answer_changes_nothing_and_is_asked_for_again(ready, db_path, get):
     assert seoul_deals.refresh(db_path, get, NOW) == []
     assert deals(ready) == [] and seoul_deals.asked_at(ready) is None
+    assert seoul_deals.trouble(ready)["why"]
+    seoul_deals.refresh(db_path, answer(line()), NOW)
+    assert len(deals(ready)) == 1 and seoul_deals.trouble(ready) is None
 
 
 def test_the_lots_in_the_repository_fit_the_complexes():
