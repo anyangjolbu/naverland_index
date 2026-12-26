@@ -93,8 +93,11 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 `NAVERLAND_INGEST_TOKEN` 환경변수와 집 PC의 `data/ingest_token.txt`에 같은 값으로 둔다.
 
 데스크톱 창으로 쓰려면 `scripts\naver_crawler.bat` 또는 `python naver_crawler.py`를 실행한다(의존성:
-`requirements-desktop.txt` — customtkinter·pillow·pystray). 범위(전체/앞 20곳/직접 입력)와 평형(59·84㎡)을 고르고
-수집 현황·진행률·단지별 가격·실시간 로그를 보며, 창을 닫으면 시스템 트레이에서 계속 실행한다.
+`requirements-desktop.txt` — customtkinter·pillow·pystray). 웹앱과 같은 밝은 카드형 화면에 상단 **최신화 대시보드**가
+있어 전체 단지 중 오늘/어제/7일 이내/8일 이상/미수집이 각각 몇 곳인지, 59·84㎡별 오늘 최신화와 서울·경기 현황을 한눈에 본다.
+단지별 표에는 최근 호가와 `최신화` 날짜가 함께 나오며, 범위(전체/앞 20곳/직접 입력)와 평형(59·84㎡)을 골라 수집하고
+진행률·실시간 로그를 보며, 창을 닫으면 시스템 트레이에서 계속 실행한다. 대시보드 데이터는 Railway의
+`GET /api/offers/freshness`에서 60초마다 자동 갱신된다.
 
 서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
 하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는
