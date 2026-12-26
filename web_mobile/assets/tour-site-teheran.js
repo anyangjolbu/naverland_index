@@ -1,8 +1,8 @@
 // 테헤란로의 큰 건물: 강남파이낸스센터, GS타워, 현대모비스 본사, 포스코센터, DB금융센터, 섬유센터, 글라스타워, 파크하얏트, KT&G타워.
 // 윤곽은 건축물대장의 도형이고, 층과 꼭대기의 모양은 2026년에 거리에서 찍은 사진의 비율로 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226yeouido";
-import { awning, DARK, facade, helipad, inset, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226yeouido";
-import { MADE, paint } from "./tour-world.js?v=20261226life1";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226west";
+import { awning, DARK, facade, helipad, inset, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226west";
+import { MADE, paint } from "./tour-world.js?v=20261226cards13";
 
 const FRAME = paint("#E4E8E8", MADE.metal), PALE = paint("#CFC8BA", MADE.stone);
 const lid = (m, ring, h, tall, skin, roof = "roof") => { m.cap(ring, h - tall, roof); ring.forEach((a, i) => m.wall(ring[(i + 1) % ring.length], a, h - tall, h, skin, { blank: true })); };

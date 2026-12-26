@@ -2,12 +2,12 @@
 // 자료에는 없는 것이라 거리뷰에서 본 만큼만 드문드문 놓는다. 자리는 조각을 지을 때 셈하고(tour-strew.js), 꼴은 종류마다 하나씩만 만들어 눈 둘레의 것만 그린다.
 // 차로 치면 날아가고, 걷다가 부딪히면 밀린다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226life1";
-import { flatShadow } from "./tour-body.js?v=20261226life1";
-import { gloom, plate, SHAPE } from "./tour-drive.js?v=20261226life1";
-import { dice, Herd } from "./tour-mold.js?v=20261226life1";
-import { BIT, SIZE } from "./tour-strew.js?v=20261226life1";
-import { tier } from "./tour-tier.js?v=20261226life1";
+import { dress } from "./tour-air.js?v=20261226cards13";
+import { flatShadow } from "./tour-body.js?v=20261226cards13";
+import { gloom, plate, SHAPE } from "./tour-drive.js?v=20261226cards13";
+import { dice, Herd } from "./tour-mold.js?v=20261226cards13";
+import { BIT, SIZE } from "./tour-strew.js?v=20261226cards13";
+import { tier } from "./tour-tier.js?v=20261226cards13";
 
 // ── 꼴 ── x는 벽을 따라, y는 위, z는 길 쪽. 색은 제곱근으로 적어 어두운 색도 곱게 담고, 넷째 값이 1이면 하나하나의 색을 곱한다
 
