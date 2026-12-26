@@ -2,9 +2,9 @@
 // 겉감이 글자면 tour-grand.js의 표에서 고르고, 숫자 묶음이면 paint()로 칠한 색이다. 높이는 모두 건물의 바닥(base)에서 잰다.
 // 고리는 위에서 볼 때 시계 반대 방향이고, 벽은 바깥에서 볼 때 a가 왼쪽이다.
 import { ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { Glow } from "./tour-glow.js?v=20261226hero3";
-import { cellOf, holed, RECIPE } from "./tour-grand.js?v=20261226hero3";
-import { MADE, near, paint, Pile } from "./tour-world.js?v=20261226hero3";
+import { Glow } from "./tour-glow.js?v=20261226inside6";
+import { cellOf, holed, RECIPE } from "./tour-grand.js?v=20261226inside6";
+import { MADE, near, paint, Pile } from "./tour-world.js?v=20261226inside6";
 
 
 const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];

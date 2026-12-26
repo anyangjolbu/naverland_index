@@ -902,7 +902,8 @@ def test_every_book_of_plans_and_every_open_building_is_on_its_list():
     plans = re.findall(r'^  \["([^"]+)","([\w-]+)",(\d+),', CODE["tour-plans.js"], re.M)
     assert {book for _, book, _ in plans} == {name[:-3] for name in CODE if name.startswith("tour-plan-")}
     for book in {book for _, book, _ in plans}:
-        names = re.findall(r'^\s+(?:\{ )?name: "([^"]+)"', CODE[f"{book}.js"], re.M)
+        rows = re.findall(r'^\s+(?:\{ )?name: (\[[^\]]+\]|"[^"]+")', CODE[f"{book}.js"], re.M)  # one plan may serve a complex the map splits in two
+        names = [name for row in rows for name in re.findall(r'"([^"]+)"', row)]
         assert names == [name for name, other, _ in plans if other == book], book
         assert len(re.findall(r"\bsure: [012]\b", CODE[f"{book}.js"])) >= len(names), book  # what is real and what is a guess is told on the screen
     sites = [json.loads(line.strip().rstrip(",")) for line in CODE["tour-in.js"].splitlines() if line.startswith('  {"file"')]

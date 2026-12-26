@@ -1,7 +1,7 @@
 // 3D 임장의 집 안: 평면도(tour-plans.js) 하나로 방과 벽, 문과 창, 마감과 가구를 세운다. 화면 뒤의 일꾼에서 돈다.
 // 자리는 평면도 그대로다: 거실 창이 있는 앞면이 y=0이고 y가 커질수록 집 안쪽, 거실 바닥이 높이 0이다.
-import * as D from "./tour-decor.js?v=20261226hero3";
-import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226hero3";
+import * as D from "./tour-decor.js?v=20261226inside6";
+import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226inside6";
 
 const TURN = { N: 0, S: 180, E: -90, W: 90 }, WET = new Set(["bath", "entry", "balcony", "utility", "ac", "shelter"]);
 const ringOf = (r) => (Array.isArray(r[2]) ? r[2] : box4(r[2], r[3], r[4], r[5]));
@@ -200,14 +200,15 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
     const doorOf = (r) => r.gates?.[0] || mid(r.box), leads = (r) => ways.filter((w) => w.a === r || w.b === r).map((w) => (w.a === r ? w.b : w.a)?.use), baths = rooms.filter((r) => r.use === "bath");
     for (const r of baths) {
       const from = doorOf(r), far = (o) => { const [x, y] = mid(o.box); return Math.hypot(x - from[0], y - from[1]); }, suite = baths.length > 1 && leads(r).some((u) => ["master", "dress", "bed"].includes(u));
-      const wash = (!suite && r.area > 2.6 && add(r, "tub", [...spans(r, 1.35, 1.85), 1.5, 1.35], 0.72, (o) => far(o) + corner(o) + (o.edge.long - (o.box[2] - o.box[0]) < 0.1 || o.edge.long - (o.box[3] - o.box[1]) < 0.1 ? 1.5 : 0))) || add(r, "shower", [...spans(r, 0.85, 1.5), 1, 0.85], 0.9, (o) => far(o) + corner(o));
+      const spare = (o) => !!add(r, "toilet", [0.56], 0.66, () => 0, { front: 0.35, step: 0.05, dry: true }); // 변기 놓을 자리가 남아야 한다
+      const wash = (!suite && r.area > 2.6 && add(r, "tub", [...spans(r, 1.35, 1.85), 1.5, 1.35], 0.72, (o) => far(o) + corner(o) + (o.edge.long - (o.box[2] - o.box[0]) < 0.1 || o.edge.long - (o.box[3] - o.box[1]) < 0.1 ? 1.5 : 0), { also: spare })) || add(r, "shower", [...spans(r, 0.85, 1.5), 1, 0.85], 0.9, (o) => far(o) + corner(o), { also: spare });
       const wides = [1, 0.8, 0.65, 0.5, 0.42], tap = (bowl) => (o) => (bowl ? -gapOf(o.box, bowl) : 0) - far(o) * 0.4 - (o.pane ? 2 : 0), seat = (also) => add(r, "toilet", [0.68, 0.56], 0.66, (o) => (wash ? -gapOf(o.box, wash) * 1.5 : 0) + far(o) * 0.3 - (o.pane ? 0.2 : 0), { slim: 0.09, front: 0.35, also, step: 0.05 });
       // 세면대까지 놓을 수 있는 변기 자리를 고른다
-      const bowl = seat(() => wides.some((w) => against(r, w, 0.48, { front: 0.3, gap: 0, step: 0.04 }).slice(0, 12).some((o) => { r.taken.push(o.box); const ok = passable(r); r.taken.pop(); return ok; }))) || seat(); add(r, "basin", wides, 0.48, tap(bowl), { front: 0.3, gap: 0, step: 0.04 });
+      const bowl = seat(() => wides.some((w) => against(r, w, 0.48, { front: 0.3, gap: 0, step: 0.04 }).slice(0, 12).some((o) => { r.taken.push(o.box); const ok = passable(r); r.taken.pop(); return ok; }))) || seat(); add(r, "basin", wides, 0.48, tap(bowl), { front: 0.3, gap: 0, step: 0.04 }) || add(r, "basin", [0.42], 0.36, tap(bowl), { front: 0.25, gap: 0, step: 0.04 });
     }
     const cookery = rooms.find((r) => r.use === "kitchen") || rooms.find((r) => r.use === "living");
     if (cookery) {
-      const s = cookery.seat, away = (o) => { const [x, y] = mid(o.box); return s ? Math.min(6, Math.hypot(x - (s.L + s.R) / 2, (y - s.y) * 1.4)) : 0; };
+      const s = cookery.seat, z = unit.kit, away = (o) => { const [x, y] = mid(o.box); if (z) return 6 - 3 * Math.hypot(Math.max(0, z[0] - x, x - z[2]), Math.max(0, z[1] - y, y - z[3])); return s ? Math.min(6, Math.hypot(x - (s.L + s.R) / 2, (y - s.y) * 1.4)) : 0; };
       const sink = add(cookery, "sink", [3, 2.7, 2.4, 2.1, 1.8, 1.5], 0.62, (o) => away(o) + corner(o) * 0.5 + (o.pane ? 0.7 : 0), { front: 0.75, bonus: 0.7, dry: true });
       if (sink) {
         const [, x0, y0, x1, y1, face] = sink, spot = [x0, y0, x1, y1]; cookery.taken.push(spot); const near = (o) => -gapOf(o.box, spot) * 3 + corner(o) * 0.5 - (o.pane ? 3 : 0), stove = add(cookery, "cook", [1.8, 1.5, 1.2, 0.9], 0.62, near, { front: 0.7, gap: -0.01, dry: true, also: (o) => gapOf(o.box, spot) < 0.75 }); cookery.taken.pop();
@@ -240,7 +241,7 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
       const s = r.seat;
       if (s && s.wide > 2.5) {
         // 양쪽 벽에서 문이 없는 자리를 재어, 넓은 쪽에 텔레비전을 둔다
-        const side = (x, face) => { const e = edges(r).filter((o) => Math.abs(o.ux) < 0.5 && Math.abs(o.p[0] - x) < 0.02 && Math.sign(o.uy) === (face === "E" ? -1 : 1)).sort((a, b) => Math.abs((a.p[1] + a.q[1]) / 2 - s.y) - Math.abs((b.p[1] + b.q[1]) / 2 - s.y))[0]; if (!e) return null; const lo = Math.min(e.p[1], e.q[1]), hi = Math.max(e.p[1], e.q[1]), cuts = [...e.holes.map((h) => [Math.min(e.p[1] + e.uy * h.from, e.p[1] + e.uy * h.to), Math.max(e.p[1] + e.uy * h.from, e.p[1] + e.uy * h.to)]), ...r.taken.filter((t) => (face === "E" ? t[0] - x < 0.7 && t[0] - x > -0.1 : x - t[2] < 0.7 && x - t[2] > -0.1)).map((t) => [t[1], t[3]])].sort((a, b) => a[0] - b[0]); let best = [lo, lo], from = lo; for (const [a, b] of [...cuts, [hi, hi]]) { if (a - from > best[1] - best[0]) best = [from, a]; from = Math.max(from, b); } return { x, face, lo: best[0], hi: best[1] }; };
+        const side = (x, face) => { const e = edges(r).filter((o) => Math.abs(o.ux) < 0.5 && Math.abs(o.p[0] - x) < 0.02 && Math.sign(o.uy) === (face === "E" ? -1 : 1)).sort((a, b) => Math.abs((a.p[1] + a.q[1]) / 2 - s.y) - Math.abs((b.p[1] + b.q[1]) / 2 - s.y))[0]; if (!e) return null; const [n0, n1] = [s.y, s.y + s.d * 5.4].sort((a, b) => a - b), lo = Math.max(n0, Math.min(e.p[1], e.q[1])), hi = Math.min(n1, Math.max(e.p[1], e.q[1])), cuts = [...e.holes.map((h) => [Math.min(e.p[1] + e.uy * h.from, e.p[1] + e.uy * h.to), Math.max(e.p[1] + e.uy * h.from, e.p[1] + e.uy * h.to)]), ...r.taken.filter((t) => (face === "E" ? t[0] - x < 0.7 && t[0] - x > -0.1 : x - t[2] < 0.7 && x - t[2] > -0.1)).map((t) => [t[1], t[3]])].sort((a, b) => a[0] - b[0]); let best = [lo, lo], from = lo; for (const [a, b] of [...cuts, [hi, hi]]) { if (a - from > best[1] - best[0]) best = [from, a]; from = Math.max(from, b); } return { x, face, lo: best[0], hi: best[1] }; };
         const A = side(s.L, "E"), B = side(s.R, "W"), long = (o) => (o ? o.hi - o.lo : 0), [tv, seat] = long(A) >= long(B) - 0.05 ? [A, B] : [B, A];
         if (tv && long(tv) > 1.7) {
           const mid = Math.max(tv.lo + 0.9, Math.min(tv.hi - 0.9, s.y + s.d * Math.min(2.05, s.deep / 2 + 0.2))), m = seat && long(seat) > 1.5 ? Math.max(seat.lo + 0.8, Math.min(seat.hi - 0.8, mid)) : mid, tw = Math.min(2.7, 2 * Math.min(tv.hi - m, m - tv.lo) - 0.2), center = Math.max(tv.lo + 0.85, Math.min(tv.hi - 0.85, m));
@@ -266,7 +267,7 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
       const g = r.gates?.[0]; if (g) { const w = against(r, 0.3, 0.05, { tall: true, score: (o) => -Math.hypot(o.box[0] - g[0], o.box[1] - g[1]) })[0]; if (w) set(r, w.box, w.face, () => { D.wallpad(n); n.put(-0.28, 0, 0, 0, () => D.switches(n)); }, { solid: false }); }
     } else if (r.use === "kitchen") { spots(r, 1.4, { power: 0.7 }); if (!living || r.area > 9) table(r); }
     else if (r.use === "master") {
-      const bw = Math.min(x1 - x0, y1 - y0) > 3 ? 1.7 : 1.5, best = lay(r, against(r, bw + 0.1, 2.1, { score: ({ edge, lone, pane, face }) => (pane ? -6 : 0) + Math.min(lone, 0.75) * 4 + (edge.long > 2.6 ? 1 : 0) + (face === "S" || face === "N" ? 0 : 0.6) }), (w, d) => D.bed(n, { wide: bw, hex: bedHex[0], frame: pick(["#9C8468", "#B3A48F", "#77736C"]) }));
+      let bw = Math.min(x1 - x0, y1 - y0) > 3 ? 1.7 : 1.5, best = null; for (const w of [bw, 1.5, 1.2]) if (!best) best = lay(r, against(r, (bw = w) + 0.1, 2.1, { score: ({ edge, lone, pane, face }) => (pane ? -6 : 0) + Math.min(lone, 0.75) * 4 + (edge.long > 2.6 ? 1 : 0) + (face === "S" || face === "N" ? 0 : 0.6) }), (w, d) => D.bed(n, { wide: bw, hex: bedHex[0], frame: pick(["#9C8468", "#B3A48F", "#77736C"]) }));
       if (best) { for (const e of [-1, 1]) { const o = best.edge, s = best.s + e * (bw / 2 + 0.05 + 0.26), p = [o.p[0] + o.ux * s, o.p[1] + o.uy * s], c = (v, u) => [p[0] + o.ux * v - o.uy * u, p[1] + o.uy * v + o.ux * u], [a, b] = [c(-0.22, 0), c(0.22, 0.4)], q = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; if (s > 0.22 && s < o.long - 0.22 && fits(r, q)) set(r, q, best.face, () => D.nightstand(n, { hex: timber })); } n.put(best.edge.p[0] + best.edge.ux * best.s, best.edge.p[1] + best.edge.uy * best.s, 0, best.edge.turn, () => { if (!best.pane) D.picture(n, 1.1, 0.5, 1.45, roll()); }); }
       if (!own.some((f) => f[0] === "vanity")) lay(r, against(r, 0.9, 0.46, { front: 0.45, score: ({ pane, lone }) => (pane ? 1 : 0) - lone }), (w) => D.vanity(n, { wide: w }));
       if (!rooms.some((o) => o.use === "dress") && !r.taken.some((t) => own.some((f) => f[0] === "closet" && f[1] === t[0]))) lay(r, against(r, Math.min(2.4, Math.max(x1 - x0, y1 - y0) - 1), 0.6, { tall: true, front: 0.35, score: ({ lone }) => -lone }), (w, d) => D.closet(n, { wide: w, deep: d, tall: Math.min(2.25, H - 0.02), hex: "#E4DFD6", mirror: true }));
@@ -312,7 +313,7 @@ export function lift(n, hallRoom, { hex = "#B7B2A8", key = "", live = true } = {
   n.put(0, -0.003, 0, 180, () => { n.box(-D0 - 0.3, 0, 1.0, -D0 - 0.19, 0.012, 1.26, D.METAL.steel); n.lathe(-D0 - 0.245, 0.02, [[0.018, 1.13], [0.018, 1.131]], skin("#FFC27A", "plain", { emit: 0.9 }), { n: 10 }); n.sign(0, 0.012, tall + 0.2, 0.34, 0.15, "1", { key: `floor${key}`, paper: "#101214", ink: "#FF9B3D", glow: 1 }); });
   n.leaf(`lift${key}L`, { slide: [-D0 + 0.03, 0], stop: [[-D0, 0.08], [0, 0.08]], lift: key }, () => n.box(-D0, 0.05, 0.005, -0.002, 0.09, tall, steel, { step: 0.5 }));
   n.leaf(`lift${key}R`, { slide: [D0 - 0.03, 0], stop: [[0, 0.08], [D0, 0.08]], lift: key }, () => n.box(0.002, 0.05, 0.005, D0, 0.09, tall, steel, { step: 0.5 }));
-  if (!live) return null;
+  if (!live) { n.bar([D0, 0.08], [-D0, 0.08], 0, tall); return null; } // 열리지 않는 옆 승강기
   const ring = [[-W, gap], [W, gap], [W, gap + deep], [-W, gap + deep]], room = n.room("엘리베이터", ring, { high, use: "lift", dark: true }), panelSkin = skin(hex, "grain", { gloss: 0.35 }), inox = skin("#BDBBB6", "metal", { gloss: 0.75 });
   n.flat(ring, 0, skin("#8B857B", "marble", { gloss: 0.7, size: 0.8 })); n.flat(ring, high, skin("#E9E6DF", "metal", { gloss: 0.4 }), { down: true });
   n.round(ring, 0, high, (i) => (i === 0 ? inox : panelSkin), (i) => (i === 0 ? [[W - D0, W + D0, 0, tall]] : [])); n.sheet([W - 0.02, gap + deep - 0.012, 0.95], [-W + 0.02, gap + deep - 0.012, 0.95], [-W + 0.02, gap + deep - 0.012, 2.1], [W - 0.02, gap + deep - 0.012, 2.1], skin("#C6CFD1", "mirror", { gloss: 1 }));

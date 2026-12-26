@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226hero3";
-import { Indoor, within } from "./tour-indoor.js?v=20261226hero3";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226hero3";
-import { bookOf } from "./tour-plans.js?v=20261226hero3";
-import { SITES_IN } from "./tour-in.js?v=20261226hero3";
-import { tier } from "./tour-tier.js?v=20261226hero3";
+import { air, AIR } from "./tour-air.js?v=20261226inside6";
+import { Indoor, within } from "./tour-indoor.js?v=20261226inside6";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226inside6";
+import { bookOf } from "./tour-plans.js?v=20261226inside6";
+import { SITES_IN } from "./tour-in.js?v=20261226inside6";
+import { tier } from "./tour-tier.js?v=20261226inside6";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -209,7 +209,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226hero3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226inside6", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -218,6 +218,7 @@ export class Inside {
   doors() {
     const { tour } = this, { me } = tour, list = [], far = ([x, y]) => Math.hypot(x - me.x, y - me.y);
     for (const p of tour.stream?.near.values() || []) for (const b of p.out.gates || []) { if (/^\d+$/.test(b.number)) b.number += "동"; b.doors.forEach((d, i) => { const f = far(d.at); if (f < REACH) list.push({ ...d, far: f, block: b, line: i, id: `${d.at.map((v) => v.toFixed(1))}` }); }); }
+    for (const c of tour.stream?.owns?.() || []) for (const b of c.gates || []) { b.fronts ||= frontsOf(b.ring); b.doors.forEach((d, i) => { const f = far(d.at); if (f < REACH) list.push({ ...d, own: true, far: f, block: b, line: i, id: `core${b.name}${b.number}${i}` }); }); }
     const { blocks } = tour.shape, floor = tour.core?.model?.floor || tour.data?.floor;
     if (blocks?.length && floor) blocks.forEach((b, i) => { const [x, y, nx, ny] = b.door, at = [x + nx * 3, y + ny * 3], f = far(at); if (f < REACH) list.push({ at, n: [nx, ny], h: 0.12, wide: 6.1, tall: 4, far: f, line: 0, id: `core${b.name}`, own: true, block: { name: tour.core?.model.name || tour.data.name, number: `${b.name}동`, set: "lux", year: 2016, base: 0, plinth: floor[0], story: floor[1], levels: b.levels || Math.max(...b.wings.map((w) => w.levels || 1)), fronts: b.wings.flatMap((w) => frontsOf(w.ring)) } }); });
     for (const s of SITES_IN) { const at = tour.stream?.home ? this.fromHome(s.at) : null; if (at && far(at) < (s.reach || REACH)) list.push({ ...s, at, far: far(at), id: s.file, site: s }); }
