@@ -172,16 +172,18 @@ def test_a_path_by_the_water_is_even():
 
 
 NODE = shutil.which("node")
+if NODE and int(subprocess.run([NODE, "--version"], capture_output=True, text=True).stdout[1:].split(".")[0]) < 22:
+    NODE = None  # it cannot read the modules of the app
 
 
-@pytest.mark.skipif(not NODE, reason="no node")
+@pytest.mark.skipif(not NODE, reason="no node 22")
 def test_nothing_stands_in_the_way_on_the_bridges():
     """A car goes along every lane of the bridges of some pieces, with the code of the app, and meets no tree, lamp, house or railing."""
     done = subprocess.run([NODE, str(ROOT / "scripts" / "check_decks.mjs"), "--jobs", "2", "--only", CLEAR], capture_output=True, encoding="utf-8", timeout=120)
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-@pytest.mark.skipif(not NODE, reason="no node")
+@pytest.mark.skipif(not NODE, reason="no node 22")
 def test_the_cycleways_by_the_river_are_smooth():
     done = subprocess.run([NODE, str(ROOT / "scripts" / "check_decks.mjs"), "--paths", "--jobs", "2", "--only", RIVERSIDE], capture_output=True, encoding="utf-8", timeout=120)
     rough = re.search(r"기우는 1m\) (\d+)곳", done.stdout)

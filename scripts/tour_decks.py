@@ -267,6 +267,13 @@ def decks(found: dict, net, dry, river, land) -> list[list]:
     for n, a, m, s, over, one in touching:
         if not one and over < 0.5 * min(halves[n], halves[m]) and 0.3 < abs(tall[samples[n][0][a]] - float(np.interp(s, along[m], [tall[k] for k in samples[m][0]]))) < TIER:
             rows[n][1] = max(min(rows[n][1], halves[n] - over / 2 - 0.05), 0.8 * halves[n])
+    firm = {k for kind, _, keys, steps in rows if kind != FOOT and not steps for k in keys}
+    for _ in range(4):  # the last metre of a footpath down a bank is a slope and not a ladder
+        for (kind, _, keys, steps), (_, xy) in zip(rows, samples):
+            for a, b, p, q in zip(keys, keys[1:], xy, xy[1:]) if kind == FOOT or steps else ():
+                top, foot = (a, b) if tall[a] > tall[b] else (b, a)
+                if top not in firm:
+                    tall[top] = min(tall[top], tall[foot] + 0.7 * max(math.dist(p, q), 1))
     out = []
     for kind, half, keys, steps in rows:
         out.append([3 if steps else kind, round(half, 1), [spots[k][0] for k in keys], [tall[k] for k in keys]])
