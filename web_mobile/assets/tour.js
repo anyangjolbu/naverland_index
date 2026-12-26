@@ -728,13 +728,13 @@ class Tour {
   pour(dt) {
     const goal = this.rain ? 1 : 0, was = air.uWet.value, { eye, wheel } = this, inside = !!this.inside?.now, cabin = this.mode === "walk" && this.first && !!(wheel.inside || this.multi?.inside);
     if (was !== goal) {
-      const wet = air.uWet.value = goal > was ? Math.min(1, was + dt / 2.5) : Math.max(0, was - dt / 4);
+      const wet = air.uWet.value = goal > was ? Math.min(1, was + dt / 3.4) : Math.max(0, was - dt / 5);
       if (this.date && (wet === goal || Math.abs(wet - (this.wetted ?? -1)) > 0.02)) { this.wetted = wet; this.sky.set(this.date, this.minute, false); }
     }
     if (!was && !goal) return void (this.showered && (this.showered = false, this.shower.falls.visible = false, this.shower.drops && (this.shower.drops.visible = false), this.fight.sound.rain(0, false)));
     this.showered = true;
-    this.shower.move(dt, this.time, { eye, me: this.mode === "walk" ? this.me : null, inside, close: this.mode === "home" ? 3.5 : cabin ? 2.4 : 0.6, low: this.mode !== "fly" && eye.h - this.ground.at(eye.x, eye.y) < 9, floor: (x, y, h) => this.footing.floor(x, y, h) });
-    this.fight.sound.rain(air.uWet.value * (this.mode === "fly" ? 0.4 : 1), inside || cabin || this.mode === "home" || this.shower.under);
+    this.shower.move(dt, this.time, { eye, me: this.mode === "walk" ? this.me : null, inside, close: this.mode === "home" ? 3.5 : cabin ? 2.4 : 0.6, low: this.mode !== "fly" && eye.h - this.ground.at(eye.x, eye.y) < 9, floor: (x, y, h) => this.footing.floor(x, y, h), buried: this.ground.at(eye.x, eye.y) > eye.h + 0.3 });
+    this.fight.sound.rain(this.shower.power * (this.mode === "fly" ? 0.4 : 1), inside || cabin || this.mode === "home" || this.shower.under);
   }
 
   // 차에 밀리고, 실려 간다. 세게 받히면 나는 그대로 서 있고 차가 부서진다
@@ -808,7 +808,7 @@ class Tour {
     this.fight.place(seen || (walk && this.first));
     this.hero.shadow.visible = this.people.shaded = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
     this.marks.pillars.visible = !high && this.mode !== "home";
-    if (sky.sun.shadow.needsUpdate) { const [box] = sky.sun.shadow.boxes; trees.castFrom(box.x, -box.z); }
+    if (sky.sun.shadow.needsUpdate) { const [box] = sky.sun.shadow.boxes; trees.castFrom(box.x, -box.z, sky.falling); }
     const render = () => renderer.render(scene, camera);
     if (this.inside) this.inside.paint(render); else render();
   }

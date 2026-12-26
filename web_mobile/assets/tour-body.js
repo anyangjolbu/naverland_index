@@ -455,7 +455,7 @@ export function flatShadow(name, uniforms = {}, head = "", move = "", sloped = f
       .replace("#include <project_vertex>", "vec4 mvPosition = viewMatrix * vec4(stood, 1.); gl_Position = projectionMatrix * mvPosition;")
       .replace("#include <worldpos_vertex>", "vec4 worldPosition = vec4(stood, 1.);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uNight, uWet;")
-      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight) * (1. - .92 * uWet)");
+      .replace("opacity * ( 1.0 - getShadowMask() )", ".5 * getShadowMask() * (1. - uNight) * (1. - .92 * smoothstep(0., .5, uWet))");
   };
   flat.customProgramCacheKey = () => name;
   return flat;

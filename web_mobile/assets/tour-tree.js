@@ -663,10 +663,10 @@ export class Trees {
     for (const h of [...near, ...some, ...extra, far]) h.done();
   }
 
-  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다
-  castFrom(x, y) {
+  // 그림자를 다시 만들 때, 그 둘레의 나무를 고른다. bare면 고르지 않는다: 나무는 비를 막지 못한다
+  castFrom(x, y, bare = false) {
     for (const h of [...this.shade.flat(), ...this.extraShade]) h.clear();
-    for (const t of this.all) {
+    if (!bare) for (const t of this.all) {
       const d = Math.hypot(t.x - x, t.y - y);
       if (d >= 700) continue;
       const tier = d < 165 ? 0 : 1;

@@ -809,12 +809,18 @@ def test_rain_stops_at_a_roof_and_costs_nothing_on_a_dry_day():
     """The rain is a choice: with the sun out nothing of it is drawn, and it never falls indoors or under a bridge."""
     rain, air, body, tour, hud, sound = (CODE[name] for name in ("tour-rain.js", "tour-air.js", "tour-body.js", "tour.js", "tour-hud.js", "tour-sound.js"))
     assert 'data-do="dry"' in hud and 'data-do="rain"' in hud
-    assert "if (uWet < .01) return c;" in air and "uNight > .3 && uWet < .5" in air  # no wet road on a dry day, no stars behind rain clouds
+    assert "if (fall < .01) return c;" in air and "uNight > .3 && uWet < .5" in air  # no wet road on a dry day, no stars behind rain clouds
     pour = tour[tour.index("  pour(dt) {"):].split("\n  }\n")[0]
     assert "if (!was && !goal) return" in pour and "falls.visible = false" in pour
-    assert "this.falls.visible = wet > 0.02 && !this.under" in rain and "drops.visible = wet > 0.3 && low && !inside" in rain
+    assert "this.falls.visible = wet > 0.02 && !inside && !buried" in rain and "drops.visible = wet > 0.1 && low && !inside && !buried" in rain
     roof = re.search(r"this\.under = .*", rain)[0]
     assert roof.startswith("this.under = inside ||") and "floor(eye.x" in roof and "floor(me.x" in roof  # the eye may hang outside the bridge that covers the walker
+    # while it rains the sun's shadow map looks along the falling rain, so whatever it cannot see is under a roof
+    drop = [float(v) for v in re.search(r"drop = vec3\(([\d.-]+), ([\d.-]+) - [\d.]+ \* aSeed\.w, ([\d.-]+)\)", rain).groups()]
+    light = [float(v) for v in re.search(r"if \(falling\) this\.sun\.position\.set\(([\d.-]+), ([\d.-]+), ([\d.-]+)\)", air).groups()]
+    assert light[0] == -drop[0] and light[2] == -drop[2] and 0 < light[1] + drop[1] < 2.2
+    assert "roofOver(p)" in rain and "roofOver(aSpot.xyz" in rain and "* (1. - roofed)" in air and "if (!bare) for (const t of this.all)" in CODE["tour-tree.js"]
+    assert "trees.castFrom(box.x, -box.z, sky.falling)" in tour and "if (falling !== this.falling) { this.falling = falling; shade = true; }" in air
     streaks, drops = (json.loads(re.search(rf"{name} = (\[[\d, ]+\])", rain)[1]) for name in ("STREAKS", "DROPS"))
     assert len(streaks) == len(drops) == 4 and streaks == sorted(streaks) and streaks[1] <= 3000 and drops[0] == 0  # one number for each kind of device
     assert "InstancedBufferGeometry," not in rain and "isInstancedBufferGeometry: true" in rain  # our three.js leaves the class out
