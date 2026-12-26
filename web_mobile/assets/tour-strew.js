@@ -1,6 +1,6 @@
 // 3D 임장의 골목 살림살이를 어디에 놓을지: 전봇대 옆의 의류수거함과 쓰레기, 집 앞의 화분과 자전거, 차를 못 대게 세워 둔 라바콘, 가게 옆의 상자.
 // 자료에는 없는 것이라 거리뷰에서 본 만큼만 드문드문 놓는다. 꼴과 움직임은 tour-clutter.js에 있다.
-import { dice } from "./tour-mold.js?v=20261226cards16";
+import { dice } from "./tour-mold.js?v=20261226cards17";
 
 export const BIT = { tub: 0, box: 1, pot: 2, cone: 3, stand: 4, clothes: 5, bin: 6, bag: 7, carton: 8, crate: 9, bike: 10 };
 const MOST = 220; // 조각 하나에 놓는 수
