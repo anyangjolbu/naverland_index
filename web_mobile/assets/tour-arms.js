@@ -1,9 +1,9 @@
 // 3D 임장의 권총과 그것을 쥔 손, 그리고 주먹. 총은 옆모습을 밀어내 모서리를 깎고, 손은 거리 함수에서 떠낸다.
 // 총의 축: x는 왼쪽, y는 위, z는 총구 쪽. 원점은 엄지와 검지 사이가 닿는 손잡이 위쪽이다.
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226inside10";
-import { brick, melt, mold, tube } from "./tour-mold.js?v=20261226inside10";
-import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261226inside10";
+import { dress } from "./tour-air.js?v=20261226mp6";
+import { brick, melt, mold, tube } from "./tour-mold.js?v=20261226mp6";
+import { paint, Pile, PILE_FRAGMENT, PILE_HEAD } from "./tour-world.js?v=20261226mp6";
 
 export const MUZZLE = [0, 0.031, 0.18], PORT = [-0.013, 0.036, 0.08]; // 총구와 탄피가 나오는 곳
 export const GRIP = [-0.006, -0.04, -0.078], HOLD = [0.052, -0.072, -0.058]; // 쥔 손과 받친 손의 손목

@@ -476,16 +476,30 @@ export class Hud {
     c.restore();
   }
 
-  // 세상 속 자리에 붙는 이름표. list: [{key, left, top, text, note, look}]
+  // 세상 속 자리에 붙는 이름표. list: [{key, left, top, text, note, look, chat}]
   tags(list) {
     const host = this.$(".tour-tags"), seen = new Set();
-    for (const { key, left, top, text, note = "", look = "" } of list) {
+    for (const { key, left, top, text, note = "", look = "", chat = "" } of list) {
       seen.add(key);
       let tag = this.tagPool.get(key);
       if (!tag) { tag = document.createElement("div"); host.append(tag); this.tagPool.set(key, tag); }
       const now = `${text}|${note}|${look}`;
-      if (tag.now !== now) { tag.now = now; tag.className = `tour-tag ${look}`; tag.innerHTML = `<b>${safe(text)}</b>${note ? `<span class="num">${safe(note)}</span>` : ""}`; }
+      if (tag.said !== chat) { // 거리 숫자가 바뀔 때마다 말풍선이 다시 튀어나오지 않게 따로 둔다
+        tag.said = chat; tag.bubble?.remove(); tag.bubble = null;
+        if (chat) { const q = tag.bubble = document.createElement("div"); q.className = "tour-bubble"; q.textContent = chat; tag.append(q); tag.half = q.offsetWidth / 2; }
+      }
+      if (tag.now !== now) {
+        tag.now = now;
+        tag.className = `tour-tag ${look}`;
+        for (const el of [...tag.children]) if (el !== tag.bubble) el.remove();
+        const b = document.createElement("b"); b.textContent = text; tag.append(b);
+        if (note) { const s = document.createElement("span"); s.className = "num"; s.textContent = note; tag.append(s); }
+      }
       tag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
+      if (tag.bubble) { // 화면 끝에서도 글이 잘리지 않게 말풍선만 안쪽으로 민다
+        const far = Math.max(0, tag.half - 16), off = Math.max(-far, Math.min(far, Math.max(0, tag.half + 8 - left) - Math.max(0, left + tag.half + 8 - this.root.clientWidth)));
+        tag.bubble.style.setProperty("--off", `${off.toFixed(1)}px`);
+      }
     }
     for (const [key, tag] of this.tagPool) if (!seen.has(key)) { tag.remove(); this.tagPool.delete(key); }
   }
@@ -581,12 +595,21 @@ export function creditsHtml() {
 
 // ── 불러오는 화면 ───────────────────────────────────────────
 
-const LOAD_VER = "20261225art";
-const SLIDES = [
-  { img: "load-1-m.webp", wide: "load-1-w.webp", cls: "poster", tag: "GRAND TREND APARTMENT" },
-  { img: "load-2.webp", cls: "splash", tag: "AVENTADOR SVJ · 반포 선셋" },
-  { img: "load-3.webp", cls: "splash", tag: "PORSCHE 911 · 서초 나이트" },
+// 표지 뒤로 게임 안에서 찍은 컷이 이어진다. img는 폰, wide는 가로 화면, v는 그림을 바꿀 때 올린다(표지의 v는 index.html, app.js와 같아야 두 번 받지 않는다)
+const POSTER = { img: "load-1-m.webp", wide: "load-1-w.webp", v: "20261225art", cls: "poster", tag: "GRAND TREND APARTMENT" };
+const CUTS = [
+  { img: "load-lotte-m.webp", wide: "load-lotte-w.webp", v: "20261226cuts", cls: "cut tall", tag: "롯데월드타워 · 석촌호수" },
+  { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
+  { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261226cuts", cls: "cut", tag: "아크로리버파크 · 반포동" },
+  { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },
+  { img: "load-geunjeong-m.webp", wide: "load-geunjeong-w.webp", v: "20261226cuts", cls: "cut", tag: "경복궁 근정전" },
 ];
+const TURN = "tour-cut", HOLD = 4200; // 다음에 열 때 먼저 보일 컷을 적어 두는 이름, 한 컷을 보이는 시간(ms)
+function lineup() { // 여는 동안 두세 컷만 지나가므로, 열 때마다 다른 컷부터 보인다
+  let n = 0;
+  try { n = (+localStorage.getItem(TURN) || 0) % CUTS.length; localStorage.setItem(TURN, (n + 2) % CUTS.length); } catch { /* 적지 못하는 창에서는 늘 같은 차례다 */ }
+  return [POSTER, ...CUTS.slice(n), ...CUTS.slice(0, n)];
+}
 const TIPS = [
   "길 위의 람보르기니·포르쉐 911에 다가가면 문을 열고 빼앗아 탈 수 있어요",
   "서울 어디든 로딩 화면 없이 이어서 걷고 운전할 수 있어요",
@@ -606,14 +629,13 @@ const DESK = [
 
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {
-  const tips = desk ? DESK : TIPS, src = (f) => new URL(`./tour/${f}?v=${LOAD_VER}`, import.meta.url).href;
-  const art = (s) => (s.wide
-    ? `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(s.wide)}"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async"></picture>`
-    : `<img class="tour-load-blur" src="${src(s.img)}" alt="" aria-hidden="true" decoding="async"><img class="tour-load-art" src="${src(s.img)}" alt="" decoding="async">`);
+  const tips = desk ? DESK : TIPS, rows = last ? [] : lineup(), src = (f, v) => new URL(`./tour/${f}?v=${v}`, import.meta.url).href;
+  // 표지는 여는 화면이 이미 받아 둔 그림이라 곧바로 풀어 깔고(빈 막이 번쩍이지 않게), 컷은 짓는 일에 회선을 양보한다
+  const art = ({ img, wide, v }, first) => `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(wide, v)}"><img class="tour-load-art" src="${src(img, v)}" alt="" ${first ? 'decoding="sync"' : 'decoding="async" fetchpriority="low"'}></picture>`;
   const stage = last
     ? `<div class="tour-load-map"></div>`
-    : `<div class="tour-load-stage" aria-hidden="true">${SLIDES.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${art(s)}</figure>`).join("")}</div>`;
-  const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${SLIDES.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
+    : `<div class="tour-load-stage" aria-hidden="true">${rows.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${i ? "" : art(s, true)}</figure>`).join("")}</div>`;
+  const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${rows.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
   root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}" data-slide="0">
     ${stage}
     <div class="tour-load-scrim" aria-hidden="true"></div>
@@ -631,27 +653,31 @@ export function curtain(root, { name, place, desk, last }) {
         <b class="tour-load-pct num">3%</b>
       </div>
       <div class="tour-bar"><i></i></div>
-      <div class="tour-load-meta"><span role="status">준비하는 중</span>${last ? "" : `<span class="tour-load-scene">${safe(SLIDES[0].tag)}</span>`}</div>
+      <div class="tour-load-meta"><span role="status">준비하는 중</span>${last ? "" : `<span class="tour-load-scene">${safe(rows[0].tag)}</span>`}</div>
       ${last ? "" : `<div class="tour-load-foot"><div class="tour-load-tip"><b>TIP</b><span class="tour-load-tip-text">${safe(tips[0])}</span></div>${dots}</div>`}
     </div>
   </div>`);
   const box = root.lastElementChild, bar = box.querySelector(".tour-bar i"), text = box.querySelector("[role=status]"), pct = box.querySelector(".tour-load-pct");
   if (last) box.querySelector(".tour-load-map").append(last);
 
-  let at = 0, tipAt = 0, slideTimer = 0, tipTimer = 0, shown = 0.03;
+  let at = 0, want = 0, tipAt = 0, slideTimer = 0, tipTimer = 0, shown = 0.03;
   const slides = [...box.querySelectorAll(".tour-load-slide")], dotBtns = [...box.querySelectorAll("[data-slide]")], sceneEl = box.querySelector(".tour-load-scene"), tipEl = box.querySelector(".tour-load-tip-text");
-  const pick = (i) => {
-    if (!slides.length) return;
-    at = ((i % slides.length) + slides.length) % slides.length;
+  const after = (i) => (i + 1) % slides.length, fill = (i) => { if (!slides[i].firstChild) slides[i].innerHTML = art(rows[i]); return slides[i].querySelector("img"); };
+  // 그림은 지금 것과 다음 것만 쥔다. 단지를 짓는 데 쓸 메모리와 회선을 화보가 빼앗지 않게
+  const tidy = () => { if (!box.isConnected || box.classList.contains("off")) return; slides.forEach((el, k) => { if (k !== at && k !== want && k !== after(at)) el.replaceChildren(); }); fill(after(at)); };
+  const show = (i) => {
+    at = i;
     box.dataset.slide = String(at);
     slides.forEach((el, k) => el.classList.toggle("on", k === at));
     dotBtns.forEach((el, k) => el.classList.toggle("on", k === at));
-    if (sceneEl) sceneEl.textContent = SLIDES[at].tag;
+    if (sceneEl) sceneEl.textContent = rows[at].tag;
+    setTimeout(tidy, 900); // 앞의 그림이 다 스러진 뒤에
   };
+  const pick = (i) => { want = i; fill(i).decode().then(() => { if (want === i && i !== at && box.isConnected) show(i); }, () => {}); }; // 다 받은 그림만 넘긴다. 못 받으면 보던 그림에 머문다
   const stop = () => { clearInterval(slideTimer); clearInterval(tipTimer); slideTimer = tipTimer = 0; };
   const start = () => {
     if (last || slideTimer) return;
-    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(at + 1); }, 4200);
+    slideTimer = setInterval(() => { if (!box.isConnected) { stop(); return; } pick(after(at)); }, HOLD);
     tipTimer = setInterval(() => {
       if (!box.isConnected || !tipEl) { stop(); return; }
       tipAt = (tipAt + 1) % tips.length;
@@ -663,9 +689,10 @@ export function curtain(root, { name, place, desk, last }) {
     box.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-slide]");
       if (btn) { pick(+btn.dataset.slide); stop(); start(); return; }
-      if (e.target.closest(".tour-load-stage, .tour-load-scrim")) { pick(at + 1); stop(); start(); }
+      if (e.target.closest(".tour-load-stage, .tour-load-scrim")) { pick(after(at)); stop(); start(); }
     });
     start();
+    setTimeout(tidy, 1200); // 코드와 지도를 먼저 받게 하고 다음 컷을 받는다
   }
 
   return {

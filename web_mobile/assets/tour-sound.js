@@ -1,6 +1,6 @@
 // 3D 임장의 소리. 내려받는 녹음 없이 잡음과 음을 섞어 그때그때 만든다. 내가 모는 차의 엔진은 tour-motor.js가 소리 전용 스레드에서 돌린다. 건물 사이로 되돌아오는 메아리는 하나를 같이 쓴다.
 // 아이폰의 무음 스위치가 켜져 있으면 나지 않는다.
-import { Motor } from "./tour-motor.js?v=20261226inside10";
+import { Motor } from "./tour-motor.js?v=20261226mp6";
 const BACK = 11; // 이만큼(m) 떨어지면 소리가 절반이 된다
 
 function echoOf(ctx) { // 건물에 부딪혀 돌아오는 소리: 짧은 메아리 몇 개와 잦아드는 웅웅거림
@@ -46,7 +46,7 @@ export class Sound {
     const grain = this.grain = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = grain.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.bench = false; // 엔진을 돌릴 전용 스레드가 준비되었는지
-    ctx.audioWorklet?.addModule(new URL("./tour-motor.js?v=20261226inside10", import.meta.url)).then(() => { this.bench = true; }, () => {});
+    ctx.audioWorklet?.addModule(new URL("./tour-motor.js?v=20261226mp6", import.meta.url)).then(() => { this.bench = true; }, () => {});
   }
 
   // 소리 하나. at은 난 곳 [x, y], power는 크기
