@@ -712,7 +712,8 @@ export class Grass {
       vertex: `vTone = aTone; vLuck = aLuck; vec3 o = instanceMatrix[3].xyz; float d = distance(o.xz, cameraPosition.xz);
         transformed *= smoothstep(11.5, 6., d); transformed.x += aTone * sin(uTime * 2.3 + o.x * 2. + o.z) * .012;`,
       head: `varying float vTone; varying vec4 vLuck; uniform vec3 uSeason;`,
-      color: `diffuseColor.rgb = mix(mix(${rgb("#4E6C2C")}, ${rgb("#93AB55")}, vTone * .7 + vLuck.x * .3), ${rgb("#B09C66")}, uSeason.z * .75);`,
+      color: `diffuseColor.rgb = mix(mix(${rgb("#4E6C2C")}, ${rgb("#93AB55")}, vTone * .7 + vLuck.x * .3), ${rgb("#B09C66")}, uSeason.z * .75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(${rgb("#48552B")}, ${rgb("#8B8A52")}, vTone * .6 + vLuck.x * .4), vLuck.y * .8); // 그늘에서 자란 풀은 가늘고 누르스름하다`,
     }), 7000);
     smooth(this.herd.mesh.material);
     this.last = [1e9, 1e9];
@@ -731,7 +732,8 @@ export class Grass {
       if ((px - x) ** 2 + (py - y) ** 2 > 140 || a > 0.9 || ground.kindAt(px, py) !== 2 || [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([u, v]) => ground.kindAt(px + u, py + v) !== 2) || bare(px, py)) continue;
       const wild = ground.wildAt?.(px, py); // 숲에는 풀이 드문드문 길게 난다
       if (wild && a > 0.22) continue;
-      this.herd.add(px, ground.at(px, py) - 0.01, py, mix(0.7, 1.3, b) * (wild ? 2.1 : 1), a * 9, b);
+      const size = mix(0.7, 1.3, b);
+      this.herd.add(px, ground.at(px, py) - 0.01, py, size, a * 9, b, wild ? 1 : 0, 0, 0, size * (wild ? 2.2 : 1));
     }
     this.herd.done();
   }

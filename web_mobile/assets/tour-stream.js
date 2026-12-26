@@ -548,7 +548,7 @@ export class Stream {
 
   // 가까운 조각이 바뀌었다. 한 화면에 몰아서 하지 않고 차례로 고친다
   changed() {
-    this.around = this.panels = this.web = this.yards = this.parks = null;
+    this.around = this.panels = this.web = this.yards = this.parks = this.crags = null;
     this.dirty.add("net").add("light");
     if (!this.lamps) return; // 여는 중에는 open이 끝에 한 번만 한다
     for (const run of ["weave", "plant", "light", "chart"]) if (!this.tray.some((t) => t.run === run)) this.tray.push(Object.assign(() => this[run](), { run }));
@@ -729,6 +729,8 @@ export class Stream {
   }
 
   lots() { return this.parks ||= [...this.near.values()].map((p) => p.lot ||= { rows: p.out.parked, cars: [], bits: p.out.bits, things: [] }); } // 세워 둔 차와 골목 살림살이의 자리(tour-park.js, tour-strew.js)
+
+  rocks() { return this.crags ||= [...this.near.values()].map((p) => p.out.rocks); } // 산에 드러난 바위(tour-wild.js)
 
   schools() { return this.yards ||= [...this.near.values()].flatMap((p) => p.out.model.zones[0].filter(([name]) => /학교|칼리지|유치원|어린이집/.test(name)).flatMap(([, , polygons]) => polygons.map((q) => unpack(q[0]).map(([x, y]) => [x + p.x, y + p.y])))); }
 

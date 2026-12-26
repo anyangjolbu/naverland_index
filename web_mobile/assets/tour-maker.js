@@ -34,6 +34,7 @@ import { Trees } from "./tour-tree.js?v=20261226wood1";
 import { Footing } from "./tour-walk.js?v=20261226wood1";
 import { hangWalls } from "./tour-wall.js?v=20261226wood1";
 import { parkCars, SAID } from "./tour-park.js?v=20261226wood1";
+import { rocksOf } from "./tour-wild.js?v=20261226wood1";
 import { Words } from "./tour-word.js?v=20261226wood1";
 import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?v=20261226wood1";
 import { layYard } from "./tour-yard.js?v=20261226wood1";
@@ -261,7 +262,7 @@ async function near(name, model, ox, oy) {
   buildTunnels(stuff, { tunnels: shape.tunnels.filter((t) => !t.made) }, ground);
   if (shape.spans) buildSpans(shape.spans, stuff, ground);
   if (shape.floats.length) buildIslets(shape).forEach((mesh, i) => out.add(["stuff", "islet", "pane"][i], mesh.geometry));
-  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits);
+  const footing = new Ledger(shape, ground), kits = new Kits(), above = buildFlyovers(shape.flyovers, stuff, kits), calm = (x, y) => sites.calm(x + px, y + py) || shape.room(x, y) < 2.6, props = furnish(data, shape, ground, (x, y, pad) => calm(x, y) || shape.room(x, y, 0.6) < 4.4 || footing.blocked(x, y, pad), kits, (x, y) => x >= -SIDE / 2 && x < SIDE / 2 && y >= -SIDE / 2 && y < SIDE / 2);
   above.meshes.forEach(({ geometry, userData: { at } }) => (at ? out.add("mark", geometry, { at: [at[0] + ox, at[1] + oy] }) : out.add("deck", geometry)));
   props.lamps.push(...above.lamps);
   const wires = stringAlleys(shape, beside, ground, props, kits, [ox, oy], calm);
@@ -274,6 +275,9 @@ async function near(name, model, ox, oy) {
     for (const p of posts) footing.post(...p);
     for (const [ring, top] of decks) footing.deck(ring, top);
   }
+  const rocks = rocksOf(ground, [ox, oy], SIDE / 2, shape.trees, (x, y) => calm(x, y) || shape.room(x, y, 0.6) < 2 || footing.blocked(x, y, 1));
+  for (let i = 0; i < rocks.length; i += 6) if (rocks[i + 4] > 0.6) footing.post(rocks[i], rocks[i + 1], rocks[i + 3] * 0.78, rocks[i + 2] + rocks[i + 4] * 0.6); // 무릎보다 높은 바위는 몸과 차를 막는다
+  for (let i = 0; i < rocks.length; i += 6) { rocks[i] += ox; rocks[i + 1] += oy; }
   if (yard) { props.lamps.push(...yard.lights); for (const mesh of yard.meshes) out.add(mesh.userData.skin, mesh.geometry); }
   named.push(...(town.homes?.boards || []), ...(yard?.boards || []));
   const words = new Words([...named, ...kits.boards]);
@@ -309,7 +313,7 @@ async function near(name, model, ox, oy) {
     land: { color: shrink(land.color, fine).map((a) => out.give(a)), kind: shrink(land.kind, kinds, true).map((a) => out.give(a)), lay: out.give(land.lay), fine, kinds, box: [ox - HALF, oy - HALF, HALF * 2] },
     words: wordsOf(out, words.map), marks: wordsOf(out, land.marks.userData.words, tier.level < 3), letters: signs.letters, sheet: { ...signs.sheet, data: out.give(signs.sheet.data) },
     ground: { grid: out.give(grids[0]), side, size, low: out.give(low), box, felt: { ...felt, kinds: out.give(felt.kinds), tar: out.give(felt.tar) } },
-    parked: out.give(lot.rows), bits: out.give(lot.bits), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
+    parked: out.give(lot.rows), bits: out.give(lot.bits), rocks: out.give(rocks), walls: out.give(rows), solids: footing.solids.map(({ ring }) => out.ring(ring)), floors: (footing.floors || []).map(({ ring, top }) => ({ ring: out.ring(ring), top })), decks: shape.decks.map((d) => ({ ...d, pts: out.ring(d.pts) })),
     tunnels: footing.tunnels.filter((t) => !t.made).map((t) => ({ ...t, a: out.ring([t.a])[0], b: out.ring([t.b])[0] })), cuts: cutsOf({ tunnels: shape.tunnels.filter((t) => !t.made) }, ground).map((c) => ({ ...c, a: out.ring([c.a])[0] })),
     flyovers: shape.street.flyovers.map((f) => ({ ...f, line: out.ring(f.line) })),
     seats: own ? props.seats.map(([x, y, n]) => [x + n[0] * 0.5 + ox, y + n[1] * 0.5 + oy, 1.2]) : [], mall: mall && (({ plan, group }) => { const { data: wear, width } = group.children[0].userData.textures[0].image; return { floor: [plan.base, plan.first, plan.story, plan.top - plan.base], wear: out.give(wear.slice()), size: width }; })(mall),

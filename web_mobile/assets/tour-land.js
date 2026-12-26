@@ -174,13 +174,13 @@ if (turf > .003) {
   if (wild > .01) { // 숲 바닥: 흙 위에 낙엽이 덮이고, 군데군데 풀이 돋는다
     float shade = clamp(dot(land, vec3(.2126, .7152, .0722)) / .108, .4, 1.25), sprout = smoothstep(.5, .66, n3.g * .5 + n2.b * .3 + n1.b * .2) * (1. - uSeason.z);
     Skin earth = skinOf(${MATTER.soil}, p, gx, gy);
-    vec3 litter = mix(${rgb("#4E3C2A")}, ${rgb("#7B6142")}, patch0 * .7 + n2.r * .3) * mix(vec3(1.), mix(patternOf(${MATTER.soil}, earth.color), inkOf(${MATTER.soil}, o * .23, ox * .23, oy * .23), .4), .9);
+    vec3 litter = mix(${rgb("#3A3229")}, ${rgb("#605342")}, patch0 * .7 + n2.r * .3) * mix(vec3(1.), mix(patternOf(${MATTER.soil}, earth.color), inkOf(${MATTER.soil}, o * .23, ox * .23, oy * .23), .4), .9);
     if (far < 30.) for (int i = 0; i < 3; i++) { // 발 둘레에서는 잎 하나하나가 보인다
-      float t = float(i) * 1.1 + .3, size = .075 + float(i) * .022;
+      float t = float(i) * 1.1 + .3, size = .052 + float(i) * .016;
       vec2 e = mat2(cos(t), sin(t), -sin(t), cos(t)) * p / size, f = fract(e) - .5; float h = hash(floor(e) + float(i) * 17.), h2 = fract(h * 57.31), a = h2 * 6.2832;
-      f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (f - (vec2(fract(h * 91.7), h2) - .5) * .35);
-      float w = (fwidth(e.x) + fwidth(e.y)) * .7, leaf = smoothstep(.34 + w, .34 - w, length(f * vec2(1., 1.9 + f.x * 1.6))) * step(.3, h);
-      litter = mix(litter, mix(mix(${rgb("#3E2D1E")}, ${rgb("#94754C")}, fract(h * 33.7)), ${rgb("#9A5A2C")}, step(.86, h2) * .7) * (.82 + .36 * smoothstep(.0, .03, abs(f.y))), leaf * smoothstep(30., 12., far) * .9);
+      f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (f - (vec2(fract(h * 91.7), h2) - .5) * .4) * mix(.85, 1.7, fract(h * 13.9));
+      float w = (fwidth(e.x) + fwidth(e.y)) * .7, leaf = smoothstep(.36 + w, .36 - w, length(f * vec2(1., mix(1.35, 2.7, fract(h * 71.3)) + f.x * 1.6)) + sin(f.x * 46. + h * 9.) * .022) * step(.34, h); // 참나무 잎처럼 가장자리가 물결진다
+      litter = mix(litter, mix(mix(${rgb("#35291F")}, ${rgb("#85704F")}, pow(fract(h * 33.7), 1.5)), ${rgb("#7E5030")}, step(.9, h2) * .6) * (.9 + .16 * smoothstep(.0, .03, abs(f.y)) - .22 * smoothstep(-.1, .3, f.y)), leaf * smoothstep(30., 12., far) * .9);
     }
     green = mix(green, mix(litter * shade, green * .8, sprout * .75), wild);
     blade.slope = mix(blade.slope, earth.slope, wild * .7);
