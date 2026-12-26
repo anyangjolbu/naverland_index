@@ -1,8 +1,8 @@
 // 세빛섬 가빛섬 안: 유리문으로 들어서면 높은 로비이고, 에스컬레이터로 오르면 헤링본 마루와 기운 흰 기둥, 샹들리에의 창가 자리가 한강을 본다.
 // 그 옆 문을 열면 2층 컨벤션홀이다: 흰 돔 안쪽에 큰 화면을 비추고, 둥근 식탁이 무대를 둘러싼다.
 // 강을 보는 유리벽은 겉모습의 유리 꽃잎보다 바깥의 한 평면(x = RIVER)에 두어, 창밖에 제 건물의 유리가 걸리지 않게 한다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bangbae2";
-import * as D from "./tour-decor.js?v=20261227bangbae2";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227afar3";
+import * as D from "./tour-decor.js?v=20261227afar3";
 
 export const SITE = {
   name: "세빛섬 가빛섬", short: "가빛섬", at: [100.87, 591.7], n: [0.91606, -0.40104], h: -5.16, wide: 4.8, tall: 3.3, porch: 5.6,

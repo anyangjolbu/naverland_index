@@ -1,8 +1,8 @@
 // 전쟁기념관 안: 유리문에서 앞홀을 지나면 천장의 둥근 구멍 위로 그림을 두른 돔이 열린 중앙홀이다.
 // 곧장 가면 흉상이 늘어선 길 끝에 검은 물그릇이 놓인 호국추모실, 오른쪽은 거북선이 선 전쟁역사실, 왼쪽은 비행기가 걸린 대형장비실이다.
 // 중앙홀의 가운데 C(0, 40.9)는 겉모습의 돔 가운데와 같다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227bangbae2";
-import * as D from "./tour-decor.js?v=20261227bangbae2";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227afar3";
+import * as D from "./tour-decor.js?v=20261227afar3";
 
 export const SITE = {
   name: "전쟁기념관", short: "전쟁기념관", at: [-1490.97, 3364.46], n: [0.05286, -0.9986], h: 4.81, wide: 6, tall: 3.2, porch: 3.6,

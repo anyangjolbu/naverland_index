@@ -1,9 +1,9 @@
 // 중구 도심과 동대문의 큰 건물: SKT타워, 삼일빌딩, 우리은행 본점, 파인에비뉴, 을지트윈타워, 포스트타워, 웨스틴 조선, 더 플라자, 현대시티아울렛 동대문점, 밀리오레
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261227bangbae2";
-import { awning, helipad, inset, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227bangbae2";
-import { put } from "./tour-site-hanok.js?v=20261227bangbae2";
-import { MADE, paint } from "./tour-world.js?v=20261227bangbae2";
+import { rect } from "./tour-mason.js?v=20261227afar3";
+import { awning, helipad, inset, long, mass, mix, out, plant, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227afar3";
+import { put } from "./tour-site-hanok.js?v=20261227afar3";
+import { MADE, paint } from "./tour-world.js?v=20261227afar3";
 
 const COAL = paint("#222426"), PALE = paint("#C9CBC8"), HEDGE = paint("#4C5E3C"), SOFFIT = paint("#6E767C", MADE.metal);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

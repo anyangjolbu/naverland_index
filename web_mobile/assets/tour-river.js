@@ -1,9 +1,9 @@
 // 한강 강변 시설: 세빛섬(가빛·채빛·솔빛·예빛), 네 다리(반포·잠수·동작·한남)와 보행교, 반포한강공원 돌 호안.
 import { DoubleSide, Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227bangbae2";
+import { dress } from "./tour-air.js?v=20261227afar3";
 import {
   FOOTBRIDGE, GLASS, MADE, near, paint, paneMaterial, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX, railRuns, spans, stuffMaterial,
-} from "./tour-world.js?v=20261227bangbae2";
+} from "./tour-world.js?v=20261227afar3";
 
 const ISLET = -5.16; // 세빛섬 데크 높이
 const WATER = -11.0; // 실제 자료(107613.json)의 한강 수면 높이
