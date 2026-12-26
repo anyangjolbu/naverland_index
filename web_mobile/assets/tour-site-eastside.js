@@ -1,9 +1,9 @@
 // 한강 동쪽의 큰 건물: 강변 테크노마트, 왕십리역 비트플렉스, 삼성동 아이파크타워, 워커힐
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227shops3";
-import { awning, BLACK, helipad, inset, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops3";
-import { put } from "./tour-site-hanok.js?v=20261227shops3";
-import { MADE, paint } from "./tour-world.js?v=20261227shops3";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227day1";
+import { awning, BLACK, helipad, inset, mass, mix, out, plant, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261227day1";
+import { put } from "./tour-site-hanok.js?v=20261227day1";
+import { MADE, paint } from "./tour-world.js?v=20261227day1";
 
 const near = (m) => m.lod < 2, CAST = paint("#BDB8AD", MADE.concrete), ALU = paint("#C9CED0", MADE.metal), SCARLET = paint("#9E3A30", 0.25), GLOW = paint("#FFE3B4", 1.4);
 // 벽을 따라 세운 흰 깃: a에서 b까지 every마다

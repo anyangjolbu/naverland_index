@@ -1,8 +1,8 @@
 // 마곡과 공항동: 코오롱 원앤온리타워, LG사이언스파크, 넥센과 롯데의 연구소, S-OIL, 이대서울병원, NC백화점, 대한항공, 항공박물관, 한국공항공사, 겸재정선미술관.
-import { circle, rect } from "./tour-mason.js?v=20261227shops3";
-import { awning, facade, helipad, inset, mass, plant, rounded, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops3";
-import { house, put } from "./tour-site-hanok.js?v=20261227shops3";
-import { MADE, paint } from "./tour-world.js?v=20261227shops3";
+import { circle, rect } from "./tour-mason.js?v=20261227day1";
+import { awning, facade, helipad, inset, mass, plant, rounded, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227day1";
+import { house, put } from "./tour-site-hanok.js?v=20261227day1";
+import { MADE, paint } from "./tour-world.js?v=20261227day1";
 
 const near = (m) => m.lod < 2, TRACK = paint("#A5664A", MADE.stone);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; };
