@@ -2,13 +2,13 @@
 // 자료에는 숲의 테두리와 나무만 있어 비탈이 휑했다. 서울의 산에서 흔한 것만 둔다: 국수나무 같은 여린 덤불, 진달래, 그늘의 짙은 떨기, 사초, 풍화된 화강암.
 // 바위는 조각을 지을 때 자리를 정해 몸과 차를 막고(rocksOf), 덤불은 눈 둘레에만 그때그때 놓는다. 같은 자리에는 언제나 같은 것이 난다.
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227third1";
-import { crag, rockMaterial } from "./tour-garden.js?v=20261227third1";
-import { foliage, LEAF } from "./tour-matter.js?v=20261227third1";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261227third1";
-import { tier } from "./tour-tier.js?v=20261227third1";
-import { season } from "./tour-tree.js?v=20261227third1";
-import { rgb } from "./tour-world.js?v=20261227third1";
+import { dress } from "./tour-air.js?v=20261227cuts5";
+import { crag, rockMaterial } from "./tour-garden.js?v=20261227cuts5";
+import { foliage, LEAF } from "./tour-matter.js?v=20261227cuts5";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261227cuts5";
+import { tier } from "./tour-tier.js?v=20261227cuts5";
+import { season } from "./tour-tree.js?v=20261227cuts5";
+import { rgb } from "./tour-world.js?v=20261227cuts5";
 
 const REACH = [42, 52, 68, 90], NEAR = 19, STEP = 1.7, BLOCK = 5, ROCK = 6, SHAPES = 3; // 덤불을 그리는 거리(단계마다)와 가까운 꼴의 거리, 덤불의 간격(m), 한 번에 살피는 칸, 바위 한 줄의 수
 

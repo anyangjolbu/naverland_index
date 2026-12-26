@@ -1,10 +1,10 @@
 // 올림픽공원: 날개 지붕의 세계평화의문과 열주탈, 만국기 광장, 소용돌이 지붕의 KSPO돔, 흰 원통의 티켓링크 라이브 아레나, 수영장, 우리금융아트홀, 올림픽홀
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 옆모습과 높이는 층수와 그림자로 어림했다.
-import { circle, rect } from "./tour-mason.js?v=20261227third1";
-import { mass, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third1";
-import { put } from "./tour-site-hanok.js?v=20261227third1";
-import { stairs } from "./tour-site-stone.js?v=20261227third1";
-import { MADE, paint } from "./tour-world.js?v=20261227third1";
+import { circle, rect } from "./tour-mason.js?v=20261227cuts5";
+import { mass, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cuts5";
+import { put } from "./tour-site-hanok.js?v=20261227cuts5";
+import { stairs } from "./tour-site-stone.js?v=20261227cuts5";
+import { MADE, paint } from "./tour-world.js?v=20261227cuts5";
 
 const CAST = paint("#BDB8AD", MADE.concrete), PALE = paint("#D6D4CC", MADE.stone), RIM = paint("#C9CECF", MADE.metal), TRUSS = paint("#EEF0EF", 0.05), FIRE = paint("#FF9B3A", 3.2), EMBER = paint("#FFD27A", 3.6);
 const near = (m) => m.lod < 2, turn = (n, f) => Array.from({ length: n + 1 }, (_, i) => f((i / n) * Math.PI * 2, i)), flat = (row) => row.slice(0, -1).map(([a, b]) => [a, b]), at = (r, t, h) => [Math.cos(t) * r, Math.sin(t) * r, h], on = (r, t) => [Math.cos(t) * r, Math.sin(t) * r];

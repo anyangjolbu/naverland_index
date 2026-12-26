@@ -4,34 +4,34 @@
 //   far   3.2km. 스카이라인과 산. mid가 서면 그 자리를 감춘다
 // 짓는 일은 화면 뒤의 일꾼(tour-maker.js)이 하고, 여기서는 받은 숫자를 그래픽 카드에 조금씩 올려 끼운다.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RedFormat, RGFormat, Scene, ShaderMaterial, SRGBColorSpace, UnsignedShort5551Type, Vector3, Vector4, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { air } from "./tour-air.js?v=20261227third1";
-import { wireMaterial } from "./tour-alley.js?v=20261227third1";
-import { glowMaterial } from "./tour-glow.js?v=20261227third1";
-import { SITES, VISITS } from "./tour-sites.js?v=20261227third1";
-import { grandMaterial } from "./tour-grand.js?v=20261227third1";
-import { slices } from "./tour-feed.js?v=20261227third1";
-import { deckMaterial, Flyover } from "./tour-fly.js?v=20261227third1";
-import { ready, Veil } from "./tour-veil.js?v=20261227third1";
-import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261227third1";
-import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261227third1";
-import { paveAt } from "./tour-pave.js?v=20261227third1";
-import { Lane } from "./tour-lane.js?v=20261227third1";
-import { Lamps } from "./tour-life.js?v=20261227third1";
-import { matter } from "./tour-matter.js?v=20261227third1";
-import { mallMaterials, wearSheet } from "./tour-old.js?v=20261227third1";
-import { unpack } from "./tour-paint.js?v=20261227third1";
-import { isletGlass } from "./tour-river.js?v=20261227third1";
-import { paintMaterial } from "./tour-road.js?v=20261227third1";
-import { buildFar } from "./tour-sight.js?v=20261227third1";
-import { Baker, breakSign, signMaterials, signSheet, STRIP } from "./tour-signs.js?v=20261227third1";
-import { Spans } from "./tour-span.js?v=20261227third1";
-import { storesMaterial } from "./tour-stores.js?v=20261227third1";
-import { tier } from "./tour-tier.js?v=20261227third1";
-import { townMaterial } from "./tour-town.js?v=20261227third1";
-import { season } from "./tour-tree.js?v=20261227third1";
-import { CELL, Footing, namer, Paths, STEP } from "./tour-walk.js?v=20261227third1";
-import { wordMaterial } from "./tour-word.js?v=20261227third1";
-import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261227third1";
+import { air } from "./tour-air.js?v=20261227cuts5";
+import { wireMaterial } from "./tour-alley.js?v=20261227cuts5";
+import { glowMaterial } from "./tour-glow.js?v=20261227cuts5";
+import { SITES, VISITS } from "./tour-sites.js?v=20261227cuts5";
+import { grandMaterial } from "./tour-grand.js?v=20261227cuts5";
+import { slices } from "./tour-feed.js?v=20261227cuts5";
+import { deckMaterial, Flyover } from "./tour-fly.js?v=20261227cuts5";
+import { ready, Veil } from "./tour-veil.js?v=20261227cuts5";
+import { Core, coreSkins, CUTS, dig, homesSkin } from "./tour-core.js?v=20261227cuts5";
+import { curbMaterial, feel, firmGround, landMaterial, NO_CUTS } from "./tour-land.js?v=20261227cuts5";
+import { paveAt } from "./tour-pave.js?v=20261227cuts5";
+import { Lane } from "./tour-lane.js?v=20261227cuts5";
+import { Lamps } from "./tour-life.js?v=20261227cuts5";
+import { matter } from "./tour-matter.js?v=20261227cuts5";
+import { mallMaterials, wearSheet } from "./tour-old.js?v=20261227cuts5";
+import { unpack } from "./tour-paint.js?v=20261227cuts5";
+import { isletGlass } from "./tour-river.js?v=20261227cuts5";
+import { paintMaterial } from "./tour-road.js?v=20261227cuts5";
+import { buildFar } from "./tour-sight.js?v=20261227cuts5";
+import { Baker, breakSign, signMaterials, signSheet, STRIP } from "./tour-signs.js?v=20261227cuts5";
+import { Spans } from "./tour-span.js?v=20261227cuts5";
+import { storesMaterial } from "./tour-stores.js?v=20261227cuts5";
+import { tier } from "./tour-tier.js?v=20261227cuts5";
+import { townMaterial } from "./tour-town.js?v=20261227cuts5";
+import { season } from "./tour-tree.js?v=20261227cuts5";
+import { CELL, Footing, namer, Paths, STEP } from "./tour-walk.js?v=20261227cuts5";
+import { wordMaterial } from "./tour-word.js?v=20261227cuts5";
+import { paneMaterial, stuffMaterial } from "./tour-world.js?v=20261227cuts5";
 
 const SIDE = 400, TILE = 800, BLOCK = 3200;
 const AHEAD = [220, 250, 320, 400], SLACK = [70, 75, 90, 100]; // near를 짓는 기본 거리(m, 단계마다)와 뒤에서 치우는 여유. 고속 주행 시에는 앞쪽 방향으로만 좁게 길게 미리 짓는다
@@ -178,7 +178,7 @@ export class Stream {
   }
 
   hire() {
-    const url = new URL("./tour-maker.js?v=20261227third1", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
+    const url = new URL("./tour-maker.js?v=20261227cuts5", import.meta.url), { looks, trades, floor, listed, view, step } = this.pieces;
     this.worker = new Worker(url, { type: "module" });
     this.worker.onmessage = ({ data: { id, out, error, took } }) => {
       const wait = this.waits.get(id);

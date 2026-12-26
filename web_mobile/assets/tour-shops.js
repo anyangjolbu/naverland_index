@@ -2,15 +2,15 @@
 // 방은 건물 벽 뒤에 있으므로 그대로 그리면 벽에 가린다. 그래서 깊이만 유리 바로 앞으로 옮기고, 유리가 트인 자리에서만 그린다.
 // 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261227third1";
-import { slices } from "./tour-feed.js?v=20261227third1";
-import { People } from "./tour-body.js?v=20261227third1";
-import { stride } from "./tour-gait.js?v=20261227third1";
-import { dressed } from "./tour-look.js?v=20261227third1";
-import { LAMP, SKY } from "./tour-nook.js?v=20261227third1";
-import { SKINS } from "./tour-skins.js?v=20261227third1";
-import { STORE_FRONT } from "./tour-stores.js?v=20261227third1";
-import { tier } from "./tour-tier.js?v=20261227third1";
+import { air, AIR } from "./tour-air.js?v=20261227cuts5";
+import { slices } from "./tour-feed.js?v=20261227cuts5";
+import { People } from "./tour-body.js?v=20261227cuts5";
+import { stride } from "./tour-gait.js?v=20261227cuts5";
+import { dressed } from "./tour-look.js?v=20261227cuts5";
+import { LAMP, SKY } from "./tour-nook.js?v=20261227cuts5";
+import { SKINS } from "./tour-skins.js?v=20261227cuts5";
+import { STORE_FRONT } from "./tour-stores.js?v=20261227cuts5";
+import { tier } from "./tour-tier.js?v=20261227cuts5";
 
 const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
 const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
