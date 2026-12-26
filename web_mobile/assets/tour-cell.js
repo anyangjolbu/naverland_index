@@ -3,9 +3,9 @@
 import {
   DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat,
 } from "./vendor/three.js?v=188c";
-import { GRILLE, HOME } from "./tour-facade.js?v=20261226mp4";
-import { hex } from "./tour-matter.js?v=20261226mp4";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226mp4";
+import { GRILLE, HOME } from "./tour-facade.js?v=20261226inside2";
+import { hex } from "./tour-matter.js?v=20261226inside2";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226inside2";
 
 export const HOLES = 8, MAP = 128, INKS = 5; // 한 칸에 낼 수 있는 창의 수, 가로 자리로 창을 찾는 눈금, 색 한 벌의 자리 수
 const NEUTRAL = 204; // 그늘도 반짝임도 없는 밝기
