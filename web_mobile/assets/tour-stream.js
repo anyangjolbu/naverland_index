@@ -741,10 +741,12 @@ export class Stream {
     return [canvas, [x0, y0, span]];
   }
 
+  dongAt(x, y) { return this.tour.tiles?.dongAt(x + this.origin[0], y + this.origin[1]) || ""; }
+
   nameAt = (x, y, place) => {
     const p = this.under(x, y);
     if (!p) return { spot: "", area: "" };
-    p.name0 ||= namer(p.out.model, { floats: p.out.model.floats }, (flat) => unpack(flat));
+    p.name0 ||= namer(p.out.model, { floats: p.out.model.floats }, (flat) => unpack(flat), (u, v) => this.dongAt(p.x + u, p.y + v));
     return p.name0(x - p.x, y - p.y, place);
   };
 

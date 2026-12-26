@@ -39,6 +39,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 import build_tour as one
+import tour_dongs
 import tour_register
 from tour_fold import packed, unfold
 
@@ -173,7 +174,7 @@ def place_of(found: dict[str, list], i: int, j: int, district: str) -> one.Place
     home = one.PLACES[HOME]
     within = outline(district).buffer(60)  # a tile on the border is not named after a town on the other side
     towns = [(math.hypot(*p), t["name"]) for t, p in found["points"] if within.contains(Point(p[0] + i * STEP, p[1] + j * STEP)) and t.get("place") in ("quarter", "neighbourhood", "suburb") and re.fullmatch(r"[가-힣]+\d*(동|가)", t.get("name", ""))]
-    dong = min(towns, default=(0, district))[1]
+    dong = tour_dongs.tile_name(tour_dongs.read(), i, j, district).split(" ")[-1] or min(towns, default=(0, district))[1]  # the nearest name on the map is often that of the 동 next door
     stations = {t["name"].removesuffix("역"): (p, t) for t, p in found["points"] if t.get("railway") == "station" and t.get("name") and (t.get("subway") == "yes" or t.get("station") in ("subway", "light_rail"))}
     doors = [(t["description"].split("역")[0], t["ref"], p) for t, p in found["points"] if t.get("railway") == "subway_entrance" and t.get("ref") and "역" in t.get("description", "") and max(map(abs, p)) < 520]
     here = {s: [r for n, r, _ in doors if n == s] for s in {n for n, *_ in doors} if s in stations}

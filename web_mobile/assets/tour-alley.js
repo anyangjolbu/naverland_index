@@ -32,6 +32,24 @@ export function doorway(shape, posts = []) {
   return (x, y, u, out, half) => !stands.at(x, y).some(([a, b, r]) => { const dx = a - x, dy = b - y, d = dx * out[0] + dy * out[1]; return Math.abs(dx * u[0] + dy * u[1]) < half + 0.3 + r && d > -r && d < 1.5 + r; });
 }
 
+// 가장 가까운 벽까지의 거리(m). 건물 안이면 0, 6m 안에 벽이 없으면 99. 가로수의 크기를 여기에 맞춘다(tour-tree.js)
+export function elbow(rings) {
+  const walls = new Grid();
+  for (const ring of rings) {
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    walls.put(x0 - 6, y0 - 6, x1 + 6, y1 + 6, { ring, x0: x0 - 6, x1: x1 + 6, y0: y0 - 6, y1: y1 + 6 });
+  }
+  return (x, y) => {
+    let best = 99;
+    for (const { ring, x0, x1, y0, y1 } of walls.at(x, y)) {
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      if (inside(x, y, ring)) return 0;
+      for (let i = 0; i < ring.length; i++) best = Math.min(best, apart(ring[i], ring[(i + 1) % ring.length], x, y)[0]);
+    }
+    return best < 6 ? best : 99;
+  };
+}
+
 // ── 전깃줄 ──────────────────────────────────────────────────
 
 // 줄 하나는 늘 눈을 마주 보는 띠다. 화소보다 가늘어지면 한 화소 너비로 두고 그만큼 옅게 그려, 계단 현상 없이 멀어진다
@@ -168,11 +186,11 @@ export function stringAlleys(shape, beside, ground, props, kits, spot, calm = ()
   };
   const tie = (p, q) => { if (p !== q && !p.tied.includes(q)) { p.tied.push(q); q.tied.push(p); spans.push([p, q]); } };
 
-  // ── 조각의 금을 넘는 자리부터 ── 옆 조각도 똑같이 셈한다
+  // ── 조각의 금을 넘는 자리부터 ── 옆 조각도 똑같이 셈한다. 네 조각이 만나는 모퉁이에서는 전봇대가 그 길을 모르는 셋째 조각에 떨어질 수 있어 비워 둔다
   const runs = alleys.flatMap((road) => clip(road.pts).map(({ pts, cut }) => ({ road, ...walk(pts), cut, ends: [null, null] }))).filter((r) => r.long > 1).sort((a, b) => b.long - a.long);
   for (const { road, long, of, cut, ends } of runs) for (const k of [0, 1]) if (cut[k]) {
-    const { x, y, u } = of(k ? long : 0), at = { x: x + u[0] * 0.7, y: y + u[1] * 0.7, u }, found = edge(road, at, 1, true) || edge(road, at, -1, true);
-    if (found) ends[k] = stand(found, true);
+    const { x, y, u } = of(k ? long : 0), at = { x: x + u[0] * 0.7, y: y + u[1] * 0.7, u }, found = Math.min(Math.abs(x), Math.abs(y)) > HALF - 9 ? null : edge(road, at, 1, true) || edge(road, at, -1, true);
+    if (found) (ends[k] = stand(found, true)).seam = true;
   }
   // ── 길을 따라 ── 되도록 멀리, 되도록 같은 쪽에, 건물에 걸리지 않게
   for (const { road, long, of, ends } of runs) {
@@ -192,15 +210,15 @@ export function stringAlleys(shape, beside, ground, props, kits, spot, calm = ()
       last = p;
     }
   }
-  // 갈림길에서는 줄의 끝을 가까운 다른 줄에 잇는다
+  // 갈림길에서는 줄의 끝을 가까운 다른 줄에 잇는다. 한가운데가 옆 조각에 드는 줄은 거기서 걸 수 없으니 잇지 않는다
   for (const p of stood) if (p.tied.length < 2) {
-    const gap = (q) => far([p.x, p.y], [q.x, q.y]), [q] = stood.filter((q) => q !== p && !p.tied.includes(q) && !p.tied.some((t) => t.tied.includes(q)) && gap(q) < FAR).sort((a, b) => gap(a) - gap(b));
+    const gap = (q) => far([p.x, p.y], [q.x, q.y]), own = (q) => { const x = (p.x + q.x) / 2, y = (p.y + q.y) / 2; return x >= -HALF && x < HALF && y >= -HALF && y < HALF; }, [q] = stood.filter((q) => q !== p && own(q) && !p.tied.includes(q) && !p.tied.some((t) => t.tied.includes(q)) && gap(q) < FAR).sort((a, b) => gap(a) - gap(b));
     if (q && clear(p, q)) tie(p, q);
   }
 
   // ── 세우고 건다 ──
   for (const p of stood) {
-    if (!p.tied.length) continue;
+    if (!p.tied.length && !p.seam) continue; // 금 위의 전봇대는 여기서 맨 줄이 없어도 세운다. 옆 조각의 줄이 거기에 걸린다
     const mine = p.x >= -HALF && p.x < HALF && p.y >= -HALF && p.y < HALF, roll = (k) => luck(Math.round((p.x + spot[0]) * 2), Math.round((p.y + spot[1]) * 2), k), big = (p.big = p.wide >= 5.6);
     const lamp = !props.lamps.some((l) => Math.hypot(l.x - p.x, l.y - p.y) < 13), tall = big ? 11.4 : 8.6;
     p.hook = utilityPole(mine ? kits.at(p.x, p.y) : NOTHING, { x: p.x, y: p.y, h: p.h, u: [p.n[1], -p.n[0]], n: p.n }, { tall, big, lamp, cans: big && roll(1) < 0.3 ? 1 + Math.floor(roll(2) * 3) : 0, box: roll(3) < 0.4, band: roll(4) < 0.55 ? 0 : 1 });

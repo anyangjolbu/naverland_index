@@ -611,14 +611,16 @@ export class Trees {
   }
 
   // 자리마다 어울리는 나무를 고른다. 길가에는 길마다 한 가지로 줄지어 심고, 단지에는 소나무와 단풍나무를 섞는다. 공들여 가꾸는 땅(shape.plots)에는 조형소나무, 공작단풍, 배롱나무를 심는다
-  plant(shape, ground) {
-    const luck = dice(77), trees = shape.trees || [], streets = new Streets({ roads: shape.roads || [] }), out = [];
+  // at: 이 나무들이 든 조각의 한가운데. 나무마다 제 자리로 주사위를 굴려, 한 그루를 빼도 다른 나무가 바뀌지 않고 가까이서나 멀리서나 같은 나무가 선다
+  plant(shape, ground, [cx, cy] = [0, 0]) {
+    const trees = shape.trees || [], streets = new Streets({ roads: shape.roads || [] }), out = [];
     const plots = (shape.areas || []).filter(([kind]) => ["site", "home"].includes(kind)).flatMap(([, polygons]) => polygons.map(([ring]) => ring));
     const boxes = plots.map((ring) => { const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; });
     const fine = (x, y) => (shape.plots || []).some(({ ring }) => inside(x, y, ring));
     const name = (road) => { let sum = 7; for (const c of road.name || `${road.kind}${Math.round(road.width)}`) sum = (sum * 31 + c.charCodeAt(0)) % 9973; return sum; };
     for (let i = 0; i < trees.length; i += 3) {
-      const x = trees[i], y = trees[i + 1];
+      const x = trees[i], y = trees[i + 1], luck = dice((Math.round((x - cx) * 10) + 4096) * 8192 + Math.round((y - cy) * 10) + 4096), free = shape.elbow ? shape.elbow(x, y) : 99;
+      if (!free) continue; // 건물 안
       let tall = trees[i + 2], kind;
       const near = [[3, 0], [-3, 0], [0, 3], [0, -3]].flatMap(([a, b]) => streets.over(x + a, y + b)).find(([s]) => ["primary", "secondary", "tertiary", "residential"].includes(s.road.kind)), r = luck();
       if (i >= shape.pines) kind = SCULPT; // 조경에 딸린 소나무(tour-yard.js)
@@ -632,8 +634,10 @@ export class Trees {
       if (kind === SCULPT) tall = mix(6.4, 9.6, (tall - 4) / 7);
       if (kind === LACE) tall = mix(2, 3.1, luck());
       if (kind === CRAPE) tall = mix(3.6, 5.6, luck());
+      tall *= Math.max(0.5, Math.min(1, free / 0.9 / (tall * KINDS[kind].wide))); // 벽에 바짝 붙은 나무는 가지를 친 만큼 작다
       out.push({ x, y, h: ground.at(x, y) - 0.06, tall, kind, turn: luck() * TAU, a: luck(), c: luck(), d: luck(), level: -1, old: -1, since: -9 });
     }
+    const luck = dice(77);
     for (const [x, y, tall, kind, h] of shape.garden || []) {
       out.push({ x, y, h: h ?? ground.at(x, y) - 0.06, tall, kind, turn: luck() * TAU, a: luck(), c: luck(), d: luck(), level: -1, old: -1, since: -9 });
     }

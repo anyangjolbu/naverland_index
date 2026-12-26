@@ -435,7 +435,8 @@ export class Paths {
 
 // ── 지금 있는 곳의 이름 ─────────────────────────────────────
 
-export function namer(data, shape, unpack) {
+// dongAt(x, y): 그 자리의 구와 동. 모르면 조각에 적힌 동을 쓴다
+export function namer(data, shape, unpack, dongAt = () => "") {
   const areas = [...shape.floats.map(({ name, ring }) => ({ name, size: 1000, rings: [[ring]] })), ...data.zones[0].map(([name, size, polygons]) => ({ name, size, rings: polygons.map((p) => p.map(unpack)) }))];
   const streets = data.zones[1].map(([name, lines]) => ({ name, lines: lines.map(unpack) }));
   return (x, y, place) => {
@@ -450,6 +451,6 @@ export function namer(data, shape, unpack) {
       const [d] = reach({ ax: line[i][0], ay: line[i][1], bx: b[0], by: b[1] }, x, y);
       if (d < best) { best = d; street = name; }
     });
-    return { spot: street || data.dong, area: "" };
+    return { spot: street || dongAt(x, y) || data.dong, area: "" };
   };
 }

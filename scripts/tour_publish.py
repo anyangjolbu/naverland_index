@@ -17,6 +17,8 @@ from pathlib import Path
 
 import brotli
 
+import tour_dongs
+
 APP = Path(__file__).resolve().parents[1] / "web_mobile/assets/tour/t"
 
 
@@ -41,6 +43,7 @@ def main() -> None:
         row.pop("light", None)
         if not (APP / f"{name}.json.br").exists():
             row["light"] = 1
+    tour_dongs.rename(whole["tiles"], tour_dongs.read())
     (APP / "tiles.json").write_text(json.dumps(whole, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(len(whole["tiles"]), "tiles,", fresh, "files changed,", size // 2**20, "MB in all")
 

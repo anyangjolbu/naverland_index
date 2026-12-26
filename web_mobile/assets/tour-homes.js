@@ -205,11 +205,10 @@ function roof(kit, block, [wing]) {
   }
   if (card.crown === "fin") wing.faces.forEach((f, i) => { if (block.kinds[i] === "side" && f.long > 6) { kit.slab(f, 0.3, f.long * 0.62, -0.9, 0.03, top, top + 6.5, kit.clothe("plain", inkOf(card, card.gable)), "front left right back top"); block.fin = 6.5; } });
   if (card.set !== "old" && card.set !== "mid") kit.beds(ring, top, kit.flat("green"), { long: 5, deep: 2.4 });
-  // 옆벽의 이름과 동 번호
-  const list = wing.faces.filter((f, i) => block.kinds[i] === "side" && f.long > 6.5).sort((a, b) => b.long - a.long).slice(0, 2), spots = list.length ? list : [...wing.faces].filter((f) => f.long > 5).sort((a, b) => a.long - b.long).slice(0, 1);
+  // 옆벽의 이름과 동 번호. 어느 벽에 쓸지는 ends가 골라 두었다
   const old = card.set === "old" || card.set === "mid", roofline = kit.height(wing.levels), ink = card.ink || "#4A5054";
-  spots.forEach((f, k) => {
-    const m = f.long / 2, wide = f.long * 0.78, name = old ? block.called : card.logo || block.called, size = (text, most) => Math.min(most, (wide / Math.max(1, [...text].reduce((s, c) => s + (c > "\u1100" ? 1 : 0.62), 0))) * 0.72);
+  block.ends.forEach(([i, k]) => {
+    const f = wing.faces[i], m = f.long / 2, wide = f.long * 0.78, name = old ? block.called : card.logo || block.called, size = (text, most) => Math.min(most, (wide / Math.max(1, [...text].reduce((s, c) => s + (c > "\u1100" ? 1 : 0.62), 0))) * 0.72);
     if (name && (old || !(luck > 0.62 && k)) && wing.levels > 6) kit.word(f, m, roofline - (old ? 2.2 : 3.4), name, { cap: size(name, old ? 1.3 : 2), out: 0.12, ink, glow: card.lit || 0 });
     if (block.number) kit.word(f, m, old ? roofline - 4.9 : kit.height(Math.min(4, wing.levels - 1)) + 1.4, block.number, { cap: size(block.number, old ? 1.7 : 1.5), out: 0.12, ink, glow: old ? 0 : 1.2 });
   });
@@ -233,7 +232,29 @@ export function homeOf({ ring, base, height, luck }, [name, year], floors, numbe
   };
 }
 
-export function raiseHomes(blocks, glow, renderer) { return Object.assign(raise(style, blocks, renderer, null, glow, sheetOf(renderer)), { blocks }); }
+// 이름과 동 번호를 쓸 벽 [벽의 번호, 몇 번째]를 고른다. 한 동이 자료에 두 채로 나뉘어 있거나 옆벽이 계단처럼 꺾여 있어도, 한쪽에는 가장 바깥의 벽에 한 번만 쓴다
+function ends(blocks) {
+  const known = new Map(), groups = [], box = (ring) => [0, 1].flatMap((k) => { const v = ring.map((p) => p[k]); return [Math.min(...v), Math.max(...v)]; });
+  for (const block of blocks) {
+    const key = block.number ? `${block.title} ${block.number}` : block, b = box(block.ring), rows = known.get(key) || known.set(key, []).get(key);
+    let group = rows.find(({ boxes }) => boxes.some((o) => o[0] - b[1] < 4 && b[0] - o[1] < 4 && o[2] - b[3] < 4 && b[2] - o[3] < 4));
+    if (!group) { group = { boxes: [], blocks: [] }; rows.push(group); groups.push(group); }
+    group.boxes.push(b);
+    group.blocks.push(block);
+    block.ends = [];
+  }
+  for (const group of groups) {
+    const all = group.blocks.flatMap((block) => { const faces = sides(block.ring), kinds = roles(faces); return faces.map((f, i) => ({ block, f, i, side: kinds[i] === "side", out: f.a[0] * f.nx + f.a[1] * f.ny })); });
+    const flank = all.filter(({ f, side }) => side && f.long > 6.5).sort((p, q) => q.f.long - p.f.long), list = flank.length ? flank : all.filter(({ f }) => f.long > 5).sort((p, q) => p.f.long - q.f.long).slice(0, 1), had = [];
+    for (const one of list) {
+      const at = had.findIndex(({ f }) => f.nx * one.f.nx + f.ny * one.f.ny > 0.4);
+      if (at < 0) { if (had.length < 2) had.push(one); } else if (one.out > had[at].out + 0.5 && one.f.long > had[at].f.long * 0.6) had[at] = one;
+    }
+    had.forEach(({ block, i }, k) => block.ends.push([i, k]));
+  }
+}
+
+export function raiseHomes(blocks, glow, renderer) { ends(blocks); return Object.assign(raise(style, blocks, renderer, null, glow, sheetOf(renderer)), { blocks }); }
 
 // 안으로 들어갈 때 쓰는 것: 문의 자리, 층의 높이, 거실 쪽 벽. 자리를 (ox, oy)만큼 옮긴다
 export const entries = (blocks, ox, oy) => blocks.filter((b) => b.doors?.length).map((b) => ({

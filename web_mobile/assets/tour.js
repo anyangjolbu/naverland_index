@@ -1642,8 +1642,8 @@ class Tour {
     }
     if (mode === "drone" && !(at - this.named < 0.35)) { // 날고 있는 동네의 이름
       this.named = at;
-      const id = this.stream?.tileAt(this.orbit.x, this.orbit.y), here = id === HOME ? { name: "반포동", dong: "서초구 반포동" } : this.tiles.list[id];
-      hud.where(here ? { spot: here.name, area: here.dong.split(" ")[0] } : { spot: "서울 밖", area: "" });
+      const id = this.stream?.tileAt(this.orbit.x, this.orbit.y), dong = this.stream?.dongAt(this.orbit.x, this.orbit.y) || (id === HOME ? "서초구 반포동" : this.tiles.list[id]?.dong), [gu, name] = dong ? dong.split(" ") : [];
+      hud.where(dong ? { spot: name || gu, area: name ? gu : "" } : { spot: "서울 밖", area: "" });
       hud.landing(this.strayed());
     }
     if (mode !== "drone" && mode !== "fly" && at - (this.radared || -1) > 0.045) {

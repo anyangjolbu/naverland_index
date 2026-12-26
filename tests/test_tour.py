@@ -885,6 +885,40 @@ def test_hills_have_a_forest_floor_bushes_and_rocks():
     assert "if (!AROUND.some(([u, v]) => ground.wildAt(" in wild and "if (!on) {" in wild
 
 
+def test_wires_hang_on_poles_and_leaves_stay_outside():
+    alley, tree, maker = CODE["tour-alley.js"], CODE["tour-tree.js"], CODE["tour-maker.js"]
+    # 금 위의 전봇대는 제 줄이 없어도 선다. 옆 조각의 줄이 거기에 걸려 있다
+    assert ".seam = true;" in alley and "if (!p.tied.length && !p.seam) continue;" in alley
+    # 네 조각이 만나는 모퉁이에는 두지 않는다. 그 길을 모르는 셋째 조각에 떨어질 수 있다
+    assert "Math.min(Math.abs(x), Math.abs(y)) > HALF - 9 ? null :" in alley
+    # 나무는 벽까지의 거리에 맞춰 작아지고, 주사위는 나무마다 제 자리로 굴린다. 한 그루를 빼도 다른 나무는 그대로다
+    assert "export function elbow(rings)" in alley and maker.count("elbow: elbow(") + maker.count("shape.elbow = elbow(") == 2
+    assert "KINDS[kind].wide)));" in tree and "luck = dice((Math.round((x - cx) * 10)" in tree
+
+
+def test_a_building_signs_each_side_once():
+    homes = CODE["tour-homes.js"]
+    # 한 동이 자료에 두 채로 나뉘어 있어도 한쪽에 이름과 번호가 한 번만 있다
+    assert "function ends(blocks)" in homes and "export function raiseHomes(blocks, glow, renderer) { ends(blocks);" in homes
+    assert "block.ends.forEach(([i, k]) => {" in homes and "`${block.title} ${block.number}`" in homes
+
+
+def test_the_name_on_the_screen_is_the_dong_you_stand_in():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import tour_dongs as dongs
+
+    found = dongs.read()
+    here = lambda lat, lng: dongs.name_at(found, (lng - dongs.LNG) * dongs.KX, (lat - dongs.LAT) * dongs.KY)  # noqa: E731
+    assert here(37.5318, 126.9142) == "영등포구 여의도동" and here(37.5786, 126.9770) == "종로구 세종로"
+    assert here(37.5063, 126.9940) == "서초구 반포동" and here(37.5125, 127.1025) == "송파구 신천동" and here(37.30, 126.99) == ""
+    assert len(found["names"]) == 467  # 서울의 법정동
+    rows = json.loads((dongs.TILES / "tiles.json").read_text(encoding="utf-8"))["tiles"]
+    assert dongs.rename({k: dict(v) for k, v in rows.items()}, found) == []  # 갈 동네의 목록도 같은 이름이다
+    assert "dongAt(x, y) || data.dong" in CODE["tour-walk.js"] and "./tour/dongs.json.br" in CODE["tour-tiles.js"]
+
+
 def test_far_and_near_look_alike_and_change_softly():
     afar, veil, stream, maker, paint, facade, land = (CODE[f"tour-{n}.js"] for n in ("afar", "veil", "stream", "maker", "paint", "facade", "land"))
     # 먼 아파트는 가까이에서와 같은 색 카드와 벽의 구실을 쓴다

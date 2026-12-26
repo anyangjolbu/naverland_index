@@ -34,6 +34,25 @@ export class Tiles {
     return id === HOME && !within(CORE, gx, gy, 0) ? null : { tile: id, at: [x, y] };
   }
 
+  // 구역 0,0의 가운데에서 동쪽으로 x, 북쪽으로 y(m) 떨어진 자리의 구와 동. scripts/tour_dongs.py가 건물마다 적힌 법정동으로 서울을 25m 칸으로 나눠 두었다.
+  // 처음 물을 때 받기 시작한다. 아직 받지 못했거나 서울 밖이면 ""
+  dongAt(x, y) {
+    if (!this.land) {
+      this.land = {};
+      fetch(new URL(`./tour/dongs.json.br${V}`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then(({ runs, ...land }) => {
+        let end = 0;
+        this.land = { ...land, ends: Uint32Array.from(bare(runs[0]), (n) => (end += n & 65535)), which: bare(runs[1]) };
+      }).catch(() => { setTimeout(() => { this.land = null; }, 30000); }); // 조금 있다가 다시 받아 본다
+    }
+    const { at, cell, wide, high, names, ends, which } = this.land;
+    if (!ends) return "";
+    const i = Math.floor((x - at[0]) / cell), j = Math.floor((y - at[1]) / cell), spot = j * wide + i;
+    if (i < 0 || j < 0 || i >= wide || j >= high) return "";
+    let low = 0, top = ends.length - 1;
+    while (low < top) { const m = (low + top) >> 1; if (ends[m] > spot) top = m; else low = m + 1; }
+    return names[which[low] - 1] || "";
+  }
+
   // 골라서 갈 동네: 구마다 역과 동. 여러 구역에 걸친 이름은 그 이름에 가장 가까운 구역 하나로
   towns() {
     const all = new Map();
