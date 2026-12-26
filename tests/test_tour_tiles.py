@@ -214,6 +214,23 @@ def test_pieces_share_nothing():
     assert len(seen) > 100
 
 
+def test_no_house_stands_in_a_lane():
+    """A corner in a lane goes, a station over the street stands on pillars, and before any other house the lane ends and goes on behind it."""
+    pytest.importorskip("shapely")
+    from tour_pieces import OVER, into, opened, out_of
+
+    block = lambda x0, y0, x1, y1: into([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 10)
+    lane = lambda y, speed: [0, speed, 1.0, into([(-300, y), (300, y)], 100), [[100, 1], [5500, 1]], 0, [], 0]
+    houses = [[block(-20, 0.5, 0, 20), 90, 0, 0, 1], [block(-40, 90, 60, 110), 170, 0, 0, 2], [block(0, 190, 30, 210), 60, 0, 0, 3], [block(50, 30, 60, 40), 60, 0, 0, 4]]
+    made = opened({"around": houses, "dress": [], "street": {"drives": [lane(0, 6), lane(100, 11), lane(200, 6)]}})
+    assert out_of(made["around"][0][0], 10)[:, 1].min() > 1.1 and made["around"][1:] == houses[1:]
+    assert made["dress"] == [[1, OVER, 0]]
+    first, second, *cut = made["street"]["drives"]
+    assert [first, second] == [lane(0, 6), lane(100, 11)]
+    assert [[round(x) for x in out_of(d[3], 100)[:, 0]] for d in cut] == [[-300, -4], [34, 300]]
+    assert [d[4] for d in cut] == [[[100, 1]], [[2159, 1]]]
+
+
 # ── the big buildings made by hand (tour-sites.js) ──────────────────────────
 
 
