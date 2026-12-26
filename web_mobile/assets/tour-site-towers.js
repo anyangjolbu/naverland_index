@@ -1,10 +1,10 @@
 // 종로와 을지로, 서소문의 큰 건물: 센트로폴리스, 센터원, 페럼타워, SK서린빌딩, 그랑서울, D타워, 트윈트리타워, 대한상공회의소, 서울시립미술관, 한화빌딩, 두산타워
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227cuts5";
-import { awning, helipad, inset, long, mass, mix, out, plant, plot, sheet, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cuts5";
-import { put } from "./tour-site-hanok.js?v=20261227cuts5";
-import { stairs } from "./tour-site-stone.js?v=20261227cuts5";
-import { MADE, paint } from "./tour-world.js?v=20261227cuts5";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227third1";
+import { awning, helipad, inset, long, mass, mix, out, plant, plot, sheet, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third1";
+import { put } from "./tour-site-hanok.js?v=20261227third1";
+import { stairs } from "./tour-site-stone.js?v=20261227third1";
+import { MADE, paint } from "./tour-world.js?v=20261227third1";
 
 const BRONZE = paint("#4F4A43", MADE.metal), GOLD = paint("#94774B", MADE.metal), RUSSET = paint("#8A6245", MADE.metal), COAL = paint("#404244", MADE.metal), INK = paint("#1E2225", MADE.metal), SILVER = paint("#B9C0C2", MADE.metal), SAND = paint("#BDB19B", MADE.stone), PEARL = paint("#D9D7CF", MADE.stone), CARVED = paint("#C9C5B9", MADE.stone), SHADE = paint("#2C3234", 0.18), RED = paint("#A2473C", MADE.metal), EARTH = paint("#7A6150");
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

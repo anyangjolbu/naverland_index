@@ -1,10 +1,10 @@
 // 여의도와 마포, 문래와 양평동의 큰 건물: 한화손해보험빌딩, 오투타워, 원센티널, 앙사나 레지던스, 증권가의 세 빌딩, The-K타워, ABL타워, 금융투자센터,
 // 중소기업중앙회, S-OIL 본사, CJ ENM 센터, KBS미디어센터, 마포구청, 롯데홈쇼핑, GS강서타워
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261227cuts5";
-import { awning, DARK, helipad, inset, mass, mix, out, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261227cuts5";
-import { put } from "./tour-site-hanok.js?v=20261227cuts5";
-import { MADE, paint } from "./tour-world.js?v=20261227cuts5";
+import { arc, circle, rect } from "./tour-mason.js?v=20261227third1";
+import { awning, DARK, helipad, inset, mass, mix, out, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third1";
+import { put } from "./tour-site-hanok.js?v=20261227third1";
+import { MADE, paint } from "./tour-world.js?v=20261227third1";
 
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }, INK = "#F3F5F4"; // 바닥을 [a, b] 자리의 땅에 맞춘다
 const under = (m, ring, skin) => m.ring(ring, -5, 0, skin, { blank: true });

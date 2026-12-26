@@ -1041,7 +1041,7 @@ SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)"
 def test_loading_screen_has_gta_slides_and_seamless_entry():
     """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 4
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
     for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
         assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")

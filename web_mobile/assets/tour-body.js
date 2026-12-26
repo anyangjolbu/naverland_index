@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, EqualStencilFunc, FloatType, Group, IncrementStencilOp, InstancedMesh, KeepStencilOp, LinearFilter, LinearMipmapLinearFilter,
   MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261227cuts5";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261227cuts5";
-import { CLOTH } from "./tour-look.js?v=20261227cuts5";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261227cuts5";
-import { soon } from "./tour-tier.js?v=20261227cuts5";
+import { air, dress } from "./tour-air.js?v=20261227third1";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261227third1";
+import { CLOTH } from "./tour-look.js?v=20261227third1";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261227third1";
+import { soon } from "./tour-tier.js?v=20261227third1";
 
 const BONES = 15, PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. LEAN: 팔이 몸통에 붙지 않게 벌린 채로 만들고, 움직일 때 내린다
 
