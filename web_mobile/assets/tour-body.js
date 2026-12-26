@@ -4,11 +4,11 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, EqualStencilFunc, FloatType, Group, IncrementStencilOp, InstancedMesh, KeepStencilOp, LinearFilter, LinearMipmapLinearFilter,
   MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, ShadowMaterial,
 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261227afar2";
-import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261227afar2";
-import { CLOTH } from "./tour-look.js?v=20261227afar2";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261227afar2";
-import { soon } from "./tour-tier.js?v=20261227afar2";
+import { air, dress } from "./tour-air.js?v=20261227afar3";
+import { carriage, NARROW, stepping } from "./tour-gait.js?v=20261227afar3";
+import { CLOTH } from "./tour-look.js?v=20261227afar3";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261227afar3";
+import { soon } from "./tour-tier.js?v=20261227afar3";
 
 const BONES = 15, PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11, 9, 12], LEAN = 0.455; // 골반, 가슴, 머리, 왼 위팔·아래팔, 오른 위팔·아래팔, 왼 허벅지·정강이·발, 오른 허벅지·정강이·발, 왼 발끝, 오른 발끝. LEAN: 팔이 몸통에 붙지 않게 벌린 채로 만들고, 움직일 때 내린다
 
@@ -358,6 +358,11 @@ vec3 cloth(int w, vec3 p, vec3 c, vec3 e, float px, float arm, float t) {
   else if (w == ${CLOTH.pin}) c = mix(c, c * .55 + .02, .5 * band(u / .017, 0., .22, px / .017));
   else if (w == ${CLOTH.flower}) c = mix(bloom(vec2(u, p.y) / .047 + 3., c, e), mix(c, e, .2), smoothstep(.008, .02, px));
   else if (w == ${CLOTH.knit}) { c *= 1. - .3 * smoothstep(.004, .0012, px) * pow(abs(sin(u * 330.)), 2.) ; if (p.y < .965 && arm < 0.) c *= .82 + .18 * step(.5, fract(u * 80.)); if (arm < 0.) c *= 1. - .16 * smoothstep(.0035, .001, abs(fract(u * 14.) - .5) / 14.); }
+  else if (w == ${CLOTH.apron}) { // 앞치마: 가슴받이와 목끈, 허리끈, 무릎까지 오는 앞자락
+    float bib = max(abs(p.x) - .098 - .05 * smoothstep(1.28, 1.02, p.y), max(p.y - 1.33, .9 - p.y)), lap_ = max(p.y - 1.045, max(.52 - p.y, -.012 - p.z)), strap = abs(a - .098 + max(0., p.y - 1.33) * .42) - .011;
+    float on = max(front * smoothstep(px, -px, bib), step(arm, 0.) * smoothstep(px, -px, lap_)); on = max(on, step(arm, 0.) * step(1.32, p.y) * step(p.y, 1.47) * smoothstep(px, -px, strap)); on = max(on, step(arm, 0.) * seam(p.y - 1.04, .011, px));
+    vec3 f = e * (.92 + .16 * texture2D(uNoise, vec2(u, p.y) * 3.1).g); f *= 1. - .3 * step(0., p.z) * max(seam(p.y - 1.04, .0125, px), seam(box(vec2(a - .06, p.y - .86), vec2(.05, .055)), .0014, px)); c = mix(c, f, on); dark = max(dark, .4 * front * seam(bib, .0016, px));
+  }
   else if (w == ${CLOTH.safety}) {
     if (top > .5) c = mix(c, e * vec3(.98, 1., .9), step(1.27, p.y) * step(arm, 0.) * step(dot(c, vec3(.33)), .2));
     float s_ = max(max(seam(p.y - (top > .5 ? 1.03 : .36), .021, px), top * seam(p.y - 1.19, .021, px)) * step(arm, 0.), max(top * seam(a - .1, .017, px) * step(1.19, p.y) * step(arm, 0.), step(0., arm) * seam(t - 1.25, .085, px * 4.)));

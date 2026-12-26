@@ -2,14 +2,15 @@
 // 방은 건물 벽 뒤에 있으므로 그대로 그리면 벽에 가린다. 그래서 깊이만 유리 바로 앞으로 옮기고, 유리가 트인 자리에서만 그린다.
 // 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261227afar2";
-import { People } from "./tour-body.js?v=20261227afar2";
-import { stride } from "./tour-gait.js?v=20261227afar2";
-import { dressed } from "./tour-look.js?v=20261227afar2";
-import { LAMP, SKY } from "./tour-nook.js?v=20261227afar2";
-import { SKINS } from "./tour-skins.js?v=20261227afar2";
-import { STORE_FRONT } from "./tour-stores.js?v=20261227afar2";
-import { tier } from "./tour-tier.js?v=20261227afar2";
+import { air, AIR } from "./tour-air.js?v=20261227afar3";
+import { slices } from "./tour-feed.js?v=20261227afar3";
+import { People } from "./tour-body.js?v=20261227afar3";
+import { stride } from "./tour-gait.js?v=20261227afar3";
+import { dressed } from "./tour-look.js?v=20261227afar3";
+import { LAMP, SKY } from "./tour-nook.js?v=20261227afar3";
+import { SKINS } from "./tour-skins.js?v=20261227afar3";
+import { STORE_FRONT } from "./tour-stores.js?v=20261227afar3";
+import { tier } from "./tour-tier.js?v=20261227afar3";
 
 const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
 const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
@@ -131,13 +132,15 @@ function geometryOf(g) {
 // ── 직원과 손님 ─────────────────────────────────────────────
 // 하는 일(act)마다의 옷과 몸짓. 자리는 tour-shop.js가 정한다
 
-const STAFF = { stylist: ["stylist", "stylist", "barber"], clerk: ["stylist", "clerk"], till: ["clerk", "cashier"], type: ["agent", "broker"], call: ["agent", "broker"], explain: ["broker", "agent"] };
-const COLD = ["coated", "casual", "trench", "driver", "padded", "bundled", "office"], WARM = ["casual", "lady", "campus", "office", "driver", "summer", "sporty"], SEATED = ["casual", "driver", "office", "sporty", "casual"], LAP = ["casual", "driver", "sporty"];
-const VEST = new Set(["till"]);
+const STAFF = { stylist: ["stylist", "stylist", "barber"], clerk: ["stylist", "clerk"], till: ["clerk", "cashier"], type: ["agent", "broker"], call: ["agent", "broker"], explain: ["broker", "agent"], order: ["baker", "barista"], barista: ["barista", "baker"], cook: ["cook", "matron", "cook"], serve: ["waitress", "waiter"], dispense: ["druggist", "pharmacist"] };
+const COLD = ["coated", "casual", "trench", "driver", "padded", "bundled", "office"], WARM = ["casual", "lady", "campus", "office", "driver", "summer", "sporty"], SEATED = ["casual", "driver", "office", "sporty", "summer"], LAP = ["casual", "driver", "sporty"];
+const VEST = new Set(["till"]), HELD = { wait: "phone", sip: "cup", serve: "phone" };
 
-function lookOf(who, seed, hue, month) {
+function lookOf(who, seed, hue, month, turn) { // turn: 한 가게에 같은 차림이 거듭되지 않게 차례로 고른다
   const list = STAFF[who.act] || (who.act === "trim" ? LAP : who.seat ? (month > 10 || month < 4 ? [...SEATED, "bundled", "padded"] : SEATED) : month > 10 || month < 4 ? COLD : WARM);
-  return dressed(list[Math.floor(seed * 7919) % list.length], part(seed * 613.7), { hold: who.act === "wait" ? "phone" : "", stoop: 0, ...(VEST.has(who.act) ? { top: hue } : {}) });
+  const look = dressed(list[turn % list.length], part(seed * 613.7), { hold: HELD[who.act] || "", stoop: 0, ...(VEST.has(who.act) ? { top: hue } : who.apron ? { extra: who.apron } : {}) });
+  const parts = look.parts.filter((p) => !p.endsWith(".shades")); // 방 안에서는 선글라스를 벗는다
+  return parts.length === look.parts.length ? look : { ...look, parts, key: parts.join(" ") };
 }
 
 // 세상의 한 점을 그 사람이 본 자리 [왼쪽, 위, 앞]으로
@@ -165,7 +168,34 @@ const ACTS = {
     p.hands = [{ at: [x + 0.2 + 0.05 * k, y + 0.05, near], want: 1, pole: [0.7, -1, -0.3] }, { at: [x - 0.02 - 0.15 * k, y + 0.05 + lift, near], want: 1, pole: [0.7, -1, -0.3] }]; p.nod = [0.26 - 0.24 * rest, -0.1 * k * (1 - rest)];
   },
   pay(p, t) { const [x, y, z] = from(p, p.focus), k = beat(t, 6.5, 0.45); p.hands = [null, k > 0.01 ? { at: [x - 0.04, y + 0.04, Math.min(z, 0.5)], want: Math.min(1, k * 1.6), pole: [0.6, -1, -0.2] } : null]; p.nod = [0.16 * k, 0.05 * wave(t, 0.4)]; },
-  eat(p, t) { sitDown(p, { floor: 0.27, ahead: 0.27, wide: 0.13, lean: 0.06 }); const [x, y, z] = from(p, p.focus), bite = beat(t, 4.6, 0.42), near = Math.min(z, 0.44); p.hands = [{ at: [x + 0.09, y - 0.03, near], want: 1, pole: [0.8, -1, -0.2] }, { at: [mix(x - 0.05, -0.03, bite), mix(y + 0.04, p.sit.hip[1] + 0.6, bite), mix(near, 0.2, bite)], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.34 - 0.12 * bite, 0]; },
+  eat(p, t) { // 높은 의자에서는 발을 가로대에 얹는다. 떠서 입으로 나르고, 이따금 앞을 본다
+    sitDown(p, p.seat > 0.6 ? { floor: 0.27, ahead: 0.27, wide: 0.13, lean: 0.06 } : { ahead: 0.36, wide: 0.13, lean: 0.05 });
+    const [x, y, z] = from(p, p.focus), bite = beat(t, 4.6, 0.42), near = Math.min(z, 0.44), up = beat(t, 17, 0.3) * (1 - bite);
+    p.hands = [{ at: [x + 0.09, y - 0.03, near], want: 1, pole: [0.8, -1, -0.2] }, { at: [mix(x - 0.05, -0.03, bite), mix(y + 0.04, p.sit.hip[1] + 0.6, bite), mix(near, 0.2, bite)], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.34 - 0.12 * bite - 0.26 * up, 0.12 * up * wave(t, 0.9)];
+  },
+  talk(p, t) { // 마주 앉은 사람에게 손짓하며 말한다
+    sitDown(p, { ahead: 0.34, lean: 0.04 }); const say = beat(t, 6.3, 0.62), h = 0.8 / p.look.size;
+    p.hands = [{ at: [0.15 + 0.05 * say * wave(t, 1.9), h + 0.17 * say * (0.6 + 0.4 * wave(t, 2.9)), 0.36], want: 1, pole: [0.8, -1, -0.2] }, { at: [-0.13, h + 0.01 + 0.07 * say * Math.max(0, wave(t, 2.3, 1)), 0.38], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.05 + 0.07 * wave(t, 2.2) * say, 0.12 * wave(t, 0.43)];
+  },
+  sip(p, t) { // 잔을 들고 있다가 이따금 마신다
+    sitDown(p, { ahead: 0.36 }); const h = 0.84 / p.look.size, k = beat(t, 8.5, 0.34);
+    p.hands = [{ at: [0.12, h - 0.03, 0.34], want: 1, pole: [0.8, -1, -0.2] }, { at: [mix(-0.12, -0.035, k), mix(h + 0.03, p.sit.hip[1] + 0.56, k), mix(0.35, 0.19, k)], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.1 - 0.14 * k, 0.16 * wave(t, 0.31) * (1 - k)];
+  },
+  laptop(p, t) { ACTS.type(p, t); p.nod[0] += 0.16; },
+  grill(p, t) { // 집게로 불판의 고기를 뒤집는다
+    sitDown(p, { ahead: 0.3, wide: 0.17, lean: 0.12 }); const [x, y, z] = from(p, p.focus), near = Math.min(z, 0.47), flip = beat(t, 2.6, 0.4);
+    p.hands = [{ at: [x + 0.17, y - 0.03, Math.min(near, 0.36)], want: 1, pole: [0.8, -1, -0.2] }, { at: [x - 0.03 + 0.07 * wave(t, 0.8), y + 0.09 + 0.05 * flip, near + 0.03 * wave(t, 1.1)], want: 1, pole: [0.8, -1, -0.1] }]; p.nod = [0.36 - 0.2 * beat(t, 14, 0.3), 0.05 * wave(t, 0.8)];
+  },
+  cook(p, t) { // 한 손은 손잡이를 쥐고 한 손은 젓는다
+    const [x, y, z] = from(p, p.focus), near = Math.min(z, 0.44), toss = beat(t, 7.2, 0.18);
+    p.hands = [{ at: [x + 0.17, y + 0.01 + 0.05 * toss, near - 0.03], want: 1, pole: [0.8, -1, -0.3] }, { at: [x - 0.03 + 0.05 * wave(t, 3.4), y + 0.07, near + 0.04 * wave(t, 3.4, 1.57)], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.36 - 0.24 * beat(t, 12, 0.25), 0.2 * beat(t, 12, 0.25)]; p.twist = [0, 0.05 * wave(t, 1.7), 0.06];
+  },
+  barista(p, t) { // 기계에서 내리고, 잔을 옮긴다
+    const [x, y, z] = from(p, p.focus), near = Math.min(z, 0.42), go = wave(t, 0.55), press = beat(t, 5.4, 0.5);
+    p.hands = [{ at: [x + 0.13 - 0.05 * go, y - 0.06, near], want: 1, pole: [0.8, -1, -0.3] }, { at: [x - 0.12 + 0.1 * go, y - 0.02 + 0.07 * press, near + 0.02], want: 1, pole: [0.8, -1, -0.3] }]; p.nod = [0.32 - 0.1 * press, -0.12 * go];
+  },
+  order(p, t) { ACTS.clerk(p, t); },
+  dispense(p, t) { ACTS.till(p, t); },
   type(p, t) { sitDown(p, { lean: -0.05 }); const h = 0.8 / p.look.size, busy = 1 - beat(t, 13, 0.3); p.hands = [1, -1].map((s) => ({ at: [s * 0.12 + 0.01 * wave(t, 3, s), h + 0.012 * busy * Math.max(0, wave(t, 11 + s * 2, s)), 0.4], want: 1, pole: [0.8, -1, -0.3] })); p.nod = [0.14 * busy, 0.3 * (1 - busy)]; },
   call(p, t) { sitDown(p, { lean: -0.16 }); const h = p.sit.hip[1] + 0.67; p.hands = [{ at: [0.14, 0.8 / p.look.size, 0.36], want: 1, pole: [0.8, -1, -0.3] }, { at: [-0.115, h, 0.045], want: 1, pole: [1, -0.7, 0.3] }]; p.nod = [0.04 + 0.05 * wave(t, 1.1) * beat(t, 5, 0.6), 0.22 * wave(t, 0.27)]; },
   explain(p, t) { sitDown(p, { lean: 0.02 }); const talk = beat(t, 5.2, 0.7), h = 0.8 / p.look.size; p.hands = [{ at: [0.17 + 0.05 * talk * wave(t, 2.1), h + 0.16 * talk * (0.6 + 0.4 * wave(t, 2.7)), 0.4], want: 1, pole: [0.8, -1, -0.2] }, { at: [-0.1 + 0.06 * wave(t, 0.6), h + 0.01, 0.44], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.2 - 0.18 * talk, 0.1 * wave(t, 0.5)]; },
@@ -181,6 +211,10 @@ const ACTS = {
     }
     const turn = Math.atan2(Math.sin(p.goal - p.face), Math.cos(p.goal - p.face)); p.face += turn * (1 - Math.exp(-5 * dt)); p.turn = Math.PI - p.face; p.step += stride(p.speed) * dt;
   },
+  serve(p, t, dt) { // 통로를 오가고, 멈춰 서면 손에 든 단말기에 주문을 적는다
+    ACTS.browse(p, t, dt); const k = p.pause > 0 ? 1 : 0, tap = 0.012 * Math.max(0, wave(t, 7)) * k;
+    p.hands = k ? [{ at: [0.03 + 0.02 * wave(t, 1.3), 1.17 - tap, 0.31], want: 1, pole: [0.8, -1, -0.3] }, { at: [-0.075, 1.13, 0.29], want: 1, pole: [0.8, -1, -0.3] }] : [null, { at: [-0.17, 1.05, 0.24], want: 0.9, pole: [0.8, -1, -0.3] }]; if (k) p.nod = [0.3 - 0.26 * beat(t, 6, 0.4), 0.1 * wave(t, 0.6)];
+  },
 };
 
 // ── 가게 한 곳 ──────────────────────────────────────────────
@@ -188,7 +222,7 @@ const ACTS = {
 class Shop {
   constructor(shops, one, out) {
     const { at: [x, y], way: [ux, uy], base, wide, high, kind, seed, mall } = one, n = [uy, -ux], both = Math.fround(seed + (mall ? 1 : 0));
-    Object.assign(this, { one, n, show: 0, h: base + 0.04, deep: out.deep, mid: [x + (ux * wide) / 2, y + (uy * wide) / 2], power: 0, sunny: 0 });
+    Object.assign(this, { one, n, show: 0, h: base + 0.04, deep: out.deep, dim: out.dim, mid: [x + (ux * wide) / 2, y + (uy * wide) / 2], power: 0, sunny: 0 });
     const vec = (list, make) => Array.from({ length: list }, make);
     this.uniforms = {
       ...air, ...shops.shared, uFront: { value: new Vector4(wide, high, both, kind) }, uKind: { value: kind }, uDeep: { value: out.deep }, uHigh: { value: out.high }, uFace: { value: new Vector3(uy, 0, ux) }, uEye: { value: new Vector3(0, 0, 9) }, uRay: { value: new Vector3() }, uPower: { value: 0 }, uShow: { value: 0 }, uSunny: { value: 0 },
@@ -200,9 +234,9 @@ class Shop {
     this.folk = out.folk.map((w, i) => this.stand(w, i, shops.month));
   }
 
-  stand({ act, x, y, h, face: [fx, fy], focus, seat, path }, i, month) {
+  stand({ act, x, y, h, face: [fx, fy], focus, seat, path, apron }, i, month) {
     const { one: { at, way: [ux, uy], seed, hues }, n } = this, put = (a, b) => [at[0] + ux * a - n[0] * b, at[1] + uy * a - n[1] * b], [px, py] = put(x, y), face = Math.atan2(ux * fx - n[0] * fy, uy * fx - n[1] * fy), luck = part(seed * 97.3 + i * 0.377);
-    const vivid = hues.filter(Boolean).sort((a, b) => spread(b) - spread(a))[0], look = lookOf({ act, seat }, luck, vivid && spread(vivid) > 40 ? vivid : "#2C7A5B", month);
+    const vivid = hues.filter(Boolean).sort((a, b) => spread(b) - spread(a))[0], look = lookOf({ act, seat, apron }, luck, vivid && spread(vivid) > 40 ? vivid : "#2C7A5B", month, Math.floor(seed * 7919) + i);
     return { act, x: px, y: py, h: this.h + h, face, goal: face, turn: Math.PI - face, step: luck * 6, speed: 0, still: luck * 30, luck: [luck, part(luck * 7.1), part(luck * 13.7), part(luck * 3.3) * 0.5], look, seat, focus: focus && [...put(focus[0], focus[1]), this.h + focus[2]], path: path?.map(([a, b, c, d]) => [...put(a, b), ...put(c, d)]), leg: 0, room: this.room };
   }
 
@@ -273,7 +307,7 @@ export class Shops {
     const { stream } = this.tour;
     if (!this.shared.uPrint.value) {
       const { data, wide, high } = await stream.call("prints", { part: tier.level > 1 ? 1 : 2 }), t = new DataTexture(data, wide, high);
-      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); this.tour.renderer.initTexture(t); t.image.data = null; // 그래픽 카드로 넘긴 원본은 버린다
+      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); await new Promise((done) => stream.tray.push(...slices(this.tour.renderer, t), done)); // 큰 그림은 여러 화면에 나눠 올린다
       this.shared.uPrint.value = t; if (!this.tour.scene) return;
     }
     const { label, wide, high, seed, hues } = one, out = await stream.call("shop", { one: { label, wide, high, seed, hues } });
@@ -296,7 +330,7 @@ export class Shops {
       const u = s.uniforms, [x, y, z] = s.eye(eye), ahead = (s.mid[0] - eye.x) * ax + (s.mid[1] - eye.y) * ay;
       s.seen = s.mesh.visible = s.show > 0.01 && z > 0.29 && ahead > -s.one.wide / 2 - 0.5;
       if (!s.seen) continue;
-      u.uEye.value.set(x, y, z); u.uShow.value = s.room[3] = s.show; u.uPower.value = s.room[11] = s.power; u.uSunny.value = drift(u.uSunny.value, s.sunny, 0.2, 1);
+      u.uEye.value.set(x, y, z); u.uShow.value = s.room[3] = s.show; u.uPower.value = s.power; s.room[11] = s.power * s.dim; u.uSunny.value = drift(u.uSunny.value, s.sunny, 0.2, 1);
       const [ux, uy] = s.one.way; u.uRay.value.set(sun.x * ux - sun.z * uy, sun.y, sun.x * s.n[0] - sun.z * s.n[1]);
       u.uFeet.value.forEach((v, i) => { const p = s.folk[i]; if (!p) { v.z = 0; return; } const dx = p.x - s.one.at[0], dy = p.y - s.one.at[1]; v.set(dx * ux + dy * uy, dx * s.n[0] + dy * s.n[1], 1, p.h - s.h + (p.seat ? p.seat + 0.86 : 1.7) * p.look.size); }); // 자리와 머리끝의 높이
       for (const p of s.folk) rows.push([Math.hypot(p.x - eye.x, p.y - eye.y), p]);

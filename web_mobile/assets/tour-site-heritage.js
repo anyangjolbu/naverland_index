@@ -1,10 +1,10 @@
 // 오래된 도심의 건물들: 성균관 문묘와 명륜당, 마로니에공원의 붉은 벽돌집 둘, 세운상가와 낙원상가, 약현성당과 정동제일교회, 서울시의회, 절두산순교성지, 우정총국과 승동교회, 서울대 정문
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 생김새는 공개된 사진을 보고 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261227afar2";
-import { inset, long, mix, out, plant, sheet, shift, slab, STEEL } from "./tour-site-kit.js?v=20261227afar2";
-import { court, fence, hall, house, LIME, put, RED, wing } from "./tour-site-hanok.js?v=20261227afar2";
-import { spire, stairs } from "./tour-site-stone.js?v=20261227afar2";
-import { MADE, paint } from "./tour-world.js?v=20261227afar2";
+import { circle, rect } from "./tour-mason.js?v=20261227afar3";
+import { inset, long, mix, out, plant, sheet, shift, slab, STEEL } from "./tour-site-kit.js?v=20261227afar3";
+import { court, fence, hall, house, LIME, put, RED, wing } from "./tour-site-hanok.js?v=20261227afar3";
+import { spire, stairs } from "./tour-site-stone.js?v=20261227afar3";
+import { MADE, paint } from "./tour-world.js?v=20261227afar3";
 
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다
 const land = (m) => m.frame(0, 0, 1, 0, 0, 0.4); // 담장처럼 세상의 자리로 적는 것들

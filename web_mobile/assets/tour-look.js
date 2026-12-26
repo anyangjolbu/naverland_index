@@ -1,7 +1,7 @@
 // 3D 임장 시민의 옷장: 누가 어떤 몸에 무엇을 입고 무엇을 들었는지. 부위의 모양은 scripts/build_folk.py 로 묶은 tour/folk.bin.br 에서 읽는다(CC0, Quaternius).
 // 거리의 사람, 차에서 내리는 사람을 여기서 고른다. 모두 어른이다.
 import { Color } from "./vendor/three.js?v=188c";
-import { dice, mix } from "./tour-mold.js?v=20261227afar2";
+import { dice, mix } from "./tour-mold.js?v=20261227afar3";
 
 // ── 자료 ────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ export const fetchFolk = () => (kept ||= Promise.all([
 
 // ── 무늬와 색 ───────────────────────────────────────────────
 // 옷감의 무늬. 숫자는 tour-body.js의 셰이더가 같이 쓴다
-export const CLOTH = { plain: 0, zip: 1, suit: 2, padded: 3, check: 4, stripe: 5, flower: 6, knit: 7, safety: 8, button: 9, blocks: 10, camo: 11, mark: 12, denim: 13, coat: 14, side: 15, cargo: 16, pin: 17, uniform: 18 };
+export const CLOTH = { plain: 0, zip: 1, suit: 2, padded: 3, check: 4, stripe: 5, flower: 6, knit: 7, safety: 8, button: 9, blocks: 10, camo: 11, mark: 12, denim: 13, coat: 14, side: 15, cargo: 16, pin: 17, uniform: 18, apron: 19 };
 
 const SKIN = ["#E8BC9A", "#E0AE8A", "#EDC7A8", "#D49E7A", "#C98F6B"], DARK = ["#17120F", "#1D1613", "#2A1E18"], DYED = ["#3B261A", "#5A3A24", "#2E1C1A", "#6E4A2E"], SALT = ["#4A4644", "#6B6764", "#3A3635"], GREY = ["#8E8B88", "#B9B6B2", "#D9D7D3"];
 
@@ -53,6 +53,10 @@ const MEN = {
   chauffeur: (d) => ({ parts: ["suit", "inner", "collar", "tie", "slacks", "dress", d.any(["crop", "slick"])], top: "#17181C", weave: "suit", shirt: "#F1F2F4", tie: "#17181C", pants: "#17181C", shoe: "#0F0D0B", hair: d.any(DARK), age: d.some(0.3, 0.6), fat: d.some(-0.1, 0.4) }),
   flashy: (d) => ({ ...d.any([{ top: "#E9E4DA", pants: "#E9E4DA", shirt: "#1B1D21" }, { top: "#7A1F2B", pants: "#17181C", shirt: "#17181C" }, { top: "#1D3A5E", pants: "#E6E2D8", shirt: "#F2F0EA" }]), parts: ["suit", "inner", "slim", "sneaker", d.any(["slick", "parted", "dandy"]), "shades"], weave: "suit", shoe: "#F2F0EA", hair: d.any([DARK[0], DYED[1]]), fat: d.some(-0.3, 0), says: "rich" }),
   // 가게에서 일하는 사람(tour-shops.js)
+  barista: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"]]), d.any(["slacks", "jeans"]), "sneaker", d.any(["dandy", "parted", "crop"]), d.odds(0.3) && "glasses", d.odds(0.2) && "beard"], ...d.any(["#F0EDE6", "#1D1E22", "#7F8A92"].map((c) => ({ top: c, shirt: c }))), weave: "apron", stitch: "apron", pants: d.any(["#1D1E22", "#2B3448"]), cloth: "apron", shoe: d.any(["#ECEAE4", "#1D1E22"]) }),
+  cook: (d) => ({ parts: ["shirt", "collar", "slacks", "sneaker", "under", "cap", d.odds(0.25) && "glasses"], shirt: d.any(["#F2F1EC", "#F2F1EC", "#26282C"]), stitch: "apron", pants: d.any(["#26282C", "#3A3B40"]), cloth: "apron", shoe: "#1D1E22", hat: d.any(["#F2F1EC", "#1D1E22"]), hair: d.any([...DARK, ...SALT]), age: d.some(0.2, 0.75), fat: d.some(0, 0.7) }),
+  waiter: (d) => ({ parts: ["tee", "fore", "slacks", "sneaker", d.any(["dandy", "parted", "crop"])], top: d.any(["#1D1E22", "#E9E6DF", "#3A4048"]), weave: "apron", pants: d.any(["#1D1E22", "#2B2D33"]), cloth: "apron", shoe: d.any(["#ECEAE4", "#1D1E22"]) }),
+  pharmacist: (d) => ({ parts: ["coat", "inner", "collar", "slacks", "dress", d.any(["parted", "slick", "crop"]), d.odds(0.6) && "glasses", d.odds(0.4) && "tie"], top: "#F7F8F8", weave: "suit", shirt: d.any(["#DCE6F0", "#EEF0F2"]), stitch: "button", pants: "#2E323A", shoe: "#1A1613", tie: "#2B4A6A", hair: d.any([...DARK, ...SALT]), age: d.some(0.2, 0.7) }),
   barber: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"]]), d.any(["slacks", "jeans"]), "sneaker", d.any(["dandy", "parted", "slick"]), d.odds(0.3) && "beard", d.odds(0.25) && "glasses"], top: d.any(["#1A1B1E", "#ECE9E2", "#2F3238"]), shirt: d.any(["#1D1E22", "#ECE9E2"]), stitch: "button", pants: d.any(["#1D1E22", "#3A3B40"]), shoe: d.any(["#ECEAE4", "#1D1E22"]), hair: d.any([...DARK, DYED[1], DYED[3]]) }),
   cashier: (d) => ({ parts: ["shirt", "vest", "collar", "jeans", "sneaker", d.any(["dandy", "parted", "crop"]), d.odds(0.4) && "glasses"], top: "#2C7A5B", weave: "plain", shirt: d.any(["#F0EEE8", "#2B2D33"]), stitch: "button", pants: d.any(["#2B3448", "#1F2126"]), cloth: "denim", shoe: "#ECEAE4" }),
   agent: (d) => ({ parts: ["shirt", "collar", d.odds(0.7) && "tie", "slacks", "dress", d.any(["crop", "slick", "parted"]), d.odds(0.6) && "glasses"], shirt: d.any(["#EEF0F2", "#CFDDEC", "#E9E2D2"]), stitch: "button", pants: d.any(["#2A2C31", "#3A3F4A"]), shoe: "#1A1613", tie: d.any(["#24406E", "#7A2230", "#3F4E3A"]), hair: d.any([...DARK, ...SALT]), age: d.some(0.3, 0.7), fat: d.some(0, 0.7) }),
@@ -73,6 +77,10 @@ const WOMEN = {
   driver: (d) => ({ parts: ["hoodie", "slacks", "sneaker", d.any(["long", "bob", "pony"]), d.odds(0.4) && "shades"], top: d.any(["#D9C6A8", "#6E7F92", "#A9808A", "#2E3138"]), weave: "knit", pants: d.any(["#2B2D33", "#D8D2C4"]), shoe: "#EFEDE8", age: d.some(0.1, 0.45) }),
   heiress: (d) => ({ ...d.any([{ top: "#F0ECE4", pants: "#F0ECE4", shirt: "#1D1E22" }, { top: "#A3243A", pants: "#17181C", shirt: "#17181C" }, { top: "#1D1E22", pants: "#1D1E22", shirt: "#C9A46A" }]), parts: ["suit", "inner", "slim", "boot", d.any(["long", "bob"]), "shades"], weave: "suit", shoe: "#17130F", hair: d.any([DARK[0], DYED[3]]), makeup: 1, says: "rich" }),
   // 가게에서 일하는 사람
+  baker: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"]]), d.any(["slim", "slacks"]), "sneaker", d.any(["pony", "bun", "bob"]), d.odds(0.25) && "glasses"], ...d.any(["#F2EFE8", "#1D1E22", "#C9B7A2"].map((c) => ({ top: c, shirt: c }))), weave: "apron", stitch: "apron", pants: d.any(["#1D1E22", "#2B3448"]), cloth: "apron", shoe: d.any(["#ECEAE4", "#1D1E22"]) }),
+  matron: (d) => ({ parts: ["shirt", "loose", "sneaker", d.any(["perm", "perm", "bun"]), d.odds(0.3) && "glasses"], shirt: d.any(["#E8C9D2", "#C7D8E8", "#E9E2C8", "#D9CFC0"]), stitch: "apron", pants: d.any(["#3A3340", "#2B2D33"]), cloth: "apron", shoe: d.any(["#ECEAE4", "#8C3A44"]), hair: d.any([...DARK, ...SALT]), age: d.some(0.5, 0.85), fat: d.some(0.2, 0.7) }),
+  waitress: (d) => ({ parts: ["tee", "fore", d.any(["slim", "slacks"]), "sneaker", d.any(["pony", "bun", "bob"])], top: d.any(["#1D1E22", "#E9E6DF", "#4A5160"]), weave: "apron", pants: d.any(["#1D1E22", "#2B2D33"]), cloth: "apron", shoe: d.any(["#ECEAE4", "#1D1E22"]) }),
+  druggist: (d) => ({ parts: ["coat", "inner", "collar", "slacks", "flat", "foot", d.any(["bob", "pony", "bun", "long"]), d.odds(0.45) && "glasses"], top: "#F7F8F8", weave: "suit", shirt: d.any(["#DCE6F0", "#F0E2DC", "#EEF0F2"]), stitch: "button", pants: d.any(["#2E323A", "#5A5E66"]), shoe: "#EDEBE6", age: d.some(0.15, 0.6) }),
   stylist: (d) => ({ parts: [...d.any([["tee", "fore"], ["shirt", "collar"], ["hoodie"]]), d.any(["slim", "slacks"]), "sneaker", d.any(["long", "pony", "bob", "bun"])], top: d.any(["#1A1B1E", "#E9E4DA", "#B9A08A", "#34363C"]), shirt: d.any(["#1D1E22", "#F0ECE4"]), stitch: "button", weave: "plain", pants: d.any(["#1D1E22", "#2E3138"]), shoe: d.any(["#ECEAE4", "#1D1E22"]), hair: d.any([DARK[0], ...DYED]), makeup: d.some(0.6, 1) }),
   clerk: (d) => ({ parts: ["shirt", "vest", "jeans", "sneaker", d.any(["pony", "bob", "bun"]), d.odds(0.35) && "glasses"], top: "#2C7A5B", weave: "plain", shirt: d.any(["#F0EEE8", "#D9DEE6"]), stitch: "button", pants: d.any(["#2B3448", "#202226"]), cloth: "denim", shoe: "#ECEAE4" }),
   broker: (d) => ({ parts: ["suit", "inner", "collar", "slacks", "flat", "foot", d.any(["bob", "bun", "long"]), d.odds(0.35) && "glasses"], ...d.any([{ top: "#2A2C33", pants: "#2A2C33" }, { top: "#5A6A82", pants: "#2E3440" }, { top: "#8C5A5E", pants: "#33302F" }]), weave: "suit", shirt: "#F4F2EE", shoe: "#17130F", age: d.some(0.2, 0.6) }),
