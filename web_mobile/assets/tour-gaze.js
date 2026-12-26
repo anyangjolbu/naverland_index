@@ -31,7 +31,7 @@ export class Gaze {
       if (x || y) pad.looking = pad.touched = performance.now();
     });
     on(view, "pointerdown", (e) => { if (e.pointerType === "mouse" && !e.button) this.catch(); });
-    on(window, "keydown", (e) => { if (!this.loose && !e.ctrlKey && !e.metaKey && !e.altKey && WALK.test(e.code)) this.catch(); });
+    on(window, "keydown", (e) => { if (!this.loose && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target?.tagName || "") && !e.target?.isContentEditable && WALK.test(e.code)) this.catch(); });
     on(document, "mousedown", (e) => {
       if (!this.caught) return;
       if (e.button === 0) pad.pull(true); else if (e.button === 2) pad.sight = true; else if (e.button === 1) middle();

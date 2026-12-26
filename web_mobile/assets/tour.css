@@ -422,3 +422,65 @@ body.tour-on > :not(.tour, .visit-wait) { visibility: hidden; } /* 가려진 화
 /* 동승 중에는 걷기 전용 스틱·단추를 숨겨 1인칭·내리기 화면을 깔끔하게 유지 */
 .tour[data-mp-ride="1"] .tour-stick,
 .tour[data-mp-ride="1"] .tour-pad:not(.tour-wheel) :is([data-do="jump"], [data-do="gun"], [data-do="hit"], [data-do="board"]) { display: none; }
+
+/* 멀티플레이 2단계 다: 방 채팅, 말풍선, 친구 글 숨기기 */
+.tour:not([data-mp-room="1"]) :is(.tour-chat-btn, .tour-chat-feed, .tour-chat-back, .tour-chat-box),
+.tour[data-mp-chat="1"] :is(.tour-chat-btn, .tour-chat-feed) { display: none !important; }
+.tour[data-mode="fly"] :is(.tour-chat-btn, .tour-chat-feed) { opacity: 0; pointer-events: none; }
+.tour-mp-input { font-size: 16px; }
+.tour-mp-mute { flex: none; height: 30px; padding: 0 9px !important; border-radius: 9px; background: rgba(255, 255, 255, 0.14) !important; font-size: 11.5px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.88) !important; white-space: nowrap; }
+.tour-mp-mute.on { background: rgba(239, 68, 68, 0.28) !important; color: #FCA5A5 !important; }
+
+/* 말풍선: 친구 이름표 바로 위에 HTML로 띄운다 */
+.tour-tag.peer { overflow: visible; }
+.tour-bubble { position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(calc(-50% + var(--off, 0px))); width: max-content; max-width: 210px; padding: 5px 10px; border-radius: 13px; background: rgba(255, 255, 255, 0.96); color: #14181E; font-size: 13px; font-weight: 700; line-height: 1.3; white-space: normal; word-break: break-word; text-align: left; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38); pointer-events: none; animation: tour-shout 0.2s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.tour-bubble::after { content: ""; position: absolute; left: calc(50% - var(--off, 0px)); bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: rgba(255, 255, 255, 0.96); }
+
+/* 채팅 열기 단추 & 최근 4줄 겹침 표시 (조이스틱·점프/총·지도·속도계·내리기와 겹치지 않는 자리) */
+.tour-chat-btn { position: absolute; left: var(--left); bottom: calc(var(--bottom) + 178px); height: 38px; padding: 0 13px 0 11px !important; display: flex; align-items: center; gap: 6px; border-radius: 19px; background: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line), 0 4px 14px rgba(0, 0, 0, 0.3); font-size: 13px !important; font-weight: 800 !important; white-space: nowrap; transition: opacity 0.25s; }
+.tour-chat-btn svg { width: 18px; height: 18px; }
+.tour-chat-btn:active { background: rgba(60, 70, 82, 0.85) !important; }
+.tour.desk .tour-chat-btn[data-key]::after { position: static; margin-left: 4px; }
+.tour-chat-feed { position: absolute; left: var(--left); top: calc(var(--top) + 186px); max-width: min(260px, calc(100% - 178px)); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.tour-chat-line { width: fit-content; max-width: 100%; padding: 3px 8px; border-radius: 9px; background: rgba(13, 17, 23, 0.62); font-size: 12px; line-height: 1.32; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); word-break: break-word; transition: opacity 0.8s ease; }
+.tour-chat-line.dim { opacity: 0.28; }
+.tour-chat-line b { color: #7DD3FC; font-weight: 800; margin-right: 5px; }
+
+/* 채팅 입력·기록 창 (모바일 자판 위 visualViewport 추적, 입력 글자 16px 고정) */
+.tour-chat-back { position: fixed; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.18); pointer-events: auto; }
+.tour-chat-box { position: fixed; left: var(--left); right: var(--right); bottom: calc(var(--bottom) + 10px); z-index: 5; max-width: 460px; max-height: 260px; margin: 0 auto; display: flex; flex-direction: column; border-radius: 18px; background: rgba(16, 22, 30, 0.94); border: 1px solid var(--line); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52); pointer-events: auto; }
+.tour-chat-box header { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+.tour-chat-box header b { font-size: 14px; font-weight: 800; }
+.tour-chat-box header button { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; }
+.tour-chat-box header svg { width: 18px; height: 18px; }
+.tour-chat-log { flex: 1; min-height: 54px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; scrollbar-width: none; }
+.tour-chat-log::-webkit-scrollbar { display: none; }
+.tour-chat-item { font-size: 13.5px; line-height: 1.4; color: rgba(255, 255, 255, 0.94); word-break: break-word; user-select: text; -webkit-user-select: text; }
+.tour-chat-item b { color: #7DD3FC; font-weight: 800; margin-right: 6px; }
+.tour-chat-item.self b { color: var(--amber); }
+.tour-chat-empty { font-size: 12.5px; color: rgba(255, 255, 255, 0.58); padding: 6px 2px; }
+.tour-chat-form { display: flex; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.tour-chat-input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.1); color: #fff; font-family: inherit; font-size: 16px; line-height: 1.25; font-weight: 600; user-select: text; -webkit-user-select: text; }
+.tour-chat-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+.tour-chat-send { flex: none; height: 42px; padding: 0 15px !important; border-radius: 12px; background: var(--amber) !important; color: #201703 !important; font-size: 14px !important; font-weight: 800 !important; white-space: nowrap; }
+
+/* 360x640 등 좁은 세로 폰 */
+@media (max-width: 389px) {
+  .tour-chat-btn { bottom: calc(var(--bottom) + 176px); height: 36px; padding: 0 11px 0 9px !important; font-size: 12.5px !important; }
+  .tour-chat-feed { top: calc(var(--top) + 168px); max-width: calc(100% - 172px); }
+  .tour-chat-line { font-size: 11.5px; padding: 2px 7px; }
+}
+/* 844x390 등 가로로 든 폰 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .tour-chat-btn { left: calc(var(--left) + 190px); bottom: calc(var(--bottom) + 14px); }
+  .tour-chat-feed { left: calc(var(--left) + 190px); top: calc(var(--top) + 68px); bottom: auto; max-width: 280px; }
+  .tour-chat-box { max-width: 440px; }
+}
+/* PC 화면 */
+.tour:not(.desk)[data-mode="drone"] .tour-chat-btn { bottom: calc(var(--deck, calc(var(--bottom) + 28px)) + 148px); }
+.tour:not(.desk)[data-mode="home"] .tour-chat-btn { top: calc(var(--top) + 126px); bottom: auto; }
+.tour.desk .tour-chat-btn { left: var(--left); bottom: calc(var(--bottom) + 58px); }
+.tour.desk .tour-chat-feed { left: var(--left); top: auto; bottom: calc(var(--bottom) + 104px); max-width: 320px; }
+.tour.desk .tour-keys:not([hidden]) ~ .tour-chat-btn,
+.tour.desk .tour-keys:not([hidden]) ~ .tour-chat-feed { left: calc(var(--left) + 292px); }
+.tour.desk .tour-chat-box { left: var(--left); right: auto; bottom: calc(var(--bottom) + 58px); margin: 0; width: 360px; max-height: 300px; }

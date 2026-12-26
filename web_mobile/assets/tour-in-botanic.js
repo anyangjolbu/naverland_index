@@ -1,7 +1,7 @@
 // 서울식물원 온실의 안: 동쪽 문간으로 들어가면 가운데가 접시처럼 꺼진 유리 지붕 밑에 열대관이 열리고, 유리 칸막이 너머가 지중해관이다.
 // 한가운데 기둥집에서 나무처럼 뻗는 흰 살, 벌집 꼴 지붕, 세모로 엮은 유리벽, 못과 콘크리트 길, 나무 위로 도는 하늘다리는 공개된 사진의 모습을 따랐다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261226mp6";
-import * as D from "./tour-decor.js?v=20261226mp6";
+import { box4, dice, skin } from "./tour-nook.js?v=20261226shops1";
+import * as D from "./tour-decor.js?v=20261226shops1";
 
 // 문은 겉모습(tour-site-outer.js의 botanic)의 동쪽 문간 [a 51.5, b 0]. 안의 x는 b, y는 51.61 - a. 온실의 가운데는 [0, 51.61]
 export const SITE = {
