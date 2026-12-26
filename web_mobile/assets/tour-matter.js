@@ -1,6 +1,6 @@
 // 3D 임장의 사진 재료: 아스팔트, 잔디, 보도블록, 벽돌, 콘크리트, 나무껍질, 잎, 구름.
 // 그림은 scripts/build_matter.py가 CC0 사진을 묶어 만든다. 여기서는 받아서 텍스처로 올리고, 셰이더에서 꺼내 쓰는 함수를 둔다.
-import { soon, tier } from "./tour-tier.js?v=20261226offers3";
+import { soon, tier } from "./tour-tier.js?v=20261226inside7";
 import {
   BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3,

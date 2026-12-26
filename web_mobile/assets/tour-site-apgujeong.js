@@ -1,10 +1,10 @@
 // 압구정의 백화점: 갤러리아 명품관 웨스트와 이스트, 현대백화점 압구정본점
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { rect } from "./tour-mason.js?v=20261226offers3";
-import { awning, inset, mass, mix, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226offers3";
-import { put } from "./tour-site-hanok.js?v=20261226offers3";
-import { cornice, crown } from "./tour-site-stone.js?v=20261226offers3";
-import { MADE, paint } from "./tour-world.js?v=20261226offers3";
+import { rect } from "./tour-mason.js?v=20261226inside7";
+import { awning, inset, mass, mix, plant, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside7";
+import { put } from "./tour-site-hanok.js?v=20261226inside7";
+import { cornice, crown } from "./tour-site-stone.js?v=20261226inside7";
+import { MADE, paint } from "./tour-world.js?v=20261226inside7";
 
 const near = (m) => m.lod < 2, STONE = paint("#CBBEA6", MADE.stone), JET = paint("#23272A", MADE.metal);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; };
