@@ -2,7 +2,7 @@
 // 벽은 선분으로, 사람은 원으로 본다. 좌표는 동쪽 x, 북쪽 y, 높이 h(m).
 import { bytes, cutAt, cutsOf, FOOTBRIDGE, inside, spans } from "./tour-world.js?v=20261226span4";
 import { ISLET } from "./tour-sight.js?v=20261226span4";
-import { laid } from "./tour-span.js?v=20261226span4";
+import { laid, SKIRT } from "./tour-span.js?v=20261226span4";
 import { postsOf } from "./tour-town.js?v=20261226span4";
 
 const ROAD = 0; // tour-span.js의 찻길 다리
@@ -128,7 +128,7 @@ export class Footing {
   }
 
   // 다리 위에 선 몸(발의 높이 h)이 지나쳐도 되는 벽인지: 땅에서부터 선 것과, 높이가 다른 옆 다리의 난간
-  below(w, h) { return w.rail ? w.high - 1 - h > 1.2 : w.low < -50; }
+  below(w, h) { return w.rail === true ? w.high - 1 - h > 1.2 : w.low < -50; }
 
   // 조각마다 따로 지은 벽을 이어 붙인 다음에 솎는다: 옆 조각의 다리를 알고 나면 없어야 할 난간과, 그 다리를 뚫고 서는 나무와 가로등
   sift(walls) {
@@ -136,6 +136,7 @@ export class Footing {
     return spans ? walls.filter((w) => {
       if (!w.rail && !(w.thin && w.low < -50 && w.ax === w.bx && w.ay === w.by)) return true;
       const x = (w.ax + w.bx) / 2, y = (w.ay + w.by) / 2;
+      if (w.rail === SKIRT) { let road = false; spans.over(x, y, (top, { kind }) => { if (kind === ROAD && Math.abs(top - w.high) < 1.8) road = true; }); return !road; }
       return w.rail ? !spans.shared(x, y, w.high - 1, -1) : spans.room(x, y, ground.at(x, y), 0.4) > w.top - ground.at(x, y);
     }) : walls;
   }

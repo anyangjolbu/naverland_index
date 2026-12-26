@@ -5,6 +5,7 @@ import { tier } from "./tour-tier.js?v=20261226span4";
 import { MADE, paint } from "./tour-world.js?v=20261226span4";
 
 const [ROAD, FOOT, RAIL, STAIRS, CYCLE] = [0, 1, 2, 3, 4], CELL = 40, NEAR = 950;
+export const SKIRT = 2; // 물가에 깐 길의 옆벽과 난간. 다리의 난간은 true다
 const THICK = [1.1, 0.5, 1.4, 0.35], RAILING = [0.95, 1.1, 0.9, 1], LEVEL = 1.6; // 판의 두께, 난간의 높이, 이보다 높이가 다르면 다른 층이다(m)
 export const laid = ({ kind }) => kind >= CYCLE; // 다리가 아니라 땅에 깐 길인지: 자전거길 4, 산책로 5
 
@@ -46,13 +47,13 @@ export class Spans {
   }
 
   // 난간이 다른 판을 가로막지 않는지: 이 자리에 높이가 비슷한 다른 판이 있는지. 찻길은 바깥쪽 차로의 차가 스치지 않게 가장자리 밖 조금까지 본다
-  shared(x, y, h, n) {
+  shared(x, y, h, n, own = 0) {
     for (const [m, i] of this.cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || []) {
       const d = this.list[m];
-      if (m === n || laid(d)) continue;
+      if ((m === n && Math.abs(i - own) < 4) || laid(d)) continue; // 한 바퀴 돌아 저를 다시 만나는 고리도 있다
       const [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, to = Math.min(l, Math.max(0, s)), off = Math.abs((x - ax) * uy - (y - ay) * ux), gap = Math.abs(d.top[i] + ((d.top[i + 1] - d.top[i]) * to) / (l || 1) - h);
       if (gap < LEVEL && off < d.half - 0.3 && s > -0.4 && s < l + 0.4) return true;
-      if (d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < d.half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
+      if (m !== n && d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < d.half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
     }
     return false;
   }
@@ -60,7 +61,7 @@ export class Spans {
   // i번째 마디의 난간이 서는 토막들 [from, to](0~1). 진입로가 드나드는 자리는 비운다
   rails(n, i, k) {
     const d = this.list[n], [a, b] = [i, i + 1].map((j) => [d.pts[j][0] + d.side[j][0] * d.half * k, d.pts[j][1] + d.side[j][1] * d.half * k]), parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))), out = [];
-    const free = Array.from({ length: parts + 1 }, (_, p) => { const t = p / parts; return !this.shared(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, d.top[i] + (d.top[i + 1] - d.top[i]) * t, n); });
+    const free = Array.from({ length: parts + 1 }, (_, p) => { const t = p / parts; return !this.shared(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, d.top[i] + (d.top[i + 1] - d.top[i]) * t, n, i); });
     for (let p = 0; p < parts; p++) {
       if (!free[p] || !free[p + 1]) continue;
       const last = out[out.length - 1];
@@ -100,8 +101,8 @@ export class Spans {
     this.list.forEach((d, n) => {
       if (laid(d)) {
         for (const { a, b, tops, lows, deep, open, rail } of this.skirts(n, ground)) if (!open && deep > 0.6) {
-          out.push([a, b, Math.min(...lows) - 3, Math.min(...tops) - 0.05, 0, false, false]);
-          if (rail) out.push([a, b, Math.min(...lows) - 3, Math.max(...tops) + 1.05, 0.05, true, false]);
+          out.push([a, b, Math.min(...lows) - 3, Math.min(...tops) - 0.05, 0, false, SKIRT]);
+          if (rail) out.push([a, b, Math.min(...lows) - 3, Math.max(...tops) + 1.05, 0.05, true, SKIRT]);
         }
         return;
       }
