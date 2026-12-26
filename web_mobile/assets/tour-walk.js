@@ -185,7 +185,14 @@ export class Footing {
     this.spans?.over(x, y, (top, d) => { if (d.kind === ROAD && Math.abs(top - h) < 0.45) bed = Math.max(bed ?? -1e9, top); });
     if (land !== null && !(bed !== null && land > bed)) offer(land, "land");
     for (const d of this.decks) if (x > d.box[0] && x < d.box[2] && y > d.box[1] && y < d.box[3] && d.on(x, y)) offer(d.top, "deck");
-    this.spans?.over(x, y, (top, d) => { if (laid(d)) { offer(top, "land"); return; } offer(top, "deck"); if (h < top - 1.8) roof = Math.min(roof, top - 1.2); });
+    let path = -1e9, road = false; // path: 땅에 깐 길. 그 속에는 설 수 없으니, 땅 높이에서 물어도 길 위로 올려 준다
+    this.spans?.over(x, y, (top, d) => {
+      if (laid(d)) { offer(top, "land"); path = Math.max(path, top); return; }
+      if (d.kind === ROAD && Math.abs(top - h) < 3) road = true;
+      offer(top, "deck");
+      if (h < top - 1.8) roof = Math.min(roof, top - 1.2);
+    });
+    if (path > best && !road && h > this.ground.at(x, y) - 1) { best = path; place = "land"; }
     for (const fly of this.flyovers) {
       const top = fly.deck(x, y);
       if (top === null) continue;

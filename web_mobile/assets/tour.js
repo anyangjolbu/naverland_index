@@ -551,7 +551,7 @@ class Tour {
 
   ready() {
     const { data, stream } = this, side = data.start[2], [x, y] = stream ? stream.spot : data.start, face = side * RAD;
-    this.me = { x, y, h: this.ground.at(x, y), vx: 0, vy: 0, vh: 0, up: false, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
+    this.me = { x, y, h: this.footing.base(x, y), vx: 0, vy: 0, vh: 0, up: false, on: null, face, turn: Math.PI - face, step: 0, speed: 0, still: 0, air: 0, ride: 0, bank: 0, side: 0, size: 1, luck: [0.5, 0.5, 0.2, 1] };
     this.view = { heading: face, pitch: 0.09, far: 3.9, back: 1, lean: 0, gap: 3.9, zoom: 1, near: 1 }; // lean: 총을 들어 어깨 뒤로 다가선 정도, gap: 눈에서 나까지, zoom: 1인칭에서 당겨 보는 배율, near: 단추를 누르고 있는 동안 더 당기는 몫
     this.pivot = { ...this.me };
     this.eye = { x: 0, y: 0, h: 900, heading: 0, pitch: -Math.PI / 2, fov: 60 };
@@ -1280,7 +1280,7 @@ class Tour {
   standHigh(x, y) { // 지하보도나 다리 위면 그 바닥, 아니면 땅
     for (const t of this.footing.tunnels) { const f = this.footing.under(t, x, y); if (f !== null && f < this.ground.at(x, y)) return f; }
     for (const d of this.footing.decks) if (d.top < 0 && d.on(x, y)) return d.top;
-    return this.ground.at(x, y);
+    return this.footing.base(x, y);
   }
 
   travel(place) { // 인공위성 높이로 올랐다가 그 자리로 내려온다
