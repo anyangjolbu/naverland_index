@@ -1,25 +1,16 @@
 {
+  // The first step of the move: Cloudflare sends pages and 3D pieces (free), the server stays on Railway. Next step: server.jsonc
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "gta-imjang",
-  "main": "worker.js",
+  "main": "front.js",
   "compatibility_date": "2026-12-20",
   "workers_dev": true,
+  "build": { "command": "node build.mjs" }, // so a deploy needs no other command than wrangler deploy
   "assets": {
     "directory": "made/public",
     "binding": "ASSETS",
     "html_handling": "none",
     "run_worker_first": true
   },
-  "containers": [
-    {
-      "class_name": "Home",
-      "scheduling_policy": "durable_object",
-      "images": { "app": { "dockerfile": "Dockerfile", "build_context": ".." } }
-    }
-  ],
-  "durable_objects": { "bindings": [{ "name": "HOME", "class_name": "Home" }] },
-  "exports": { "Home": { "type": "durable-object", "storage": "sqlite" } },
-  // 09:50 to 23:50 in Seoul, the hours in which new deals and statistics come out
-  "triggers": { "crons": ["50 0-14 * * *"] },
   "observability": { "enabled": true }
 }

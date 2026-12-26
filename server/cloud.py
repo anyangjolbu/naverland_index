@@ -1,6 +1,6 @@
 """Runs the app on Cloudflare: ``python -m server.cloud`` is what the container there starts.
 
-The container is switched off when nobody is there, and its disk is empty after every start. ``cloudflare/worker.js``
+The container is switched off when nobody is there, and its disk is empty after every start. ``cloudflare/home.js``
 stands in front of it, keeps the app's data and is the only one who can reach this server. It hands the data over before
 the first request, asks every few seconds whether something has changed, and takes the new data back. The addresses for
 that begin with /_home/ and are never passed on from outside.

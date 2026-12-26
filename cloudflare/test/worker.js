@@ -1,5 +1,6 @@
 // The real front and the real Home, but the container is a Python process of this PC, held by run.mjs.
-import front, { Home as Real, TIMES } from "../worker.js";
+import front from "../front.js";
+import { Home as Real, TIMES } from "../home.js";
 
 Object.assign(TIMES, { look: 500, idle: 4000, least: 1500 });
 
