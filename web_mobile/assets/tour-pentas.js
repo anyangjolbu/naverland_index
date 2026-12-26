@@ -1,9 +1,9 @@
 // 3D 임장: 래미안 원펜타스의 생김새. 짙은 청회색 슬레이트 바탕에 층마다 두른 구릿빛 턱, 모서리의 물결 리브, V자 스카이브릿지.
 // 적는 법은 tour-cell.js(칸과 글)와 tour-tower.js(조각과 연장)의 머리에 있다. 길이는 m, 층의 바닥이 0이다.
-import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226mp6";
-import { STAIR } from "./tour-facade.js?v=20261226mp6";
-import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261226mp6";
-import { paint, sides } from "./tour-world.js?v=20261226mp6";
+import { GRAVEL, SEDUM, SHEET, slit, storeys, win } from "./tour-cell.js?v=20261226inside11";
+import { STAIR } from "./tour-facade.js?v=20261226inside11";
+import { pentasBridge, pentasFoot, pentasWave } from "./tour-mark.js?v=20261226inside11";
+import { paint, sides } from "./tour-world.js?v=20261226inside11";
 
 const T = 3.05, LOW = 0.28, HIGH = 2.68;
 const clear = paint("#9FB4C2"), railTint = paint("#7A96A8");

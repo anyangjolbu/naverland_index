@@ -1,10 +1,10 @@
 // 종로의 큰 건물: 국립현대미술관 서울과 종친부, 헌법재판소, 조계사, 천도교 중앙대교당, 운현궁과 양관, 서울역사박물관, 경희궁
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 위키미디어의 사진을 보고 만들었다. 사진이 모자란 뒷면과 옥상은 어림이다.
-import { circle, rect } from "./tour-mason.js?v=20261226mp6";
-import { awning, inset, long, mass, mix, out, plant, sheet, shift, slab, WHITE } from "./tour-site-kit.js?v=20261226mp6";
-import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226mp6";
-import { cornice, dome, gable, pillar, stairs } from "./tour-site-stone.js?v=20261226mp6";
-import { MADE, paint } from "./tour-world.js?v=20261226mp6";
+import { circle, rect } from "./tour-mason.js?v=20261226inside11";
+import { awning, inset, long, mass, mix, out, plant, sheet, shift, slab, WHITE } from "./tour-site-kit.js?v=20261226inside11";
+import { balustrade, court, fence, GRANITE, hall, house, put, WOOD, wing } from "./tour-site-hanok.js?v=20261226inside11";
+import { cornice, dome, gable, pillar, stairs } from "./tour-site-stone.js?v=20261226inside11";
+import { MADE, paint } from "./tour-world.js?v=20261226inside11";
 
 const near = (m) => m.lod < 2, PI = Math.PI, INK = paint("#25282A", MADE.metal), SMOKE = paint("#59666C", 0.16), CREAM = paint("#CBC3B1", MADE.stone), PLASTER = paint("#D9D6CD", MADE.stone), POLE = paint("#A9ADAE", MADE.metal), BRASS = paint("#A5884F", MADE.metal);
 const level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

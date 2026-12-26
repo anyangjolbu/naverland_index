@@ -3,12 +3,12 @@
 // 세워 둔 차(tour-park.js)는 가까운 것만 같은 몸으로 그린다. 건드리거나 올라타면 그때부터 달리는 차의 하나가 된다.
 // 걷는 사람은 무적이다. 세게 부딪히면 사람은 그대로 서 있고 차가 우그러져 멎었다가, 비상등을 켠 채 절뚝이며 떠난다.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedBufferAttribute, ShaderMaterial } from "./vendor/three.js?v=188c";
-import { AIR, air } from "./tour-air.js?v=20261226mp6";
-import { flatShadow } from "./tour-body.js?v=20261226mp6";
-import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226mp6";
-import { bend, weave } from "./tour-lane.js?v=20261226mp6";
-import { dice, Herd } from "./tour-mold.js?v=20261226mp6";
-import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226mp6";
+import { AIR, air } from "./tour-air.js?v=20261226inside11";
+import { flatShadow } from "./tour-body.js?v=20261226inside11";
+import { CARS, carGeometry, carMaterial, DOORS, doorGeometry } from "./tour-car.js?v=20261226inside11";
+import { bend, weave } from "./tour-lane.js?v=20261226inside11";
+import { dice, Herd } from "./tour-mold.js?v=20261226inside11";
+import { brush, BODY, HOOD, TALL } from "./tour-walk.js?v=20261226inside11";
 
 const hold = (v, a, b) => Math.min(b, Math.max(a, v));
 const swing = (t, stiff, quick) => Math.exp(-stiff * t) * Math.sin(quick * t); // 한 번 흔들리고 잦아드는 움직임
