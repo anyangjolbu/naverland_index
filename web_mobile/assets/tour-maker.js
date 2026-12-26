@@ -39,6 +39,8 @@ import { buildRails, buildTunnels, cutsOf, inside, Pile } from "./tour-world.js?
 import { layYard } from "./tour-yard.js?v=20261226mark9";
 
 const SIDE = 400, TILE = 800, HALF = 204.8; // HALF: 조각의 땅 그림이 닿는 데. 옆 조각과 조금 겹친다
+
+import { entries } from "./tour-homes.js?v=20261226mark9"; // 걸어 들어갈 공동현관
 const NONE = { blocks: [], bridges: [], tunnels: [], fountain: [], landmarks: [], spots: [], sights: [], booth: "", name: "" };
 const BARE = { bands: [], isles: [], flyovers: [] };
 
@@ -306,6 +308,7 @@ async function near(name, model, ox, oy) {
     trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)),
     paths: model.paths.map((flat) => out.ring(unring(flat))), panels: signs.panels.map((p) => ({ ...p, a: out.ring([p.a])[0] })),
     streets: signs.streets.map((s) => ({ ...s, at: out.ring([s.at])[0] })), fronts: Object.fromEntries(Object.entries(props.fronts).map(([ref, f]) => [ref, { ...f, at: out.ring([f.at])[0] }])),
+    gates: town.homes ? entries(town.homes.blocks, ox, oy) : [], // 걸어 들어갈 수 있는 문
     around: shape.around.map(({ ring, base: foot, height, look, style }) => ({ ring: out.ring(ring), base: foot, height, look, style })),
     model: { zones: model.zones, exits: model.exits, station: model.station, line: model.line, dong: model.dong, names: model.names, schools: model.schools, labels: model.labels, floats: shape.floats },
   }, out.given];
