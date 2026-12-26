@@ -109,7 +109,7 @@ sunny = mix(.8, 1., smoothstep(.0, .5, vShine));
   vec3 r1 = cross(py, face_), r2 = cross(face_, px), T = r1 * ux.x + r2 * uy.x, B = r1 * ux.y + r2 * uy.y;
   float l = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
   vec2 g = (grain.xy * 2. - 1.) * (part == 0 ? .5 : part == 5 ? 1. : 0.);
-  bent = normalize(face_ + (T * g.x - B * g.y) * l * (dot(face_, px) == 0. && dot(face_, py) == 0. ? 1. : 1.));
+  bent = normalize(face_ + (T * g.x - B * g.y) * l);
 }`;
 
 // 사람다운 빛: 살은 그늘의 가장자리로 붉은빛이 번지고 기름기가 돌며, 머리카락은 결을 따라, 구두와 눈은 또렷하게 빛난다
@@ -117,6 +117,7 @@ const LIGHT = (eyes) => /* glsl */ `{ vec3 v = normalize(cameraPosition - vAt), 
   float facing = dot(n, uSun), nv = max(dot(n, v), 0.), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.), whole = max(dot(uSunColor, vec3(.333)), 1e-3);
   float shade = facing > .02 ? clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .02)), 0., 1.) : 0., skim = pow(1. - nv, 5.);
   outgoingLight *= mix(1.3, 1., max(smoothstep(0., .3, facing) * shade, uNight)); // 그늘에서도 사람은 배경보다 조금 밝게 선다
+  outgoingLight *= mix(1., .82 + .28 * n.y, uNight); outgoingLight /= 1. + .9 * uNight * dot(outgoingLight, vec3(.333)); // 가로등은 위에서 비추고, 바로 밑에서도 살이 하얗게 날아가지 않는다
   vec3 sky = mix(uHorizon * .5, uHorizon, clamp(n.y * .5 + .5, 0., 1.));
   if (part == 0) {
     outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * uSunColor * shade * smoothstep(.02, .1, facing) * vec3(.34, .09, .04) * exp(-3.5 * max(facing, 0.));
@@ -305,6 +306,10 @@ export class Hero {
     const [ahead, side] = p.lean || [0, 0], sink = p.sink || 0, look = p.glance || 0, add = (name, x, y, z) => { local[at[name]] = times(about(x, y, z), local[at[name]]); };
     const sway = (p.side || 0) * (1 - this.stand) * free, [tx, ty, tz] = p.twist || [0, 0, 0], tilt = (p.tilt || 0) * (p.aim || 0); // 겨눈 채 옆으로 걸으면 골반만 가는 쪽으로 돈다
     add("pelvis", 0, sway, 0);
+    const chest = mix(0.06, mix(0.18, 0.24, ease(1.5, 4, this.pace)), 1 - this.stand) * free * (1 - this.up) * (1 - this.acting) * (1 - (p.aim || 0)); // 동작에 밴 구부정한 등을 편다
+    add("spine_01", -chest * 0.5, 0, 0);
+    add("spine_02", -chest * 0.5, 0, 0);
+    add("neck_01", chest * 0.45, 0, 0);
     add("spine_01", -0.42 * (p.aim || 0) * (1 - this.stand) * Math.min(1, this.pace / 4), -sway * 0.5, 0); // 뛰면서 겨눌 때는 가슴을 세운다
     add("spine_02", -tilt * 0.3 + tz * own, -sway * 0.5 + (tx + ty) * own * 0.5, 0);
     add("pelvis", ahead * 0.8 - sink * 0.5, 0, side * 0.9);
