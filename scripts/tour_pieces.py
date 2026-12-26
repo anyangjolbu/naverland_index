@@ -30,6 +30,7 @@ from shapely.ops import unary_union
 from tour_fold import bare, curve, steps, unfold
 
 SIDE, MARGIN = 400, 40
+BRINK = 20  # how far over its edge a piece knows the elevated roads of the next, which its own railings must not cross
 CURB = 0.12  # metres that the asphalt lies below the ground
 CELL = 8  # metres between two heights of a near piece
 MID_CELL, FAR_CELL = 32, 80
@@ -209,9 +210,11 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
             blocks.append({**b, "door": [round(b["door"][0] - cx, 2), round(b["door"][1] - cy, 2), *b["door"][2:]], **{k: [{**w, "ring": move(w["ring"], 10)} for w in b[k]] for k in ("wings", "crown")}})
     square = box(cx - SIDE / 2, cy - SIDE / 2, cx + SIDE / 2, cy + SIDE / 2)
     grafted = {"cores": [key for key, plots in model["plots"].items() if any(square.intersects(p) for p in plots)], "blocks": blocks, "skip": [number[i] for i in model["skip"] if i in number], "pines": [[*cut.spot(x / 10, y / 10), tall / 10] for x, y, tall in model["pines"] if cut.has(x / 10, y / 10)]} if "skip" in model else {}
-    decks = []
+    decks, brink, reach = [], [], Knife(cx, cy, SIDE + 2 * BRINK)
     for kind, half, flat, high, *lanes_ in model.get("decks", ()):
-        decks += [[kind, half, part, tops, *lanes_] for part, tops in _deck(cut, flat, high)]
+        decks += _decks(cut, kind, half, flat, high, lanes_)
+        if not kind:
+            brink += _brink(cut, reach, half, flat, high, lanes_)
     tunnels = []  # what goes below others, as far as it runs in the square
     for t in model.get("tunnels", ()):
         lids = {"lids": [[half, move(flat, 10), high] for half, flat, high in t["lids"]]} if t.get("lids") else {}
@@ -233,7 +236,7 @@ def near(model: dict, ground, cx: float, cy: float) -> dict:
         "pools": cut.rings(model.get("pools", []), 10), "water": cut.rings(model["water"], 10),
         "areas": [[kind, p] for kind, polygons in model["areas"] if (p := cut.rings(polygons, 10))],
         "roads": [[kind, wide, part, *more] for kind, wide, flat, *more in model["roads"] for _, part in cut.lines(flat, 10, True)],
-        "decks": decks, **({"tunnels": tunnels} if tunnels else {}), "trees": pack(trees), "paths": ways,
+        "decks": decks, **({"brink": brink} if brink else {}), **({"tunnels": tunnels} if tunnels else {}), "trees": pack(trees), "paths": ways,
         "exits": {ref: [*cut.spot(x, y), turn] for ref, (x, y, turn) in model["exits"].items() if cut.has(x, y)},
         "station": model["station"], "line": model["line"], "dong": model["dong"], "rails": along(model["rails"], 10),
         "footbridges": [[wide, move(flat, 10)] for wide, flat in model["footbridges"] if cut.has(*out_of(flat, 10).mean(axis=0))],
@@ -331,7 +334,7 @@ def mid(model: dict, ground, step: int, cx: float = 0, cy: float = 0, core: dict
             (own.setdefault(apart[i], []) if i in apart else groups[int((x - cx + step / 2) // SIDE) * n + int((y - cy + step / 2) // SIDE)]).append([flat, height, use or style, base, luck[0] if luck else i, look])
     big = [row for g in (*groups, *own.values()) for row in g if size_of(row[0]) >= BIG or row[1] > TALL * 10 and size_of(row[0]) >= 260]
     roads = [[kind, wide, part, level] for kind, wide, flat, level, *_ in model["roads"] if kind in (*STREETS, "residential", "unclassified") and level == 0 for _, part in cut.lines(flat, 10)]
-    decks = [[kind, half, part, high, *lanes_] for kind, half, flat, heights_, *lanes_ in model.get("decks", ()) if kind in (0, 2) and not (lanes_ and lanes_[-1]) for part, high in _deck(cut, flat, heights_)]
+    decks = [d for kind, half, flat, high, *lanes_ in model.get("decks", ()) if kind in (0, 2) and not (lanes_ and lanes_[1]) for d in _decks(cut, kind, half, flat, high, lanes_)]
     trees = np.frombuffer(base64.b64decode(model["trees"]), dtype="<i2").reshape(-1, 3).astype(np.int64)
     woods = []  # the trees of each near piece, as near() has them
     for _, x, y in cuts(0, 0, step):
@@ -358,6 +361,31 @@ def _deck(cut: Knife, flat: list[int], high: list[int]) -> list[tuple[list[int],
     for start, part in cut.lines(flat, 10):
         s = start + np.r_[0, np.cumsum(np.hypot(*np.diff(out_of(part, 10), axis=0).T))]
         out.append((part, np.round(np.interp(s, far, high)).astype(int).tolist()))
+    return out
+
+
+def _decks(cut: Knife, kind: int, half: int, flat: list[int], high: list[int], more: list) -> list[list]:
+    """A bridge cut to a square. more: its lanes, whether it lies on the ground, and half its width at each point where it gets narrower."""
+    trims = [[t] for _, t in _deck(cut, flat, more[2])] if len(more) > 2 else None
+    return [[kind, half, part, tops, *more[:2], *(trims[k] if trims else [])] for k, (part, tops) in enumerate(_deck(cut, flat, high))]
+
+
+def _brink(cut: Knife, reach: Knife, half: int, flat: list[int], high: list[int], more: list) -> list[list]:
+    """The parts of a road on a bridge that lie just outside the square, as _decks() has those inside."""
+    long = lambda part: float(np.hypot(*np.diff(out_of(part, 10), axis=0).T).sum())
+    pts, out = out_of(flat, 10), []
+    far = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+    inside = [(s, s + long(part)) for s, part in cut.lines(flat, 10)]
+    for start, part in reach.lines(flat, 10):
+        at, end = start, start + long(part)
+        for a, b in [*inside, (end, end)]:
+            if a < at - 0.3 or a > end + 0.3:
+                continue
+            if a - at > 0.5:
+                s = np.r_[at, far[(far > at + 0.05) & (far < a - 0.05)], a]
+                row = lambda values: np.round(np.interp(s, far, values)).astype(int).tolist()
+                out.append([0, half, into(np.c_[np.interp(s, far, pts[:, 0]), np.interp(s, far, pts[:, 1])] - cut.at, 10), row(high), *more[:2], *([row(more[2])] if len(more) > 2 else [])])
+            at = max(at, b)
     return out
 
 

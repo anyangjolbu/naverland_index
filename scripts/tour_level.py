@@ -482,12 +482,17 @@ def solve(ups: list[Way], ground: list[tuple], river, mouths: set, p: np.ndarray
                 continue
             off = lines[m].distance(spot[a])
             lap = w.half + v.half - off
-            if lap < 0.2:
+            halves = w.ground and v.ground and w.layer == v.layer and w.rank == v.rank and w.name and w.name == v.name and not w.dug
+            if lap < (-1.5 if halves else 0.2):
                 continue
             i, t, u = _along(p[v.at], q[a])
             if (w.ground or v.ground) and (i == 0 and t == 0 or i == len(v.at) - 2 and t == 1):
                 continue  # it lies beyond the end
             cross = abs(u @ way[a]) < 0.87
+            if halves and u @ way[a] < -0.87:  # the other half of the same street lies beside it, not above or below
+                flats.append((k, int(v.at[i]), int(v.at[i + 1]), t, 0.0, True))
+            if lap < 0.2:
+                continue
             if any(math.dist(p[c], q[a]) < 70 for c in (v.at[0], v.at[-1], w.at[0], w.at[-1]) if c in v.at and c in w.at) and not cross:
                 continue
             if not cross:
@@ -799,42 +804,50 @@ def rows_of(ups: list[Way], p: np.ndarray, z: np.ndarray) -> list[list]:
             for part in np.split(np.arange(len(w.at)), np.flatnonzero(np.diff(w.lay.astype(int))) + 1):
                 if w.lay[part[0]] and len(part) > 1:
                     out.append(row(w, w.at[part]))
-    return out + tapers(out)
+    bare = [row(w, w.at[part]) for w in ups if w.ground and not w.dug for part in np.split(np.arange(len(w.at)), np.flatnonzero(np.diff(w.lay.astype(int))) + 1) if not w.lay[part[0]] and len(part) > 1]
+    return out + tapers(out, bare)
 
 
-def tapers(rows: list[list]) -> list[list]:
-    """Where a wide road on a deck goes on as one or two narrow ones it does not get narrow at once: short pieces of road, each a little narrower than the
-    one before, until the outer edges of what follows are reached."""
+def tapers(rows: list[list], bare: list[list] = ()) -> list[list]:
+    """Where a wide road on a deck goes on as one or two narrow ones it does not get narrow at once: a piece of road that gets narrower little by little
+    until the outer edges of what follows are reached. bare: the streets that it may go on as, which are no decks. Such a row has half the width at each of its points in the place of the width on the map."""
     ends, out = defaultdict(list), []
-    for kind, half, pts, high, *_, low in rows:
+    for real, (kind, half, pts, high, *_, low) in [*((True, r) for r in rows), *((False, r) for r in bare)]:
         if kind == ROAD and len(pts) > 1:
             for p, h in ((np.array(pts, dtype=float), np.array(high)), (np.array(pts[::-1], dtype=float), np.array(high[::-1]))):
-                ends[tuple(np.round(p[0], 1))].append((half, p, h, np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))], low))
+                ends[tuple(np.round(p[0], 1))].append((half, p, h, np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))], low, real))
     dots = [(q, half, float(np.interp(math.dist(p[0], q), [0, max(math.dist(*p), 1e-9)], h))) for kind, half, pts, high, *_ in rows if kind == ROAD for *p, h in zip(pts, pts[1:], zip(high, high[1:])) for q in np.linspace(p[0], p[1], 2 + int(math.dist(*p) / 4))]
     tree = cKDTree([q for q, _, _ in dots]) if dots else None
     for met in ends.values():
-        for wide, p, _, _, low in met:
+        for wide, p, _, _, low, real in met:
+            if not real:
+                continue
             u = (p[0] - p[1]) / max(math.dist(p[0], p[1]), 1e-9)
             on = [w for w in met if w[1] is not p and (w[1][1] - w[1][0]) @ u > 0.88 * math.dist(w[1][0], w[1][1])]
             if not on or max(w[0] for w in on) > wide - 0.4:
                 continue
-            side, half, s = np.array([u[1], -u[0]]), wide, 0.0
+            side, half, s, spine, halves, tops = np.array([u[1], -u[0]]), wide, 0.0, [], [], []
             while half > 1:
-                half, e = half - 0.4, s + 6
+                e, was = s + 6, half
                 if any(w[3][-1] < e for w in on):
                     break
                 spots = [[np.array([np.interp(t, w[3], w[1][:, k]) for k in (0, 1)]) for t in (s, e)] for w in on]
                 highs = [[float(np.interp(t, w[3], w[2])) for t in (s, e)] for w in on]
                 a, b = (np.mean([q[k] for q in spots], axis=0) for k in (0, 1))
                 off = [((q[1] - b) @ side, w[0]) for q, w in zip(spots, on)]
-                if half <= min(max(o + r for o, r in off), max(r - o for o, r in off)):
+                goal = min(max(o + r for o, r in off), max(r - o for o, r in off))
+                if half <= goal + 0.05:
                     break
+                half = max(half - 0.4, goal)
                 high = [float(np.mean([h[k] for h in highs])) - 0.01 for k in (0, 1)]
-                about = [(dots[k], (np.array(dots[k][0]) - a) @ (b - a) / max(math.dist(a, b), 1e-9) ** 2) for k in tree.query_ball_point((a + b) / 2, half + 8)]
-                if any(-0.5 < t < 1.5 and math.dist(q, a + (b - a) * t) < half + r and 0.2 < abs(h - high[0] - (high[1] - high[0]) * t) < CLASH for (q, r, h), t in about):
+                about = [(dots[k], (np.array(dots[k][0]) - a) @ (b - a) / max(math.dist(a, b), 1e-9) ** 2) for k in tree.query_ball_point((a + b) / 2, was + 8)]
+                if any(-0.5 < t < 1.5 and math.dist(q, a + (b - a) * t) < was + r and 0.2 < abs(h - high[0] - (high[1] - high[0]) * t) < CLASH for (q, r, h), t in about):
                     break  # those that follow part in height
-                out.append([ROAD, round(half, 1), np.array([a, b]), np.array(high), 0, "", "", round(half, 1), int(low and all(w[4] for w in on))])
-                s = e
+                if not spine:
+                    spine, halves, tops = [a], [was], [high[0]]
+                spine, halves, tops, s = [*spine, b], [*halves, half], [*tops, high[1]], e
+            if spine:
+                out.append([ROAD, wide, np.array(spine), np.array(tops), 0, "", "", halves, int(low and all(w[4] for w in on))])
     return out
 
 
@@ -955,11 +968,14 @@ def shaped(ground: dict, shapes: list) -> dict:
     return out
 
 
-def driven(drives: list, rows: list) -> list:
+def driven(drives: list, rows: list, shapes: list = ()) -> list:
     """The lanes of a tile (rows as street_things() in build_tour.py writes them) on the decks as they are now: beside their middle, and none that is not painted there."""
     from tour_pieces import into, out_of
 
     decks = [r for r in rows if r[0] == ROAD and r[4]]
+    first = len(decks)  # from here on they are underpasses
+    decks += [[ROAD, *r[1:6], "", r[1], 1] for r in shapes if r[0] == 2 and r[4]]
+    dug = unary_union([LineString(r[2]).buffer(r[1] - 0.5, cap_style="flat") for r in decks[first:]])
     if not decks:
         return drives
     parts = [(n, k) for n, r in enumerate(decks) for k in range(len(r[2]) - 1) if math.dist(r[2][k], r[2][k + 1]) > 0.05]
@@ -968,6 +984,9 @@ def driven(drives: list, rows: list) -> list:
     for row in drives:
         bus, speed, share, flat, gates, *high = row
         line, (over, part) = LineString(out_of(flat, 100)), (*high, 0, [])[:2] if len(high) != 1 else (high[0], [])
+        if part and part[0] == -1 and line.intersection(dug).length > 20:  # an underpass drawn by hand, which is cut out of the ground now
+            part = []
+            row = [bus, speed, share, flat, gates, over, part, *high[2:]]
         if part and part[0] > 0:  # on an elevated road of tour_streets.py, which is a deck now
             part = [0, *part[1:]]
             row = [bus, speed, share, flat, gates, over, part, *high[2:]]
@@ -979,7 +998,7 @@ def driven(drives: list, rows: list) -> list:
         u = np.gradient(q, axis=0)
         u /= np.maximum(np.hypot(*u.T), 1e-9)[:, None]
         move, on, gone = np.zeros_like(q), np.zeros(len(q), dtype=bool), 0.0
-        best = np.full(len(q), 9.0)
+        best, deep = np.full(len(q), 9.0), np.zeros(len(q), dtype=bool)
         up = np.array([any(f / 10 - 1 < v < e / 10 + 1 for f, e in zip(part[1::2], part[2::2])) for v in s]) if part else np.zeros(len(q), dtype=bool)  # where it is on a bridge
         for a, m in tree.query(points(q), predicate="dwithin", distance=11).T:
             n, k = parts[m]
@@ -995,7 +1014,7 @@ def driven(drives: list, rows: list) -> list:
             aside = float((q[a][0] - p[k][0]) * v[1] - (q[a][1] - p[k][1]) * v[0])
             if abs(aside) - full > min(0.6, best[a]):
                 continue
-            best[a] = abs(aside) - full
+            best[a], deep[a] = abs(aside) - full, n >= first
             was, now = full - 0.7, half - 0.7
             if lanes > 0:
                 old = max(1, round((2 * was - 1) / LANE))
@@ -1025,7 +1044,7 @@ def driven(drives: list, rows: list) -> list:
                     whole[-1][1] = max(whole[-1][1], e)
                 else:
                     whole.append([f, e])
-            way = 0 if part else -2  # -2: it never leaves the ground, whatever bridge runs above it
+            way = (-4 if part else -3) if deep.any() else 0 if part else -2  # -2: it never leaves the ground, whatever bridge runs above it. -3: nor this one, but for an underpass. -4: over a bridge and through an underpass
             out.append([bus, speed, share, into(np.array(new.coords), 100), [[round(g[0] * k), *g[1:]] for g in gates], over, [way, *(round(v * k * 10) for span in whole for v in span)], *high[2:]])
         else:
             out.append(row)

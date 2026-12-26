@@ -25,7 +25,7 @@ import { boardsOf } from "./tour-sight.js?v=20261226mark11";
 import { Mason } from "./tour-mason.js?v=20261226mark11";
 import { hangSigns, inkOf, STRIP } from "./tour-signs.js?v=20261226mark11";
 import { shapeOf, sitesIn } from "./tour-sites.js?v=20261226mark11";
-import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mark11";
+import { buildSpans, clearUnder, Spans, spansOf } from "./tour-span.js?v=20261226mark11";
 import { bare, steps } from "./tour-tiles.js?v=20261226mark11";
 import { forget, tier, use } from "./tour-tier.js?v=20261226mark11";
 import { ageOf, raiseFar, raiseTown } from "./tour-town.js?v=20261226mark11";
@@ -232,7 +232,7 @@ async function near(name, model, ox, oy) {
       tunnels: [...shape.tunnels, ...own.flatMap(({ model: one, at }) => shapes({ ...NONE, ...EMPTY, ...one, blocks: [], around: [], dress: [], trees: "" }).tunnels.map((t) => ({ ...t, pts: from(t.pts, at), made: true })))],
     });
   }
-  Object.assign(shape, { flyovers: shape.street.flyovers.map((f) => new Flyover(f, ground)), spans: shape.decks.length ? new Spans(shape.decks, ground) : null });
+  Object.assign(shape, { flyovers: shape.street.flyovers.map((f) => new Flyover(f, ground)), spans: spansOf(shape, ground) });
   clearUnder(shape, ground); // 다리 밑에 못 서는 나무와 가로등은 땅을 칠하기 전에 뺀다
   const garden = own && ((canvas) => { const c = canvas.getContext("2d"); for (const { spots, at: [dx, dy] } of own) { c.save(); c.translate(dx - ox, dy - oy); paintBeds(canvas, [0, 0, 0], spots.filter(({ x, y }) => Math.abs(x + dx - ox) < HALF + 2 && Math.abs(y + dy - oy) < HALF + 2)); c.restore(); } });
   // 큰 건물을 먼저 지어, 헐린 집이 아니라 새 건물이 땅에 닿는 자리에 그늘을 칠한다
@@ -375,22 +375,22 @@ function quarters(decks) {
   const out = [[], [], [], []];
   for (const d of decks) {
     let run = null, last = -1;
-    const put = (q, p, h) => { if (q !== last || !run) { run = { ...d, pts: [], high: [] }; out[q].push(run); last = q; } run.pts.push(p); run.high.push(h); };
+    const put = (q, p, h, w) => { if (q !== last || !run) { run = { ...d, pts: [], high: [], ...(d.trim && { trim: [] }) }; out[q].push(run); last = q; } run.pts.push(p); run.high.push(h); run.trim?.push(w); };
     d.pts.slice(1).forEach((b, i) => {
       const a = d.pts[i], cuts = [0, 1];
       for (const k of [0, 1]) if (a[k] * b[k] < 0) cuts.push(a[k] / (a[k] - b[k]));
       cuts.sort((p, q) => p - q);
       for (let c = 1; c < cuts.length; c++) {
-        const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], high = (t) => d.high[i] + (d.high[i + 1] - d.high[i]) * t, m = at((cuts[c - 1] + cuts[c]) / 2), q = (m[0] >= 0) * 2 + (m[1] >= 0);
-        if (q !== last || !run) put(q, at(cuts[c - 1]), high(cuts[c - 1]));
-        put(q, at(cuts[c]), high(cuts[c]));
+        const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], high = (t) => d.high[i] + (d.high[i + 1] - d.high[i]) * t, trim = (t) => d.trim && d.trim[i] + (d.trim[i + 1] - d.trim[i]) * t, m = at((cuts[c - 1] + cuts[c]) / 2), q = (m[0] >= 0) * 2 + (m[1] >= 0);
+        if (q !== last || !run) put(q, at(cuts[c - 1]), high(cuts[c - 1]), trim(cuts[c - 1]));
+        put(q, at(cuts[c]), high(cuts[c]), trim(cuts[c]));
       }
     });
   }
   return out.map((list) => list.filter((d) => d.pts.length > 1));
 }
 
-const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high, lanes = 0]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 100), lanes }));
+const decksOf = (rows) => rows.filter(([kind]) => kind < 4).map(([kind, half, pts, high, lanes = 0, , trim]) => ({ kind, half: half / 10, pts: unring(pts), high: high.map((h) => h / 100), lanes, ...(trim && { trim: trim.map((h) => h / half) }) }));
 
 async function mid(name, model, ox, oy) {
   const out = new Crate(ox, oy), { side, size, unit, heights } = model.ground, ground = groundOf({ ground: { side, sizes: [size], units: [unit], heights: [heights] } }, true), groups = model.houses.map((g) => housesOf(g, model.homes));

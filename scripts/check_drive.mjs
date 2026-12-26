@@ -105,10 +105,12 @@ function chain(parts, all) {
 
 // 길 위의 달릴 줄: lane(-1~1)은 왼쪽 끝에서 오른쪽 끝까지. 양방향 길에서는 가운데 줄의 오른쪽만 쓴다. weave면 그 사이를 오간다
 function track(road, lane, weave, wide) {
-  road = road.map(([x, y, h, , ...more], i) => { let half = 99; for (let j = Math.max(0, i - 12); j <= Math.min(road.length - 1, i + 12); j++) half = Math.min(half, road[j][3]); return [x, y, h, half, ...more]; }); // 좁은 길로 바뀌는 자리에서는 좁은 쪽에 맞춘다
+  const slim = road.map(([, , , half], i) => { let a = half, long = 0; for (let j = i + 1; j < road.length && long < 60; j++) { long += Math.hypot(road[j][0] - road[j - 1][0], road[j][1] - road[j - 1][1]); a = Math.min(a, road[j][3] + long / 20); } return a; }); // 좁은 길로 바뀌기 전에 천천히 비켜선다
+  road = road.map(([x, y, h, , ...more], i) => { let half = slim[i]; for (let j = Math.max(0, i - 6); j < i; j++) half = Math.min(half, road[j][3]); return [x, y, h, half, ...more]; });
   const n = road.length, dir = road.map((_, i) => { const a = road[Math.max(0, i - 2)], b = road[Math.min(n - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  const turn = (i) => { const a = dir[Math.max(0, i - 3)], b = dir[Math.min(n - 1, i + 3)]; return Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])) / Math.max(1, Math.hypot(road[Math.min(n - 1, i + 3)][0] - road[Math.max(0, i - 3)][0], road[Math.min(n - 1, i + 3)][1] - road[Math.max(0, i - 3)][1])); }; // 굽은 길에서는 차의 모서리가 바깥으로 나간다
   let off = road.map(([, , , half, lanes], i) => {
-    const f = weave ? Math.sin((i * 2 * Math.PI * 2) / weave) * 0.85 : lane, edge = Math.max(0, half - 0.12 - wide / 2 - 0.35), low = lanes > 0 ? -edge : Math.min(edge, wide / 2 + 0.3);
+    const f = weave ? Math.sin((i * 2 * Math.PI * 2) / weave) * 0.85 : lane, edge = Math.max(0, half - 0.12 - wide / 2 - 0.35 - Math.min(0.6, 5 * turn(i))), low = lanes > 0 ? -edge : Math.min(edge, wide / 2 + 0.3);
     return low + ((edge - low) * (f + 1)) / 2;
   });
   for (let turn = 0; turn < 3; turn++) off = off.map((v, i) => { let sum = 0, k = 0; for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) { sum += off[j]; k++; } return sum / k; }); // 폭이 바뀌는 자리에서는 천천히 옮긴다

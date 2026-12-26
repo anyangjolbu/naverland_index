@@ -138,16 +138,16 @@ def test_folding_keeps_what_is_near():
 
 
 def test_bridges_are_no_steps():
-    """Every deck climbs evenly. The heights of the paths by the water (kinds 4 and 5) are in centimetres, those of the bridges in tenths of a metre."""
+    """Every deck climbs evenly."""
     seen = 0
     for name in WHOLE:
         model = read(name)
-        for kind, half, line, high in model.get("decks", ()):
+        for kind, half, line, high, *_ in model.get("decks", ()):
             at = np.cumsum(np.array(line).reshape(-1, 2), axis=0) / 10
             assert len(at) == len(high) and half > 0
             long = np.hypot(*np.diff(at, axis=0).T)
-            steep = np.abs(np.diff(high)) / (10 if kind < 4 else 100) / np.maximum(long, 1)
-            assert steep.max(initial=0) < 0.75, (name, kind, at[0])
+            steep = np.abs(np.diff(high)) / 100 / np.maximum(long, 1)
+            assert steep.max(initial=0) < (0.75 if kind else 0.16), (name, kind, at[0])
             seen += 1
     assert seen > 100
 

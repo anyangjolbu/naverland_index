@@ -9,14 +9,17 @@ export const SKIRT = 2; // 물가에 깐 길의 옆벽과 난간. 다리의 난�
 const THICK = [1.1, 0.5, 1.4, 0.35], RAILING = [0.95, 1.1, 0.9, 1], LEVEL = 1.6; // 판의 두께, 난간의 높이, 이보다 높이가 다르면 다른 층이다(m)
 export const laid = ({ kind }) => kind >= CYCLE; // 다리가 아니라 땅에 깐 길인지: 자전거길 4, 산책로 5
 
+// 조각의 다리들. brink는 옆 조각에 놓이는 다리다: 짓지 않고, 내 난간이 그 길을 가로막지 않게 하는 데만 쓴다
+export const spansOf = ({ decks, brink = [] }, ground) => (decks.length ? new Spans([...decks, ...brink.map((d) => ({ ...d, brink: true }))], ground) : null);
+
 export class Spans {
   constructor(rows, ground, most = 1500) { // most: 이보다 먼 판은 디디지 않는다(m)
     this.cells = new Map();
-    this.list = rows.map(({ kind, half, pts, high, lanes = 0, low = false }) => { // low: 땅 위를 달리는 빠른 길. 땅은 8m 눈금이라 울퉁불퉁해서, 그 위에 매끈한 판을 깐다
+    this.list = rows.map(({ kind, half, pts, high, lanes = 0, low = false, trim, brink = false }) => { // trim: 점점 좁아지는 길이면 점마다 half의 몇 배인지. // low: 땅 위를 달리는 빠른 길. 땅은 8m 눈금이라 울퉁불퉁해서, 그 위에 매끈한 판을 깐다
       const n = pts.length, way = pts.slice(1).map((b, i) => { const a = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
-      const side = pts.map((_, i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1, k = Math.min(1.5, 2 / l); return [(y / l) * k, (-x / l) * k]; }); // 오른쪽. 꺾인 곳에서는 조금 길다
-      const top = high.map((h, i) => { const land = Math.hypot(...pts[i]) < most ? ground.at(...pts[i]) + (kind < CYCLE ? 0.05 : 0.02) : -99; return h > land - 2 ? Math.max(h, land) : h; }); // 땅에 깊이 묻힌 끝은 터널의 어귀다
-      return { kind, half, pts, top, side, way, lanes, low };
+      const side = pts.map((_, i) => { const a = way[Math.max(0, i - 1)], b = way[Math.min(n - 2, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1, k = Math.min(1.5, 2 / l); return [(y / l) * k, (-x / l) * k]; }).map(([x, y], i) => (trim ? [x * trim[i], y * trim[i]] : [x, y])); // 오른쪽. 꺾인 곳에서는 조금 길다
+      const top = high.map((h, i) => { const land = Math.hypot(...pts[i]) < most ? ground.at(...pts[i]) + (kind < CYCLE ? 0.05 : 0.02) : -99; return h > land - 2 && !brink ? Math.max(h, land) : h; }); // 땅에 깊이 묻힌 끝은 터널의 어귀다
+      return { kind, half, pts, top, side, way, lanes, low, trim, brink };
     });
     this.list.forEach((d, n) => {
       for (let i = 0; i < d.pts.length - 1; i++) {
@@ -30,11 +33,14 @@ export class Spans {
     });
   }
 
+  // i번째 마디의 t(0~1)에서 판의 반폭
+  wide({ half, trim }, i, t) { return trim ? half * (trim[i] + (trim[i + 1] - trim[i]) * t) : half; }
+
   // (x, y)를 지나는 판들: visit(높이, 판, 방향, 가운데에서 떨어진 거리)
   over(x, y, visit, slack = 0) {
     for (const [n, i] of this.cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || []) {
       const d = this.list[n], [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, o = (x - ax) * uy - (y - ay) * ux;
-      if (s < -0.4 || s > l + 0.4 || Math.abs(o) > d.half + slack) continue;
+      if (s < -0.4 || s > l + 0.4 || Math.abs(o) > (d.trim ? this.wide(d, i, Math.min(1, Math.max(0, s / (l || 1)))) : d.half) + slack) continue;
       visit(d.top[i] + ((d.top[i + 1] - d.top[i]) * Math.min(l, Math.max(0, s))) / (l || 1), d, d.way[i], o, n);
     }
   }
@@ -51,10 +57,11 @@ export class Spans {
     for (const [m, i] of this.cells.get(Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)) || []) {
       const d = this.list[m];
       if ((m === n && Math.abs(i - own) < 4) || laid(d)) continue; // 한 바퀴 돌아 저를 다시 만나는 고리도 있다
-      const [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, to = Math.min(l, Math.max(0, s)), off = Math.abs((x - ax) * uy - (y - ay) * ux), gap = Math.abs(d.top[i] + ((d.top[i + 1] - d.top[i]) * to) / (l || 1) - h);
-      if (gap < LEVEL && off < d.half - 0.3 && s > -0.4 && s < l + 0.4) return true;
-      if (n >= 0 && m !== n && d.lanes > 0 && this.list[n].lanes > 0) { const [vx, vy] = this.list[n].way[own]; if (ux * vx + uy * vy < -0.8) continue; } // 마주 오는 찻길과의 사이에는 중앙분리대가 선다
-      if (m !== n && d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < d.half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
+      const [ax, ay] = d.pts[i], [bx, by] = d.pts[i + 1], [ux, uy] = d.way[i], l = Math.hypot(bx - ax, by - ay), s = (x - ax) * ux + (y - ay) * uy, to = Math.min(l, Math.max(0, s)), off = Math.abs((x - ax) * uy - (y - ay) * ux), gap = Math.abs(d.top[i] + ((d.top[i + 1] - d.top[i]) * to) / (l || 1) - h), half = this.wide(d, i, to / (l || 1));
+      const other = n >= 0 && m !== n && d.lanes > 0 && this.list[n].lanes > 0 && ux * this.list[n].way[own][0] + uy * this.list[n].way[own][1] < -0.8; // 마주 오는 찻길
+      if (gap < LEVEL && off < half - (other ? 0.3 : 0.06) && s > -0.4 && s < l + 0.4) return true;
+      if (other) continue; // 그 사이에는 중앙분리대가 선다
+      if (m !== n && d.kind === ROAD && gap < 0.7 && Math.hypot(off, s - to) < half + 0.7 && (i || s > 1) && (i < d.pts.length - 2 || s < l - 1)) return true;
     }
     return false;
   }
@@ -71,6 +78,18 @@ export class Spans {
   drop(d, i, k, ground) {
     const x = (d.pts[i][0] + d.pts[i + 1][0]) / 2, y = (d.pts[i][1] + d.pts[i + 1][1]) / 2, off = d.low ? (d.half + 0.7) * k : 0;
     return Math.min(ground.at(x + d.way[i][1] * off, y - d.way[i][0] * off), d.low ? ground.at(x, y) : 1e9);
+  }
+
+  // 땅 위에 깐 길(low)의 옆 토막들 [from, to, 떠 있는지]: 지하차도가 뚫린 자리 위에서만 다리처럼 떠 있고, 나머지는 땅까지 벽이다
+  sides(d, i, k, ground) {
+    if (!d.low) return [[0, 1, true]];
+    if (!ground.open) return [[0, 1, false]];
+    const long = Math.hypot(d.pts[i + 1][0] - d.pts[i][0], d.pts[i + 1][1] - d.pts[i][1]), parts = Math.max(1, Math.ceil(long / 1.5)), out = [];
+    for (let p = 0; p < parts; p++) {
+      const t = (p + 0.5) / parts, [x, y] = [0, 1].map((c) => d.pts[i][c] + d.side[i][c] * d.half * k + (d.pts[i + 1][c] + d.side[i + 1][c] * d.half * k - d.pts[i][c] - d.side[i][c] * d.half * k) * t), open = ground.open(x, y), last = out[out.length - 1];
+      if (last && last[2] === open) last[1] = (p + 1) / parts; else out.push([p / parts, (p + 1) / parts, open]);
+    }
+    return out;
   }
 
   // i번째 마디의 난간이 서는 토막들 [from, to](0~1). 진입로가 드나드는 자리는 비운다
@@ -114,6 +133,7 @@ export class Spans {
   walls(ground) {
     const out = [];
     this.list.forEach((d, n) => {
+      if (d.brink) return;
       if (laid(d)) {
         for (const { a, b, tops, lows, deep, open, rail } of this.skirts(n, ground)) if (!open && deep > 0.6) {
           out.push([a, b, Math.min(...lows) - 3, Math.min(...tops) - 0.05, 0, false, SKIRT]);
@@ -129,7 +149,7 @@ export class Spans {
           const land = this.drop(d, i, k, ground);
           if (h - land < (d.low ? 1.2 : 0.5)) continue; // 땅에 거의 붙은 곳은 어디로든 드나든다
           const [a, b] = [i, i + 1].map((j) => [d.pts[j][0] + d.side[j][0] * d.half * k, d.pts[j][1] + d.side[j][1] * d.half * k]), at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-          for (const [s, e] of this.rails(n, i, k)) { const top = d.top[i] + ((d.top[i + 1] - d.top[i]) * (s + e)) / 2; out.push([at(s), at(e), under - land < 2.1 ? Math.min(land, under) - 3 : top - THICK[d.kind], top + RAILING[d.kind], 0.12, false, true]); }
+          for (const [from, to] of this.rails(n, i, k)) for (const [s0, e0, open] of this.sides(d, i, k, ground)) { const s = Math.max(from, s0), e = Math.min(to, e0); if (e - s < 1e-6) continue; const top = d.top[i] + ((d.top[i + 1] - d.top[i]) * (s + e)) / 2; out.push([at(s), at(e), !open || under - land < 2.1 ? Math.min(land, under) - 3 : top - THICK[d.kind], top + RAILING[d.kind], 0.12, false, true]); }
         }
       }
     });
@@ -225,6 +245,7 @@ function lined({ half, lanes }) {
 export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀리서만 볼 다리
   const tar = paint("#4A4B4E"), slab = paint("#A5A196", MADE.stone), low = paint("#827F77"), rail = paint("#B9B7AF", MADE.stone), steel = paint("#8D9499", MADE.metal), stone = paint("#B4AC9F", MADE.stone), gravel = paint("#7B756C"), track = paint("#5A5552", MADE.metal), white = paint("#DADAD4"), yellow = paint("#D8A93A");
   spans.list.forEach((d, n) => {
+    if (d.brink) return;
     if (laid(d)) { layPath(spans, n, pile, ground); return; }
     const { kind, half, pts, top, side } = d, thick = THICK[kind], floor = [tar, stone, gravel, stone][kind], last = pts.length - 1;
     const at = (i, o) => [pts[i][0] + side[i][0] * o, pts[i][1] + side[i][1] * o];
@@ -244,7 +265,10 @@ export function buildSpans(spans, pile, ground, rough = false) { // rough: 멀�
       strip(i, -half, half, 0, floor);
       if (tall > thick + 0.3 && !plain) strip(i, -half, half, -thick, low, true);
       for (const k of [-1, 1]) {
-        wall(i, half * k, -(tall < 3 ? Math.max(thick, tall + 1) : thick), plain && kind !== STAIRS ? high : 0, slab, k); // 낮은 곳은 땅까지 막힌 벽이다
+        const base = -Math.max(thick, tall + 1), clear = away < 600 && kind === ROAD && !plain ? spans.rails(n, i, k) : [WHOLE]; // 낮은 곳은 땅까지 막힌 벽이다
+        const edge = (s, e, up, look) => { for (const [s0, e0, open] of tall < 3 || away > 900 ? [[0, 1, false]] : spans.sides(d, i, k, ground)) if (Math.min(e, e0) - Math.max(s, s0) > 1e-6) wall(i, half * k, open || (away > 900 && tall >= 3) ? -thick : base, up, look, k, [Math.max(s, s0), Math.min(e, e0)]); };
+        for (const [s, e] of clear) edge(s, e, plain && kind !== STAIRS ? high : 0, slab);
+        for (let c = 0; c <= clear.length; c++) { const s = c ? clear[c - 1][1] : 0, e = c < clear.length ? clear[c][0] : 1; if (e - s > 1e-6) edge(s, e, 0, tar); } // 다른 판과 이어지는 자리에 밝은 금이 보이지 않게
         if (plain || ((top[i] + top[i + 1]) / 2 - (d.low ? spans.drop(d, i, k, ground) : land) < (d.low ? 1.2 : 0.5) && kind !== RAIL)) continue;
         for (const part of away < 1500 ? spans.rails(n, i, k) : [WHOLE]) if (kind === ROAD || kind === RAIL) {
           wall(i, half * k, 0, high, rail, k, part);

@@ -27,7 +27,7 @@ export const RIDES = [
 const BIKE = 7, BUS = 6;
 const driverOf = ({ kind, luck }) => [DRIVERS[kind][Math.floor(luck * 97) % DRIVERS[kind].length], luck]; // 차종에 어울리는 운전자. 같은 차는 늘 같은 사람이 몬다
 const GRAB = 1.7, SWIFT = 7; // 이만큼(m) 가까우면 탈 수 있고, 이보다 빠른(m/s) 차는 잡지 못한다
-const KERB = 0.4, SHORE = -8, DEEP = -10.6; // 바퀴가 타고 넘는 턱(m), 이보다 낮은 바닥은 강이다, 물에 잠긴 높이
+const KERB = 0.4, SHORE = -8, DEEP = -10.6, WAIT = 14; // 바퀴가 타고 넘는 턱(m), 이보다 낮은 바닥은 강이다, 물에 잠긴 높이, 짓지 않은 동네 앞에서 느려지는 빠르기(m/s²)
 const SADDLE = { hip: [0, 0.87, -0.14], feet: [0.195, 0.37, 0.24], hands: [0.31, 0.967, 0.355] }; // 오토바이에 앉은 엉덩이, 두 발, 두 손의 자리 [왼쪽, 높이, 앞]
 const PARK = { gas: 0, brake: 0.6, steer: 0, park: true }; // 아무도 몰지 않는 차
 
@@ -430,6 +430,7 @@ export class Wheel {
     const rub = (gas && !dead) || (brake && !act.park) ? 0 : act.park ? parkHold : 0.42 + Math.abs(car.go) * 0.032, was = car.go;
     car.go += (push + slopePull - drag) * dt;
     car.go = Math.sign(car.go) * Math.max(0, Math.abs(car.go) - rub * dt);
+    if (mine) this.linger(car, dt);
     if (brake && was > 0 && car.go < 0) car.go = 0;
     if (!car.fall && car.kind !== BIKE && Math.abs(car.tilt || 0) > 0.24) { // 아주 가파른 옆경사(제방 등)에서는 중력으로 옆으로 미끄러진다
       const sideG = 9.8 * Math.sin(Math.abs(car.tilt)) - (act.park ? 3.8 : 2.3);
@@ -464,6 +465,20 @@ export class Wheel {
     car.sway = drift(car.sway || 0, car.kind === BIKE ? hold(corner, -0.62, 0.62) : -corner * 0.07, 7, dt); // 오토바이는 도는 쪽으로 눕고, 차는 바깥으로 조금 쏠린다
     car.lean = (car.kind === BIKE ? 0 : car.tilt || 0) + car.sway;
     if (mine && this.phase !== "sink" && footing.floor(car.x, car.y, car.h).h < SHORE && car.h < DEEP) this.splash();
+  }
+
+  // 앞의 동네가 아직 지어지지 않았으면 거기 닿기 전에 저절로 느려진다. 보이지 않는 벽에 박히지 않고, 다 지어지면 다시 달린다
+  linger(car, dt) {
+    const { footing } = this.tour, v = Math.abs(car.go), way = Math.sign(car.go), nose = SHAPE[car.kind].front + 1.5;
+    if (v < 1) return;
+    const most = (v * v) / 2 / WAIT + nose + 6;
+    for (let s = nose; s < most; s += 12) {
+      const d = Math.min(s, most);
+      if (!footing.beyond(car.x + car.ux * d * way, car.y + car.uy * d * way)) continue;
+      const pace = Math.sqrt(2 * WAIT * Math.max(0, d - 12 - nose)); // 그 자리의 한 걸음 앞에서 멈출 빠르기
+      if (v > pace) car.go = way * Math.max(pace, v - WAIT * 2 * dt);
+      return;
+    }
   }
 
   // 네 바퀴가 디딜 높이에 차를 맞춘다(오토바이는 앞뒤 두 바퀴). 디딜 수 없으면 false

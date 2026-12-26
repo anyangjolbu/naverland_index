@@ -26,7 +26,7 @@ export async function world(dir, most = 60) {
       shape.around = shape.around.filter(({ ring }) => !sites.gone(ring, x, y));
       shape.decks = shape.decks.filter(({ pts }) => !sites.decked(pts, x, y));
       shape.flyovers = shape.street.flyovers.map((f) => new Flyover(f, ground));
-      shape.spans = shape.decks.length ? new Spans(shape.decks, ground) : null;
+      shape.spans = span.spansOf ? span.spansOf(shape, ground) : shape.decks.length ? new Spans(shape.decks, ground) : null;
       const before = { trees: shape.trees.length / 3, lamps: shape.street.lamps.length };
       span.clearUnder?.(shape, ground);
       const rows = [], part = (more) => { const own = { ...shape, around: [], areas: [], water: [], pools: [], rails: [], tunnels: [], floats: [], footbridges: [], trees: [], flyovers: [], spans: null, ...more }; const made = new Ledger(own, ground); rows.push(...(made.rows || [])); return made; };

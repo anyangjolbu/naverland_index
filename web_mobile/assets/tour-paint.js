@@ -33,7 +33,7 @@ function streetOf(s) {
     posts: stand(s.posts, "n").map(({ more: [light, group], ...at }) => ({ ...at, light, group })),
     lights: s.lights.map(([name, x, y]) => ({ name, x, y })),
     stops: stand(s.stops, "u").map(({ more: [name], ...at }) => ({ ...at, name })),
-    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = [], edge = 0]) => ({ bus, speed, share, deck, edge, part: part.length ? { way: part[0] === -2 ? 0 : part[0], low: part[0] === -2, from: part[1] / 10, to: part[2] / 10, more: part[0] && part[0] !== -2 ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
+    drives: s.drives.map(([bus, speed, share, pts, gates, deck = 0, part = [], edge = 0]) => ({ bus, speed, share, deck, edge, part: part.length ? { way: part[0] === -2 ? 0 : Math.max(-1, part[0]), low: part[0] === -2 || part[0] === -3, from: part[1] / 10, to: part[2] / 10, more: part[0] === -1 || part[0] > 0 ? null : part.slice(1).reduce((all, v, i) => { if (i % 2) all[all.length - 1].push(v / 10); else all.push([v / 10]); return all; }, []) } : null, pts: fine(pts), gates: gates.map(([at, light, group]) => ({ at: at / 10, light, group })) })),
     flyovers: (s.flyovers || []).map((f) => ({ ...f, line: fine(f.line), high: f.high, rise: f.rise.map((h) => h / 100) })),
     strolls: s.strolls.map((line) => unpack(line)),
     boards: stand(s.boards, "u").map(({ more: [lines], ...at }) => ({ ...at, lines })),
@@ -86,7 +86,7 @@ export function shapes(data) {
     street: streetOf(data.street), yard: data.yard,
     around: data.around.map(([ring, height, style, base, luck], i) => { const [use, look] = dress.get(i) || [0, 0]; return { ring: unpack(ring), height: height / 10, style: use || style, base: base / 10, look, luck: luck ?? i }; }),
     bridges: rings(data.bridges),
-    decks: (data.decks || []).map(([kind, half, pts, high, lanes = 0, low = 0]) => ({ kind, half: half / 10, pts: unpack(pts), high: high.map((h) => h / 100), lanes, low: !!low })), // 다리와 고가, 물가의 길: tour-span.js
+    ...Object.fromEntries(["decks", "brink"].map((key) => [key, (data[key] || []).map(([kind, half, pts, high, lanes = 0, low = 0, trim]) => ({ kind, half: half / 10, pts: unpack(pts), high: high.map((h) => h / 100), lanes, low: !!low, ...(trim && { trim: trim.map((h) => h / half) }) }))])), // 다리와 고가, 물가의 길: tour-span.js
     footbridges: data.footbridges.map(([width, pts]) => ({ half: width / 20, pts: unpack(pts) })),
     tunnels: data.tunnels.map((t) => ({ ...t, pts: unpack(t.line), clear: t.clear ?? (t.car ? 4.2 : 2.9), floor: t.car ? t.floor.map((h) => h - CURB) : t.floor, lids: (t.lids || []).map(([half, pts, high]) => ({ half: half / 10, pts: unpack(pts), high: high.map((h) => h / 100) })) })), // 찻길은 보도보다 낮다
     rails: data.rails.map((line) => unpack(line)),

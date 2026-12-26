@@ -28,7 +28,7 @@ import { Shrubs } from "./tour-shrub.js?v=20261226mark11";
 import { hangSigns } from "./tour-signs.js?v=20261226mark11";
 import { choose, forget, lower, opened, opening, tier, upload } from "./tour-tier.js?v=20261226mark11";
 import { able, HOME, Tiles, unfold } from "./tour-tiles.js?v=20261226mark11";
-import { buildSpans, clearUnder, Spans } from "./tour-span.js?v=20261226mark11";
+import { buildSpans, clearUnder, spansOf } from "./tour-span.js?v=20261226mark11";
 import { Stream } from "./tour-stream.js?v=20261226mark11";
 import { buildTown } from "./tour-town.js?v=20261226mark11";
 import { Trace } from "./tour-trace.js?v=20261226mark11";
@@ -284,7 +284,7 @@ class Tour {
       this.estates = buildEstates(data, this.shape, renderer, this.plain ? [] : NEIGHBOURS, pile, glow);
       this.boards = boardsOf(data, this.shape, this.ground, pile);
       for (const make of [buildBridges, buildQuay, buildTunnels, buildRails]) make(pile, this.shape, this.ground);
-      this.shape.spans = this.shape.decks.length ? new Spans(this.shape.decks, this.ground) : null;
+      this.shape.spans = spansOf(this.shape, this.ground);
       if (this.shape.spans) buildSpans(this.shape.spans, pile, openOf(this.shape, this.ground));
       this.shape.flyovers = this.shape.street.flyovers.map((f) => new Flyover(f, this.ground));
       clearUnder(this.shape, this.ground);
@@ -756,8 +756,8 @@ class Tour {
   // 고가도로나 지하차도로 다니는 길(lane)의 차는 그 높이에서, 다른 차는 땅에서 디딜 곳을 찾는다
   carHigh(x, y, ux, uy, { deck, part }) {
     if (deck) for (const fly of this.footing.flyovers) { const h = fly.deck(x, y); if (h !== null) return h; }
-    if (part && part.way <= 0) { const h = this.shape.spans?.road(x, y, ux, uy, part.low) ?? null; if (h !== null) return h; }
     if (part?.way < 0) for (const t of this.footing.tunnels) if (t.clear > 4 && Math.abs(ux * t.ux + uy * t.uy) > 0.8) { const f = this.footing.under(t, x, y); if (f !== null) return f; }
+    if (part && part.way <= 0) { const h = this.shape.spans?.road(x, y, ux, uy, part.low) ?? null; if (h !== null) return h; }
     return this.ground.at(x, y);
   }
 
