@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226rain3";
-import { Indoor, within } from "./tour-indoor.js?v=20261226rain3";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226rain3";
-import { bookOf } from "./tour-plans.js?v=20261226rain3";
-import { SITES_IN } from "./tour-in.js?v=20261226rain3";
-import { tier } from "./tour-tier.js?v=20261226rain3";
+import { air, AIR } from "./tour-air.js?v=20261226rain4";
+import { Indoor, within } from "./tour-indoor.js?v=20261226rain4";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226rain4";
+import { bookOf } from "./tour-plans.js?v=20261226rain4";
+import { SITES_IN } from "./tour-in.js?v=20261226rain4";
+import { tier } from "./tour-tier.js?v=20261226rain4";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -209,7 +209,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226rain3", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226rain4", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -259,7 +259,7 @@ export class Inside {
   }
   out() { // 어느 층에 있든 공동현관 앞으로 바로 나간다
     if (!this.now || this.going) return; this.going = true; const { tour, now: s } = this, { door } = s, { me } = tour, [nx, ny] = door.n, away = 1.9 + (door.porch || 0), x = door.at[0] + nx * away, y = door.at[1] + ny * away; tour.hud.fade(true);
-    setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, tour.ground.at(x, y) + 0.4).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
+    setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, Math.max(tour.ground.at(x, y) + 0.4, door.site ? door.h ?? -99 : -99)).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
   }
 
   enter(s) { this.now = s; const { tour } = this; this.dress(true); if (tour.riding) tour.act("board"); if (tour.route && tour.auto) tour.auto = false; tour.fight.armed && tour.fight.arm(); this.said = ""; }
@@ -267,15 +267,22 @@ export class Inside {
   drop() { if (this.now === this.space) this.leave(); this.space?.dispose(); this.space = null; this.trip = null; this.want = null; }
 
   async build(door) {
-    this.want = door.id; const { block } = door, put = { x: door.at[0], y: door.at[1], turn: Math.atan2(-door.n[0], door.n[1]) + Math.PI }, { tour } = this, ground = tour.ground.at(door.at[0] + door.n[0] * 0.6, door.at[1] + door.n[1] * 0.6);
-    put.h = door.h !== undefined && door.own ? door.h : Math.max(ground + 0.03, (door.h ?? ground) + 0.02);
+    this.want = door.id;
     try {
-      let out, more;
-      if (door.site) { out = await this.call("site", { file: door.site.file, ...door.site.ask }); more = { kind: "site", site: door.site }; } else { const wide = Math.min(6.1, door.wide), tall = door.tall; out = await this.call("lobby", { wide, tall, name: block.name, no: block.number, year: block.year || (block.set === "old" ? 1990 : 2012), room: [Math.max(3.4, Math.min(wide + 1.2, 6.6)), block.set === "old" ? 4.6 : 5.8] }); more = { kind: "lobby" }; }
-      if (this.want !== door.id || !tour.scene) return;
-      const gate = out.spots.find((s) => s.name === "gate");
-      this.space?.dispose(); this.space = new Space(out, put, { ...more, id: door.id, door, block, gate }); this.ready(this.space);
+      const s = await this.make(door); if (!s) return; if (this.want !== door.id || !this.tour.scene) { s.dispose(); return; }
+      this.space?.dispose(); this.space = s;
     } catch (e) { console.warn("건물 안을 짓지 못했다", e); this.bad = (this.bad || 0) + 1; this.looked = this.clock + 4 * 2 ** this.bad; } finally { if (this.want === door.id) this.want = null; }
+  }
+
+  // 문 안의 첫 방(공동현관이나 이름난 건물의 로비). floor는 여러 층인 이름난 건물의 몇째 층인지
+  async make(door, floor = 0) {
+    const { block } = door, put = { x: door.at[0], y: door.at[1], turn: Math.atan2(-door.n[0], door.n[1]) + Math.PI }, { tour } = this, ground = tour.ground.at(door.at[0] + door.n[0] * 0.6, door.at[1] + door.n[1] * 0.6);
+    put.h = door.h !== undefined && door.own ? door.h : Math.max(ground + 0.03, (door.h ?? ground) + 0.02);
+    let out, more; const level = door.site?.floors?.[floor];
+    if (floor) put.h = level.h;
+    if (door.site) { out = await this.call("site", { file: door.site.file, floor, ...door.site.ask }); more = { kind: "site", site: door.site, level: floor, under: level?.under }; } else { const wide = Math.min(6.1, door.wide), tall = door.tall; out = await this.call("lobby", { wide, tall, name: block.name, no: block.number, year: block.year || (block.set === "old" ? 1990 : 2012), room: [Math.max(3.4, Math.min(wide + 1.2, 6.6)), block.set === "old" ? 4.6 : 5.8] }); more = { kind: "lobby" }; }
+    if (!tour.scene) return null;
+    const s = new Space(out, put, { ...more, id: door.id, door, block, gate: out.spots.find((o) => o.name === "gate") }); this.ready(s); return s;
   }
 
   // ── 엘리베이터 ──────────────────────────────────────────
@@ -295,12 +302,10 @@ export class Inside {
     if (pick) { const side = pick.line ? (pick.line % 2 ? -1 : 1) : -1; pick = { ...pick, side, line: pick.line || (door.line || 0) * 2 + (side > 0 ? 2 : 1) }; }
     this.panel.show(false); this.trip = { from, block, door, floor, pick, now, t: 0, phase: "shut" };
     for (const l of from.leaves) if (l.lift) l.to = 0;
-    this.trip.ready = (floor ? this.upstairs(block, door, floor, pick) : this.lobbyOf(door)).then((made) => { if (this.trip) this.trip.made = made; }).catch((e) => { console.warn("집을 짓지 못했다", e); if (this.trip) { this.trip = null; for (const l of from.leaves) if (l.lift) l.to = 1; this.tour.hud.say("그 층에 멈추지 못했어요. 다시 눌러 주세요."); } });
+    this.trip.ready = (floor && !door.site ? this.upstairs(block, door, floor, pick) : this.make(door, floor)).then((made) => { if (this.trip) this.trip.made = made; }).catch((e) => { console.warn("집을 짓지 못했다", e); if (this.trip) { this.trip = null; for (const l of from.leaves) if (l.lift) l.to = 1; this.tour.hud.say("그 층에 멈추지 못했어요. 다시 눌러 주세요."); } });
   }
 
-  async lobbyOf(door) { const kept = this.space; this.want = null; const one = { ...door }; await this.build(one); const s = this.space; this.space = kept === s ? kept : s; return s; }
-
-  label(floor, block) { return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
+  label(floor, block) { if (!block) return +(this.now?.site || this.trip?.from.site).floors[floor].short; return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
 
   async upstairs(block, door, floor, pick) {
     const { size: [w], sure } = pick.unit_, spot = this.slot(block, door, w, pick), h = block.plinth + (floor - 1) * block.story + 0.05, level = this.label(floor, block), no = `${level}${String(pick.line).padStart(2, "0")}`;
@@ -319,7 +324,7 @@ export class Inside {
   }
 
   travel(dt) {
-    const T = this.trip, { from } = T; T.t += dt; const a = T.now ? this.label(T.now, T.block) : 1, b = T.floor ? this.label(T.floor, T.block) : 1;
+    const T = this.trip, { from } = T; T.t += dt; const a = T.now || !T.block ? this.label(T.now, T.block) : 1, b = T.floor || !T.block ? this.label(T.floor, T.block) : 1;
     if (T.phase === "shut" && T.t > 1.05) { T.phase = "go"; T.t = 0; T.need = Math.min(9, 2.6 + Math.abs(b - a) * 0.2); }
     if (T.phase === "go") {
       if (T.turn === undefined) { const car = from.spots.find((o) => o.name === "car"), [wx, wy] = from.way(...car.way), { view } = this.tour, to = Math.atan2(-wx, -wy); T.turn = Math.atan2(Math.sin(to - view.heading), Math.cos(to - view.heading)); T.spun = 0; }
@@ -327,7 +332,7 @@ export class Inside {
       const k = T.made ? hold(T.t / T.need, 0, 1) : Math.min(0.92, T.t / (T.need * 1.4)); T.k = Math.max(T.k || 0, k); const at = Math.round(a + (b - a) * ease(T.k)); from.tell("floor", at === 1 ? "1" : String(at));
       if (T.made && T.k >= 1) { this.swap(from, T.made); T.made.tell("floor", b === 1 ? "1" : String(b)); T.phase = "open"; T.t = 0; this.ding(); }
     }
-    if (T.phase === "open" && T.t > 0.35) { const s = T.made; this.trip = null; for (const l of s.leaves) if (l.lift === "A") l.to = 1; if (s.kind === "home") this.greet(s); }
+    if (T.phase === "open" && T.t > 0.35) { const s = T.made; this.trip = null; for (const l of s.leaves) if (l.lift === "A") l.to = 1; if (s.kind === "home") this.greet(s); else if (s.site?.floors) this.tour.hud.say(s.site.floors[s.level].hello, 5200); }
   }
 
   // 문이 닫힌 칸 안에서 아래층 칸을 위층 칸으로 바꾼다. 칸의 생김새가 같아 바뀐 줄 모른다
@@ -416,8 +421,8 @@ export class Inside {
     gl.depthRange(0, 0.12); renderer.render(s.scene, camera); this.figure(s);
     if (seen.length || this.clock < (this.stay || 0) || needs) {
       shadowMap.autoUpdate = true; gl.depthRange(0.12, 1); const shown = hero.group.map((m) => m.visible); hero.group.forEach((m) => { m.visible = false; });
-      const was = camera.projectionMatrix.clone(), one = seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
-      if (one && one.away > 0.35) slant(camera, s, one); else if (seen.length > 1) { camera.near = Math.max(0.2, Math.min(...seen.map((o) => o.away)) * 0.75); camera.updateProjectionMatrix(); }
+      const was = camera.projectionMatrix.clone(), one = !s.under && seen.length && seen.every((o) => Math.abs(o.n[0] * seen[0].n[0] + o.n[1] * seen[0].n[1] - 1) < 1e-3) ? seen.reduce((a, b) => (b.away < a.away ? b : a)) : null, near_ = camera.near;
+      if (one && one.away > 0.35) slant(camera, s, one); else if (seen.length > 1 && !s.under) { camera.near = Math.max(0.2, Math.min(...seen.map((o) => o.away)) * 0.75); camera.updateProjectionMatrix(); }
       render();
       camera.near = near_; camera.projectionMatrix.copy(was); camera.projectionMatrixInverse.copy(was).invert(); hero.group.forEach((m, i) => { m.visible = shown[i]; });
     }
@@ -488,6 +493,7 @@ const STYLE = `.tour-floors{position:absolute;left:50%;bottom:calc(var(--bottom)
 .tour-floors header{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px}.tour-floors header b{font-size:17px;font-weight:800}.tour-floors header small{font-size:12.5px;color:rgba(255,255,255,.72)}
 .tour-floors .types{display:flex;gap:7px;overflow-x:auto;margin:0 -14px 10px;padding:0 14px;scrollbar-width:none}.tour-floors .types button{flex:none;min-width:74px;padding:8px 12px;border-radius:13px;background:rgba(255,255,255,.1);text-align:left}.tour-floors .types b{display:block;font-size:15px;font-weight:800}.tour-floors .types small{font-size:11.5px;opacity:.75}
 .tour-floors .rows{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;max-height:168px;overflow-y:auto;scrollbar-width:none}.tour-floors .rows button{height:46px;border-radius:12px;background:rgba(255,255,255,.12);font-size:16px;font-weight:700}
+.tour-floors .stops{display:grid;gap:7px;max-height:236px;overflow-y:auto}.tour-floors .stops button{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;border-radius:14px;background:rgba(255,255,255,.12);font-size:15.5px;font-weight:700}.tour-floors .stops b{min-width:56px;font-size:17px;font-weight:800;text-align:left}
 .tour-floors button.on{background:var(--amber)!important;color:#201703!important}.tour-floors .down{width:100%;height:50px;margin-top:10px;border-radius:14px;background:rgba(255,255,255,.14);font-size:15px;font-weight:800}
 .tour.lifted :is(.tour-pad,.tour-act,.tour-credits){display:none!important}@media (max-height:560px){.tour-floors .rows{grid-template-columns:repeat(10,1fr);max-height:100px}.tour-floors{width:min(640px,calc(100% - 260px))}}`;
 
@@ -496,11 +502,12 @@ class Panel {
   make() {
     const box = this.box = document.createElement("div"), style = document.createElement("style"); style.textContent = STYLE; box.className = "tour-floors"; box.hidden = true; this.style = style;
     for (const type of ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "wheel", "contextmenu"]) box.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
-    box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.type) { this.type = +b.dataset.type; this.fill(this.space); } if (b.dataset.floor) { const list = this.inside.choices(this.space.block), pick = list[this.type]; this.inside.ride(+b.dataset.floor, +b.dataset.floor ? pick : null); } });
+    box.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.type) { this.type = +b.dataset.type; this.fill(this.space); } if (b.dataset.floor && this.space.site) this.inside.ride(+b.dataset.floor); else if (b.dataset.floor) { const list = this.inside.choices(this.space.block), pick = list[this.type]; this.inside.ride(+b.dataset.floor, +b.dataset.floor ? pick : null); } });
     this.inside.tour.root.append(style, box);
   }
   show(on, space) { if (!!on === !!this.on && space === this.space) return; if (!on && !this.on) return; this.on = !!on; if (on) { if (!this.box) this.make(); document.exitPointerLock?.(); this.space = space; this.fill(space); } this.box.hidden = !on; this.inside.tour.root.classList.toggle("lifted", !!on); }
   fill(space) {
+    if (space.site) { this.box.innerHTML = `<header><b>${space.site.short || space.site.name}</b><small>층을 고르세요</small></header><div class="stops">${space.site.floors.map((f, i) => `<button data-floor="${i}" class="${i === (space.level || 0) ? "on" : ""}"><b>${f.short}층</b>${f.name}</button>`).reverse().join("")}</div>`; return; }
     const { block, level = 0 } = space, list = this.inside.choices(block), up = this.inside.label(1, block) - 1, most = Math.max(1, block.levels), safe = (t) => String(t).replace(/[<&]/g, ""); this.type = Math.min(this.type ?? 0, list.length - 1);
     if (this.for !== block) { this.for = block; this.type = 0; }
     this.box.innerHTML = `<header><b>${safe(block.name)}${block.number ? ` ${safe(block.number)}` : ""}</b><small>${list[0].sure ? "실제 평면도" : "어림한 평면"} · 층을 고르세요</small></header>${list.length > 1 ? `<div class="types">${list.map((p, i) => `<button data-type="${i}" class="${i === this.type ? "on" : ""}"><b>${safe(p.unit_.id)}</b><small>전용 ${Math.floor(p.unit_.area)}㎡</small></button>`).join("")}</div>` : ""}<div class="rows">${Array.from({ length: most }, (_, i) => most - i).map((f) => `<button data-floor="${f}" class="${f === level ? "on" : ""}">${f + up}</button>`).join("")}</div>${level ? `<button class="down" data-floor="0">1층 공동현관으로</button>` : ""}`;

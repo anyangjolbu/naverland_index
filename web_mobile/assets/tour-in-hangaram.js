@@ -1,8 +1,8 @@
 // 예술의전당 한가람미술관 안: 광장을 보는 긴 유리벽의 문에서 로비를 지나 1층의 1전시실과 2전시실로 든다.
 // 방의 자리와 크기는 미술관이 공개한 1층 약도를 건물 겉(tour-site-arts.js의 hangaram)의 톱니꼴에 맞추어 재었다.
 // 걸린 그림과 조각은 모두 이 파일에서 지어낸 것이다. 실제 작품은 하나도 옮기지 않는다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261226rain3";
-import * as D from "./tour-decor.js?v=20261226rain3";
+import { box4, dice, skin } from "./tour-nook.js?v=20261226rain4";
+import * as D from "./tour-decor.js?v=20261226rain4";
 
 export const SITE = {
   name: "예술의전당 한가람미술관", short: "한가람미술관", at: [1769.15, -2906.18], n: [0.3515, -0.9362], h: 41.25, wide: 6, tall: 2.9,

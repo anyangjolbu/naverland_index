@@ -1,10 +1,10 @@
 // 3D 임장의 모든 아파트. 단지마다의 색과 짜임(tour-cards.js)을 받아, 벽의 길이와 방향을 보고 창과 계단실과 옆벽을 스스로 늘어놓는다.
 // 칸 그림은 온 서울이 한 장을 나눠 쓰므로 단지가 아무리 많아도 그래픽 메모리는 늘지 않는다. 벽을 세우는 연장은 tour-tower.js의 것이다.
-import { ALL, cardOf } from "./tour-cards.js?v=20261226rain3";
-import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261226rain3";
-import { dice, spine } from "./tour-town.js?v=20261226rain3";
-import { raise } from "./tour-tower.js?v=20261226rain3";
-import { inside, paint, sides } from "./tour-world.js?v=20261226rain3";
+import { ALL, cardOf } from "./tour-cards.js?v=20261226rain4";
+import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261226rain4";
+import { dice, spine } from "./tour-town.js?v=20261226rain4";
+import { raise } from "./tour-tower.js?v=20261226rain4";
+import { inside, paint, sides } from "./tour-world.js?v=20261226rain4";
 
 const T = 2.9, FOOT = 4.2; // 칸 그림의 한 층, 필로티와 로비가 있는 1층의 높이
 
