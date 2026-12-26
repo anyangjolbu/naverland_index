@@ -203,7 +203,7 @@ export async function openTour(no, { name, place, area = "84", deals, closed, ti
 const rest = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function style() { // 모양은 처음 열 때만 받는다
-  const href = new URL("./tour.css?v=20261227cars1", import.meta.url).href;
+  const href = new URL("./tour.css?v=20261227cars2", import.meta.url).href;
   if (document.querySelector(`link[href="${href}"]`)) return null;
   return new Promise((done) => { const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href }); link.onload = link.onerror = done; document.head.append(link); });
 }
@@ -258,6 +258,7 @@ class Tour {
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
+      this.shower = new Rain(this.scene, tier.folk);
       scene.add(...this.garage.group);
     });
     const pile = new Pile(60000), glow = new Glow(); // 다리와 난간처럼 무늬 없이 색만 있는 것들, 밤에 켜는 경관조명

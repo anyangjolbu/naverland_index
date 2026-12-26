@@ -7,7 +7,7 @@ import { CARS, DOORS, FRAG_LIGHT, PRELUDE, SCARS, TRIM_IN, VERTEX_BODY, VERTEX_H
 const STEP = 4000; // 자리의 한 칸은 1/4000 m
 
 export async function openBrand(file) {
-  const answer = await fetch(new URL(`./tour/cars/${file}.bin?v=20261227cars1`, import.meta.url));
+  const answer = await fetch(new URL(`./tour/cars/${file}.bin?v=20261227cars2`, import.meta.url));
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
   const raw = await answer.arrayBuffer(), long = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))), base = 4 + long;
   const KIND = { pos: Int16Array, norm: Int8Array, part: Uint8Array, tone: Uint8Array, idx: Uint16Array };

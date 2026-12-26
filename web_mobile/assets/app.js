@@ -2,13 +2,13 @@ import { mountReportTab } from "./report.js?v=20261222a";
 import { createBasemap } from "./basemap.js?v=20261225x";
 import { covidGap, gapText, topGap } from "./gap.js?v=20261222c";
 import { openGroup, renderHeat } from "./heat.js?v=20261223b";
-import { drawHistory } from "./history.js?v=20261227cars1";
+import { drawHistory } from "./history.js?v=20261227cars2";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
 import { taxPanel } from "./tax-view.js?v=20261226tax1";
-import { pickDrops, renderTop10 } from "./top10.js?v=20261227cars1";
-import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227cars1";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261227cars2";
+import { manwon, offerRow, renderOffers, wasNoting } from "./offers.js?v=20261227cars2";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
