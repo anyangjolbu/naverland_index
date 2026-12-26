@@ -292,6 +292,60 @@ def collect(
     return rows
 
 
+def push_offers(
+    rows: list[dict[str, Any]],
+    base_url: str,
+    token: str,
+    *,
+    http: httpx.Client | None = None,
+    chunk: int = 500,
+) -> int:
+    """Send collected offers to the Railway app (POST /api/ingest/offers). Returns how many were saved."""
+    offers = [
+        {
+            "complex_no": r["complex_no"],
+            "area_band": r["band"],
+            "date": r.get("observed_on") or datetime.now(KST).date().isoformat(),
+            "min_price": r["min_price"],
+            "listing_count": r["listing_count"],
+        }
+        for r in rows
+        if "error" not in r and r.get("min_price")
+    ]
+    if not offers:
+        return 0
+    own = http is None
+    c = http or httpx.Client(timeout=60.0)
+    saved = 0
+    try:
+        url = base_url.rstrip("/") + "/api/ingest/offers"
+        for i in range(0, len(offers), chunk):
+            r = c.post(
+                url,
+                json={"offers": offers[i : i + chunk]},
+                headers={"x-ingest-token": token, "Content-Type": "application/json"},
+            )
+            if r.status_code != 200:
+                raise NaverError(f"전송 실패 HTTP {r.status_code}: {r.text[:200]}")
+            saved += int(r.json().get("saved", 0))
+    finally:
+        if own:
+            c.close()
+    return saved
+
+
+def _token(arg_token: str | None) -> str:
+    import os
+
+    tok = (arg_token or os.environ.get("NAVERLAND_INGEST_TOKEN") or "").strip()
+    if tok:
+        return tok
+    for path in (config.DATA_DIR / "ingest_token.txt", Path("data") / "ingest_token.txt"):
+        if path.exists():
+            return path.read_text(encoding="utf-8").strip()
+    return ""
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -301,6 +355,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all", action="store_true", help="시드의 모든 단지 (오래 걸림)")
     p.add_argument("--band", action="append", choices=("59", "84"), default=None)
     p.add_argument("--out", type=Path, default=None, help="결과 JSON 저장 경로")
+    p.add_argument("--push", default=None, metavar="URL", help="Railway 앱 주소로 결과 전송")
+    p.add_argument("--token", default=None, help="수집 토큰 (기본: NAVERLAND_INGEST_TOKEN 또는 data/ingest_token.txt)")
     args = p.parse_args(argv)
 
     seeds = _seeds()
@@ -327,6 +383,12 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
         print(f"저장: {args.out}")
+    if args.push:
+        token = _token(args.token)
+        if not token:
+            p.error("--push 에는 NAVERLAND_INGEST_TOKEN 환경변수나 data/ingest_token.txt 가 필요합니다")
+        saved = push_offers(ok, args.push, token)
+        print(f"Railway 전송 완료: {saved}건")
     return 0 if ok else 1
 
 
