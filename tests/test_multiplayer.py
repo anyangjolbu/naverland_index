@@ -486,11 +486,12 @@ def test_client_multiplayer_invariants():
     assert 'startsWith("m.")' not in multi and "HELD_PARTS" in multi
     assert "peerCarGeometry" not in multi  # Phase 2A: uses Garage, no box placeholder
     assert "offsetSpawn()" in multi and "rideMove(dt)" in multi and "paintCabin()" in multi
-    assert "currentRoom()" in multi and "indoorDraw(" in multi and "onDriverDrop(" in multi and "noteStaleVersion()" in multi
+    assert "currentRoom()" in multi and "indoorDraw(" in multi and "onDriverDrop(" in multi and "noteStaleVersion(" in multi
     assert "this.multi?.tick(dt)" in tour and "if (this.multi?.active) this.multi.collect(" in tour
     assert "extra: this.multi?.active ? this.multi.cars(eye) : null" in tour
     assert "paint(eye, dt, extra = null)" in drive and "if (car.peer || car.shared) return" in drive
     assert "const fixed = !!(o.peer || o.shared);" in wheel and "tour.multi?.onDriverDrop(car)" in wheel
+    assert f"const PROTOCOL = {mp.PROTOCOL};" in multi  # page and server speak the same language
     assert "const peerCars = this.cars?.extra;" in folk
     assert "this.tour.multi?.indoorDraw(true" in inside and "this.tour.multi?.indoorDraw(false" in inside
     assert 'data-do="multi"' in hud
@@ -599,29 +600,40 @@ def test_indoor_room_id_validation_and_relay(client):
         assert upd_b["rm"] == "s:seoulsky:1"
 
 
-def test_version_check_flags_mismatch_and_treats_missing_as_current(tmp_path):
-    assert mp.detect_tour_version() != ""
-    app = create_app(db_path=tmp_path / "ver.db", start_scheduler=False)
-    app.state.multi_hub.version = "20261226live"
-    with TestClient(app) as client:
-        room = _create_room(client)
-        # Matching version -> not stale
-        with client.websocket_connect(f"/ws/tour/{room}?v=20261226live") as ws:
+def test_only_a_page_of_another_protocol_is_asked_to_reload(client):
+    room = _create_room(client)
+    for query, stale in (("", False), (f"?v={mp.PROTOCOL}", False), (f"?v={mp.PROTOCOL - 1}", True), ("?v=20261226mp4", False), ("?v=%C2%B2", False)):
+        with client.websocket_connect(f"/ws/tour/{room}{query}") as ws:
             w = json.loads(ws.receive_text())
-            assert w["ver"] == "20261226live" and not w.get("stale")
-        # Missing version -> treated as current (backwards compatible)
-        with client.websocket_connect(f"/ws/tour/{room}") as ws:
-            w = json.loads(ws.receive_text())
-            assert w["ver"] == "20261226live" and not w.get("stale")
-        # Mismatched version -> flagged stale
-        with client.websocket_connect(f"/ws/tour/{room}?v=20261225old") as ws:
-            w = json.loads(ws.receive_text())
-            assert w["ver"] == "20261226live" and w.get("stale") is True
-        # Server without version -> never stale
-        app.state.multi_hub.version = ""
-        with client.websocket_connect(f"/ws/tour/{room}?v=20261225old") as ws:
-            w = json.loads(ws.receive_text())
-            assert not w.get("stale")
+            assert w["ver"] == mp.PROTOCOL and bool(w.get("stale")) is stale, query
+
+
+def test_car_of_a_lost_connection_waits_and_goes_when_its_driver_is_back():
+    base = mp.time.monotonic()
+    room = mp.Room("testroom1234", now=base)
+    drive = {"x": 0, "y": 0, "h": 1, "f": 0, "v": 9, "a": "drive", "c": 9, "cl": 0.3}
+    pa = mp.Peer(id="a", ws=None, name="A", look=0, cid="cidA1234")  # type: ignore[arg-type]
+    pb = mp.Peer(id="b", ws=None, name="B", look=1, cid="cidB1234")  # type: ignore[arg-type]
+    room.add_peer(pa)
+    room.add_peer(pb)
+    room.update_state(pb, mp.validate_update({"x": 10, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1}))
+    room.update_state(pa, mp.validate_update(drive))
+    room.remove_peer("a", base)
+    assert [c.c for c in room.parked.values()] == [9]  # its friend still sees the car where it was
+
+    back = mp.Peer(id="a2", ws=None, name="A", look=0, cid="cidA1234")  # type: ignore[arg-type]
+    room.add_peer(back)
+    room.update_state(back, mp.validate_update({**drive, "x": 40}))
+    assert not room.parked  # not the same car twice
+
+    # A car one got out of on purpose stays, also when its owner comes back driving another one
+    assert room.park_car(back, mp.validate_park({"x": 40, "y": 0, "h": 1, "f": 0, "c": 9, "cl": 0.3}))
+    room.update_state(back, mp.validate_update({"x": 41, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1}))
+    room.remove_peer("a2", base)
+    again = mp.Peer(id="a3", ws=None, name="A", look=0, cid="cidA1234")  # type: ignore[arg-type]
+    room.add_peer(again)
+    room.update_state(again, mp.validate_update({**drive, "c": 3, "x": 42}))
+    assert [c.c for c in room.parked.values()] == [9]
 
 
 def test_invite_link_outlives_a_redeploy_but_not_its_week(tmp_path):

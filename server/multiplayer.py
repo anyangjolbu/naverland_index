@@ -37,9 +37,7 @@ log = logging.getLogger("naverland.multi")
 
 ROOM_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 CID_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
-VER_RE = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
 CHAMBER_RE = re.compile(r"^[A-Za-z0-9_:.,-]{1,40}$")
-_TOUR_VER_RE = re.compile(r"tour-multi\.js\?v=([A-Za-z0-9._-]{1,32})")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069<>\"'&]")
 _SPACE_RE = re.compile(r"\s+")
 
@@ -61,6 +59,10 @@ SLOW_SEND_TIMEOUT = 5.0  # only applies inside that slow peer's own writer task
 MAX_PENDING_EVENTS = 64
 IN_FLIGHT_MAX = 6  # max unacked batches (0.6 s) before coalescing for a lagging reader; 2 would thin out every line over 100 ms
 IN_FLIGHT_GRACE = 0.75  # max hold (s) before sending a fresh snapshot even without ack
+
+# The language pages and server speak, same number as PROTOCOL in tour-multi.js. Raise both only when an open page
+# would misread the new server: every page in a room then reloads. Deploys alone (several a day) must not do that.
+PROTOCOL = 3
 
 PING_INTERVAL = 20.0
 SILENT_TIMEOUT = 45.0
@@ -244,17 +246,6 @@ def validate_park(msg: dict[str, Any]) -> dict[str, Any] | None:
         return None
     f = round(math.atan2(math.sin(f_raw), math.cos(f_raw)), 3)
     return {"x": x, "y": y, "h": h, "f": f, "c": c, "cl": cl, "no": no, "ti": ti}
-
-
-def detect_tour_version(web_mobile_dir: Path | None = None) -> str:
-    """Read the deployed tour version tag from tour.js so deploys match automatically."""
-    try:
-        root = web_mobile_dir or (Path(__file__).resolve().parent.parent / "web_mobile")
-        text = (root / "assets" / "tour.js").read_text(encoding="utf-8")
-        match = _TOUR_VER_RE.search(text)
-        return match.group(1) if match else ""
-    except OSError:
-        return ""
 
 
 def _cell_of(x: float, y: float) -> tuple[int, int]:
@@ -541,6 +532,7 @@ class ParkedCar:
     no: float
     ti: float
     created_at: float
+    auto: bool = False  # left behind by a lost connection, not by getting out
     observers: set[str] = field(default_factory=set)
 
     def payload(self) -> dict[str, Any]:
@@ -685,7 +677,7 @@ class Room:
         car.observers.clear()
         return car
 
-    def park_car(self, peer: Peer, data: dict[str, Any], now: float | None = None) -> ParkedCar | None:
+    def park_car(self, peer: Peer, data: dict[str, Any], now: float | None = None, *, auto: bool = False) -> ParkedCar | None:
         """Leave a car parked in the room (max 1 per owner). Visible to all nearby peers including new joiners."""
         now = time.monotonic() if now is None else now
         if not peer.has_pos or math.hypot(peer.x - data["x"], peer.y - data["y"]) > 25.0:
@@ -709,6 +701,7 @@ class Room:
             no=data["no"],
             ti=data["ti"],
             created_at=now,
+            auto=auto,
         )
         # Only keep it if at least one peer in the room is nearby (within PARK_NEAR_RADIUS)
         near_peers = [
@@ -845,7 +838,7 @@ class Room:
         peer.observers.clear()
         peer.urgent_ev.set()
         if was_car is not None and self.peers:
-            self.park_car(peer, was_car, now=now)
+            self.park_car(peer, was_car, now=now, auto=True)
         self.prune_parked(now)
         if not self.peers:
             self.empty_since = now
@@ -883,6 +876,10 @@ class Room:
         peer.rv = state["rv"]
         peer.ts = state["ts"]
         peer.rm = state["rm"]
+        if not peer.has_pos and peer.a == "drive" and peer.cid:
+            # Back at the wheel after a lost connection: the car the room had left on the road is this one
+            for car_id in [k for k, car in self.parked.items() if car.auto and car.owner_key == peer.cid]:
+                self._remove_parked(car_id, urgent=True)
         peer.has_pos = True
 
         # Auto-dismount passenger if driver exits car, or clear stale ride if passenger starts driving
@@ -997,13 +994,11 @@ class RoomHub:
         max_rooms: int = MAX_ROOMS,
         key: bytes | None = None,
         flush_interval: float = FLUSH_INTERVAL,
-        version: str | None = None,
     ) -> None:
         self.key = key or secrets.token_bytes(32)
         self.max_players = max_players
         self.max_rooms = max_rooms
         self.flush_interval = flush_interval
-        self.version = detect_tour_version() if version is None else version
         self.rooms: dict[str, Room] = {}
         self._create_hits: dict[str, deque[float]] = {}
 
@@ -1081,10 +1076,9 @@ def mount(
     norm_netloc: Callable[[str], str],
     hub: RoomHub | None = None,
     key_path: Path | None = None,
-    version: str | None = None,
 ) -> RoomHub:
     """Attach invite-only room creation and WebSocket relay routes to FastAPI app."""
-    room_hub = hub or RoomHub(key=load_key(key_path), version=version)
+    room_hub = hub or RoomHub(key=load_key(key_path))
     app.state.multi_hub = room_hub
 
     @app.post("/api/multi/room")
@@ -1112,9 +1106,7 @@ def mount(
         raw_cid = ws.query_params.get("cid", "")
         cid = raw_cid if CID_RE.fullmatch(raw_cid) else None
         raw_v = ws.query_params.get("v", "")
-        client_ver = raw_v if VER_RE.fullmatch(raw_v) else ""
-        server_ver = room_hub.version or ""
-        stale_ver = bool(client_ver and server_ver and client_ver != server_ver)
+        stale = raw_v.isascii() and raw_v.isdigit() and raw_v != str(PROTOCOL)  # a page that names none is an older one that still works
         if cid is not None:
             stale_sockets = room.evict_cid(cid, time.monotonic())
             for old_ws in stale_sockets:
@@ -1150,10 +1142,9 @@ def mount(
             "count": len(room.peers),
             "aoi": int(AOI_ENTER),
             "max": room.max_players,
+            "ver": PROTOCOL,
         }
-        if server_ver:
-            welcome_obj["ver"] = server_ver
-        if stale_ver:
+        if stale:
             welcome_obj["stale"] = True
         welcome = json.dumps(welcome_obj, ensure_ascii=False, separators=(",", ":"))
         if not await peer.send_direct(welcome):

@@ -13,6 +13,7 @@ import { RIDES } from "./tour-wheel.js?v=20261226mp5";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
+const RELOAD_KEY = "tour-mp-reloaded";
 const LOOK_KEY = "tour-mp-look";
 const SEND_FAST = 0.1; // 이동·동작 중 10Hz
 const SEND_IDLE = 1.0; // 정지 시 1Hz 하트비트
@@ -29,7 +30,7 @@ const GRAB_PEER = 2.8; // 친구 차 옆에서 "같이 타기"가 뜨는 거리(
 const GRAB_PARK = 2.0; // 방 공유 주차 차량 옆에서 "타기"가 뜨는 거리(m)
 const PARK_FAR = 260; // 이보다 먼 공유 주차 차량은 그리지 않아 메모리·부하를 아낀다(m)
 const PEER_LANE = { loose: true, link: null };
-const CLIENT_VER = (() => { try { return new URL(import.meta.url).searchParams.get("v") || ""; } catch { return ""; } })();
+const PROTOCOL = 3; // server/multiplayer.py의 PROTOCOL과 같은 수. 열려 있던 쪽이 새 서버의 말을 잘못 알아들을 때만 둘 다 올린다
 
 // 기기 단계별 동시 렌더링 상한(0: 최저, 1: 카카오톡 인앱, 2: 모바일 브라우저, 3: PC)
 const PEER_CAP = [4, 6, 10, 16];
@@ -150,6 +151,7 @@ export class Multi {
     // 동승(같이 타기) 및 공유 주차 차량 탑승 상태
     this.nearRide = null;
     this.nearPark = null;
+    this.dropped = null; // 방금 내린 차 { car, at }. 서버가 방에 세웠다고 알릴 때까지 그대로 둔다
     this.riding = null; // { driverId, name, carKind, carLuck, turned, prevFace }
     this.passenger = null; // 내가 운전 중일 때 옆자리에 탄 친구 { id, name }
     this.boardWait = 0;
@@ -273,8 +275,12 @@ export class Multi {
     return u.toString();
   }
 
-  noteStaleVersion() {
-    if (this.reloading) return;
+  noteStaleVersion(ver) {
+    if (this.reloading || this.staleVersion) return;
+    try { // 같은 판 때문에 두 번 새로 고치지 않는다. 옛 쪽이 저장된 채 다시 열리면 끝없이 되풀이된다
+      if (sessionStorage.getItem(RELOAD_KEY) === String(ver)) return;
+      sessionStorage.setItem(RELOAD_KEY, String(ver));
+    } catch { return; }
     this.staleVersion = true;
     if (this.tour.wheel?.car || this.riding) {
       this.tour.hud.say("새 버전이 나왔어요 · 차에서 내리면 새로 고쳐요", 4200);
@@ -426,8 +432,7 @@ export class Multi {
       try { this.ws.close(1000); } catch { /* noop */ }
     }
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const verPart = CLIENT_VER ? `&v=${encodeURIComponent(CLIENT_VER)}` : "";
-    const url = `${proto}//${location.host}/ws/tour/${encodeURIComponent(this.room)}?cid=${encodeURIComponent(this.cid)}${verPart}`;
+    const url = `${proto}//${location.host}/ws/tour/${encodeURIComponent(this.room)}?cid=${encodeURIComponent(this.cid)}&v=${PROTOCOL}`;
     this.status = this.retryStep ? "reconnecting" : "connecting";
     this.syncBadge();
     let ws;
@@ -578,7 +583,7 @@ export class Multi {
         this.roomCount = msg.count || 1;
         this.syncBadge();
         this.refreshSheet();
-        if (msg.stale) this.noteStaleVersion();
+        if (msg.stale) this.noteStaleVersion(msg.ver);
         break;
       case "count":
         this.roomCount = msg.n || 1;
@@ -747,17 +752,20 @@ export class Multi {
     const luck = Number.isFinite(Number(msg.cl)) ? hold(Number(msg.cl), 0, 0.9999) : 0;
     const nose = Number.isFinite(Number(msg.no)) ? hold(Number(msg.no), -0.8, 0.8) : 0;
     const tilt = Number.isFinite(Number(msg.ti)) ? hold(Number(msg.ti), -0.8, 0.8) : 0;
-    const prev = this.parked.get(msg.id);
+    const mine = this.dropped, own = mine && mine.car.kind === kind && Math.hypot(mine.car.x - lx, mine.car.y - ly) < 4 && mine.car !== this.tour.wheel.car;
     this.parked.set(msg.id, {
       id: msg.id, gx, gy, x: lx, y: ly, h, face: f, kind, luck, nose, tilt,
-      carProxy: prev?.carProxy || null,
+      dents: own ? mine.car.dents : [], harm: own ? mine.car.harm : 0, // 찌그러진 자국은 아직 몰던 사람의 화면에만 남는다
+      carProxy: null,
     });
+    if (own) { this.dropped = null; this.tour.cars.leave(mine.car); } // 같은 자리의 내 차와 맞바꾼다
   }
 
   onDriverDrop(car) {
     if (this.status !== "on" || this.ws?.readyState !== 1 || !car || car.kind < 0 || car.kind >= SHAPE.length || car.h < -7.5) return false;
     const [gx, gy] = this.toGlobal(car.x, car.y);
     const f = Math.round(Math.atan2(car.ux, car.uy) * 1000) / 1000;
+    this.dropped = { car, at: performance.now() };
     this.sendState(true);
     this.ws.send(JSON.stringify({
       t: "park",
@@ -783,20 +791,23 @@ export class Multi {
       hud.say(say, 2200);
       return;
     }
+    const was = this.parked.get(msg.car);
     this.parked.delete(msg.car);
     if (this.nearPark?.id === msg.car) this.nearPark = null;
-    if (tour.wheel.car || this.riding || tour.mode !== "walk" || tour.inside?.now) return;
     const [lx, ly] = this.toLocal(Number(msg.x), Number(msg.y));
     const kind = Number(msg.c);
     if (!Number.isInteger(kind) || kind < 0 || kind >= SHAPE.length) return;
+    if (tour.wheel.car || this.riding || tour.mode !== "walk" || tour.inside?.now) { // 답을 기다리는 사이에 다른 일을 시작했다: 차를 방에 돌려놓는다
+      const { x, y, h, f, c, cl, no, ti } = msg;
+      if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t: "park", x, y, h, f, c, cl, no, ti }));
+      return;
+    }
     const car = tour.cars.bring(kind, lx, ly, Number(msg.h), Number(msg.f));
     const luck = Number.isFinite(Number(msg.cl)) ? hold(Number(msg.cl), 0, 0.9999) : 0;
     const nose = Number.isFinite(Number(msg.no)) ? hold(Number(msg.no), -0.8, 0.8) : 0;
     const tilt = Number.isFinite(Number(msg.ti)) ? hold(Number(msg.ti), -0.8, 0.8) : 0;
-    Object.assign(car, { luck, nose, tilt, lean: kind === BIKE ? -0.17 : tilt, empty: true, bare: kind === BIKE, claimed: true });
-    if (!tour.wheel.take(car)) {
-      if (this.onDriverDrop(car)) tour.cars.leave(car);
-    }
+    Object.assign(car, { luck, nose, tilt, lean: kind === BIKE ? -0.17 : tilt, empty: true, bare: kind === BIKE, claimed: true, dents: was?.dents || [], harm: was?.harm || 0 });
+    if (!tour.wheel.take(car)) this.onDriverDrop(car);
   }
 
   // ── 같이 타기 · 공유 주차 차량 타기 (서버 권위) ────────────
@@ -1078,7 +1089,7 @@ export class Multi {
     const f = Math.round(Math.atan2(Math.sin(me.face), Math.cos(me.face)) * 1000) / 1000;
     const v = Math.round(hold(me.speed || 0, 0, 85) * 100) / 100;
     const payload = { t: "u", x, y, h, f, v, a, c, k: this.ackSeq, ts: Math.round(performance.now()) % 2147483647 };
-    if (rm) payload.rm = rm;
+    if (rm) payload.rm = rm.replace(/[^\w:.,-]/g, "").slice(0, 40); // 서버는 모르는 글자를 잘못된 소식으로 센다
     let key = `${Math.round(x * 10)},${Math.round(y * 10)},${Math.round(h * 10)},${Math.round(f * 20)},${a},${c},${rm}`;
     if (driving) {
       const car = wheel.car;
@@ -1280,7 +1291,7 @@ export class Multi {
         if (added >= cap) break;
         const ux = Math.sin(c.face), uy = Math.cos(c.face), body = SHAPE[c.kind];
         const car = (c.carProxy ||= {
-          lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: [], harm: 0, dwell: 0, rock: null, empty: true, peer: false, shared: c.id,
+          lane: PEER_LANE, seen: true, exit: null, s: 0, open: [0, 0], dents: c.dents, harm: c.harm, dwell: 0, rock: null, empty: true, peer: false, shared: c.id,
         });
         car.kind = c.kind;
         car.x = c.x;

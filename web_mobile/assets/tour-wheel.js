@@ -317,8 +317,9 @@ export class Wheel {
     Object.assign(this, { car: null, near: null, hands: null, jammed: false, out: 0, rest: 0 });
     tour.me.sit = null;
     this.to("");
-    // 멀티플레이 방에 있으면 내린 차를 방 공유 주차 차량으로 올리고 중복 로컬 사본은 치운다
-    if (sharePark && tour.multi?.onDriverDrop(car)) tour.cars.leave(car);
+    // 멀티플레이 방에 있으면 내린 차를 방의 것으로 올린다. 서버가 받으면 tour-multi.js가 이 차를 치운다
+    if (sharePark) tour.multi?.onDriverDrop(car);
+    car.claimed = false;
   }
 
   horn() { const { car, tour } = this; if (!car) return; tour.fight.sound.play("horn", null, 0.9); const [x, y] = this.at(0, SHAPE[car.kind].long / 2 + 3); tour.folk.scare(x, y, 5); }
