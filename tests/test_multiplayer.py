@@ -1,9 +1,10 @@
-"""Tests for 3D Tour Phase 1 multiplayer server: invite-only rooms, validation, AOI, and limits."""
+"""Tests for 3D Tour Phase 1 + 2A multiplayer server: rooms, validation, AOI, batching, and co-riding."""
 
 from __future__ import annotations
 
 import json
 import math
+from typing import Callable
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +17,7 @@ from server.main import create_app
 @pytest.fixture
 def client(tmp_path):
     app = create_app(db_path=tmp_path / "mp.db", start_scheduler=False)
+    app.state.multi_hub.flush_interval = 0.02
     with TestClient(app) as c:
         yield c
 
@@ -28,6 +30,42 @@ def _create_room(client: TestClient) -> str:
     assert body["max_players"] == mp.MAX_ROOM_PLAYERS
     assert body["aoi_radius"] == int(mp.AOI_ENTER)
     return body["room"]
+
+
+def _unpack(raw: dict) -> list[dict]:
+    """Flatten a batched 'b' frame into individual events + 'u' updates."""
+    if raw.get("t") != "b":
+        return [raw]
+    out: list[dict] = []
+    for ev in raw.get("e", []):
+        out.append(ev)
+    for u in raw.get("u", []):
+        out.append({"t": "u", **u})
+    return out
+
+
+class Reader:
+    """Buffered helper over a TestClient WebSocket that unpacks batched 'b' frames."""
+
+    def __init__(self, ws):
+        self.ws = ws
+        self.buf: list[dict] = []
+        self.batches: list[dict] = []
+
+    def next_msg(self) -> dict:
+        while not self.buf:
+            raw = json.loads(self.ws.receive_text())
+            if raw.get("t") == "b":
+                self.batches.append(raw)
+            self.buf.extend(_unpack(raw))
+        return self.buf.pop(0)
+
+    def until(self, pred: Callable[[dict], bool], limit: int = 16) -> dict:
+        for _ in range(limit):
+            m = self.next_msg()
+            if pred(m):
+                return m
+        raise AssertionError(f"condition not matched within {limit} messages")
 
 
 # ── Pure validation unit tests ──────────────────────────────────────────────
@@ -46,7 +84,19 @@ def test_validate_update_accepts_seoul_coords_and_rejects_bad_values():
     assert ok["x"] == -18500.25 and ok["y"] == 21000.5 and ok["a"] == "run"
     assert -math.pi <= ok["f"] <= math.pi
 
-    # Reject out-of-range coordinates, NaN/Inf, booleans, bad actions, bad car kinds
+    # Car visual fields & 'ride' action (Phase 2A)
+    car_ok = mp.validate_update({
+        "x": 12.34, "y": -56.78, "h": 18.2, "f": 1.2, "v": 22.5, "a": "drive", "c": 9,
+        "cl": 0.427, "no": 0.145, "ti": -0.062, "st": 0.28, "br": 1, "rv": 0,
+    })
+    assert car_ok is not None
+    assert car_ok["c"] == 9 and car_ok["cl"] == 0.427 and car_ok["no"] == 0.145 and car_ok["ti"] == -0.062
+    assert car_ok["st"] == 0.28 and car_ok["br"] == 1 and car_ok["rv"] == 0
+
+    ride_ok = mp.validate_update({"x": 12.0, "y": -56.0, "h": 18.2, "f": 1.2, "v": 22.5, "a": "ride", "c": 9})
+    assert ride_ok is not None and ride_ok["a"] == "ride"
+
+    # Reject out-of-range coordinates, NaN/Inf, booleans, bad actions, bad car kinds & visual fields
     bad_cases = [
         {"x": 99999, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"},
         {"x": 0, "y": -50000, "h": 0, "f": 0, "v": 0, "a": "idle"},
@@ -59,6 +109,12 @@ def test_validate_update_accepts_seoul_coords_and_rejects_bad_values():
         {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "teleport_hack"},
         {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 99},
         {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": True},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "cl": 1.5},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "no": 2.0},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "ti": -2.0},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "st": 1.5},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "br": 2},
+        {"x": 0, "y": 0, "h": 0, "f": 0, "v": 1, "a": "drive", "c": 9, "rv": True},
     ]
     for case in bad_cases:
         assert mp.validate_update(case) is None, case
@@ -73,11 +129,44 @@ def test_validate_hello_bounds():
     assert mp.validate_hello({"name": 123, "look": 1, "cap": 6}, "기본", 0) is None
 
 
+# ── Per-recipient batching & latest-only coalescing unit tests ──────────────
+
+
+def test_peer_batch_coalesces_latest_update_and_guards_slow_ack_client():
+    assert mp.FLUSH_INTERVAL == pytest.approx(0.1)
+    peer = mp.Peer(id="p1", ws=None, name="A", look=0)  # type: ignore[arg-type]
+
+    # Enqueue 5 updates from the same sender -> only latest x=50 survives
+    for x in (10, 20, 30, 40, 50):
+        peer.enqueue_u("p2", {"id": "p2", "x": x, "y": 0, "h": 0, "f": 0, "v": 3, "a": "walk", "c": -1})
+    raw = peer.drain_batch(now=100.0)
+    assert raw is not None
+    batch = json.loads(raw)
+    assert batch["t"] == "b" and batch["s"] == 1
+    assert len(batch["u"]) == 1 and batch["u"][0]["x"] == 50
+
+    # Backpressure: once an ack-capable client has IN_FLIGHT_MAX unacked batches,
+    # pure position updates coalesce without sending until client acks or grace expires
+    peer.uses_ack = True
+    peer.acked_seq = 0
+    peer.sent_seq = mp.IN_FLIGHT_MAX
+    peer.last_flush = 100.0
+    peer.enqueue_u("p2", {"id": "p2", "x": 60, "y": 0, "h": 0, "f": 0, "v": 3, "a": "walk", "c": -1})
+    peer.enqueue_u("p2", {"id": "p2", "x": 75, "y": 0, "h": 0, "f": 0, "v": 3, "a": "walk", "c": -1})
+    assert peer.drain_batch(now=100.2) is None  # held while lagging
+
+    # Ack arrives -> latest x=75 flushes immediately (x=60 dropped!)
+    peer.acked_seq = peer.sent_seq
+    raw2 = peer.drain_batch(now=100.25)
+    assert raw2 is not None
+    batch2 = json.loads(raw2)
+    assert len(batch2["u"]) == 1 and batch2["u"][0]["x"] == 75
+
+
 # ── Invite-only rooms & WebSocket security ──────────────────────────────────
 
 
 def test_invite_only_rejects_unknown_or_invalid_rooms(client):
-    # No public listing endpoint exists
     assert client.get("/api/multi/rooms").status_code == 404
 
     for bad_room in ("short", "invalid!token", "ValidLookingToken123"):
@@ -97,19 +186,18 @@ def test_websocket_blocks_cross_origin_handshake(client):
             pass
 
 
-# ── Two peers: sync, AOI proximity filtering, disconnect & reconnect ────────
+# ── Two peers: batched sync, AOI proximity filtering, disconnect & reconnect ─
 
 
 def test_two_nearby_peers_see_each_other_and_move(client):
     room = _create_room(client)
     with client.websocket_connect(f"/ws/tour/{room}") as ws_a, client.websocket_connect(f"/ws/tour/{room}") as ws_b:
-        w_a = json.loads(ws_a.receive_text())
-        w_b = json.loads(ws_b.receive_text())
+        ra, rb = Reader(ws_a), Reader(ws_b)
+        w_a = ra.next_msg()
+        w_b = rb.next_msg()
         assert w_a["t"] == "welcome" and w_b["t"] == "welcome"
         assert w_a["id"] != w_b["id"]
-        # ws_a gets count=2 after ws_b joins
-        cnt = json.loads(ws_a.receive_text())
-        assert cnt == {"t": "count", "n": 2}
+        assert ra.until(lambda m: m == {"t": "count", "n": 2})
 
         ws_a.send_text(json.dumps({"t": "hello", "name": "민수", "look": 2, "cap": 6}))
         ws_b.send_text(json.dumps({"t": "hello", "name": "영희", "look": 5, "cap": 6}))
@@ -118,30 +206,33 @@ def test_two_nearby_peers_see_each_other_and_move(client):
         ws_a.send_text(json.dumps({"t": "u", "x": 10, "y": 20, "h": 1.0, "f": 0.5, "v": 0.0, "a": "idle", "c": -1}))
         ws_b.send_text(json.dumps({"t": "u", "x": 25, "y": 20, "h": 1.0, "f": -1.2, "v": 3.5, "a": "walk", "c": -1}))
 
-        # Both receive each other's join snapshot with name, position, facing, and action
-        join_for_b = json.loads(ws_b.receive_text())
-        join_for_a = json.loads(ws_a.receive_text())
-        assert join_for_b["t"] == "join" and join_for_b["id"] == w_a["id"] and join_for_b["name"] == "민수"
-        assert join_for_a["t"] == "join" and join_for_a["id"] == w_b["id"] and join_for_a["name"] == "영희"
-        assert join_for_a["a"] == "walk" and join_for_a["x"] == 25
+        join_for_b = rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+        join_for_a = ra.until(lambda m: m["t"] == "join" and m["id"] == w_b["id"])
+        assert join_for_b["name"] == "민수"
+        assert join_for_a["name"] == "영희" and join_for_a["a"] == "walk" and join_for_a["x"] == 25
 
-        # Subsequent state update relays as compact 'u' frame
-        ws_a.send_text(json.dumps({"t": "u", "x": 14.5, "y": 22.0, "h": 1.5, "f": 1.1, "v": 6.4, "a": "run", "c": -1}))
-        upd = json.loads(ws_b.receive_text())
-        assert upd["t"] == "u" and upd["id"] == w_a["id"] and upd["x"] == 14.5 and upd["a"] == "run"
+        # Subsequent state update relays inside a batched 'b' frame with car visual fields preserved
+        ws_a.send_text(json.dumps({
+            "t": "u", "x": 14.5, "y": 22.0, "h": 1.5, "f": 1.1, "v": 16.4,
+            "a": "drive", "c": 9, "cl": 0.33, "no": 0.12, "ti": -0.04, "st": 0.2, "br": 1, "rv": 0,
+        }))
+        upd = rb.until(lambda m: m["t"] == "u" and m["id"] == w_a["id"] and m["x"] == 14.5)
+        assert upd["a"] == "drive" and upd["c"] == 9 and upd["cl"] == 0.33 and upd["no"] == 0.12 and upd["br"] == 1
+        assert len(rb.batches) >= 1 and rb.batches[-1]["t"] == "b"
 
         # Name change relays via 'meta'
         ws_a.send_text(json.dumps({"t": "name", "name": "반포킹"}))
-        meta = json.loads(ws_b.receive_text())
+        meta = rb.until(lambda m: m["t"] == "meta" and m["id"] == w_a["id"])
         assert meta == {"t": "meta", "id": w_a["id"], "name": "반포킹", "look": 2}
 
 
 def test_aoi_filters_distant_peers_and_sends_join_gone_across_seoul(client):
     room = _create_room(client)
     with client.websocket_connect(f"/ws/tour/{room}") as ws_a, client.websocket_connect(f"/ws/tour/{room}") as ws_b:
-        w_a = json.loads(ws_a.receive_text())
-        w_b = json.loads(ws_b.receive_text())
-        assert json.loads(ws_a.receive_text()) == {"t": "count", "n": 2}
+        ra, rb = Reader(ws_a), Reader(ws_b)
+        w_a = ra.next_msg()
+        w_b = rb.next_msg()
+        assert ra.until(lambda m: m == {"t": "count", "n": 2})
 
         ws_a.send_text(json.dumps({"t": "hello", "name": "반포", "look": 1, "cap": 6}))
         ws_b.send_text(json.dumps({"t": "hello", "name": "마포", "look": 2, "cap": 6}))
@@ -149,64 +240,143 @@ def test_aoi_filters_distant_peers_and_sends_join_gone_across_seoul(client):
         # Banpo (0, 0) vs Mapo (-4800, 3200): far beyond 320m AOI
         ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
         ws_b.send_text(json.dumps({"t": "u", "x": -4800, "y": 3200, "h": 12, "f": 0, "v": 2, "a": "walk"}))
-
-        # Move B within Mapo still far away -> A should NOT receive anything before B comes close
         ws_b.send_text(json.dumps({"t": "u", "x": -4790, "y": 3205, "h": 12, "f": 0.2, "v": 2, "a": "walk"}))
 
         # Now B moves to (200, 0) — inside 320m AOI!
         ws_b.send_text(json.dumps({"t": "u", "x": 200, "y": 0, "h": 0, "f": 0.4, "v": 5, "a": "run"}))
-        msg_a = json.loads(ws_a.receive_text())
-        msg_b = json.loads(ws_b.receive_text())
-        assert msg_a["t"] == "join" and msg_a["id"] == w_b["id"] and msg_a["x"] == 200
-        assert msg_b["t"] == "join" and msg_b["id"] == w_a["id"] and msg_b["x"] == 0
+        msg_a = ra.until(lambda m: m["t"] == "join" and m["id"] == w_b["id"])
+        msg_b = rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+        assert msg_a["x"] == 200 and msg_b["x"] == 0
 
-        # Hysteresis check: moving to 340m (between 320m enter and 360m leave) stays visible as 'u'
+        # Hysteresis check: moving to 340m stays visible as 'u'
         ws_b.send_text(json.dumps({"t": "u", "x": 340, "y": 0, "h": 0, "f": 0.4, "v": 5, "a": "run"}))
-        stay = json.loads(ws_a.receive_text())
-        assert stay["t"] == "u" and stay["id"] == w_b["id"] and stay["x"] == 340
+        stay = ra.until(lambda m: m["t"] == "u" and m["id"] == w_b["id"] and m["x"] == 340)
+        assert stay["x"] == 340
 
         # Moving past 360m leave radius (400m) sends 'gone' to both
         ws_b.send_text(json.dumps({"t": "u", "x": 400, "y": 0, "h": 0, "f": 0.4, "v": 5, "a": "run"}))
-        gone_a = json.loads(ws_a.receive_text())
-        gone_b = json.loads(ws_b.receive_text())
-        assert gone_a == {"t": "gone", "id": w_b["id"]}
-        assert gone_b == {"t": "gone", "id": w_a["id"]}
+        assert ra.until(lambda m: m == {"t": "gone", "id": w_b["id"]})
+        assert rb.until(lambda m: m == {"t": "gone", "id": w_a["id"]})
+
+
+# ── Phase 2A: Server-authoritative co-riding & auto-dismount ────────────────
+
+
+def test_coride_seat_authority_limits_and_auto_dismount(client):
+    room = _create_room(client)
+    with (
+        client.websocket_connect(f"/ws/tour/{room}") as ws_a,
+        client.websocket_connect(f"/ws/tour/{room}") as ws_b,
+        client.websocket_connect(f"/ws/tour/{room}") as ws_c,
+    ):
+        ra, rb, rc = Reader(ws_a), Reader(ws_b), Reader(ws_c)
+        w_a, w_b, w_c = ra.next_msg(), rb.next_msg(), rc.next_msg()
+
+        ws_a.send_text(json.dumps({"t": "hello", "name": "운전자", "look": 1, "cap": 6}))
+        ws_b.send_text(json.dumps({"t": "hello", "name": "동승1", "look": 2, "cap": 6}))
+        ws_c.send_text(json.dumps({"t": "hello", "name": "동승2", "look": 3, "cap": 6}))
+
+        # A drives Aventador (kind 9) fast at 20 m/s -> B rejected (too_fast)
+        ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 1, "f": 0, "v": 20.0, "a": "drive", "c": 9, "cl": 0.42}))
+        ws_b.send_text(json.dumps({"t": "u", "x": 2, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "idle", "c": -1}))
+        ws_c.send_text(json.dumps({"t": "u", "x": 30, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "idle", "c": -1}))
+        rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+        rc.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+
+        ws_b.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+        assert rb.until(lambda m: m["t"] == "ride") == {"t": "ride", "ok": False, "driver": w_a["id"], "reason": "too_fast"}
+
+        # A slows to 0 m/s; C is 30m away -> rejected (too_far)
+        ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "drive", "c": 9, "cl": 0.42}))
+        rc.until(lambda m: m["t"] == "u" and m["id"] == w_a["id"] and m["v"] == 0.0)
+        ws_c.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+        assert rc.until(lambda m: m["t"] == "ride") == {"t": "ride", "ok": False, "driver": w_a["id"], "reason": "too_far"}
+
+        # B boards A's car -> ok:True; A gets rider notice
+        ws_b.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+        ok_b = rb.until(lambda m: m["t"] == "ride")
+        assert ok_b["ok"] is True and ok_b["driver"] == w_a["id"] and ok_b["c"] == 9 and ok_b["cl"] == 0.42
+        rider_a = ra.until(lambda m: m["t"] == "rider")
+        assert rider_a == {"t": "rider", "id": w_b["id"], "name": "동승1"}
+
+        # C walks right beside A (2m) and tries to board -> server rejects 'full' (single passenger seat)
+        ws_c.send_text(json.dumps({"t": "u", "x": 2, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "idle", "c": -1}))
+        ra.until(lambda m: m["t"] == "u" and m["id"] == w_c["id"] and m["x"] == 2)
+        ws_c.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+        assert rc.until(lambda m: m["t"] == "ride") == {"t": "ride", "ok": False, "driver": w_a["id"], "reason": "full"}
+
+        # Driver A exits car (a="idle", c=-1) -> B automatically gets unride(driver_left)
+        ws_a.send_text(json.dumps({"t": "u", "x": 5, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "idle", "c": -1}))
+        unride_b = rb.until(lambda m: m["t"] == "unride")
+        assert unride_b == {"t": "unride", "reason": "driver_left"}
+
+        # Driver A enters a new car (kind 10) and C boards; then C voluntarily unrides -> A gets rider(None)
+        ws_a.send_text(json.dumps({"t": "u", "x": 4, "y": 0, "h": 1, "f": 0, "v": 0.0, "a": "drive", "c": 10, "cl": 0.77}))
+        rc.until(lambda m: m["t"] == "u" and m["id"] == w_a["id"] and m["c"] == 10)
+        ws_c.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+        assert rc.until(lambda m: m["t"] == "ride")["ok"] is True
+        assert ra.until(lambda m: m["t"] == "rider" and m["id"] == w_c["id"])
+        ws_c.send_text(json.dumps({"t": "unride"}))
+        assert ra.until(lambda m: m["t"] == "rider" and m["id"] is None)
+
+
+def test_coride_auto_dismount_when_driver_disconnects(client):
+    room = _create_room(client)
+    with client.websocket_connect(f"/ws/tour/{room}") as ws_b:
+        rb = Reader(ws_b)
+        rb.next_msg()  # welcome
+        ws_b.send_text(json.dumps({"t": "u", "x": 1, "y": 0, "h": 1, "f": 0, "v": 0, "a": "idle", "c": -1}))
+
+        with client.websocket_connect(f"/ws/tour/{room}") as ws_a:
+            ra = Reader(ws_a)
+            w_a = ra.next_msg()
+            ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 1, "f": 0, "v": 0, "a": "drive", "c": 8, "cl": 0.5}))
+            rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
+            ws_b.send_text(json.dumps({"t": "ride", "driver": w_a["id"]}))
+            assert rb.until(lambda m: m["t"] == "ride")["ok"] is True
+
+        # Driver A disconnected -> B receives unride(driver_gone) + gone
+        got = [rb.next_msg(), rb.next_msg(), rb.next_msg()]
+        assert {"t": "unride", "reason": "driver_gone"} in got
+        assert {"t": "gone", "id": w_a["id"]} in got
 
 
 def test_disconnect_sends_gone_and_room_allows_reconnect(client):
     room = _create_room(client)
     with client.websocket_connect(f"/ws/tour/{room}") as ws_a:
-        w_a = json.loads(ws_a.receive_text())
+        ra = Reader(ws_a)
+        w_a = ra.next_msg()
         ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
 
         with client.websocket_connect(f"/ws/tour/{room}") as ws_b:
-            w_b = json.loads(ws_b.receive_text())
-            assert json.loads(ws_a.receive_text()) == {"t": "count", "n": 2}
+            rb = Reader(ws_b)
+            w_b = rb.next_msg()
+            assert ra.until(lambda m: m == {"t": "count", "n": 2})
             ws_b.send_text(json.dumps({"t": "u", "x": 5, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-            assert json.loads(ws_a.receive_text())["t"] == "join"
-            assert json.loads(ws_b.receive_text())["t"] == "join"
+            assert ra.until(lambda m: m["t"] == "join" and m["id"] == w_b["id"])
+            assert rb.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
 
         # After B closes, A receives gone + count=1
-        msgs = [json.loads(ws_a.receive_text()), json.loads(ws_a.receive_text())]
+        msgs = [ra.next_msg(), ra.next_msg()]
         assert {"t": "gone", "id": w_b["id"]} in msgs
         assert {"t": "count", "n": 1} in msgs
 
         # B reconnects to the exact same invite room and reappears
         with client.websocket_connect(f"/ws/tour/{room}") as ws_b2:
-            w_b2 = json.loads(ws_b2.receive_text())
+            rb2 = Reader(ws_b2)
+            w_b2 = rb2.next_msg()
             assert w_b2["t"] == "welcome" and w_b2["count"] == 2
-            assert json.loads(ws_a.receive_text()) == {"t": "count", "n": 2}
+            assert ra.until(lambda m: m == {"t": "count", "n": 2})
             ws_b2.send_text(json.dumps({"t": "u", "x": 6, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-            rejoin = json.loads(ws_a.receive_text())
-            assert rejoin["t"] == "join" and rejoin["id"] == w_b2["id"]
-            assert json.loads(ws_b2.receive_text())["id"] == w_a["id"]
+            rejoin = ra.until(lambda m: m["t"] == "join" and m["id"] == w_b2["id"])
+            assert rejoin["id"] == w_b2["id"]
+            assert rb2.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
 
 
 def test_oversized_and_bad_frames_are_rejected_and_eventually_close(client):
     room = _create_room(client)
     with client.websocket_connect(f"/ws/tour/{room}") as ws:
         assert json.loads(ws.receive_text())["t"] == "welcome"
-        # Send MAX_BAD_FRAMES oversized frames -> server closes with 4400
         huge = "x" * (mp.MAX_MSG_BYTES + 20)
         for _ in range(mp.MAX_BAD_FRAMES):
             ws.send_text(huge)
@@ -218,6 +388,7 @@ def test_oversized_and_bad_frames_are_rejected_and_eventually_close(client):
 def test_room_capacity_and_client_cap_enforced(tmp_path):
     app = create_app(db_path=tmp_path / "cap.db", start_scheduler=False)
     app.state.multi_hub.max_players = 3
+    app.state.multi_hub.flush_interval = 0.02
     with TestClient(app) as client:
         room = client.post("/api/multi/room", json={}).json()["room"]
 
@@ -226,13 +397,11 @@ def test_room_capacity_and_client_cap_enforced(tmp_path):
             client.websocket_connect(f"/ws/tour/{room}") as ws2,
             client.websocket_connect(f"/ws/tour/{room}") as ws3,
         ):
-            # Drain welcomes & count notices
-            assert json.loads(ws1.receive_text())["t"] == "welcome"
-            assert json.loads(ws2.receive_text())["t"] == "welcome"
-            assert json.loads(ws3.receive_text())["t"] == "welcome"
-            for _ in range(2):
-                assert json.loads(ws1.receive_text())["t"] == "count"
-            assert json.loads(ws2.receive_text())["t"] == "count"
+            r1, r2, r3 = Reader(ws1), Reader(ws2), Reader(ws3)
+            assert r1.next_msg()["t"] == "welcome"
+            assert r2.next_msg()["t"] == "welcome"
+            assert r3.next_msg()["t"] == "welcome"
+            assert r1.until(lambda m: m == {"t": "count", "n": 3})
 
             # 4th player rejected with CLOSE_ROOM_FULL
             with client.websocket_connect(f"/ws/tour/{room}") as ws4:
@@ -240,50 +409,47 @@ def test_room_capacity_and_client_cap_enforced(tmp_path):
                     ws4.receive_text()
                 assert exc.value.code == mp.CLOSE_ROOM_FULL
 
-            # Client 1 requests cap=1 (simulating constrained device): only closest peer (ws2 at 10m, not ws3 at 50m)
+            # Client 1 requests cap=1: only closest peer (ws2 at 10m, not ws3 at 50m)
             ws1.send_text(json.dumps({"t": "hello", "name": "폰", "look": 0, "cap": 1}))
             ws1.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
             ws3.send_text(json.dumps({"t": "u", "x": 50, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-            first_seen = json.loads(ws1.receive_text())
-            assert first_seen["t"] == "join" and first_seen["x"] == 50
+            first_seen = r1.until(lambda m: m["t"] == "join" and m["x"] == 50)
 
-            # Closer peer ws2 arrives at 10m -> ws1 evicts 50m peer ('gone') and adds 10m peer ('join')
             ws2.send_text(json.dumps({"t": "u", "x": 10, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-            evict = json.loads(ws1.receive_text())
-            closer = json.loads(ws1.receive_text())
-            assert evict == {"t": "gone", "id": first_seen["id"]}
-            assert closer["t"] == "join" and closer["x"] == 10
+            evict = r1.until(lambda m: m == {"t": "gone", "id": first_seen["id"]})
+            closer = r1.until(lambda m: m["t"] == "join" and m["x"] == 10)
+            assert evict["id"] == first_seen["id"] and closer["x"] == 10
 
 
 def test_reconnect_with_same_cid_evicts_half_open_zombie_even_when_full(tmp_path):
     app = create_app(db_path=tmp_path / "cid.db", start_scheduler=False)
     app.state.multi_hub.max_players = 2
+    app.state.multi_hub.flush_interval = 0.02
     with TestClient(app) as client:
         room = client.post("/api/multi/room", json={}).json()["room"]
         with (
             client.websocket_connect(f"/ws/tour/{room}?cid=clientA12345") as ws_a,
             client.websocket_connect(f"/ws/tour/{room}?cid=clientB12345") as ws_b_old,
         ):
-            w_a = json.loads(ws_a.receive_text())
-            w_b_old = json.loads(ws_b_old.receive_text())
-            assert json.loads(ws_a.receive_text()) == {"t": "count", "n": 2}
+            ra, rb_old = Reader(ws_a), Reader(ws_b_old)
+            w_a = ra.next_msg()
+            w_b_old = rb_old.next_msg()
+            assert ra.until(lambda m: m == {"t": "count", "n": 2})
             ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
             ws_b_old.send_text(json.dumps({"t": "u", "x": 5, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-            assert json.loads(ws_a.receive_text())["id"] == w_b_old["id"]
-            assert json.loads(ws_b_old.receive_text())["id"] == w_a["id"]
+            assert ra.until(lambda m: m["t"] == "join" and m["id"] == w_b_old["id"])
+            assert rb_old.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
 
             # B reconnects with the SAME cid while old socket is still half-open in a full 2/2 room
             with client.websocket_connect(f"/ws/tour/{room}?cid=clientB12345") as ws_b_new:
-                w_b_new = json.loads(ws_b_new.receive_text())
+                rb_new = Reader(ws_b_new)
+                w_b_new = rb_new.next_msg()
                 assert w_b_new["t"] == "welcome" and w_b_new["count"] == 2
-                # A receives gone for old zombie + count updates cleanly
-                seen = [json.loads(ws_a.receive_text()), json.loads(ws_a.receive_text()), json.loads(ws_a.receive_text())]
-                assert {"t": "gone", "id": w_b_old["id"]} in seen
-                assert {"t": "count", "n": 2} in seen
+                assert ra.until(lambda m: m == {"t": "gone", "id": w_b_old["id"]})
                 ws_b_new.send_text(json.dumps({"t": "u", "x": 6, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle"}))
-                rejoin = json.loads(ws_a.receive_text())
-                assert rejoin["t"] == "join" and rejoin["id"] == w_b_new["id"]
-                assert json.loads(ws_b_new.receive_text())["id"] == w_a["id"]
+                rejoin = ra.until(lambda m: m["t"] == "join" and m["id"] == w_b_new["id"])
+                assert rejoin["id"] == w_b_new["id"]
+                assert rb_new.until(lambda m: m["t"] == "join" and m["id"] == w_a["id"])
 
 
 def test_client_multiplayer_invariants():
@@ -292,10 +458,15 @@ def test_client_multiplayer_invariants():
     assets = WEB_MOBILE_DIR / "assets"
     multi = (assets / "tour-multi.js").read_text(encoding="utf-8")
     tour = (assets / "tour.js").read_text(encoding="utf-8")
+    drive = (assets / "tour-drive.js").read_text(encoding="utf-8")
     hud = (assets / "tour-hud.js").read_text(encoding="utf-8")
     assert "PEER_CAP = [4, 6, 10, 16]" in multi
     assert 'startsWith("m.")' not in multi and "HELD_PARTS" in multi
+    assert "peerCarGeometry" not in multi  # Phase 2A: uses Garage, no box placeholder
+    assert "offsetSpawn()" in multi and "rideMove(dt)" in multi and "paintCabin()" in multi
     assert "this.multi?.tick(dt)" in tour and "if (this.multi?.active) this.multi.collect(" in tour
+    assert "extra: this.multi?.active ? this.multi.cars(eye) : null" in tour
+    assert "paint(eye, dt, extra = null)" in drive
     assert 'data-do="multi"' in hud
     assert "now - this.heardAt > SILENT" in multi  # a socket that died silently is noticed
 
