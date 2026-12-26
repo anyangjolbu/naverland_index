@@ -1,6 +1,6 @@
 // 명동성당의 안: 종탑 밑의 현관을 지나 여덟 칸의 신랑과 양옆 측랑, 익랑, 둥근 제단까지.
 // 잿빛 벽돌의 묶음 기둥과 뾰족 아치, 갈비뼈가 드러난 크림색 천장, 제단 뒤의 높은 색유리창과 열두 사도 그림, 짙은 나무 의자는 공개된 사진의 모습을 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261226inside10";
+import { box4, skin } from "./tour-nook.js?v=20261226cuts";
 
 // 문은 겉모습(tour-site-namsan.js의 myeongdong)의 종탑 앞면 [a 41.4, b 0]. 안의 y는 41.4 - a
 export const SITE = {
