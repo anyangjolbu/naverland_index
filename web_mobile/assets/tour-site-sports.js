@@ -1,8 +1,8 @@
 // 잠실종합운동장: 올림픽주경기장, 야구장, 체육관, 학생체육관, 실내수영장.
 // 자리와 크기는 지도의 도형과 항공사진에서, 옆모습은 거리와 하늘에서 찍은 사진에서 재었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226cuts";
-import { awning, DARK, inset, long, mix, out, roll, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226cuts";
-import { MADE, paint } from "./tour-world.js?v=20261226cuts";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226mp6";
+import { awning, DARK, inset, long, mix, out, roll, sheet, shift, STEEL, WHITE } from "./tour-site-kit.js?v=20261226mp6";
+import { MADE, paint } from "./tour-world.js?v=20261226mp6";
 
 const RIB = paint("#CFC9BC", MADE.concrete), LIME = paint("#EDEEEA", 0.1), GREY = paint("#8D9699", MADE.metal), POLE = paint("#9CA4A8", MADE.metal), YELLOW = paint("#E3C33E", 0.1), GREEN = paint("#2F6B4F", 0.12), BASE = paint("#F1F0EA", 0.1);
 const rad = (d) => (d * Math.PI) / 180;
