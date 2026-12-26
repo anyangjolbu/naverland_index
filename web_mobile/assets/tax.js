@@ -153,10 +153,10 @@ export function pricePath({ known, worth, grow, last = LAST_YEAR }) {
   const ratio = (a, b) => (worth[a] && worth[b] ? worth[a] / worth[b] : 1), out = {};
   out[2026] = known[2026];
   out[2025] = known[2025] || out[2026] * ratio(2025, 2026);
-  out[2027] = out[2026] * ratio(2027, 2026);
-  for (let year = 2028; year <= last; year++) out[year] = out[year - 1] * (1 + grow / 100);
+  out[2027] = known[2027] || out[2026] * ratio(2027, 2026);
+  for (let year = 2028; year <= last; year++) out[year] = known[year] || out[year - 1] * (1 + grow / 100);
   return out;
 }
 
-/** 공시가격을 모를 때의 어림. 시세(리치고)에 견준 2026년 공시가격이 0.65~0.69배였다 */
-export const guessPrice = (worth) => Math.round((worth * 0.67) / 100) * 100;
+/** 공시가격이 아직 없는 새 단지의 어림. 2026년 공시가격이 시세(리치고)의 몇 배였는지를 541곳에서 재면 비쌀수록 높다. 스무 곳에 한 곳은 11% 넘게 어긋난다 */
+export const guessPrice = (worth) => Math.round((worth * (worth < 20 * EOK ? 0.62 : worth < 40 * EOK ? 0.66 : 0.68)) / 100) * 100;

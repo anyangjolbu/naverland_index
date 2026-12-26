@@ -1,8 +1,8 @@
 // 브랜드 차의 그림: scripts/build_brands.py 와 scripts/sculpt_cars.py 가 구운 작은 파일을 그 차가 처음 나올 때 받아 편다.
 // 차마다 셰이더를 따로 굳히면 새 차가 나올 때마다 화면이 끊기므로, 브랜드 차는 모두 한 셰이더를 나눠 쓰고 차마다 다른 것(칠, 크기, 바퀴, 문 자리)만 값으로 넘긴다.
 import { BufferAttribute, BufferGeometry, Color, MeshLambertMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261227mark12";
-import { CARS, DOORS, FRAG_LIGHT, PRELUDE, SCARS, TRIM_IN, VERTEX_BODY, VERTEX_HEAD, headFor, lowSeat } from "./tour-car.js?v=20261227mark12";
+import { dress } from "./tour-air.js?v=20261227cuts5";
+import { CARS, DOORS, FRAG_LIGHT, PRELUDE, SCARS, TRIM_IN, VERTEX_BODY, VERTEX_HEAD, headFor, lowSeat } from "./tour-car.js?v=20261227cuts5";
 
 const STEP = 4000; // 자리의 한 칸은 1/4000 m
 

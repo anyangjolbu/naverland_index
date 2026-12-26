@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from server import collector, config, market, market_data, seoul_deals
+from server import collector, config, gongsi, market, market_data, seoul_deals
 from server.main import create_app
 from server.scheduler import MonitorScheduler
 
@@ -22,6 +22,7 @@ def quiet(monkeypatch):
     monkeypatch.setattr(market_data, "refresh", lambda path: done.append("statistics"))
     monkeypatch.setattr(seoul_deals, "refresh", lambda path: done.append("deals") or [])
     monkeypatch.setattr(market, "prepare", lambda path: done.append("market"))
+    monkeypatch.setattr(gongsi, "refresh", lambda path: done.append("gongsi"))
     return done
 
 
@@ -35,7 +36,7 @@ def test_without_permission_nothing_is_asked(db_path, seeded, conn, quiet, monke
 
     sched._startup_prepare()
     assert (asked, sched.trigger_manual()) == ([], False)
-    assert {"statistics", "deals"} <= set(quiet)  # what is public still comes in
+    assert {"statistics", "deals", "gongsi"} <= set(quiet)  # what is public still comes in
     assert sched.sweep_state()["paused"] and not sched.sweep_state()["running"]
 
     monkeypatch.setattr(sched, "_startup_prepare", lambda: None)

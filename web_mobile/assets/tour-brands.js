@@ -1,7 +1,7 @@
 // 브랜드 차의 표. 모양은 scripts/build_brands.py(공개 모델을 다듬은 것)와 scripts/sculpt_cars.py(치수대로 직접 빚은 것)가 구운 tour/cars/<file>.bin 에 있고,
 // 크기와 바퀴 자리와 옆모습의 높이는 scripts/brand_sizes.py 가 그 파일에서 재어 tour-brand-sizes.js 에 적는다. 여기에는 사람이 정한 것만 있다.
 // 차종 번호는 tour-car.js의 CARS 뒤에 이어진다. 다른 표(문, 성능, 운전자)도 모두 이 표에서 한 줄씩 이어 붙인다.
-import { SIZES } from "./tour-brand-sizes.js?v=20261227mark12";
+import { SIZES } from "./tour-brand-sizes.js?v=20261227cuts5";
 
 export const FIRST = 12; // 브랜드 차의 첫 번호
 
