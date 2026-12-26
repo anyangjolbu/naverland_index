@@ -895,18 +895,24 @@ def test_new_complexes_are_put_in_from_their_plan():
     pytest.importorskip("shapely")
     sys.path.insert(0, str(ROOT / "scripts"))
     from shapely.geometry import Polygon
+    from shapely.ops import unary_union
     from tour_fresh import FRESH, metres, put
 
     for new in FRESH:
         to = metres(new.marks)
         for pixel, at in new.marks.items():
             assert math.dist(to([pixel])[0], at) < 5  # the plan lies on the map
-        blocks = [Polygon(to(line)) for _, line in new.blocks.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
+        parts = {}  # a block whose lines end at different storeys is drawn in parts: "101-1", "101-2"
+        for name, (_, line) in new.blocks.items():
+            parts.setdefault(name.split("-")[0], []).append(Polygon(to(line)))
+        assert all(p.is_valid and p.area > 50 for one in parts.values() for p in one)
+        assert all(a.intersection(b).area < 1 for one in parts.values() for i, a in enumerate(one) for b in one[:i])
+        blocks = [unary_union(one) for one in parts.values()] + [Polygon(to(line)) for _, line in new.shops.values()]
         assert all(b.is_valid and 120 < b.area < 4000 for b in blocks)
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice
-        assert len(found["areas"]) == 1 + len(blocks) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) and len(found["lines"]) == len(new.roads)
         assert found["areas"][0][1]["landuse"] == "residential"
 
 
