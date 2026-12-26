@@ -1,10 +1,10 @@
 // 도심의 이름난 사무실 탑: 트윈시티 남산, KDB생명타워, 서울시티타워, 연세세브란스빌딩, LG서울역빌딩, 게이트웨이타워, 서소문빌딩 자리,
 // 대신파이낸스센터, 하나금융그룹 명동사옥, 하나은행 본점, SC제일은행 본점, 스테이트타워 남산, 코리아나호텔, 외교부 청사
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다. 도심은 메모리가 빠듯해서 점을 아낀다.
-import { rect } from "./tour-mason.js?v=20261227third1";
-import { awning, inset, long, mass, mix, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third1";
-import { put } from "./tour-site-hanok.js?v=20261227third1";
-import { MADE, paint } from "./tour-world.js?v=20261227third1";
+import { rect } from "./tour-mason.js?v=20261227third2";
+import { awning, inset, long, mass, mix, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261227third2";
+import { put } from "./tour-site-hanok.js?v=20261227third2";
+import { MADE, paint } from "./tour-world.js?v=20261227third2";
 
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }, CAP = paint("#CBCECB", MADE.metal), INK = "#F2F4F4";
 // 벽을 두른 띠: 고리를 d만큼 넓혀 low에서 high까지
