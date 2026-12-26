@@ -1,11 +1,14 @@
 // 가게 안에 붙는 인쇄물 한 장: 차림표, 동네 지도, 등록증, 행사 안내, 계산대 화면. 그림은 모두 여기서 그린다.
 // 진짜 값이나 매물로 읽히지 않게 숫자와 이름은 적지 않고, 상표도 쓰지 않는다.
-export const SHEET = [1024, 512];
+export const SHEET = [1024, 1376];
 // 이름마다의 자리 [왼쪽, 위, 폭, 높이](화소)
 export const PRINTS = {
   menu: [0, 0, 160, 224], pose1: [160, 0, 128, 176], pose2: [288, 0, 128, 176], pose3: [416, 0, 128, 176], map: [544, 0, 320, 224], board: [0, 224, 256, 160], cert: [864, 0, 112, 80], calendar: [864, 80, 96, 128], clock: [960, 80, 64, 64],
   one: [160, 176, 96, 48], two: [256, 176, 96, 48], lunch: [256, 224, 256, 40], drinks: [256, 264, 256, 40], adult: [256, 304, 192, 48], screen: [512, 224, 160, 100], till: [672, 224, 128, 90], door: [800, 224, 128, 80],
-  coffee: [256, 352, 112, 150], bento: [368, 352, 112, 150],
+  coffee: [256, 352, 112, 150], bento: [368, 352, 112, 150], pPizza: [0, 384, 96, 120], bread: [96, 384, 160, 64], mPizza: [480, 352, 512, 96], rx: [480, 448, 256, 48], health: [736, 448, 160, 48], lab: [896, 448, 128, 48], wash: [928, 224, 96, 128],
+  mHan: [0, 512, 512, 96], mGogi: [512, 512, 512, 96], mBunsik: [0, 608, 512, 96], mMyeon: [512, 608, 512, 96], mIlsik: [0, 704, 512, 96], mJungsik: [512, 704, 512, 96], mYangsik: [0, 800, 512, 96], mHoe: [512, 800, 512, 96], mChicken: [0, 896, 512, 96], mSul: [512, 896, 512, 96],
+  pStew: [0, 992, 128, 160], pNoodle: [128, 992, 128, 160], pMeat: [256, 992, 128, 160], pSnack: [384, 992, 128, 160], pSushi: [512, 992, 128, 160], pChina: [640, 992, 128, 160], pPasta: [768, 992, 128, 160], pChicken: [896, 992, 128, 160],
+  mCafe: [0, 1152, 512, 128], strips: [512, 1152, 256, 128], cross: [768, 1152, 128, 128], pBurger: [896, 1152, 102, 128], mBurger: [0, 1280, 512, 96],
 };
 
 const luckOf = (seed) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
@@ -45,5 +48,49 @@ export function drawPrints(canvas) {
   on("door", (w, h) => { box("#FFFFFF", 0, 0, w, h); box("#1F4E79", 0, 0, w, 50); say("영업 중", w / 2, 27, 27, "#FFFFFF", { weight: 800 }); say("어서 오세요", w / 2, 65, 17, "#2C2825"); });
   on("screen", (w, h) => { box("#F4F6F8", 0, 0, w, h); box("#2B5C8C", 0, 0, w, 9); box("#DCE6D2", 0, 9, 96, h); for (let i = 0; i < 16; i++) box(["#C9D7E8", "#F0E2BE", "#FFFFFF"][i % 3], 6 + (i % 4) * 23, 16 + Math.floor(i / 4) * 21, 18, 15); box("#FFFFFF", 44, 9, 5, h); box("#FFFFFF", 0, 52, 96, 5); for (const [x, y] of [[30, 30], [64, 44], [76, 78]]) { c.fillStyle = "#D8322A"; c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fill(); } for (let i = 0; i < 6; i++) { box("#DDE1E5", 101, 14 + i * 14, 16, 11); lines(121, 16 + i * 14, 34, 2, 5, "#7F8890", 2); } });
   on("till", (w, h) => { box("#20262C", 0, 0, w, h); box("#3C8C6B", 0, 0, w, 12); lines(6, 20, 62, 6, 9, "#C9D2D8", 3); for (let i = 0; i < 12; i++) box(i === 11 ? "#D8563A" : "#4A5661", 78 + (i % 3) * 16, 20 + Math.floor(i / 3) * 16, 13, 13, 2); box("#E9EDF0", 6, 76, 62, 9); });
+  // 식당의 차림표: 두 줄에 음식 이름만 적고 값 자리는 비슷한 점선으로 둔다
+  const board = (name, paper, ink, mark, title, rows) => on(name, (w, h) => {
+    box(paper, 0, 0, w, h); box(mark, 0, 0, 74, h); [...title].forEach((t, i) => say(t, 37, h / 2 + (i - (title.length - 1) / 2) * 27, 24, "#FFFFFF", { weight: 900 }));
+    rows.forEach((row, j) => row.forEach((t, i) => { const x = 88 + i * ((w - 96) / row.length), y = 27 + j * 42; say(t, x, y, 20, ink, { align: "left", weight: 800, most: (w - 96) / row.length - 12 }); for (let k = 0; k < (w - 96) / row.length - 16; k += 7) box(mark, x + k, y + 15, 3.5, 1.6); }));
+  });
+  board("mHan", "#FBF5E6", "#33241A", "#7A2E2A", "식사", [["김치찌개", "된장찌개", "순두부찌개", "제육볶음"], ["비빔밥", "불고기백반", "생선구이", "해물파전"]]);
+  board("mGogi", "#241C18", "#F3E6CC", "#A8321F", "구이", [["삼겹살", "목살", "항정살", "돼지갈비"], ["차돌박이", "된장찌개", "냉면", "공기밥"]]);
+  board("mBunsik", "#FFF3CF", "#3A2A1C", "#D0381E", "분식", [["떡볶이", "순대", "모둠튀김", "어묵", "라면"], ["김밥", "참치김밥", "돈가스", "쫄면", "만두"]]);
+  board("mMyeon", "#F7F0DF", "#2F2A20", "#33546E", "국수", [["칼국수", "수제비", "잔치국수", "쌀국수"], ["비빔국수", "콩국수", "왕만두", "해물전"]]);
+  board("mIlsik", "#EADFC6", "#2A211A", "#1F2C44", "차림", [["모둠초밥", "연어초밥", "사시미", "우동"], ["돈가스", "규동", "라멘", "튀김"]]);
+  board("mJungsik", "#A3221A", "#FBE8B0", "#5E100C", "요리", [["짜장면", "짬뽕", "볶음밥", "탕수육"], ["깐풍기", "마파두부", "유산슬", "군만두"]]);
+  board("mYangsik", "#20302A", "#F2EBDA", "#121C18", "메뉴", [["토마토 파스타", "크림 파스타", "봉골레"], ["스테이크", "리소토", "샐러드"]]);
+  board("mHoe", "#EDF5F7", "#17323F", "#1F6A8C", "활어", [["광어", "우럭", "연어", "모둠회"], ["물회", "매운탕", "회덮밥", "해산물"]]);
+  board("mChicken", "#2B1D14", "#FBE3AE", "#C8641E", "치킨", [["후라이드", "양념치킨", "간장치킨", "반반"], ["파닭", "감자튀김", "골뱅이", "생맥주"]]);
+  board("mSul", "#1F1A18", "#F0E2C4", "#7A3A22", "안주", [["모둠전", "계란말이", "골뱅이무침", "어묵탕"], ["닭볶음탕", "육회", "먹태", "두부김치"]]);
+  board("mPizza", "#FBF3E2", "#3A2418", "#2E5A40", "피자", [["마르게리타", "페퍼로니", "고르곤졸라"], ["불고기 피자", "포테이토", "치즈 크러스트"]]);
+  board("mBurger", "#1F1C1A", "#FFFFFF", "#D9901E", "버거", [["치즈버거", "불고기버거", "새우버거", "치킨버거"], ["감자튀김", "치즈스틱", "콜라", "밀크셰이크"]]);
+  on("mCafe", (w, h) => {
+    box("#23211F", 0, 0, w, h); for (const x of [170, 342]) box("#4A4642", x, 14, 1.5, h - 28);
+    [["COFFEE", ["아메리카노", "카페라떼", "바닐라라떼", "콜드브루"]], ["TEA & ADE", ["레몬차", "캐모마일", "자몽에이드", "밀크티"]], ["DESSERT", ["치즈케이크", "크루아상", "휘낭시에", "스콘"]]].forEach(([t, list], i) => { const x = 16 + i * 172; say(t, x, 21, 17, "#D9B27A", { align: "left", weight: 800 }); list.forEach((v, j) => { say(v, x, 48 + j * 21, 15, "#F1ECE2", { align: "left", weight: 600 }); for (let k = 88; k < 142; k += 6) box("#6E6860", x + k, 50 + j * 21, 2, 2); }); });
+  });
+  // 벽에 붙인 세로 차림표 여덟 장
+  on("strips", (w, h) => { box("#E9DEC6", 0, 0, w, h); ["계란말이", "두부김치", "해물파전", "도토리묵", "공기밥", "막걸리", "수육", "열무국수"].forEach((t, i) => { const x = 3 + i * 31.6; box(i % 3 === 1 ? "#F6D65A" : "#FDFBF2", x, 4 + (i % 2) * 3, 27, h - 12); [...t].forEach((c_, j) => say(c_, x + 13.5, 24 + (i % 2) * 3 + j * 24, 20, i % 3 === 2 ? "#B0281C" : "#2A221C", { weight: 800 })); }); });
+
+  // 음식 사진: 위에서 내려다본 그릇
+  const disc = (x, y, r, hex, k = 1) => { c.fillStyle = hex; c.beginPath(); c.ellipse(x, y, r, r * k, 0, 0, 7); c.fill(); }, ring = (x, y, r, hex, w) => { c.strokeStyle = hex; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); };
+  const chunk = (x, y, r, many, hues, size, long = 1) => { for (let i = 0; i < many; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.4) / many), u = x + Math.cos(a) * d, v = y + Math.sin(a) * d; c.save(); c.translate(u, v); c.rotate(luck() * 3); c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.roundRect(-size * long / 2 + 1, -size / 2 + 1.5, size * long, size, size * 0.4); c.fill(); c.fillStyle = hues[i % hues.length]; c.beginPath(); c.roundRect(-size * long / 2, -size / 2, size * long, size, size * 0.4); c.fill(); c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(-size * long * 0.3, -size * 0.32, size * long * 0.5, size * 0.16); c.restore(); } };
+  const shot = (name, back, word, ink, draw) => on(name, (w, h) => { box(back, 0, 0, w, h); const y = h * 0.42; c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(w / 2 + 3, y + 6, w * 0.42, w * 0.42, 0, 0, 7); c.fill(); draw(w / 2, y, w * 0.42); const g = c.createLinearGradient(0, h * 0.74, 0, h); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.35, "rgba(0,0,0,.55)"); c.fillStyle = g; c.fillRect(0, h * 0.74, w, h * 0.26); say(word, w / 2, h * 0.905, w * 0.145, ink, { weight: 900, most: w - 10 }); });
+  shot("pStew", "#7A5636", "뜨끈한 찌개", "#FFE9B8", (x, y, r) => { disc(x, y, r, "#1C1816"); disc(x, y, r * 0.86, "#A82A14"); chunk(x, y, r * 0.7, 13, ["#F4EEDC", "#C8432F", "#4E8A3E", "#E9B28C", "#F4EEDC"], 12, 1.3); ring(x, y, r * 0.93, "#3A332E", 3); });
+  shot("pNoodle", "#C9A878", "정성껏 우린 국물", "#FFFFFF", (x, y, r) => { disc(x, y, r, "#F3EFE6"); disc(x, y, r * 0.86, "#E3C88E"); for (let i = 0; i < 26; i++) { c.strokeStyle = i % 2 ? "#F6EBCB" : "#E9D9AE"; c.lineWidth = 3; c.beginPath(); const a = luck() * 6.3, e = r * 0.7; c.moveTo(x + Math.cos(a) * e, y + Math.sin(a) * e); c.bezierCurveTo(x + (luck() - 0.5) * r, y + (luck() - 0.5) * r, x + (luck() - 0.5) * r, y + (luck() - 0.5) * r, x + Math.cos(a + 2.3) * e, y + Math.sin(a + 2.3) * e); c.stroke(); } chunk(x, y, r * 0.42, 9, ["#4E8A3E", "#E3A72B", "#26231F", "#D8763A"], 6, 2.2); });
+  shot("pMeat", "#1E1A18", "숯불구이", "#FFD9A0", (x, y, r) => { disc(x, y, r, "#8E9294"); disc(x, y, r * 0.88, "#D8481A"); c.strokeStyle = "#2A2624"; c.lineWidth = 2.4; for (let i = -5; i <= 5; i++) { const d = i * r * 0.16, e = Math.sqrt(Math.max(0, (r * 0.88) ** 2 - d * d)); c.beginPath(); c.moveTo(x + d, y - e); c.lineTo(x + d, y + e); c.stroke(); } chunk(x, y, r * 0.66, 11, ["#A3603A", "#8A4A2A", "#C98A6A"], 13, 1.9); });
+  shot("pSnack", "#E3B33A", "떡볶이 · 튀김", "#FFFFFF", (x, y, r) => { disc(x, y, r, "#D7E3C4"); disc(x, y, r * 0.86, "#C5301A"); chunk(x, y, r * 0.7, 17, ["#E2512E", "#D8442A", "#EFC9A0", "#F2E6C8"], 9, 2.6); });
+  shot("pSushi", "#3A4A4E", "신선한 초밥", "#FFFFFF", (x, y, r) => { box("#8E6A46", x - r, y - r * 0.8, r * 2, r * 1.6, 4); for (let i = 0; i < 8; i++) { const u = x - r * 0.72 + (i % 4) * r * 0.48, v = y - r * 0.4 + Math.floor(i / 4) * r * 0.78; box("#FBF8EE", u - 8, v - 15, 16, 30, 6); box(["#E8743A", "#D83A34", "#F6E9DA", "#E9C23A"][(i * 3) % 4], u - 9, v - 17, 18, 27, 6); for (let k = 0; k < 3; k++) box("rgba(255,255,255,.45)", u - 7, v - 12 + k * 8, 14, 1.5); } });
+  shot("pChina", "#7A1812", "짜장 · 짬뽕", "#FFE27A", (x, y, r) => { disc(x, y, r, "#F3EFE6"); disc(x, y, r * 0.84, "#2A150E"); chunk(x, y, r * 0.66, 14, ["#5A3420", "#3A2014", "#6A4A30"], 11, 1.3); chunk(x, y, r * 0.24, 8, ["#6FA04A", "#8CBB5E"], 4, 4); });
+  shot("pPasta", "#2E3A34", "파스타", "#F6EBCB", (x, y, r) => { disc(x, y, r, "#F6F4EE"); ring(x, y, r * 0.7, "#DFDBD0", 2); disc(x, y, r * 0.6, "#C8432F"); for (let i = 0; i < 34; i++) { c.strokeStyle = i % 3 ? "#E9C98A" : "#D8763A"; c.lineWidth = 2.2; c.beginPath(); c.arc(x + (luck() - 0.5) * 12, y + (luck() - 0.5) * 12, r * (0.1 + luck() * 0.4), luck() * 6, luck() * 6 + 2.6); c.stroke(); } chunk(x, y, r * 0.3, 6, ["#3E6B2E", "#D83A34"], 7, 1.5); });
+  shot("pChicken", "#3A2A1C", "바삭한 치킨", "#FFD26A", (x, y, r) => { disc(x, y, r, "#8E6A3A"); disc(x, y, r * 0.86, "#E9DFC8"); chunk(x, y, r * 0.66, 12, ["#C8782A", "#B8641E", "#D9923A", "#8E3A18"], 21, 1.35); });
+  shot("pPizza", "#24382E", "갓 구운 피자", "#FFFFFF", (x, y, r) => { disc(x, y, r, "#C98A44"); disc(x, y, r * 0.88, "#E3A03A"); for (let i = 0; i < 9; i++) { const a = i * 2.4, d = r * 0.72 * Math.sqrt((i + 0.4) / 9); disc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.13, i % 3 ? "#B0301C" : "#F6EBCB"); } chunk(x, y, r * 0.7, 9, ["#3E6B2E", "#26231F"], 4, 1.8); c.strokeStyle = "rgba(90,50,20,.55)"; c.lineWidth = 1.2; for (let i = 0; i < 4; i++) { const a = i * 0.785; c.beginPath(); c.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); } });
+
+  shot("pBurger", "#E3A02B", "갓 만든 버거", "#FFFFFF", (x, y, r) => { const bar = (hex, v, t, k = 1, e = 6) => box(hex, x - r * k, y + v * r, r * k * 2, t * r, e); bar("#C98A44", 0.42, 0.34, 0.86, 9); bar("#5A3420", 0.2, 0.26, 0.92); bar("#F2C230", 0.1, 0.14, 0.95, 3); bar("#C5281E", -0.03, 0.14, 0.86, 4); bar("#6FA04A", -0.17, 0.17, 1.0, 5); c.fillStyle = "#D9984A"; c.beginPath(); c.ellipse(x, y - r * 0.15, r * 0.9, r * 0.68, 0, Math.PI, 0); c.fill(); for (let i = 0; i < 12; i++) disc(x - r * 0.6 + luck() * r * 1.2, y - r * (0.3 + luck() * 0.34), 1.5, "#F6E7C4"); });
+
+  on("bread", (w, h) => { box("#F4EADA", 0, 0, w, h); say("오늘 구운 빵", w / 2, h / 2 - 5, 24, "#6B4426", { weight: 800 }); box("#B98E5E", 26, h - 15, w - 52, 2); });
+  on("rx", (w, h) => { box("#1F7A5C", 0, 0, w, h); say("처방전 접수 · 복약 상담", w / 2, h / 2 + 1, 21, "#FFFFFF", { weight: 800 }); }); on("lab", (w, h) => { box("#FFFFFF", 0, 0, w, h); say("조제실", w / 2, h / 2 + 1, 27, "#1F5F4A", { weight: 900 }); }); on("health", (w, h) => { box("#FFFFFF", 0, 0, w, h); say("건강 · 영양", w / 2, h / 2 + 1, 24, "#1F5F4A", { weight: 800 }); });
+  on("wash", (w, h) => { box("#EAF4FA", 0, 0, w, h); box("#2A6FA8", 0, 0, w, 26); say("손 씻기 30초", w / 2, 14, 13, "#FFFFFF", { weight: 800 }); disc(w / 2, 66, 25, "#BFE0F2"); disc(w / 2 - 6, 70, 15, "#EBC3A2", 0.7); disc(w / 2 + 8, 62, 14, "#E3B592", 0.7); for (const [x, y, r] of [[24, 50, 4], [72, 48, 6], [78, 80, 4], [22, 84, 5], [50, 42, 3]]) disc(x, y, r, "#FFFFFF"); lines(16, 102, 64, 3, 8, "#7C98AC", 2.4); });
+  on("cross", (w, h) => { box("#FFFFFF", 0, 0, w, h); box("#16855C", 8, 8, w - 16, h - 16, 14); box("#FFFFFF", w / 2 - 15, 24, 30, h - 48, 3); box("#FFFFFF", 24, h / 2 - 15, w - 48, 30, 3); });
   return canvas;
 }

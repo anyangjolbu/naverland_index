@@ -3,8 +3,8 @@ import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, LinearFilter,
   MeshLambertMaterial, ShaderMaterial,
 } from "./vendor/three.js?v=188c";
-import { AIR, air, dress } from "./tour-air.js?v=20261226mark11";
-import { behind, easel, soon, tier } from "./tour-tier.js?v=20261226mark11";
+import { AIR, air, dress } from "./tour-air.js?v=20261227mark12";
+import { behind, easel, soon, tier } from "./tour-tier.js?v=20261227mark12";
 
 const TONES = { red: [1, 0.035, 0.02], yellow: [1, 0.42, 0.02], green: [0.03, 0.95, 0.42], left: [0.03, 0.95, 0.42] };
 
@@ -79,7 +79,7 @@ float figure(vec2 p, float kind, float number) {
   return d;
 }`;
 
-// 등과 신호등: 렌즈는 켜진 것만 빛나고, 밤에는 등마다 둘레로 빛이 번진다
+// 등과 신호등: 렌즈는 켜진 것만 빛나고, 밤에는 등마다 둘레로 빛이 번진다. 번짐은 눈 안에서 생기는 것이라, 다가가도 눈에 보이는 크기가 커지지 않는다
 export class Lamps {
   // lamps: [{x, y, h, size}], lenses: [{x, y, h, nx, ny, r, color, light, group, walk}]
   constructor(lamps, lenses) {
@@ -91,7 +91,7 @@ export class Lamps {
     this.halo = new InstancedMesh(quad, new ShaderMaterial({
       uniforms: { ...air }, transparent: true, depthWrite: false, blending: AdditiveBlending,
       vertexShader: `attribute vec4 aTone; varying vec2 vQ; varying vec3 vAt; varying vec3 vTone; uniform float uNight;
-        void main() { vQ = position.xy; vec4 o = viewMatrix * vec4(instanceMatrix[3].xyz, 1.); float far = min(-o.z, 300.), r = instanceMatrix[0].x * (1. + far * .007), on = (aTone.a > 1. ? .1 + .9 * uNight : aTone.a * uNight) * mix(1., .4, far / 300.); // 멀리서 줄지어 겹치면 뭉쳐 보인다
+        void main() { vQ = position.xy; vec4 o = viewMatrix * vec4(instanceMatrix[3].xyz, 1.); float far = min(-o.z, 300.), r = min(instanceMatrix[0].x * (1. + far * .007), .14 + far * .046), on = (aTone.a > 1. ? .1 + .9 * uNight : aTone.a * uNight) * mix(1., .4, far / 300.); // 멀리서 줄지어 겹치면 뭉쳐 보인다
 
           vTone = aTone.rgb * on; vAt = instanceMatrix[3].xyz; o.xyz += vec3(position.xy * r, .35); gl_Position = projectionMatrix * o; if (on < .02) gl_Position = vec4(2., 2., 2., 1.); }`,
       fragmentShader: `${AIR} varying vec2 vQ; varying vec3 vTone; void main() { float d = max(0., 1. - length(vQ)); gl_FragColor = vec4(vTone * (pow(d, 3.) * .5 + pow(d, 14.) * 1.6), 1.);

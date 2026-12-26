@@ -1,7 +1,7 @@
 // 3D 임장의 집 안: 평면도(tour-plans.js) 하나로 방과 벽, 문과 창, 마감과 가구를 세운다. 화면 뒤의 일꾼에서 돈다.
 // 자리는 평면도 그대로다: 거실 창이 있는 앞면이 y=0이고 y가 커질수록 집 안쪽, 거실 바닥이 높이 0이다.
-import * as D from "./tour-decor.js?v=20261226mark11";
-import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226mark11";
+import * as D from "./tour-decor.js?v=20261227mark12";
+import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261227mark12";
 
 const TURN = { N: 0, S: 180, E: -90, W: 90 }, WET = new Set(["bath", "entry", "balcony", "utility", "ac", "shelter"]);
 const ringOf = (r) => (Array.isArray(r[2]) ? r[2] : box4(r[2], r[3], r[4], r[5]));
@@ -115,8 +115,9 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
         for (const f of [1, -1]) for (const [a, b, c, d] of [[-W - 0.05, h0, -W + 0.004, h1 + 0.05], [W - 0.004, h0, W + 0.05, h1 + 0.05], [-W, h1 - 0.004, W, h1 + 0.05]]) n.box(a, f > 0 ? H : -H - 0.012, b, c, f > 0 ? H + 0.012 : -H, d, trim, { faces: f > 0 ? "NEWTB" : "SEWTB" });
       } else if (w.kind === "slide") { // 유리 미닫이. 한 짝은 열려 있다
         const many = w.wide > 2.2 ? 4 : 2, p = w.wide / many, dark = skin([w.a, w.b].some((o) => o.use === "entry") ? "#33343A" : old ? "#E9E6DF" : "#55575A", "plain", { gloss: 0.4 });
-        for (let i = 0; i < many; i++) { const shut = i >= many / 2, x = shut ? -W + p * i : -W + p * (i + many / 2), y = shut ? 0.022 : -0.022; for (const [a, b, c, d] of [[x, h0, x + 0.035, h1], [x + p - 0.035, h0, x + p, h1], [x, h0, x + p, h0 + 0.06], [x, h1 - 0.05, x + p, h1]]) n.box(a, y - 0.017, b, c, y + 0.017, d, dark, { faces: "NSEWTB" }); n.clear([x + 0.035, y], [x + p - 0.035, y], h0 + 0.06, h1 - 0.05, "#AFC0BE"); }
-        n.bar([0, 0], [W, 0], h0 - 0.1, h0 + 0.9);
+        const three = [w.a, w.b].some((o) => o.use === "entry") && w.wide < 2.2, wing_ = three ? w.wide / 3 : p, from = three ? W / 3 : 0; // 현관의 중문은 세 짝이 한쪽으로 포개져 넓게 열린다
+        for (let i = 0; i < (three ? 3 : many); i++) { const shut = i >= many / 2, x = three ? from : shut ? -W + p * i : -W + p * (i + many / 2), y = three ? (i - 1) * 0.036 : shut ? 0.022 : -0.022, p_ = wing_; for (const [a, b, c, d] of [[x, h0, x + 0.035, h1], [x + p_ - 0.035, h0, x + p_, h1], [x, h0, x + p_, h0 + 0.06], [x, h1 - 0.05, x + p_, h1]]) n.box(a, y - 0.017, b, c, y + 0.017, d, dark, { faces: "NSEWTB" }); n.clear([x + 0.035, y], [x + p_ - 0.035, y], h0 + 0.06, h1 - 0.05, "#AFC0BE"); }
+        n.bar([from, 0], [W, 0], h0 - 0.1, h0 + 0.9);
         for (const o of [w.a, w.b]) if (o.use !== "balcony" && [w.a, w.b].some((q) => q.use === "balcony")) { n.in(o.i); const up = o === (turn === 90 ? w.a : w.a) ? 1 : -1; n.pane([-W * up, 0], [W * up, 0], h0 + 0.06, h1 - 0.05, { glass: false, sky: 0, panes: many }); } // 발코니를 지나 드는 햇빛
       } else if (w.kind === "front") {
         n.leaf("front", { hinge: [-W, H - 0.05], swing: -96, stop: [[-W, 0], [W, 0]], auto: 1.5 }, () => {

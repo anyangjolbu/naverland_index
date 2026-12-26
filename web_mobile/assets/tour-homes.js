@@ -1,10 +1,11 @@
 // 3D 임장의 모든 아파트. 단지마다의 색과 짜임(tour-cards.js)을 받아, 벽의 길이와 방향을 보고 창과 계단실과 옆벽을 스스로 늘어놓는다.
 // 칸 그림은 온 서울이 한 장을 나눠 쓰므로 단지가 아무리 많아도 그래픽 메모리는 늘지 않는다. 벽을 세우는 연장은 tour-tower.js의 것이다.
-import { ALL, cardOf } from "./tour-cards.js?v=20261226mark11";
-import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261226mark11";
-import { dice, spine } from "./tour-town.js?v=20261226mark11";
-import { raise } from "./tour-tower.js?v=20261226mark11";
-import { inside, paint, sides } from "./tour-world.js?v=20261226mark11";
+import { ALL, cardOf } from "./tour-cards.js?v=20261227mark12";
+import { CLEAR, dent, GRANITE, GRAVEL, IRON, LOBBY, Sheet, win } from "./tour-cell.js?v=20261227mark12";
+import { calm, WEAR } from "./tour-facade.js?v=20261227mark12"; // 멀리서 보는 같은 단지와 색을 나눠 쓴다
+import { dice, spine } from "./tour-town.js?v=20261227mark12";
+import { raise } from "./tour-tower.js?v=20261227mark12";
+import { inside, paint, sides } from "./tour-world.js?v=20261227mark12";
 
 const T = 2.9, FOOT = 4.2; // 칸 그림의 한 층, 필로티와 로비가 있는 1층의 높이
 
@@ -74,9 +75,6 @@ const tints = {
   tank: { wall: "#C9C7BF", wear: 0.5 },
   steel: { wall: "#8D9396", wear: 0.1 },
 };
-// 사진의 색은 그림자와 하늘빛이 든 색이라 그대로 칠하면 진하다. to 쪽으로 k만큼 가라앉힌다
-const calm = (color, k, to) => { const v = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)), grey = to || Array(3).fill(v[0] * 0.3 + v[1] * 0.6 + v[2] * 0.1); return `#${v.map((c, i) => Math.round(c + (grey[i] - c) * k).toString(16).padStart(2, "0")).join("")}`; };
-const WEAR = { old: 0.62, mid: 0.4, new: 0.2, lux: 0.1 };
 for (const c of ALL) {
   const { id, frame, set } = c, para = calm(c.para || c.wall, 0.2), glass = calm(c.glass, 0.5, [168, 172, 170]), accent = calm(c.accent, 0.3), dark = calm(c.dark, 0.2), common = { frame, glass, wear: WEAR[set], shine: set === "lux" ? 0.26 : set === "new" ? 0.2 : 0.14 };
   Object.assign(tints, {
@@ -125,7 +123,7 @@ const SIDE = { // 창이 거의 없는 옆벽
 };
 
 // 벽마다의 구실: front 거실 쪽, back 계단실 쪽, side 옆벽
-function roles(faces) {
+export function roles(faces) {
   const n = faces.length, most = Math.max(...faces.map((f) => f.long)), area = Math.abs(faces.reduce((s, { a, b }) => s + a[0] * b[1] - b[0] * a[1], 0) / 2), slab = most > 22 && area / most < 17, main = faces.reduce((a, b) => (b.long > a.long ? b : a));
   return faces.map((f, i) => {
     const along = Math.abs(f.ux * main.ux + f.uy * main.uy), south = -f.ny + f.nx * 0.35;

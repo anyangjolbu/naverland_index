@@ -1,12 +1,16 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mark11";
-import { PANE } from "./tour-facade.js?v=20261226mark11";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226mark11";
+import { dress } from "./tour-air.js?v=20261227mark12";
+import { PANE } from "./tour-facade.js?v=20261227mark12";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261227mark12";
 
-// 가까이 가면 안을 진짜로 지어 소품과 사람을 두는 업종(tour-shop.js의 PLANS)
-export const FITTED = new Set(["부동산", "헤어", "편의점"]);
+// 가까이 가면 안을 진짜로 지어 소품과 사람을 두는 업종: [방(tour-shop.js의 PLANS), 깊이(m), 식당의 갈래(tour-shop-food.js의 DINERS)]
+export const FITTED = {
+  부동산: ["agency", 4.7], 헤어: ["salon", 5.2], 편의점: ["mart", 7], 약국: ["pharmacy", 5.2], 카페: ["cafe", 5.7], 베이커리: ["bakery", 5.6], "떡·한과": ["bakery", 5.6], "토스트·샌드위치": ["cafe", 5.4], 아이스크림: ["cafe", 5.2],
+  한식: ["diner", 6.4, "korean"], "탕·찌개": ["diner", 6.4, "korean"], 음식점: ["diner", 6.2, "korean"], 전: ["diner", 6.2, "korean"], 칼국수: ["diner", 6.2, "noodle"], "베트남 음식": ["diner", 6.2, "asia"], 분식: ["diner", 5.8, "snack"], 구이: ["diner", 6.8, "grill"],
+  버거: ["diner", 6.2, "burger"], 일식: ["diner", 6.4, "japan"], 중화요리: ["diner", 6.4, "china"], 양식: ["diner", 6.4, "west"], 회: ["diner", 6.6, "raw"], 치킨: ["diner", 6.2, "beer"], 주점: ["diner", 6.6, "pub"], 피자: ["diner", 5.8, "pizza"],
+};
 
 export class Stores {
   constructor() { this.pile = new Pile(4000); this.rooms = []; }
@@ -14,7 +18,7 @@ export class Stores {
   // side의 s~t(m)에 kind 업종의 앞면을 끼운다. mall이면 새 상가의 통유리다
   add(side, s, t, base, high, kind, seed, mall, { label, paper, ink } = {}) {
     const at = (x) => [side.a[0] + side.ux * x + side.nx * 0.03, side.a[1] + side.uy * x + side.ny * 0.03];
-    if (FITTED.has(label) && t - s > 2.2) this.rooms.push({ at: at(s), way: [side.ux, side.uy], base, wide: t - s, high, kind, label, seed: Math.min(0.999, seed), mall: !!mall, hues: [paper, ink] });
+    if (FITTED[label] && t - s > 2.2) this.rooms.push({ at: at(s), way: [side.ux, side.uy], base, wide: t - s, high, kind, label, seed: Math.min(0.999, seed), mall: !!mall, hues: [paper, ink] });
     this.pile.wall(at(s), at(t), base, base + high, [kind, Math.min(0.999, seed) + (mall ? 1 : 0), 0, 0]);
   }
 
@@ -33,8 +37,8 @@ export const storesMaterial = () => dress(new MeshLambertMaterial({ polygonOffse
 
 const list = (type, rows) => `${type}[](${rows.map((r) => `${type}(${r.map((v) => v.toFixed(3)).join(", ")})`).join(", ")})`;
 // 업종 차례: 부동산, 병원, 약국, 학원, 식당, 카페, 미용, 옷, 세탁, 식품, 편의점, 운동, 기타, 주점
-const WALL = [[0.58, 0.57, 0.53], [0.66, 0.68, 0.68], [0.66, 0.68, 0.66], [0.60, 0.59, 0.54], [0.30, 0.19, 0.11], [0.36, 0.29, 0.22], [0.52, 0.47, 0.46], [0.56, 0.53, 0.48], [0.56, 0.58, 0.60], [0.54, 0.52, 0.46], [0.68, 0.69, 0.69], [0.26, 0.27, 0.29], [0.52, 0.49, 0.43], [0.15, 0.09, 0.06]];
-const FLOOR = [[0.30, 0.29, 0.27], [0.42, 0.38, 0.32], [0.46, 0.46, 0.44], [0.32, 0.26, 0.20], [0.24, 0.15, 0.09], [0.26, 0.17, 0.10], [0.44, 0.41, 0.38], [0.36, 0.26, 0.17], [0.40, 0.40, 0.39], [0.38, 0.37, 0.34], [0.52, 0.52, 0.51], [0.10, 0.10, 0.11], [0.32, 0.29, 0.25], [0.12, 0.08, 0.06]];
+const WALL = [[0.58, 0.57, 0.53], [0.66, 0.68, 0.68], [0.66, 0.68, 0.66], [0.60, 0.59, 0.54], [0.60, 0.54, 0.45], [0.56, 0.53, 0.48], [0.52, 0.47, 0.46], [0.56, 0.53, 0.48], [0.56, 0.58, 0.60], [0.54, 0.52, 0.46], [0.68, 0.69, 0.69], [0.26, 0.27, 0.29], [0.52, 0.49, 0.43], [0.36, 0.26, 0.18]];
+const FLOOR = [[0.30, 0.29, 0.27], [0.42, 0.38, 0.32], [0.46, 0.46, 0.44], [0.32, 0.26, 0.20], [0.36, 0.30, 0.23], [0.36, 0.33, 0.29], [0.44, 0.41, 0.38], [0.36, 0.26, 0.17], [0.40, 0.40, 0.39], [0.38, 0.37, 0.34], [0.52, 0.52, 0.51], [0.10, 0.10, 0.11], [0.32, 0.29, 0.25], [0.22, 0.16, 0.12]];
 const FRAME = [[0.035, 0.036, 0.038], [0.12, 0.10, 0.085], [0.44, 0.45, 0.46], [0.62, 0.62, 0.60], [0.20, 0.11, 0.055], [0.05, 0.075, 0.07]];
 
 // 앞면의 짜임: 창틀과 유리문, 유리에 붙은 종이. 안쪽을 진짜로 그리는 tour-shops.js도 같은 셈으로 유리가 트인 자리를 안다
@@ -60,12 +64,13 @@ float flyerAt(vec2 at, float seed, out vec2 q, out float r) {
   vec2 id = floor(q), f = fract(q); r = hash(id + seed * 91.);
   return step(0., id.y) * step(id.y, hash(vec2(floor(id.x / 5.), seed * 17.)) > .66 ? 3.5 + step(.5, seed) : 1.5) * step(.14, r) * step(.05, f.x) * step(f.x, .95) * step(.04, f.y) * step(f.y, .96);
 }
-float posterAt(int kind, vec2 at, float seed, out vec2 f, out float r) { // 포스터 한두 장. 안을 지어 보여 주는 가게(미용실, 편의점)에는 붙이지 않는다
+bool fitted(int kind) { return kind == 0 || kind == 2 || kind == 4 || kind == 5 || kind == 6 || kind == 10 || kind == 13; } // 안을 지어 보여 주는 업종
+float posterAt(int kind, vec2 at, float seed, out vec2 f, out float r) { // 포스터 한두 장. 안을 지어 보여 주는 가게에는 붙이지 않는다
   float slot = floor(at.x / 1.35), x = at.x - slot * 1.35 - .3;
   r = hash(vec2(slot, seed * 67.)); f = vec2(x / .62, (at.y - .98) / .86);
-  return step(0., x) * step(x, .62) * step(.98, at.y) * step(at.y, 1.84) * step(doorway || kind == 6 || kind == 10 ? 1.1 : .45, r);
+  return step(0., x) * step(x, .62) * step(.98, at.y) * step(at.y, 1.84) * step(doorway || fitted(kind) ? 1.1 : .45, r);
 }
-float noteAt(int kind, vec2 at) { return doorway && kind != 0 && kind != 6 && kind != 10 && at.y > 1.3 && at.y < 1.48 && abs(at.x - doorFrom - doorWide * (doorWide > 1.5 ? .25 : .5)) < .16 ? .9 : 0.; } // 문에 붙은 안내. 안을 짓는 가게는 tour-shop.js가 붙인다
+float noteAt(int kind, vec2 at) { return doorway && !fitted(kind) && at.y > 1.3 && at.y < 1.48 && abs(at.x - doorFrom - doorWide * (doorWide > 1.5 ? .25 : .5)) < .16 ? .9 : 0.; } // 문에 붙은 안내. 안을 짓는 가게는 tour-shop.js가 붙인다
 float paperAt(int kind, vec2 at, float seed) { // 유리에 붙은 것이 안을 가린 정도
   vec2 q; float r;
   return max(noteAt(kind, at), kind == 0 && !doorway ? flyerAt(at, seed, q, r) : (kind == 1 || kind == 3 || kind == 11) && !doorway ? step(at.y, 1.62) * .86 : posterAt(kind, at, seed, q, r));
@@ -87,7 +92,7 @@ vec3 shelf(vec2 s, vec2 cell, float seed, float fine) { // 선반에 늘어선 �
 }
 // 유리 안쪽. p는 유리 위의 자리(m), ray는 안쪽으로 1m 갈 때마다의 이동
 vec3 inShop(int kind, vec2 p, vec3 ray, vec2 size, float seed, float lamp, float fine) {
-  bool dim = kind == 4 || kind == 5 || kind == 13;
+  bool dim = kind == 13, cozy = kind == 4 || kind == 5; // 멀리서 본 모습의 빛깔은 가까이에서 짓는 방과 비슷하게 맞춘다
   float deep = kind == 9 || kind == 10 ? 7. : 4.8, tall = 2.95;
   vec3 to = 1. / max(abs(ray), vec3(1e-4));
   float tx = (ray.x > 0. ? size.x - p.x : p.x) * to.x, ty = (ray.y > 0. ? tall - p.y : p.y) * to.y, tz = deep * to.z, t = min(min(tx, ty), tz), shine = 0.;
@@ -103,10 +108,16 @@ vec3 inShop(int kind, vec2 p, vec3 ray, vec2 size, float seed, float lamp, float
     else if (kind == 7 || kind == 8) { // 옷걸이에 걸린 옷
       float from = kind == 8 ? 1.2 : .8, id = floor(s.x / .085), drop = .75 + .3 * hash(vec2(floor(id * .3), seed * 7.));
       if (s.y < from + 1. && s.y > from + 1. - drop) c = mix(vec3(.2), mix(pack(hash(vec2(id, seed * 31.))), vec3(.5), .35) * (.7 + .3 * fract(s.x / .085)), fine);
-    } else if (dim || kind == 6) { // 메뉴판이나 거울
-      float x = fract(s.x / 1.5), low = kind == 6 ? .85 : 1.5;
-      if (s.y > low && s.y < low + (kind == 6 ? 1.1 : .72) && x > .1 && x < .9) c = kind == 6 ? vec3(.24, .26, .28) + .1 * step(.86, x) : mix(vec3(.03), vec3(.55, .48, .36), step(.55, hash(floor(vec2(s.x / .07, s.y / .05)))) * step(.5, fract(s.y / .1)) * fine);
-      if (kind == 5 && s.y < 1.1) c *= .6;
+    } else if (dim || cozy) { // 아래쪽 판벽, 뒷벽의 배식구나 선반과 그 위의 차림표
+      float half_ = min(1.15, size.x * .32), off = abs(s.x - size.x * .5); vec3 tone = mix(vec3(.30, .16, .08), vec3(.10, .14, .12), step(.6, fract(seed * 11.3)));
+      if (s.y < 1.) c = kind == 5 && t != tz ? c * .9 : mix(c, tone, .72);
+      else if (t == tz) {
+        if (kind == 5) c = mix(c, tone * .5, step(.5, fract(seed * 4.7)));
+        if (off < half_ && s.y > 2.02 && s.y < 2.46) c = mix(kind == 4 && seed < .6 ? vec3(.62, .58, .48) : vec3(.05, .045, .04), kind == 4 && seed < .6 ? vec3(.12, .08, .05) : vec3(.62, .54, .40), step(.5, hash(floor(vec2(s.x / .06, s.y / .05)))) * step(.5, fract(s.y / .2)) * fine) * 1.5;
+        else if (off < half_ && s.y < 1.95) c = kind == 5 ? mix(c, shelf(s, vec2(.09, .32), seed, fine), .6) : vec3(.52, .55, .55) * (.75 + .25 * step(.06, fract(s.y / .15)));
+      }
+    } else if (kind == 6) { // 거울
+      float x = fract(s.x / 1.5); if (s.y > .85 && s.y < 1.95 && x > .1 && x < .9) c = vec3(.24, .26, .28) + .1 * step(.86, x);
     } else if (kind == 0 && t == tz && s.y > .95 && s.y < 2.2 && abs(s.x - size.x * .5) < 1.) { // 벽에 붙인 동네 지도
       vec2 m = floor(s / vec2(.19, .15));
       c = mix(vec3(.60, .58, .48), mix(vec3(.30, .46, .26), vec3(.62, .46, .22), hash(m + 3.)), step(.52, hash(m + seed))) * (.8 + .2 * step(.12, fract(s.x / .19)));
@@ -123,13 +134,13 @@ vec3 inShop(int kind, vec2 p, vec3 ray, vec2 size, float seed, float lamp, float
       if (r < .1) { c = q.y > 1.62 ? vec3(.02) : vec3(.42, .27, .19); h.z = z; shine = 0.; break; }
       if (abs(w) < .21 - .03 * step(q.y, .85) && q.y < 1.47 - abs(w) * .35) { c = q.y < .86 ? vec3(.035, .04, .06) : pack(fract(a * 17.)) * .8 + .03; h.z = z; shine = 0.; break; }
     }
-    float top = dim ? .74 : kind == 9 ? .95 : kind == 10 || kind == 12 ? 1.3 : kind == 3 ? .74 : 1.02;
+    float top = dim || cozy ? .74 : kind == 9 ? .95 : kind == 10 || kind == 12 ? 1.3 : kind == 3 ? .74 : 1.02;
     if (abs(x) < (kind == 10 ? .78 : .52) && q.y < top && a < .8) {
       vec3 box = kind == 9 ? mix(vec3(.3, .2, .1), shelf(q, vec2(.11, .3), seed + a, fine) * 1.3, step(.5, q.y)) : kind == 10 || kind == 12 ? shelf(q, vec2(.12, .32), seed + a, fine) : mix(ROOM_WALL[kind] * .7, vec3(.34, .22, .12), step(.4, a)) * (q.y > top - .05 ? 1.25 : .8);
-      if (!(dim || kind == 3) || q.y > top - .06 || abs(abs(x) - .42) < .03 || (q.y < .5 && abs(x) < .2)) { c = box; h.z = z; shine = 0.; break; }
+      if (!(dim || cozy || kind == 3) || q.y > top - .06 || abs(abs(x) - .42) < .03 || (q.y < .5 && abs(x) < .2)) { c = box; h.z = z; shine = 0.; break; }
     }
   }
-  vec3 warm = dim ? vec3(1., .72, .44) : kind == 6 || kind == 7 ? vec3(1., .86, .68) : mix(vec3(1., .94, .84), vec3(.90, .97, 1.), step(.5, fract(seed * 7.3)));
+  vec3 warm = dim ? vec3(1., .78, .54) : cozy ? vec3(1., .90, .76) : kind == 6 || kind == 7 ? vec3(1., .86, .68) : mix(vec3(1., .94, .84), vec3(.90, .97, 1.), step(.5, fract(seed * 7.3)));
   float fall = mix(1., .62, smoothstep(0., deep, h.z)) * (.72 + .28 * smoothstep(0., 2.4, h.y));
   return c * (warm * lamp * fall * (dim ? .72 : 1.) + (uHorizon * .30 + uSunColor * .03) * (1. - uNight) * exp(-h.z * .6)) + shine * warm * lamp * c;
 }`;

@@ -1,11 +1,13 @@
 // 삼각형 그물을 모양이 덜 다치는 모서리부터 합쳐 줄인다(Garland와 Heckbert의 2차 오차). scripts/build_exotics.py 가 부른다.
 //   node scripts/simplify.mjs <넣는 파일> <나오는 파일>
-// 넣는 파일: u32 점의 수, u32 면의 수, u32 남길 면의 수, u32 0, f64 자리[점×3], u32 면[면×3]. 나오는 파일: u32 점, u32 면, f64 자리, u32 면
+// 넣는 파일: u32 점의 수, u32 면의 수, u32 남길 면의 수, u32 표가 있는가(0이나 1), f64 자리[점×3], u32 면[면×3], (표: u32 부품[면], f32 무게[면]). 나오는 파일: u32 점, u32 면, f64 자리, u32 면, u32 살아남은 면의 옛 번호
+// 표가 있으면 부품이 갈리는 금을 지키고(양쪽이 함께 움직여 틈이 벌어지지 않는다), 무게가 큰 면일수록 늦게 줄인다
 import { readFileSync, writeFileSync } from "node:fs";
 
-const raw = readFileSync(process.argv[2]), buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), [nv, nf, goal] = new Uint32Array(buf, 0, 4);
+const raw = readFileSync(process.argv[2]), buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), [nv, nf, goal, told] = new Uint32Array(buf, 0, 4);
 const P = new Float64Array(buf, 16, nv * 3).slice(), F = new Uint32Array(buf, 16 + nv * 24, nf * 3).slice(), Q = new Float64Array(nv * 10), dead = new Uint8Array(nf), stamp = new Int32Array(nv), rim = new Uint8Array(nv), of = Array.from({ length: nv }, () => []);
 
+const LABEL = told ? new Uint32Array(buf.slice(16 + nv * 24 + nf * 12, 16 + nv * 24 + nf * 16)) : null, HEAVY = told ? new Float32Array(buf.slice(16 + nv * 24 + nf * 16, 16 + nv * 24 + nf * 20)) : null;
 const cross = (a, b, c) => { // 면 abc의 법선 × 넓이의 두 배
   const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
   return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
@@ -19,20 +21,24 @@ const edges = new Map(), key = (a, b) => (a < b ? a * nv + b : b * nv + a);
 for (let f = 0; f < nf; f++) {
   const t = [F[f * 3], F[f * 3 + 1], F[f * 3 + 2]], n = cross(...t), l = Math.hypot(...n);
   for (const v of t) of[v].push(f);
-  for (let k = 0; k < 3; k++) { const e = key(t[k], t[(k + 1) % 3]), had = edges.get(e); if (had) had[1]++; else edges.set(e, [f, 1]); }
+  for (let k = 0; k < 3; k++) { const e = key(t[k], t[(k + 1) % 3]), had = edges.get(e); if (had) { had[1]++; had[2] = f; } else edges.set(e, [f, 1, f]); }
   if (l < 1e-14) continue;
   const [x, y, z] = n.map((c) => c / l), d = -(x * P[t[0] * 3] + y * P[t[0] * 3 + 1] + z * P[t[0] * 3 + 2]);
-  for (const v of t) plane(v, x, y, z, d, l / 6);
+  for (const v of t) plane(v, x, y, z, d, (l / 6) * (HEAVY ? HEAVY[f] : 1));
 }
-for (const [e, [f, count]] of edges) { // 열린 가장자리는 옆으로 움직이지 않게, 그 자리에 선 벽만큼의 오차를 더한다
-  if (count === 2) continue;
-  const b = e % nv, a = (e - b) / nv, n = cross(F[f * 3], F[f * 3 + 1], F[f * 3 + 2]), ex = P[b * 3] - P[a * 3], ey = P[b * 3 + 1] - P[a * 3 + 1], ez = P[b * 3 + 2] - P[a * 3 + 2];
-  let x = ey * n[2] - ez * n[1], y = ez * n[0] - ex * n[2], z = ex * n[1] - ey * n[0]; const l = Math.hypot(x, y, z);
-  rim[a] = rim[b] = 1;
-  if (l < 1e-16) continue;
-  x /= l; y /= l; z /= l;
-  const d = -(x * P[a * 3] + y * P[a * 3 + 1] + z * P[a * 3 + 2]), w = (ex * ex + ey * ey + ez * ez) * 1.5;
-  plane(a, x, y, z, d, w); plane(b, x, y, z, d, w);
+for (const [e, [first, count, last]] of edges) { // 열린 가장자리와 부품이 갈리는 금은 옆으로 움직이지 않게, 그 자리에 선 벽만큼의 오차를 더한다
+  const seam = count === 2 && LABEL && LABEL[first] !== LABEL[last];
+  if (count === 2 && !seam) continue;
+  const b = e % nv, a = (e - b) / nv, ex = P[b * 3] - P[a * 3], ey = P[b * 3 + 1] - P[a * 3 + 1], ez = P[b * 3 + 2] - P[a * 3 + 2];
+  if (!seam) rim[a] = rim[b] = 1;
+  for (const f of seam ? [first, last] : [first]) {
+    const n = cross(F[f * 3], F[f * 3 + 1], F[f * 3 + 2]);
+    let x = ey * n[2] - ez * n[1], y = ez * n[0] - ex * n[2], z = ex * n[1] - ey * n[0]; const l = Math.hypot(x, y, z);
+    if (l < 1e-16) continue;
+    x /= l; y /= l; z /= l;
+    const d = -(x * P[a * 3] + y * P[a * 3 + 1] + z * P[a * 3 + 2]), w = (ex * ex + ey * ey + ez * ez) * (seam ? 0.9 : 1.5) * (HEAVY ? HEAVY[f] : 1);
+    plane(a, x, y, z, d, w); plane(b, x, y, z, d, w);
+  }
 }
 
 // ── 값이 싼 모서리부터 꺼내는 더미 ──
@@ -83,20 +89,26 @@ function holds(v, w) { // v를 spot으로 옮겨도 뒤집히거나 바늘처럼
     const m = cross(a, b, c), k = Math.hypot(...m); let long = 0;
     for (const [i, j] of [[a, b], [b, c], [c, a]]) long = Math.max(long, (P[i * 3] - P[j * 3]) ** 2 + (P[i * 3 + 1] - P[j * 3 + 1]) ** 2 + (P[i * 3 + 2] - P[j * 3 + 2]) ** 2);
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
-    if (l > 1e-13 && (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0.35 * l * k || k < long * 0.012)) return false;
+    if (l > 1e-13 && (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < (0.35 - 0.11 * ease) * l * k || k < long * (ease ? 0.004 / ease : 0.012))) return false;
   }
   return true;
 }
 
-let left = nf;
-while (left > goal && size) {
+let left = nf, ease = 0;
+while (left > goal) {
+  if (!size) { // 더 합칠 모서리가 없는데 아직 많으면, 가늘어지거나 조금 뒤집히는 것을 봐주며 남은 모서리를 다시 본다
+    if (++ease > 6) break;
+    const seen = new Set();
+    for (let f = 0; f < nf; f++) if (!dead[f]) for (let k = 0; k < 3; k++) { const a = F[f * 3 + k], b = F[f * 3 + ((k + 1) % 3)], e = key(a, b); if (!seen.has(e)) { seen.add(e); offer(a, b); } }
+    if (!size) break;
+  }
   const [, a, b, s] = pop();
   if (stamp[a] < 0 || stamp[b] < 0 || s !== stamp[a] + stamp[b]) continue;
   const shared = of[a].filter((f) => F[f * 3] === b || F[f * 3 + 1] === b || F[f * 3 + 2] === b);
-  if (!shared.length || (rim[a] && rim[b] && shared.length > 1)) continue;
+  if (!shared.length || (rim[a] && rim[b] && shared.length > 1 && ease < 2)) continue;
   const na = around(a), nb = around(b); let both = 0;
   for (const v of na) if (nb.has(v)) both++;
-  if (both > shared.length) continue;
+  if (both > shared.length + (ease > 2 ? ease - 2 : 0)) continue;
   best(a, b);
   if (!holds(a, b) || !holds(b, a)) continue;
   [P[a * 3], P[a * 3 + 1], P[a * 3 + 2]] = spot;
@@ -110,6 +122,6 @@ while (left > goal && size) {
   for (const v of near) offer(a, v);
 }
 
-const to = new Int32Array(nv).fill(-1), at = [], out = [];
-for (let f = 0; f < nf; f++) if (!dead[f]) for (let k = 0; k < 3; k++) { const v = F[f * 3 + k]; if (to[v] < 0) { to[v] = at.length / 3; at.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); } out.push(to[v]); }
-writeFileSync(process.argv[3], Buffer.concat([Buffer.from(new Uint32Array([at.length / 3, out.length / 3]).buffer), Buffer.from(new Float64Array(at).buffer), Buffer.from(new Uint32Array(out).buffer)]));
+const to = new Int32Array(nv).fill(-1), at = [], out = [], kept = [];
+for (let f = 0; f < nf; f++) if (!dead[f]) { kept.push(f); for (let k = 0; k < 3; k++) { const v = F[f * 3 + k]; if (to[v] < 0) { to[v] = at.length / 3; at.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); } out.push(to[v]); } }
+writeFileSync(process.argv[3], Buffer.concat([Buffer.from(new Uint32Array([at.length / 3, out.length / 3]).buffer), Buffer.from(new Float64Array(at).buffer), Buffer.from(new Uint32Array(out).buffer), Buffer.from(new Uint32Array(kept).buffer)]));

@@ -586,6 +586,9 @@ export function creditsHtml() {
   <div class="tour-scroll"><dl class="tour-credits-list">
     <div><dt>Lamborghini Aventador</dt><dd>제작: <a href="https://poly.pizza/m/5zUWP5UsLg-" target="_blank" rel="noopener noreferrer">Ignition Labs (Poly Pizza)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 모바일 경량화·도장·문짝 수정</dd></div>
     <div><dt>(FREE) Porsche 911 Carrera 4S</dt><dd>제작: <a href="https://sketchfab.com/karolmiklas" target="_blank" rel="noopener noreferrer">Karol Miklas (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> · 모바일 경량화·바퀴·문짝 수정 (동일 조건 공유)</dd></div>
+    <div><dt>Ferrari 458 Italia</dt><dd>제작: <a href="https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb" target="_blank" rel="noopener noreferrer">vicent091036 (three.js)</a><br>라이선스: <a href="https://github.com/mrdoob/three.js/blob/dev/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a> · 모바일 경량화·도장·번호판·문짝 수정</dd></div>
+    <div><dt>Mercedes-Benz E-Class W212</dt><dd>제작: <a href="https://sketchfab.com/better_peter" target="_blank" rel="noopener noreferrer">Peter_D (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 모바일 경량화·도장·번호판·문짝 수정</dd></div>
+    <div><dt>BMW M3 E30</dt><dd>제작: <a href="https://sketchfab.com/Bexxie" target="_blank" rel="noopener noreferrer">Martin Trafas (Sketchfab)</a><br>라이선스: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 모바일 경량화·도장·번호판·문짝 수정</dd></div>
     <div><dt>주인공과 시민 · 동작</dt><dd>제작: <a href="https://quaternius.com/" target="_blank" rel="noopener noreferrer">Quaternius</a> (Universal Base Characters &amp; Animation Library)<br>라이선스: CC0 1.0 Public Domain</dd></div>
     <div><dt>지도 · 건물 · 상가</dt><dd><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a><br><a href="https://www.vworld.kr" target="_blank" rel="noopener noreferrer">국토교통부 V-World GIS건물통합정보</a> · 소상공인시장진흥공단</dd></div>
     <div><dt>1층 가게의 안</dt><dd>가게 이름과 업종은 상가 자료를 따랐고, 안의 모습과 직원, 손님은 그 업종에 맞춰 지어낸 것입니다</dd></div>
@@ -600,8 +603,10 @@ export function creditsHtml() {
 const POSTER = { img: "load-1-m.webp", wide: "load-1-w.webp", v: "20261225art", cls: "poster", tag: "GRAND TREND APARTMENT" };
 const CUTS = [
   { img: "load-lotte-m.webp", wide: "load-lotte-w.webp", v: "20261226cuts", cls: "cut tall", tag: "롯데월드타워 · 석촌호수" },
+  { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261227day", cls: "cut", tag: "아크로리버파크 · 반포동" },
+  { img: "load-one-m.webp", wide: "load-one-w.webp", v: "20261227day", cls: "cut", tag: "래미안 원베일리 · 반포동" },
+  { img: "load-han-m.webp", wide: "load-han-w.webp", v: "20261227day", cls: "cut", tag: "한강 전망 · 성수동 트리마제" },
   { img: "load-coex-m.webp", wide: "load-coex-w.webp", v: "20261226cuts", cls: "cut", tag: "코엑스 · 삼성동" },
-  { img: "load-acro-m.webp", wide: "load-acro-w.webp", v: "20261226cuts", cls: "cut", tag: "아크로리버파크 · 반포동" },
   { img: "load-palace-m.webp", wide: "load-palace-w.webp", v: "20261226cuts", cls: "cut", tag: "타워팰리스 · 도곡동" },
   { img: "load-geunjeong-m.webp", wide: "load-geunjeong-w.webp", v: "20261226cuts", cls: "cut", tag: "경복궁 근정전" },
 ];
