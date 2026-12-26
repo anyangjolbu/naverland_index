@@ -517,6 +517,12 @@ def brands():
     return rows
 
 
+def test_an_old_phone_has_the_rain_too():
+    """OffscreenCanvas가 없는 옛 폰은 이어 걷는 길(flow)이 아니라 build의 길로 연다. 비를 다루는 것이 없으면 3D가 아예 열리지 않는다"""
+    build, flow = (ASSETS / "tour.js").read_text(encoding="utf-8").split("  flow(step, load, gone) {")
+    assert build.count("this.shower = new Rain(") == 1 and flow.count("this.shower = new Rain(") == 1
+
+
 def test_every_brand_car_is_whole():
     """One row, one baked file and one set of measures each; the numbers of the kinds travel between players, so none may be missing."""
     rows, people = brands(), wardrobe()[0]

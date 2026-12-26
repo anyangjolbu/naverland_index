@@ -258,6 +258,7 @@ class Tour {
       this.matter = await loadMatter(renderer);
       this.sky = new Air(scene, renderer, data, Math.min(tier.shadow, renderer.capabilities.maxTextureSize / 2), this.matter.clouds);
       this.garage = new Garage(tier.cars, this.exotics, tier.rest);
+      this.shower = new Rain(this.scene, tier.folk);
       scene.add(...this.garage.group);
     });
     const pile = new Pile(60000), glow = new Glow(); // 다리와 난간처럼 무늬 없이 색만 있는 것들, 밤에 켜는 경관조명
