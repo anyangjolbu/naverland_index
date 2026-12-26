@@ -1100,7 +1100,7 @@ def test_new_complexes_are_put_in_from_their_plan():
         assert not any(a.intersects(b) for i, a in enumerate(blocks) for b in blocks[:i])
         found = {"areas": [(new.ground, {"landuse": "construction"}, [([(0, 0), (1, 0), (1, 1), (0, 0)], [])])], "lines": []}
         assert put(found, new) and put(found, new)  # twice does not put it there twice
-        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) and len(found["lines"]) == len(new.roads)
+        assert len(found["areas"]) == 1 + len(new.blocks) + len(new.shops) + len(new.water) + len(new.extra) and len(found["lines"]) == len(new.roads)
         assert found["areas"][0][1]["landuse"] == "residential"
 
 
