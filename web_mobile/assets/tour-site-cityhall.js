@@ -1,9 +1,9 @@
 // 서울시청 앞: 물결처럼 굽은 유리 신청사와 옛 청사(서울도서관), 성공회성당, 환구단 황궁우
-import { circle, rect } from "./tour-mason.js?v=20261226inside10";
-import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226inside10";
-import { balustrade, GRANITE, put, RED, TILES } from "./tour-site-hanok.js?v=20261226inside10";
-import { cornice, gable, hip, spire, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261226inside10";
-import { MADE, paint } from "./tour-world.js?v=20261226inside10";
+import { circle, rect } from "./tour-mason.js?v=20261226mp5";
+import { DARK, out, sheet, shift, WHITE } from "./tour-site-kit.js?v=20261226mp5";
+import { balustrade, GRANITE, put, RED, TILES } from "./tour-site-hanok.js?v=20261226mp5";
+import { cornice, gable, hip, spire, stairs, STONE, VERDE } from "./tour-site-stone.js?v=20261226mp5";
+import { MADE, paint } from "./tour-world.js?v=20261226mp5";
 
 const TEAL = paint("#1C6E72"), SILVER = paint("#B9C1C1", MADE.metal), FRAME = paint("#56676A", MADE.metal), INK = paint("#14161A"), OAK = paint("#6B4526", 0.05);
 const soft = (t) => t * t * (3 - 2 * t);
@@ -24,7 +24,7 @@ export function cityhall(m) {
     const rows = [0, 1, 2, 3].map((i) => Array.from({ length: 19 }, (_, j) => { const p = at(i, (j + (i % 2) * 0.5) / 19.5); return [p[0], p[1] - 0.12, p[2]]; }));
     rows.forEach((r, i) => r.forEach((p, j) => { if (j < 18) m.rod(p, r[j + 1], 0.09, FRAME, { sides: 4 }); const up = rows[i + 1]; if (!up) return; m.rod(p, up[j], 0.09, FRAME, { sides: 4 }); const q = i % 2 ? up[j + 1] : up[j - 1]; if (q) m.rod(p, q, 0.09, FRAME, { sides: 4 }); }));
   }
-  const E = 33; m.box(E, -24.5, 13, 6, 0, 4.8, TEAL); m.box(E, -27.52, 9.5, 0.08, 0, 3.1, DARK); if (m.lod < 2) m.wall([E - 4.6, -27.6], [E + 4.6, -27.6], 0, 3, "door", { v: 0 }); m.sign("서울특별시청", E, -27.5, 3.5, 270, 0.85, { ink: "#FFFFFF", glow: 1.6 });
+  const E = 33; m.box(E, -24.5, 13, 6, -1, 4.8, TEAL); m.solid(rect(E - 6.5, -27.5, E + 6.5, -21.5), 4.8); m.box(E, -27.52, 9.5, 0.08, -1, 3.1, DARK); if (m.lod < 2) m.wall([E - 4.6, -27.6], [E + 4.6, -27.6], 0, 3, "door", { v: 0 }); m.sign("서울특별시청", E, -27.5, 3.5, 270, 0.85, { ink: "#FFFFFF", glow: 1.6 });
   m.solid([[-W, -6], [0, -12], [W, -22], [W, 24.4], [-W, 24.4]], 38); if (!m.lod) for (const a of [-20, 0, 16, 33, 46]) m.pool(a, -29, 9, 0.6);
 }
 

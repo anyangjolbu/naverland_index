@@ -805,6 +805,17 @@ def test_ground_and_shade_use_values_that_were_free():
     assert strongest > 5 and strongest * dim <= 0.28 and "smoothstep(.28, .6, dot(uSunColor" in air  # so nothing bounces indoors either
 
 
+def test_pictures_hold_no_more_memory_than_they_show():
+    tree, word, hero = CODE["tour-tree.js"], CODE["tour-word.js"], CODE["tour-hero.js"]
+    # the depth buffer of the far trees' picture is needed only while it is taken (4 MB on a phone)
+    assert "gl.deleteRenderbuffer(depth)" in tree and "if (this.shot) target.dispose();" in tree
+    # the lettering keeps only the height the letters need, not the blank rim of the board
+    line, ink, size = (int(re.search(rf"\b{k} = (\d+)", word).group(1)) for k in ("LINE", "INK", "SIZE"))
+    assert size + 8 <= ink < line and "(row + 1) * INK" in word and "step(abs(vSpot.y" in word
+    # the KakaoTalk tier gets the hero's fine creases at half size
+    assert "paint(fine, tier.level > 1 ? tier.body : tier.body / 2)" in hero
+
+
 def test_rain_stops_at_a_roof_and_costs_nothing_on_a_dry_day():
     """The rain is a choice: with the sun out nothing of it is drawn, and it never falls indoors or under a bridge."""
     rain, air, body, tour, hud, sound = (CODE[name] for name in ("tour-rain.js", "tour-air.js", "tour-body.js", "tour.js", "tour-hud.js", "tour-sound.js"))

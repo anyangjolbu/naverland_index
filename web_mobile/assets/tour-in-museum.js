@@ -1,7 +1,7 @@
 // 국립중앙박물관 안: 열린마당 쪽 문에서 둥근 으뜸홀로 들어서면, 하늘빛이 드는 긴 역사의 길 끝에 경천사 십층석탑이 서 있다.
 // 역사의 길 양옆으로 선사·고대관과 중·근세관의 첫 방이 열려 있다. 진열장의 유물은 이 파일에서 간단히 빚은 꼴이다.
-import { box4, skin } from "./tour-nook.js?v=20261226inside10";
-import * as D from "./tour-decor.js?v=20261226inside10";
+import { box4, skin } from "./tour-nook.js?v=20261226mp5";
+import * as D from "./tour-decor.js?v=20261226mp5";
 
 export const SITE = {
   name: "국립중앙박물관", short: "국립중앙박물관", at: [-1221.7, 1949.29], n: [-0.99915, 0.04118], h: 3.7, wide: 6, tall: 2.9,
