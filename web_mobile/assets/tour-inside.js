@@ -123,11 +123,11 @@ class Space {
       uPanel: { value: Array.from({ length: PANELS }, () => new Vector4()) }, uPanelMore: { value: Array.from({ length: PANELS }, () => new Vector4()) },
       uEye: { value: new Vector3() }, uRay: { value: new Vector3() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uRoomGlow: { value: new Vector3(0.05, 0.2, 0) }, uLamp: { value: 1 }, uSunny: { value: 0 }, uGain: { value: 1 }, uTurn: { value: put.turn },
     };
-    const [solid, glass] = [this.solid_, this.glass_] = skinsOf(uniforms);
+    const [solid, glass] = [this.solid_, this.glass_] = (this.skins || skinsOf)(uniforms); // skins: 가게는 거리에서 보던 재료를 그대로 쓴다(tour-shop-door.js)
     this.scene = new Scene(); this.clear = new Scene(); this.group = new Group(); this.panesGroup = new Group();
     for (const [scene, group] of [[this.scene, this.group], [this.clear, this.panesGroup]]) { group.position.set(put.x, put.h, -put.y); group.rotation.y = put.turn; scene.add(group); }
     const add = (group, g, m) => { const mesh = new Mesh(geometryOf(g), m); mesh.frustumCulled = false; group.add(mesh); return mesh; };
-    add(this.group, out.solid, solid); if (out.glass) add(this.panesGroup, out.glass, glass);
+    if (out.solid) add(this.group, out.solid, solid); if (out.glass) add(this.panesGroup, out.glass, glass);
     this.leaves = out.leaves.map((l) => ({ ...l, at: l.open || 0, to: l.open || 0, parts: [add(this.group, l.solid, solid), ...(l.glass ? [add(this.panesGroup, l.glass, glass)] : [])] }));
     this.solid = this.glass = null; for (const l of this.leaves) l.solid = l.glass = null;
     this.write();
@@ -190,7 +190,7 @@ export class Inside {
 
   get footing() { if (!this.now) return null; this.now.footing.outer = this.tour.footing; return this.now.footing; }
   passing() { const { wheel, multi, me } = this.tour; return (wheel?.driving || !!multi?.riding) && me.speed > 7; } // 차로 휙 지나가는 문 안은 짓지 않는다. 다 짓기 전에 지나간다
-  get pace() { return this.now ? (this.now.kind === "home" || this.now.kind === "lobby" ? 0.42 : 0.62) : 1; }
+  get pace() { return this.now ? (this.now.kind === "home" || this.now.kind === "lobby" || this.now.shop ? 0.42 : 0.62) : 1; }
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
@@ -208,6 +208,7 @@ export class Inside {
     const { blocks } = tour.shape, floor = tour.core?.model?.floor || tour.data?.floor;
     if (blocks?.length && floor) blocks.forEach((b, i) => { const [x, y, nx, ny] = b.door, at = [x + nx * 3, y + ny * 3], f = far(at); if (f < REACH) list.push({ at, n: [nx, ny], h: 0.12, wide: 6.1, tall: 4, far: f, line: 0, id: `core${b.name}`, own: true, block: { name: tour.core?.model.name || tour.data.name, number: `${b.name}동`, set: "lux", year: 2016, base: 0, plinth: floor[0], story: floor[1], levels: b.levels || Math.max(...b.wings.map((w) => w.levels || 1)), fronts: b.wings.flatMap((w) => frontsOf(w.ring)) } }); });
     for (const s of SITES_IN) { const at = tour.stream?.home ? this.fromHome(s.at) : null; if (at && far(at) < (s.reach || REACH)) list.push({ ...s, at, far: far(at), id: s.file, site: s }); }
+    list.push(...(tour.shops?.doors(me) || [])); // 1층 가게는 문 앞에 섰을 때만
     return list.sort((a, b) => a.far - b.far);
   }
   fromHome([x, y]) { const [a, b] = this.tour.stream.home(0, 0); return [x - a, y - b]; }
@@ -219,18 +220,19 @@ export class Inside {
     if (this.trip) this.travel(dt);
     if (!this.now && this.clock > (this.looked || 0)) {
       this.looked = this.clock + 0.4; const [door] = this.doors();
-      if (this.space && (!door || door.id !== this.space.id)) { const [x, y] = this.space.from(0, 0); if (Math.hypot(x - me.x, y - me.y) > (door ? 8 : LEAVE)) this.drop(); }
+      if (this.space && (!door || door.id !== this.space.id)) { const [x, y] = this.space.from(0, 0); if (Math.hypot(x - me.x, y - me.y) > (door?.shop ? 2.4 : door || this.space.shop ? 8 : LEAVE)) this.drop(); }
       if (door && !this.space && this.want !== door.id && !this.passing()) this.build(door);
       if (door?.site && !this.told.has(door.id) && tour.mode === "walk") { this.told.add(door.id); tour.hud.say(`${door.site.name}: 문으로 걸어가면 안으로 들어가요`); }
+      if (door?.shop && !this.told.has("shop") && tour.mode === "walk" && !tour.wheel.car) { this.told.add("shop"); tour.hud.say("가게 문으로 걸어가면 안으로 들어가요"); }
       if (!door && !this.space && !this.want && this.worker) this.rest();
     }
     const s = this.space; if (!s) return;
     s.moveLeaves(dt);
     const [x, y] = s.to(me.x, me.y), g = s.gate;
     if (g) { // 공동현관을 드나든다
-      const porch = s.door.porch || 0, on = Math.abs(x) < g.wide / 2 - 0.05, low = Math.abs(me.h - s.put.h) < 1.6;
+      const porch = s.door.porch || 0, reach = s.reach || 3.4, on = Math.abs(x) < g.wide / 2 - 0.05, low = Math.abs(me.h - s.put.h) < 1.6;
       if (!this.now && y > -1.05 - porch && y < 3 && on && low && !tour.wheel.car && !tour.multi?.riding) this.enter(s); else if (this.now === s && y < 0 && (y < -1.15 - porch || Math.abs(x) > g.wide / 2 + 0.25)) this.leave();
-      s.open("gateL", y > -3.4 && y < 3.4 && Math.abs(x) < g.wide / 2 + 1.5 ? 1 : 0); s.open("gateR", s.leaves.find((l) => l.name === "gateL")?.to ?? 0);
+      s.open("gateL", y > -reach && y < reach && Math.abs(x) < g.wide / 2 + 1.5 ? 1 : 0); s.open("gateR", s.leaves.find((l) => l.name === "gateL")?.to ?? 0);
     }
     if (this.now !== s) return;
     for (const l of s.leaves) if (l.auto) { const [a, b] = l.stop, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, d = Math.hypot(x - cx, y - cy); l.to = d < l.auto || (l.to && d < l.auto + 0.8) ? 1 : 0; }
@@ -248,7 +250,7 @@ export class Inside {
     setTimeout(() => { this.going = false; if (!tour.scene) return; this.drop(); const face = Math.atan2(nx, ny), h = tour.footing.floor(x, y, Math.max(tour.ground.at(x, y) + 0.4, door.site ? door.h ?? -99 : -99)).h; Object.assign(me, { x, y, h, vx: 0, vy: 0, vh: 0, face, turn: Math.PI - face }); Object.assign(tour.pivot, { x, y, h }); tour.view.heading = face; tour.feet.reset?.(me); tour.hero.reset(); tour.hud.fade(false); }, 260);
   }
 
-  enter(s) { this.now = s; const { tour } = this; this.dress(true); if (tour.riding) tour.act("board"); if (tour.route && tour.auto) tour.auto = false; tour.fight.armed && tour.fight.arm(); this.said = ""; }
+  enter(s) { this.now = s; const { tour } = this; this.dress(true); s.greet?.(this); if (tour.riding) tour.act("board"); if (tour.route && tour.auto) tour.auto = false; tour.fight.armed && tour.fight.arm(); this.said = ""; }
   leave() { this.now = null; this.dress(false); this.panel.show(false); this.tour.view.back = Math.min(this.tour.view.back, 0.6); }
   drop() { if (this.now === this.space) this.leave(); this.space?.dispose(); this.space = null; this.trip = null; this.want = null; }
 
@@ -262,6 +264,7 @@ export class Inside {
 
   // 문 안의 첫 방(공동현관이나 이름난 건물의 로비). floor는 여러 층인 이름난 건물의 몇째 층인지
   async make(door, floor = 0) {
+    if (door.shop) return door.open(Space);
     const { block } = door, put = { x: door.at[0], y: door.at[1], turn: Math.atan2(-door.n[0], door.n[1]) + Math.PI }, { tour } = this, ground = tour.ground.at(door.at[0] + door.n[0] * 0.6, door.at[1] + door.n[1] * 0.6);
     put.h = door.h !== undefined && door.own ? door.h : Math.max(ground + 0.03, (door.h ?? ground) + 0.02);
     let out, more; const level = door.site?.floors?.[floor];
@@ -281,6 +284,8 @@ export class Inside {
   }
 
   ding() { const { sound } = this.tour.fight; if (!sound?.ctx || sound.ctx.state !== "running") return; const t = sound.ctx.currentTime + 0.01, out = sound.ctx.createGain(); out.gain.value = 0.5; out.connect(sound.master); sound.tone(out, t, { from: 1318, gain: 0.35, down: 0.25 }); sound.tone(out, t + 0.22, { from: 1046, gain: 0.35, down: 0.4 }); setTimeout(() => out.disconnect(), 3000); }
+
+  chime() { const { sound } = this.tour.fight; if (!sound?.ctx || sound.ctx.state !== "running") return; const t = sound.ctx.currentTime + 0.02, out = sound.ctx.createGain(); out.gain.value = 0.3; out.connect(sound.master); [[0, 2093], [0.09, 2637], [0.2, 2349], [0.31, 2793]].forEach(([d, from]) => sound.tone(out, t + d, { from, gain: 0.22, down: 0.3 })); setTimeout(() => out.disconnect(), 2000); } // 가게 문에 달린 종
 
   // floor층으로. floor가 0이면 공동현관으로 내려간다. pick: 고른 집 { book, plan, unit }
   ride(floor, pick) {
@@ -338,6 +343,7 @@ export class Inside {
   where() { // 화면 위의 글
     const s = this.now; if (!s) return null; const { tour } = this, [x, y] = s.to(tour.me.x, tour.me.y), room = s.roomAt(x, y, tour.me.h - s.put.h)?.name;
     if (s.gate && y < 0) return null;
+    if (s.shop) return s.name;
     if (s.kind === "site") return { spot: room || s.site.name, area: s.site.name };
     if (s.kind === "lobby") return { spot: `${s.block.number ? `${s.block.number} ` : ""}${room || "공동현관"}`, area: s.block.name };
     return { spot: room || "집 안", area: `${s.block.name} ${s.no}호 · ${s.pick.unit_.id}${s.pick.sure ? "" : " (어림한 평면)"}` };
@@ -360,6 +366,7 @@ export class Inside {
   }
 
   light(s, eye) {
+    if (s.shine) return s.shine(eye);
     const { uniforms: u } = s, { renderer } = this.tour, sun = air.uSun.value, night = air.uNight.value, day = 1 - night, turn = s.put.turn, c = Math.cos(turn), z = Math.sin(turn), [ex, ey] = s.to(eye.x, eye.y);
     u.uEye.value.set(ex, eye.h - s.put.h, -ey); u.uRay.value.set(sun.x * c - sun.z * z, sun.y, sun.x * z + sun.z * c);
     const zen = air.uZenith.value, hor = air.uHorizon.value; u.uSkyTint.value.setRGB((zen.r * 0.3 + hor.r * 0.7) * 0.35 + 0.65, (zen.g * 0.3 + hor.g * 0.7) * 0.35 + 0.64, (zen.b * 0.3 + hor.b * 0.7) * 0.35 + 0.6).multiplyScalar(day * 15 + 0.12);
@@ -379,7 +386,7 @@ export class Inside {
     const seen = [], fx = Math.sin(heading + s.put.turn), fy = Math.cos(heading + s.put.turn), wall = s.footing;
     for (const w of list) {
       if (w.sky === 0) continue; const nx = -(w.b[1] - w.a[1]), ny = w.b[0] - w.a[0], l = Math.hypot(nx, ny), away = ((x - w.a[0]) * nx + (y - w.a[1]) * ny) / l; if (away < 0.01) continue;
-      let some = 0; for (const [u, v] of [...SPOTS, [Math.random() * 0.96 + 0.02, Math.random() * 0.9 + 0.05], [Math.random() * 0.96 + 0.02, Math.random() * 0.9 + 0.05]]) { const p = w.a[0] + (w.b[0] - w.a[0]) * u + (nx / l) * 0.06, q = w.a[1] + (w.b[1] - w.a[1]) * u + (ny / l) * 0.06, r = w.low + (w.high - w.low) * v; if ((p - x) * fx + (q - y) * fy < -0.35) continue; const a = s.from(x, y), b = s.from(p, q); if (wall.clear(a[0], a[1], h + s.put.h, b[0], b[1], r + s.put.h) > 0.985) some++; }
+      let some = 0; for (const [u, v] of [...SPOTS, [Math.random() * 0.96 + 0.02, Math.random() * 0.9 + 0.05], [Math.random() * 0.96 + 0.02, Math.random() * 0.9 + 0.05]]) { const p = w.a[0] + (w.b[0] - w.a[0]) * u + (nx / l) * 0.06, q = w.a[1] + (w.b[1] - w.a[1]) * u + (ny / l) * 0.06, r = w.low + (w.high - w.low) * v; if ((p - x) * fx + (q - y) * fy < -0.35) continue; const a = s.from(x, y), b = s.from(p, q); if (s.shop || wall.clear(a[0], a[1], h + s.put.h, b[0], b[1], r + s.put.h) > 0.985) some++; }
       if (some) w.glimpse = this.clock; else if (this.clock - (w.glimpse ?? -9) < 0.6) some = 1; // 좁은 틈으로 보이는 창은 점 몇 개로 놓치기 쉽다. 조금 전에 보였으면 보이는 것으로 친다
       if (some) seen.push({ w, away, n: [nx / l, ny / l], size: (some * l * (w.high - w.low) * away) / (Math.hypot(x - w.a[0], y - w.a[1]) ** 3 + 0.5) });
     }

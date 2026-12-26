@@ -30,7 +30,7 @@ function cape(n, hex) { // 앉은 손님이 두른 가운. 어깨에서 무릎�
   n.put(0, -0.07, 0, 0, () => n.lathe(0, 0, line, c, { n: 18, squash: 0.66 }));
   n.soft(-0.25, -0.06, 0.44, 0.25, 0.47, 0.71, 0.09, c, { n: 3 }); n.box(-0.235, 0.36, 0.3, 0.235, 0.475, 0.6, c, { faces: "NEW" });
 }
-function station(n, k, luck, busy) { // 거울과 화장대, 의자. 벽이 y=0
+function station(n, k, luck, busy, cart = true) { // 거울과 화장대, 의자. 벽이 y=0
   const f = plain(k.frame, 0.4), w = 0.4;
   n.box(-w - 0.03, 0, 0.8, w + 0.03, 0.03, 2.02, f, { faces: "NEWTB" });
   n.sheet([w, 0.032, 0.83], [-w, 0.032, 0.83], [-w, 0.032, 1.99], [w, 0.032, 1.99], skin("#C9D2D3", "mirror", { gloss: 1 }));
@@ -48,7 +48,7 @@ function station(n, k, luck, busy) { // 거울과 화장대, 의자. 벽이 y=0
   });
   if (busy) who(n, "stylist", luck() < 0.5 ? 0.29 : -0.29, 1.43, [0, 1.04], { focus: [0, 1.04, 1.27] });
   // 바퀴 달린 수레: 서랍과 롤, 염색약
-  n.put(busy ? 0.72 : 0.6, 1.5, 0, 20, () => { for (const [x, y] of [[-0.15, -0.12], [0.15, -0.12], [-0.15, 0.12], [0.15, 0.12]]) n.rod([x, y, 0.03], [x, y, 0.82], 0.01, dark, { n: 5 }); for (const h of [0.14, 0.34, 0.54, 0.76]) n.box(-0.17, -0.14, h, 0.17, 0.14, h + 0.05, plain(h > 0.7 ? "#2A2A2B" : "#3A3A3C", 0.4)); for (let i = 0; i < 6; i++) n.rod([-0.12 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], [-0.05 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], 0.021, plain(["#D86A86", "#7FB4C9", "#E2B24A"][i % 3], 0.3), { n: 7 }); });
+  if (cart) n.put(busy ? 0.72 : 0.6, 1.5, 0, 20, () => { for (const [x, y] of [[-0.15, -0.12], [0.15, -0.12], [-0.15, 0.12], [0.15, 0.12]]) n.rod([x, y, 0.03], [x, y, 0.82], 0.01, dark, { n: 5 }); for (const h of [0.14, 0.34, 0.54, 0.76]) n.box(-0.17, -0.14, h, 0.17, 0.14, h + 0.05, plain(h > 0.7 ? "#2A2A2B" : "#3A3A3C", 0.4)); for (let i = 0; i < 6; i++) n.rod([-0.12 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], [-0.05 + (i % 3) * 0.1, -0.08 + Math.floor(i / 3) * 0.11, 0.83], 0.021, plain(["#D86A86", "#7FB4C9", "#E2B24A"][i % 3], 0.3), { n: 7 }); });
   n.stop(box4(-0.5, 0, 0.5, 0.32), 0.76); n.stop(box4(-0.3, 0.7, 0.3, 1.35), 0.9);
 }
 function shampoo(n, k) { // 샴푸대: 벽 쪽에 물받이, 앞으로 눕는 의자
@@ -68,7 +68,7 @@ function salon(n, room) {
   shell(n, room, { floor: k.floor, wall, back: accent, roof: k.roof, skirt: tint(k.wall, -0.2) });
   const turnFar = far ? 90 : -90, turnNear = -turnFar, X = (s) => (s ? W + 0.1 : -0.1), wide = W > 4.6;
   const spots = [1.35, 2.75], back = deep - 1.7;
-  spots.forEach((y, i) => n.put(X(far), y, 0, turnFar, () => station(n, k, luck, i === 0 || (wide && luck() < 0.6))));
+  spots.forEach((y, i) => n.put(X(far), y, 0, turnFar, () => station(n, k, luck, i === 0 || (wide && luck() < 0.6), W > 2.9)));
   if (wide) n.put(X(near), 3.1, 0, turnNear, () => station(n, k, luck, luck() < 0.35));
   // 안쪽: 샴푸대와 불 켜진 선반, 낮은 칸막이
   const many = W > 3.4 ? 2 : 1, mid = far ? W * 0.68 : W * 0.32;
@@ -87,7 +87,7 @@ function salon(n, room) {
     });
     if (deep - 1.7 > 3.2 && !wide) n.put(X(near), 3.05, 0, turnNear, () => { D.sofa(n, { wide: 1.35, deep: 0.78, seats: 2, hex: tint(k.tone, 0.35), throwHex: k.accent }); print(n, "pose1", -0.3, 0.012, 1.3, 0.42, { frame: k.frame }); print(n, "pose2", 0.3, 0.012, 1.3, 0.42, { frame: k.frame }); if (luck() < 0.75) who(n, "wait", 0.2, 0.42, [0.2, 2], { seat: 0.45 }); });
   }
-  n.put(far ? 0.35 : W - 0.35, 0.5, 0, 0, () => { if (door[0] > 0.9 !== far) D.plant(n, 1.35, luck()); });
+  n.put(far ? 0.35 : W - 0.35, 0.5, 0, 0, () => { const pot = luck(); if (far ? door[0] > 0.9 : door[1] < W - 0.9) D.plant(n, 1.35, pot); }); // 문짝이 도는 자리는 비운다
   n.put(far ? W - 1.75 : 1.75, back - 0.42, 0, far ? 60 : -60, () => curler(n));
   if (k.roof === "#5A5856") { for (const y of [1.3, 2.7]) spotRail(n, 0.3, W - 0.3, y, C, Math.max(2, Math.round(W / 1.2)), { power: 0.62, warm: k.warm }); } else for (const y of [1.2, 2.5, 3.8]) for (let i = 0, m = Math.max(2, Math.round(W / 1.5)); i < m; i++) n.lamp((W * (i + 0.5)) / m, y, C - 0.01, { wide: 0.16, deep: 0.16, power: 0.52, warm: k.warm });
   for (const x of [0.3, 0.5, 0.7]) globe(n, W * x, 0.75, C - 0.72 - (x === 0.5 ? 0.14 : 0), C, 0.1, k.warm, 0.22);
@@ -230,7 +230,7 @@ const PLANS = { salon, mart, agency, cafe, bakery, diner, pharmacy };
 
 // shop: Stores가 적어 둔 앞면 하나 { label, wide, high, seed, hues }
 // 안에서 본 앞면: 창틀, 유리 밑의 벽, 유리, 안으로 여닫는 문. 밖에서는 앞면(tour-stores.js)이 그려져 있으므로 안으로 들어설 때만 보인다(tour-shops.js의 uInner)
-// 방의 바닥이 y=.02에서 시작하므로 여기 것은 모두 y<.0195에 둔다
+// 방은 y=.02에서 시작하므로 여기 것은 모두 y<.0195에 둔다
 function front(n, { d0, d1, glass, posts, high: H, beam, bar, sill, metal, low }, W, C) {
   const s = skin(metal, "plain", { gloss: 0.45 }), wall = n.wall_, b = plain(low, 0.2), top = H - 0.095, hi = 2.16 - beam, in_ = 0.014;
   n.box(-0.1, -0.06, H - 0.02, W + 0.1, 0.018, C, wall, { faces: "NB", step: 0.6 }); n.box(-0.1, -0.06, 0, 0, 0.018, H, wall, { faces: "NE", step: 0.6 }); n.box(W, -0.06, 0, W + 0.1, 0.018, H, wall, { faces: "NW", step: 0.6 });
@@ -242,7 +242,7 @@ function front(n, { d0, d1, glass, posts, high: H, beam, bar, sill, metal, low }
     n.box(a, -0.06, 0, e, 0.016, sill, b, { faces: "NT" }); if (bar) n.box(a, -0.045, 2.16 - beam, e, in_ - 0.004, 2.16 + beam, s, { faces: "NTBS" });
     n.clear([a, -0.02], [e, -0.02], sill, top);
   }
-  n.box(d0, -0.05, hi, d1, in_ - 0.002, 2.16 + beam, s, { faces: "NTBS" }); n.clear([d0, -0.02], [d1, -0.02], 2.16 + beam, top); n.box(d0, -0.08, -0.04, d1, 0.0195, 0.004, plain("#8C8E90", 0.5), { faces: "TS" }); // 문지방
+  n.box(d0, -0.05, hi, d1, in_ - 0.002, 2.16 + beam, s, { faces: "NTBS" }); n.clear([d0, -0.02], [d1, -0.02], 2.16 + beam, top); n.box(d0, -0.08, -0.04, d1, 0.019, 0.004, plain("#8C8E90", 0.5), { faces: "TS" }); // 문지방
   // 문짝. 두 짝이면 가운데에서 갈라지고, 한 짝이면 벽에 가까운 쪽에 경첩이 있다
   const a = d0 + beam, e = d1 - beam, mid = (d0 + d1) / 2, both = d1 - d0 > 1.5, left = mid < W / 2;
   const leaf = (name, x0, x1, hinge) => n.leaf(name, { hinge: [hinge, 0], swing: hinge === x0 ? 84 : -84, stop: [[x0, 0], [x1, 0]], gate: true }, () => {
@@ -284,7 +284,7 @@ export function buildShop({ label, wide, high, kind, seed, mall, hues: [paper, i
   n.folk = [];
   const bright = (hex) => (hex ? Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) - Math.min(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))) : 0), hue = [paper, ink].sort((a, b) => bright(b) - bright(a))[0];
   const dim = PLANS[name](n, { style, W: wide, D: deep, C: Math.max(2.72, high + 0.12), luck, door, near, far: !near, hue: bright(hue) > 40 ? hue : "#2C7A5B" }); // near: 문에 가까운 벽이 오른쪽이면 true
-  n.put((door[0] + door[1]) / 2 + (door[1] - door[0] > 1.5 ? -0.45 : 0), 0.03, 1.34, 180, () => print(n, "door", 0, 0, 0, 0.3)); // 유리문 안쪽에 붙인 안내
+  n.put((door[0] + door[1]) / 2 + (door[1] - door[0] > 1.5 ? -0.45 : 0), 0.0197, 1.34, 180, () => print(n, "door", 0, 0, 0, 0.3)); // 유리문 안쪽에 붙인 안내. 이 깊이의 것은 거리에서 볼 때만 보인다(tour-shops.js). 들어설 때는 문짝에 붙은 것이 보인다
   front(n, face, wide, Math.max(2.72, high + 0.12));
   const { boxes, free } = standing(n, wide, deep);
   for (const l of n.leaves) { // 문은 안쪽에 걸리는 것이 없는 데까지만 열린다
@@ -293,5 +293,5 @@ export function buildShop({ label, wide, high, kind, seed, mall, hues: [paper, i
     l.swing = Math.sign(l.swing) * k * 6;
   }
   const [{ solid, count, ...walk }, given] = n.bake({ grain: 9 }).give(), lamps = n.lamps.filter((l) => l.seen && l.wide * l.deep > 0.05 && l.h > 2.4).slice(0, 8).map(({ x, y, h, wide: w, deep: d }) => [x, y, h, w, d]);
-  return [{ solid, folk: n.folk, dim: dim || 1, deep, high: Math.max(2.72, high + 0.12), door, lamps, walk: { leaves: walk.leaves, rooms: walk.rooms, boxes, mirrors: walk.mirrors, spots: walk.spots } }, given]; // walk: 걸어 들어갈 때 쓰는 것(tour-inside.js)
+  return [{ solid, folk: n.folk, dim: dim || 1, deep, high: Math.max(2.72, high + 0.12), door, lamps, walk: { glass: walk.glass, leaves: walk.leaves, rooms: walk.rooms, boxes, mirrors: walk.mirrors, spots: walk.spots } }, given]; // walk: 걸어 들어갈 때 쓰는 것(tour-inside.js)
 }

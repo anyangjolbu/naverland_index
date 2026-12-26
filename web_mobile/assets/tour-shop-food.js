@@ -325,7 +325,7 @@ export function cafe(n, room) {
     if (luck() < 0.75) who(n, "pay", till + 0.02, 1.08, [till, 0], { focus: [till + 0.2, 0.42, 1.12] });
   });
   // 벽을 따라 긴 의자와 작은 탁자
-  const run = row_ - 2.0, seats = Math.max(1, Math.floor(run / 0.98)), y0 = 0.42;
+  const y0 = W < 3.2 && (far ? W - door[1] : door[0]) < 1.9 ? 1.02 : 0.42, run = row_ - 1.58 - y0, seats = Math.max(1, Math.floor(run / 0.98)); // 좁은 가게에서는 문짝이 도는 자리를 비운다
   n.put(X(far), y0 + run / 2, 0, turnFar, () => {
     bench(n, run, k); let left = W > 4 ? 5 : 3;
     for (let i = 0; i < seats; i++) {

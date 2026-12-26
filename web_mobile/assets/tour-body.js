@@ -497,7 +497,7 @@ export class People {
     if (!kin) Object.assign(this.skin, { flipY: false, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
     this.points = kin ? kin.people.points : Object.fromEntries([["position", "at", true], ["normal", "normal", true], ["aJoint", "joint", false], ["aWeight", "weight", true], ["aTag", "tag", true]].map(([name, key, norm]) => [name, new BufferAttribute(mesh[key], 4, norm)]));
     const uniforms = { uBones: { value: this.bones }, uFace: { value: this.skin }, ...kin?.uniforms };
-    this.material = dress(new MeshLambertMaterial({ side: 2 }), kin ? "people-kin" : "people", { uniforms, vertexHead: VERTEX_HEAD, vertex: MOVE, placed: kin?.place || "", head: HEAD(data) + (kin?.head || ""), color: (kin?.color || "") + COLOR, light: kin ? kin.light : cel("(texture2D(uNoise, vec2(atan(vRest.x, vRest.z + .012) * 2.2, vRest.y * .7)).r - .5) * .12") });
+    this.material = dress(new MeshLambertMaterial({ side: 2 }), kin ? "people-kin" : "people", { uniforms, vertexHead: VERTEX_HEAD + (kin?.vertex || ""), vertex: MOVE, placed: kin?.place || "", head: HEAD(data) + (kin?.head || ""), color: (kin?.color || "") + COLOR, light: kin ? kin.light : cel("(texture2D(uNoise, vec2(atan(vRest.x, vRest.z + .012) * 2.2, vRest.y * .7)).r - .5) * .12") });
     const move = this.material.onBeforeCompile;
     this.material.onBeforeCompile = (s) => { move(s); s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "skin = skinAt(); vec3 objectNormal = mat3(skin) * normal;"); }; // 방향도 뼈를 따라 돈다
     this.dark = flatShadow("people-shadow", uniforms, VERTEX_HEAD, `skin = skinAt(); ${MOVE}`);
