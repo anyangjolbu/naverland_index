@@ -616,10 +616,11 @@ const DESK = [
 // last: 옆 구역으로 넘어갈 때 막에 깔 마지막 장면
 export function curtain(root, { name, place, desk, last }) {
   const tips = desk ? DESK : TIPS, rows = last ? [] : lineup(), src = (f, v) => new URL(`./tour/${f}?v=${v}`, import.meta.url).href;
-  const art = ({ img, wide, v }) => `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(wide, v)}"><img class="tour-load-art" src="${src(img, v)}" alt="" decoding="async" fetchpriority="low"></picture>`;
+  // 표지는 여는 화면이 이미 받아 둔 그림이라 곧바로 풀어 깔고(빈 막이 번쩍이지 않게), 컷은 짓는 일에 회선을 양보한다
+  const art = ({ img, wide, v }, first) => `<picture class="tour-load-pic"><source media="(min-aspect-ratio: 11/10)" srcset="${src(wide, v)}"><img class="tour-load-art" src="${src(img, v)}" alt="" ${first ? 'decoding="sync"' : 'decoding="async" fetchpriority="low"'}></picture>`;
   const stage = last
     ? `<div class="tour-load-map"></div>`
-    : `<div class="tour-load-stage" aria-hidden="true">${rows.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${i ? "" : art(s)}</figure>`).join("")}</div>`;
+    : `<div class="tour-load-stage" aria-hidden="true">${rows.map((s, i) => `<figure class="tour-load-slide ${s.cls}${i ? "" : " on"}">${i ? "" : art(s, true)}</figure>`).join("")}</div>`;
   const dots = last ? "" : `<div class="tour-load-dots" role="tablist" aria-label="로딩 화보">${rows.map((s, i) => `<button type="button" data-slide="${i}" class="${i ? "" : "on"}" aria-label="${safe(s.tag)}"></button>`).join("")}</div>`;
   root.insertAdjacentHTML("beforeend", `<div class="tour-load${last ? " next" : ""}" data-slide="0">
     ${stage}

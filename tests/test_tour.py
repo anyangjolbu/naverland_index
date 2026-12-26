@@ -896,7 +896,7 @@ def test_loading_screen_has_gta_slides_and_seamless_entry():
 def test_loading_screen_holds_few_pictures_at_a_time():
     """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
     body = CODE["tour-hud.js"].split("export function curtain(")[1]
-    assert '${i ? "" : art(s)}' in body and 'fetchpriority="low"' in body
+    assert '${i ? "" : art(s, true)}' in body and 'fetchpriority="low"' in body
     assert "el.replaceChildren()" in body and ".decode().then(" in body
 
 
