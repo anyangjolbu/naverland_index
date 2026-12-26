@@ -1,8 +1,8 @@
 // 서쪽: 은빛 껍질에 흰 막을 얹은 고척스카이돔, 둥근 유리 앞마당의 타임스퀘어, 신도림의 테크노마트와 디큐브시티, KBS
-import { circle, rect } from "./tour-mason.js?v=20261226wood2";
-import { DARK, helipad, inset, mass, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226wood2";
-import { put } from "./tour-site-hanok.js?v=20261226wood2";
-import { MADE, paint } from "./tour-world.js?v=20261226wood2";
+import { circle, rect } from "./tour-mason.js?v=20261226afar1";
+import { DARK, helipad, inset, mass, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226afar1";
+import { put } from "./tour-site-hanok.js?v=20261226afar1";
+import { MADE, paint } from "./tour-world.js?v=20261226afar1";
 
 const CAST = paint("#B9B5AC", MADE.concrete), RED = paint("#A8322E", MADE.metal);
 const oval = (ra, rb, p = 2) => (t) => { const c = Math.cos(t), s = Math.sin(t), k = (Math.abs(c / ra) ** p + Math.abs(s / rb) ** p) ** (-1 / p); return [c * k, s * k]; };

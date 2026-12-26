@@ -1,9 +1,9 @@
 // 김포공항과 마곡: 갈색 지붕의 국제선청사, 은빛 곡면 지붕 두 장의 국내선청사, 콘크리트 상자를 튜브가 꿰뚫은 LG아트센터
 // 자리와 크기는 지도의 도형과 항공사진에서 재었다. 겉모습은 하늘에서 본 사진과 안에서 찍은 사진으로 미루어 지었다.
-import { rect } from "./tour-mason.js?v=20261226wood2";
-import { awning, DARK, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226wood2";
-import { put } from "./tour-site-hanok.js?v=20261226wood2";
-import { MADE, paint } from "./tour-world.js?v=20261226wood2";
+import { rect } from "./tour-mason.js?v=20261226afar1";
+import { awning, DARK, inset, mass, mix, plant, sheet, STEEL, WHITE } from "./tour-site-kit.js?v=20261226afar1";
+import { put } from "./tour-site-hanok.js?v=20261226afar1";
+import { MADE, paint } from "./tour-world.js?v=20261226afar1";
 
 const CAST = paint("#B7B3AA", MADE.concrete), PIPE = paint("#C9CED0", MADE.metal);
 // 탑승교: 건물에서 비행기 쪽으로 뻗은 흰 통로와 둥근 머리

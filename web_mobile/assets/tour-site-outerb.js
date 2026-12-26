@@ -1,9 +1,9 @@
 // 서울 바깥쪽의 큰 건물 2: 가든파이브 툴과 라이프, 씨드큐브 창동, 롯데몰 은평, 원그로브
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { arc, circle, rect } from "./tour-mason.js?v=20261226wood2";
-import { awning, helipad, inset, mass, mix, out, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261226wood2";
-import { court, put } from "./tour-site-hanok.js?v=20261226wood2";
-import { MADE, paint } from "./tour-world.js?v=20261226wood2";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226afar1";
+import { awning, helipad, inset, mass, mix, out, plant, plot, STEEL, WHITE } from "./tour-site-kit.js?v=20261226afar1";
+import { court, put } from "./tour-site-hanok.js?v=20261226afar1";
+import { MADE, paint } from "./tour-world.js?v=20261226afar1";
 
 const LEAVES = paint("#4C6038"), WALK = paint("#B5AFA1", MADE.stone), INK = paint("#2A2D30", MADE.metal);
 const near = (m) => m.lod < 2, level = (m, a, b, up = 0) => { m.base += m.foot(a, b) + up; }; // 바닥을 [a, b] 자리의 땅에 맞춘다

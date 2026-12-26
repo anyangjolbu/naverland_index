@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import mimetypes
@@ -10,6 +11,7 @@ import os
 import re
 import threading
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -19,8 +21,9 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, market, market_data, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
+from . import alerts, config, db, market, market_data, move, multiplayer, offers, queries, report_store, richgo_offers, seoul_deals, settings, weekly_report
 from .alerts import AlertError
+from .models import now_iso
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
 from .sources.richgo import RichgoSource
@@ -159,29 +162,53 @@ def create_app(
             "today": s["today"],
         }
 
-    @app.get("/api/debug/naver")
-    def api_debug_naver(complex_no: str = Query("111515")) -> dict[str, Any]:
-        """Check whether this host (e.g. Railway) can reach Naver Land's front-api."""
-        import time
+    @app.post("/api/ingest/offers")
+    def api_ingest_offers(payload: dict[str, Any], request: Request) -> dict[str, Any]:
+        """Accept lowest asking prices collected on the home PC (Naver blocks Railway's IP)."""
+        if not config.INGEST_TOKEN:
+            raise HTTPException(status_code=503, detail="수집 토큰(NAVERLAND_INGEST_TOKEN)이 설정되지 않았습니다")
+        if not hmac.compare_digest(request.headers.get("x-ingest-token", ""), config.INGEST_TOKEN):
+            raise HTTPException(status_code=401, detail="수집 토큰이 올바르지 않습니다")
+        rows = payload.get("offers")
+        if not isinstance(rows, list) or not rows or len(rows) > 5000:
+            raise HTTPException(status_code=422, detail="offers 목록이 비었거나 너무 큽니다")
+        today = now_iso()[:10]
+        saved = 0
+        rejected = 0
+        with db.session(db_path) as conn:
+            known = {r[0] for r in conn.execute("SELECT complex_no FROM complexes")}
+            for row in rows:
+                try:
+                    if not isinstance(row, dict):
+                        raise ValueError
+                    no, band = str(row["complex_no"]), str(row["area_band"])
+                    if no not in known or band not in config.AREA_BANDS:
+                        raise ValueError
+                    day = str(row.get("date") or today)
+                    date.fromisoformat(day)
+                    price, count = int(row["min_price"]), int(row["listing_count"])
+                    if not (1_000 <= price <= 10_000_000 and 0 <= count <= 100_000):
+                        raise ValueError
+                except (KeyError, TypeError, ValueError):
+                    rejected += 1
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO richgo_offers (complex_no, area_band, date, asked_at, min_price, listing_count)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (complex_no, area_band, date) DO UPDATE SET
+                        asked_at = excluded.asked_at, min_price = excluded.min_price, listing_count = excluded.listing_count
+                    """,
+                    (no, band, day, now_iso(), price, count),
+                )
+                saved += 1
+        return {"saved": saved, "rejected": rejected}
 
-        from .naver_offers import NaverClient
-
-        t0 = time.monotonic()
-        cli = NaverClient()
-        try:
-            offers = cli.offers(complex_no, bands=("59",))
-            return {
-                "ok": True,
-                "ms": int((time.monotonic() - t0) * 1000),
-                "requests": cli.requests,
-                "offers": {
-                    k: {"min_price": v.min_price, "listing_count": v.listing_count} for k, v in offers.items()
-                },
-            }
-        except Exception as e:
-            return {"ok": False, "ms": int((time.monotonic() - t0) * 1000), "error": f"{type(e).__name__}: {e}"}
-        finally:
-            cli.close()
+    @app.get("/api/offers/freshness")
+    def api_offers_freshness() -> dict[str, Any]:
+        """How many complexes have fresh asking prices (for the desktop crawler dashboard)."""
+        with db.session(db_path) as conn:
+            return queries.offer_freshness(conn)
 
     @app.get("/api/summary")
     def api_summary() -> dict[str, Any]:
@@ -382,6 +409,7 @@ def create_app(
     multiplayer.mount(app, allowed_host=_allowed_host, norm_netloc=_norm_netloc, key_path=Path(db_path or config.DB_PATH).parent / "multi.key")
 
     traces = TourTrace(Path(db_path or config.DB_PATH).parent / "tour_trace.json")
+    move.mount(app, Path(db_path or config.DB_PATH).parent)
 
     @app.get("/api/tour/trace")
     def api_tour_traces() -> dict[str, Any]:
@@ -450,6 +478,11 @@ def create_app(
 
 def run_server() -> None:
     """Entrypoint for Railway container / direct uvicorn run."""
+    if os.environ.get("NAVERLAND_ROLE", "").strip().lower() == "crawler":
+        from . import crawler_worker
+
+        crawler_worker.main()
+        return
     import uvicorn
 
     logging.basicConfig(

@@ -1,0 +1,309 @@
+// 3D 임장의 1층 가게 안을 보여 준다. 가까이 있고 눈에 보이는 몇 곳만 일꾼(tour-shop.js)이 지은 방으로 바꾸고, 나머지는 앞면의 셰이더(tour-stores.js)가 그린 어림으로 둔다.
+// 방은 건물 벽 뒤에 있으므로 그대로 그리면 벽에 가린다. 그래서 깊이만 유리 바로 앞으로 옮기고, 유리가 트인 자리에서만 그린다.
+// 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
+import { air, AIR } from "./tour-air.js?v=20261226afar1";
+import { People } from "./tour-body.js?v=20261226afar1";
+import { stride } from "./tour-gait.js?v=20261226afar1";
+import { dressed } from "./tour-look.js?v=20261226afar1";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226afar1";
+import { SKINS } from "./tour-skins.js?v=20261226afar1";
+import { STORE_FRONT } from "./tour-stores.js?v=20261226afar1";
+import { tier } from "./tour-tier.js?v=20261226afar1";
+
+const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
+const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
+const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), mix = (a, b, t) => a + (b - a) * t;
+
+// ── 그리는 법 ───────────────────────────────────────────────
+// 가게의 자리: 앞면의 왼쪽 아래가 0, x는 옆, y는 위, z는 길 쪽. E는 눈, P는 방 안의 점이다
+
+// 깊이를 유리 앞 s(m)까지 끌어온다. 방 안의 앞뒤는 그대로 남는다. e: 유리에서 눈까지, d: 유리에서 그 점까지(m)
+const NEARER = (e, d, deep) => `{ float e = ${e}, d = ${d}, s = clamp((e - .25) * .5, .02, .15), k = .95 * s * (e + ${deep}) / ((e - s) * ${deep}); gl_Position.z += projectionMatrix[3][2] * ((e + d) / (e - s) - 1. - k * d / e); }`;
+
+const WINDOW = (edge) => /* glsl */ `
+${STORE_FRONT}
+// 유리가 트여 P가 보이는 정도. g는 눈길이 유리를 지나는 자리
+float seenThrough(int kind, vec3 E, vec3 P, vec2 size, float seed, float mall, out vec2 g) {
+  g = mix(E.xy, P.xy, E.z / (E.z - P.z)); vec2 px = fwidth(g); float foot = max(max(px.x, px.y), 1e-4);
+  if (g.x < 0. || g.x > size.x || g.y < 0. || g.y > size.y) return 0.;
+  frontAt(kind, g, size, seed, mall, foot, 1. - smoothstep(.02, .075, foot));
+  return clamp(1. - framed - below - handle, 0., 1.) * (1. - paperAt(kind, mix(E.xy, P.xy, (E.z + .11) / (E.z - P.z)), seed));
+}
+vec3 overGlass(vec3 c, vec3 face, float high, float sunny) { // 유리에 비친 거리를 얹는다. tour-facade.js의 withGlass와 같은 셈이고, 밤에는 안이 밝아 덜 비친다
+  vec3 v = normalize(vAt - cameraPosition), r = reflect(v, face); float f = .075 + .925 * pow(1. - clamp(-dot(v, face), 0., 1.), 5.), s = max(dot(r, uSun), 0.);
+  return mix(c, mirrored(r, high) * mix(vec3(1.), vec3(.80, .92, .92) * 1.45, .45) * (1. - .8 * uNight), f) + uSunColor * sunny * (pow(s, 2600.) * 5. + pow(s, 140.) * .05);
+}
+void sift(float glass, float show) { // 테두리는 매끈하게(여러 점을 찍는 화면에서), 막 지은 가게는 알갱이로 스며든다
+  if (glass < ${edge} || (show < .999 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) > show)) discard;
+}`;
+
+const VERTEX = /* glsl */ `
+attribute vec4 aLook, aMat, aBake;
+uniform vec3 uEye; uniform float uDeep;
+varying vec3 vAt, vPos, vN; varying vec2 vUv2; varying vec3 vMat; varying vec3 vBake; flat varying vec3 vSkin; flat varying float vKind, vSeed;
+void main() {
+  vPos = position; vN = normal; vUv2 = uv; vMat = aMat.xyz; vSeed = aMat.w; vBake = aBake.xyz; vSkin = pow(aLook.rgb, vec3(2.2)); vKind = floor(aLook.a * 255. + .5);
+  vAt = (modelMatrix * vec4(position, 1.)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  ${NEARER("uEye.z", "max(-position.z, 0.)", "uDeep")}
+}`;
+
+const SOLID = (edge, rich) => /* glsl */ `
+${AIR}
+varying vec3 vPos, vN; varying vec2 vUv2; varying vec3 vMat; varying vec3 vBake; flat varying vec3 vSkin; flat varying float vKind, vSeed;
+uniform vec4 uFront, uLampAt[${LAMPS}], uFeet[${FEET}]; uniform vec2 uLampSize[${LAMPS}];
+uniform vec3 uEye, uFace, uRay, uShopSky, uShopLamp; uniform float uDeep, uHigh, uKind, uPower, uShow, uSunny;
+uniform sampler2D uPrint;
+${WINDOW(edge)}
+${SKINS}
+vec3 roomAt(vec3 p, vec3 r) { // 거울에 비친 방: 상자 모양의 방에서 r 쪽에 있는 면의 빛깔
+  vec3 a = (vec3(-.1, 0., -uDeep) - p) / r, b = (vec3(uFront.x + .1, uHigh, 0.) - p) / r, m = max(a, b); float t = min(m.x, min(m.y, m.z)); vec3 q = p + r * t;
+  vec3 lamp = uShopLamp * uPower, c = (t == m.y ? (r.y > 0. ? vec3(.62) + .9 * step(abs(fract(q.z / 1.3) - .5), .09) : vec3(.24, .2, .16)) : mix(vec3(.3, .27, .24), vec3(.52, .5, .47), smoothstep(.02, .14, q.y)) * mix(.7, 1.05, smoothstep(-uDeep, 0., q.z)) + (t == m.x ? .3 * step(abs(fract(q.z / 1.5) - .5), .24) * step(abs(q.y - 1.41), .58) : 0.)) * (lamp * .5 + uShopSky * .14);
+  if (t == m.z && r.z > 0. && q.x > 0. && q.x < uFront.x && q.y < uFront.y) c = uHorizon * mix(.35, .75, smoothstep(.5, 2.4, q.y)) * (1. - .75 * uNight) + uNight * vec3(.05, .04, .03);
+  for (int i = 0; i < ${FEET}; i++) { // 거울 앞의 사람들: 몸과 머리의 윤곽
+    vec2 o = uFeet[i].xy - p.xz; float far = dot(o, r.xz) / max(dot(r.xz, r.xz), 1e-4), y = p.y + r.y * far, top = uFeet[i].w, side = length(o - r.xz * far); if (uFeet[i].z < .5 || far < .05 || far > t) continue;
+    if (length(vec2(side * 1.3, y - top + .125)) < .125) { t = far; c = (y > top - .09 || r.z * o.y < 0. ? vec3(.03, .025, .02) : vec3(.46, .30, .22)) * (lamp * .8 + uShopSky * .2); }
+    else if (y < top - .25 && y > top - .95 && side < .2 - .1 * smoothstep(top - .36, top - .25, y)) { t = far; c = mix(vec3(.05, .07, .13), vec3(.10, .10, .11), step(1.5, top)) * (lamp * .8 + uShopSky * .2); }
+  }
+  return c;
+}
+void main() {
+  int shop = int(uKind + .5); float mall = step(.9999, uFront.z), own_ = uFront.z - mall; vec2 g;
+  float seen = seenThrough(shop, uEye, vPos, uFront.xy, own_, mall, g); sift(seen, uShow);
+  vec3 N = normalize(vN), V = normalize(uEye - vPos), albedo = vSkin; int kind = int(vKind + .5); float gloss = vMat.x, size = max(vMat.z * 255. / 20., .05), metal = 0., emit = vMat.y, rough = 1. - gloss;
+  if (dot(N, V) < 0.) N = -N;
+  vec2 q = vUv2, px = max(fwidth(q), vec2(1e-5));
+  if (kind == 23) albedo *= texture2D(uPrint, q).rgb; else skinned(kind, q, px, size, vSeed, N, albedo, gloss, metal);
+
+  float sky = vBake.x * vBake.x * ${SKY.toFixed(2)}, lamp = vBake.y * vBake.y * ${LAMP.toFixed(2)}, ao = vBake.z;
+  vec3 lit = uShopLamp * uPower, light = uShopSky * sky + lit * lamp;
+  if (uSunny > .01 && uRay.z > .03) { // 유리로 든 햇빛
+    float face = dot(N, uRay); vec2 s = vPos.xy - uRay.xy * (vPos.z / uRay.z);
+    if (face > .01 && s.x > 0. && s.x < uFront.x && s.y > .1 && s.y < uFront.y - .06) { float e = .012 - vPos.z * .02; ${rich ? "frontAt(shop, s, uFront.xy, own_, mall, e, 0.); float in_ = clamp(1. - framed - below, 0., 1.) * (1. - paperAt(shop, s, own_));" : "float in_ = 1.;"} light += uSunColor * (face * in_ * uSunny * .3 * mix(.6, 1., ao)); }
+  }
+  if (N.y > .9 && vPos.y < .05) { float dark = 0.; for (int i = 0; i < ${FEET}; i++) { vec2 o = vPos.xz - uFeet[i].xy; dark = max(dark, uFeet[i].z * exp(-dot(o, o) * 11.)); } light *= 1. - .5 * dark; } // 발밑의 그늘
+  if (N.y < -.7) light *= 1.25;
+  vec3 R = reflect(-V, N), c = albedo * light; float NV = max(dot(N, V), 0.), rim = mix(.045, 1., pow(1. - NV, 5.)) * gloss;
+  if (kind == 8) c = roomAt(vPos, R) * .86;
+  else if (rim > .004 || metal > .5) {
+    vec3 spec = light * mix(.45, .8, .5 + .5 * R.y); float blur = .01 + rough * .2;
+    ${rich ? `if (R.y > .03) for (int i = 0; i < ${LAMPS}; i++) { vec4 l = uLampAt[i]; if (l.w < .01) break; float t = (l.y - vPos.y) / R.y; if (t < 0.) continue; vec2 o = abs(vPos.xz + R.xz * t - l.xz) - uLampSize[i] * .5; float e = .01 + blur * (.3 + t); spec += lit * 2.4 * smoothstep(e, -e, max(o.x, o.y)) * mix(1., .3, rough); }` : ""}
+    if (R.z > .02) { vec2 s = vPos.xy - R.xy * (vPos.z / R.z), o = max(-s, s - uFront.xy); float e = .05 + blur * (1. - vPos.z); spec = mix(spec, uHorizon * mix(.22, .6, smoothstep(.0, 2.2, s.y)) * (1. - .8 * uNight), smoothstep(e, -e, max(o.x, o.y))); } // 바닥에 비친 길 쪽의 빛
+    if (metal > .5) c = albedo * (light * .35 + spec * .9); else c += spec * min(rim, .75);
+  }
+  if (emit > 0.) c = mix(c, albedo * (light + lit * 2.1 * emit), mix(.3, 1., smoothstep(.05, .5, uPower)));
+  c += flashLight() * albedo * .5;
+  gl_FragColor = vec4(airOver(overGlass(c, uFace, g.y, uSunny)), seen);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (hash(gl_FragCoord.xy) - .5) / 220.;
+}`;
+
+// 가게 안의 사람: 몸은 거리의 시민과 같고(tour-body.js), 빛과 깊이만 방에 맞춘다
+const OWN = `vec4 at_ = own(12), way_ = own(13), how_ = own(14);`, INTO = (v) => `vec3(dot(${v}, vec3(way_.x, 0., -way_.y)), (${v}).y, dot(${v}, vec3(way_.y, 0., way_.x)))`;
+const PERSON = (edge) => ({
+  head: `uniform vec3 uShopSky, uShopLamp; ${WINDOW(edge)} vec2 crossed; float seen_ = 0.;`,
+  place: `{ ${OWN} vec3 rel = vAt - at_.xyz, eye = cameraPosition - at_.xyz; ${NEARER(`${INTO("eye")}.z`, `max(-${INTO("rel")}.z, 0.)`, "how_.z")} }`,
+  color: `{ ${OWN} vec3 rel = vAt - at_.xyz, eye = cameraPosition - at_.xyz; float mall = step(.9999, how_.x); seen_ = seenThrough(int(how_.y + .5), ${INTO("eye")}, ${INTO("rel")}, way_.zw, how_.x - mall, mall, crossed); sift(seen_, at_.w); }`,
+  light: /* glsl */ `{ ${OWN} vec3 face = vec3(way_.y, 0., way_.x), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), v = normalize(cameraPosition - vAt), P = ${INTO("vAt - at_.xyz")};
+    float up = n.y * .5 + .5, front = max(dot(n, face), 0.), dim = mix(.72, 1., smoothstep(.1, .55, vShine)), rim = pow(1. - max(dot(n, v), 0.), 3.) * (1. - still);
+    vec3 lamp = uShopLamp * how_.w * (mix(.26, .74, smoothstep(.15, .95, up)) + .2 * front), sky = uShopSky * exp(P.z * .55) * (.05 + .3 * front);
+    outgoingLight = diffuseColor.rgb * (lamp + sky) * dim * mix(vec3(1.), vec3(1.07, .98, .95), flesh) + (diffuseColor.rgb * .8 + .02) * rim * (lamp * .35 + sky * .3);
+    if (gloss > 1. || hairy > .5) outgoingLight += lamp * .07 * smoothstep(.86, .97, dot(n, normalize(v + vec3(0., 1.4, 0.)))) * (hairy > .5 ? diffuseColor.rgb * 3. + .02 : vec3(1.));
+    outgoingLight = overGlass(outgoingLight, face, crossed.y, 0.); diffuseColor.a = seen_; }`,
+});
+
+// 셰이더의 hash와 같은 셈. 문을 닫은 가게인지 화면과 같이 안다
+const f = Math.fround, part = (v) => v - Math.floor(v);
+function hash(x, y) { let a = part(f(x * 0.1031)), b = part(f(y * 0.1031)), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return part((a + b) * c); }
+const isOpen = (kind, seed) => kind === 10 || hash(seed, 5) <= mix(1, 0.2 + air.uLit.value * 1.15, air.uNight.value);
+
+const FACE = { position: 3, normal: 4, uv: 2, look: 4, mat: 4, bake: 4 }, NAME = { look: "aLook", mat: "aMat", bake: "aBake" };
+function geometryOf(g) {
+  const out = new BufferGeometry();
+  for (const [k, n] of Object.entries(FACE)) out.setAttribute(NAME[k] || k, new BufferAttribute(g[k], n, k !== "position" && k !== "uv"));
+  out.setIndex(new BufferAttribute(g.index, 1)); out.computeBoundingSphere();
+  for (const a of [...Object.values(out.attributes), out.index]) a.onUpload(function () { this.array = null; }); // 그래픽 카드로 넘긴 원본은 버린다
+  return out;
+}
+
+// ── 직원과 손님 ─────────────────────────────────────────────
+// 하는 일(act)마다의 옷과 몸짓. 자리는 tour-shop.js가 정한다
+
+const STAFF = { stylist: ["stylist", "stylist", "barber"], clerk: ["stylist", "clerk"], till: ["clerk", "cashier"], type: ["agent", "broker"], call: ["agent", "broker"], explain: ["broker", "agent"] };
+const COLD = ["coated", "casual", "trench", "driver", "padded", "bundled", "office"], WARM = ["casual", "lady", "campus", "office", "driver", "summer", "sporty"], SEATED = ["casual", "driver", "office", "sporty", "casual"], LAP = ["casual", "driver", "sporty"];
+const VEST = new Set(["till"]);
+
+function lookOf(who, seed, hue, month) {
+  const list = STAFF[who.act] || (who.act === "trim" ? LAP : who.seat ? (month > 10 || month < 4 ? [...SEATED, "bundled", "padded"] : SEATED) : month > 10 || month < 4 ? COLD : WARM);
+  return dressed(list[Math.floor(seed * 7919) % list.length], part(seed * 613.7), { hold: who.act === "wait" ? "phone" : "", stoop: 0, ...(VEST.has(who.act) ? { top: hue } : {}) });
+}
+
+// 세상의 한 점을 그 사람이 본 자리 [왼쪽, 위, 앞]으로
+function from(p, [x, y, h]) { const s = Math.sin(p.face), c = Math.cos(p.face), dx = x - p.x, dy = y - p.y, k = 1 / p.look.size; return [(dy * s - dx * c) * k, (h - p.h) * k, (dx * s + dy * c) * k]; }
+const wave = (t, a, b = 0) => Math.sin(t * a + b), beat = (t, long, on) => { const u = part(t / long); return u < on ? Math.sin((u / on) * Math.PI) : 0; }; // long초마다 한 번, 그 가운데 on만큼 하는 몸짓
+
+function sitDown(p, { floor = 0, ahead = 0.42, wide = 0.12, lean = -0.12 } = {}) {
+  const k = 1 / p.look.size, h = (p.seat + 0.1) * k;
+  p.sit = { k: 1, hip: [0, h, -0.06], tilt: [lean, 0], feet: [1, -1].map((s) => ({ x: s * wide, y: (floor + 0.09) * k, z: ahead, yaw: s * 0.14, pitch: 0, toe: 0 })) };
+  p.lap = h + 0.13;
+}
+const lap = (p, s, more = 0) => ({ at: [s * 0.11, p.lap + more, 0.24], want: 1, pole: [0.75, -0.8, -0.5] });
+
+const ACTS = {
+  stylist(p, t) { // 두 손이 손님의 머리 둘레를 옮겨 다니고, 가위를 든 손이 잘게 움직인다
+    const [x, y, z] = from(p, p.focus), snip = beat(t, 1.5, 0.75) * wave(t, 17), slide = wave(t, 0.33) * 0.07, up = 0.05 * wave(t, 0.21, 1), near = Math.min(z - 0.08, 0.4);
+    p.hands = [{ at: [x + 0.1 + slide, y + 0.03 + up, near + 0.03], want: 1, pole: [1, -0.5, -0.2] }, { at: [x - 0.07 + slide + 0.008 * snip, y + 0.06 + up, near - 0.02 + 0.012 * snip], want: 1, pole: [1, -0.5, -0.2] }];
+    p.nod = [0.36 + 0.04 * wave(t, 0.5), -slide * 1.2]; p.twist = [0, slide * 0.7, 0.1];
+  },
+  trim(p, t) { sitDown(p, { floor: 0.19, ahead: 0.44, wide: 0.1 }); p.hands = [1, -1].map((s) => ({ at: [s * 0.08, p.lap + 0.03, 0.2], want: 1, pole: [0.5, -1, -0.4] })); p.nod = [0.1 + 0.03 * wave(t, 0.4), 0.02 * wave(t, 0.23)]; },
+  wait(p, t) { sitDown(p); p.hands = [lap(p, 1), { at: [-0.07, p.lap + 0.2, 0.3], want: 1, pole: [0.5, -1, -0.1] }]; p.nod = [0.2 + 0.03 * wave(t, 0.3), 0]; },
+  clerk(p, t) { const [x, y, z] = from(p, p.focus), near = Math.min(z, 0.42); p.hands = [1, -1].map((s) => ({ at: [x + s * 0.13, y + 0.012 * Math.max(0, wave(t, 9 + s, s)), near], want: 1, pole: [0.7, -1, -0.3] })); p.nod = [0.24 - 0.2 * beat(t, 9, 0.35), 0.25 * beat(t, 9, 0.35)]; },
+  till(p, t) { // 물건을 집어 찍고 옮긴다. 이따금 손님을 본다
+    const [x, y, z] = from(p, p.focus), k = Math.sin(t * 1.3), lift = 0.09 * Math.abs(Math.cos(t * 1.3)), near = Math.min(z, 0.44), rest = beat(t, 11, 0.4);
+    p.hands = [{ at: [x + 0.2 + 0.05 * k, y + 0.05, near], want: 1, pole: [0.7, -1, -0.3] }, { at: [x - 0.02 - 0.15 * k, y + 0.05 + lift, near], want: 1, pole: [0.7, -1, -0.3] }]; p.nod = [0.26 - 0.24 * rest, -0.1 * k * (1 - rest)];
+  },
+  pay(p, t) { const [x, y, z] = from(p, p.focus), k = beat(t, 6.5, 0.45); p.hands = [null, k > 0.01 ? { at: [x - 0.04, y + 0.04, Math.min(z, 0.5)], want: Math.min(1, k * 1.6), pole: [0.6, -1, -0.2] } : null]; p.nod = [0.16 * k, 0.05 * wave(t, 0.4)]; },
+  eat(p, t) { sitDown(p, { floor: 0.27, ahead: 0.27, wide: 0.13, lean: 0.06 }); const [x, y, z] = from(p, p.focus), bite = beat(t, 4.6, 0.42), near = Math.min(z, 0.44); p.hands = [{ at: [x + 0.09, y - 0.03, near], want: 1, pole: [0.8, -1, -0.2] }, { at: [mix(x - 0.05, -0.03, bite), mix(y + 0.04, p.sit.hip[1] + 0.6, bite), mix(near, 0.2, bite)], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.34 - 0.12 * bite, 0]; },
+  type(p, t) { sitDown(p, { lean: -0.05 }); const h = 0.8 / p.look.size, busy = 1 - beat(t, 13, 0.3); p.hands = [1, -1].map((s) => ({ at: [s * 0.12 + 0.01 * wave(t, 3, s), h + 0.012 * busy * Math.max(0, wave(t, 11 + s * 2, s)), 0.4], want: 1, pole: [0.8, -1, -0.3] })); p.nod = [0.14 * busy, 0.3 * (1 - busy)]; },
+  call(p, t) { sitDown(p, { lean: -0.16 }); const h = p.sit.hip[1] + 0.67; p.hands = [{ at: [0.14, 0.8 / p.look.size, 0.36], want: 1, pole: [0.8, -1, -0.3] }, { at: [-0.115, h, 0.045], want: 1, pole: [1, -0.7, 0.3] }]; p.nod = [0.04 + 0.05 * wave(t, 1.1) * beat(t, 5, 0.6), 0.22 * wave(t, 0.27)]; },
+  explain(p, t) { sitDown(p, { lean: 0.02 }); const talk = beat(t, 5.2, 0.7), h = 0.8 / p.look.size; p.hands = [{ at: [0.17 + 0.05 * talk * wave(t, 2.1), h + 0.16 * talk * (0.6 + 0.4 * wave(t, 2.7)), 0.4], want: 1, pole: [0.8, -1, -0.2] }, { at: [-0.1 + 0.06 * wave(t, 0.6), h + 0.01, 0.44], want: 1, pole: [0.8, -1, -0.2] }]; p.nod = [0.2 - 0.18 * talk, 0.1 * wave(t, 0.5)]; },
+  listen(p, t) { sitDown(p); p.hands = [lap(p, 1, 0.01), lap(p, -1)]; p.nod = [0.05 + 0.09 * Math.max(0, wave(t, 2.4)) * beat(t, 6, 0.35), 0.08 * wave(t, 0.37)]; },
+  browse(p, t, dt) { // 선반 사이를 거닐고, 멈춰 서서 물건을 살핀다
+    const [x, y, fx, fy] = p.path[p.leg], dx = x - p.x, dy = y - p.y, far = Math.hypot(dx, dy);
+    if (far > 0.06 && !p.pause) { const v = p.speed = drift(p.speed, Math.min(0.85, 0.25 + far), 3, dt), go = Math.min(far, v * dt); p.x += (dx / far) * go; p.y += (dy / far) * go; p.goal = Math.atan2(dx, dy); p.hands = null; p.nod = [0.08, 0.25 * wave(t, 0.7)]; }
+    else {
+      if (!p.pause) p.pause = 5 + 7 * p.luck[0];
+      p.speed = drift(p.speed, 0, 6, dt); p.goal = Math.atan2(fx - x, fy - y); p.pause = Math.max(0, p.pause - dt); const pick = beat(t, 5.5, 0.5);
+      p.hands = [null, pick > 0.02 ? { at: [-0.16, 1.12 + 0.12 * wave(t, 0.23), 0.42], want: Math.min(1, pick * 1.5), pole: [0.6, -1, -0.1] } : null]; p.nod = [0.14 + 0.12 * wave(t, 0.31), 0.2 * wave(t, 0.19)];
+      if (!p.pause) p.leg = (p.leg + 1) % p.path.length;
+    }
+    const turn = Math.atan2(Math.sin(p.goal - p.face), Math.cos(p.goal - p.face)); p.face += turn * (1 - Math.exp(-5 * dt)); p.turn = Math.PI - p.face; p.step += stride(p.speed) * dt;
+  },
+};
+
+// ── 가게 한 곳 ──────────────────────────────────────────────
+
+class Shop {
+  constructor(shops, one, out) {
+    const { at: [x, y], way: [ux, uy], base, wide, high, kind, seed, mall } = one, n = [uy, -ux], both = Math.fround(seed + (mall ? 1 : 0));
+    Object.assign(this, { one, n, show: 0, h: base + 0.04, deep: out.deep, mid: [x + (ux * wide) / 2, y + (uy * wide) / 2], power: 0, sunny: 0 });
+    const vec = (list, make) => Array.from({ length: list }, make);
+    this.uniforms = {
+      ...air, ...shops.shared, uFront: { value: new Vector4(wide, high, both, kind) }, uKind: { value: kind }, uDeep: { value: out.deep }, uHigh: { value: out.high }, uFace: { value: new Vector3(uy, 0, ux) }, uEye: { value: new Vector3(0, 0, 9) }, uRay: { value: new Vector3() }, uPower: { value: 0 }, uShow: { value: 0 }, uSunny: { value: 0 },
+      uFeet: { value: vec(FEET, () => new Vector4()) }, uLampAt: { value: vec(LAMPS, (_, i) => { const l = out.lamps[i]; return l ? new Vector4(l[0], l[2], -l[1], 1) : new Vector4(); }) }, uLampSize: { value: vec(LAMPS, (_, i) => new Vector2(...(out.lamps[i]?.slice(3) || [0, 0]))) },
+    };
+    this.mesh = new Mesh(geometryOf(out.solid), new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: SOLID(tier.smooth ? ".02" : ".5", tier.level > 1), alphaToCoverage: tier.smooth, side: 2 }));
+    this.mesh.position.set(x, this.h, -y); this.mesh.rotation.y = Math.atan2(uy, ux); this.mesh.renderOrder = -2;
+    this.room = new Float32Array([x, this.h, -y, 0, ux, uy, wide, high, both, kind, out.deep, 0]);
+    this.folk = out.folk.map((w, i) => this.stand(w, i, shops.month));
+  }
+
+  stand({ act, x, y, h, face: [fx, fy], focus, seat, path }, i, month) {
+    const { one: { at, way: [ux, uy], seed, hues }, n } = this, put = (a, b) => [at[0] + ux * a - n[0] * b, at[1] + uy * a - n[1] * b], [px, py] = put(x, y), face = Math.atan2(ux * fx - n[0] * fy, uy * fx - n[1] * fy), luck = part(seed * 97.3 + i * 0.377);
+    const vivid = hues.filter(Boolean).sort((a, b) => spread(b) - spread(a))[0], look = lookOf({ act, seat }, luck, vivid && spread(vivid) > 40 ? vivid : "#2C7A5B", month);
+    return { act, x: px, y: py, h: this.h + h, face, goal: face, turn: Math.PI - face, step: luck * 6, speed: 0, still: luck * 30, luck: [luck, part(luck * 7.1), part(luck * 13.7), part(luck * 3.3) * 0.5], look, seat, focus: focus && [...put(focus[0], focus[1]), this.h + focus[2]], path: path?.map(([a, b, c, d]) => [...put(a, b), ...put(c, d)]), leg: 0, room: this.room };
+  }
+
+  eye(eye) { const { one: { at: [x, y], way: [ux, uy] }, n } = this, dx = eye.x - x, dy = eye.y - y; return [dx * ux + dy * uy, eye.h - this.h, dx * n[0] + dy * n[1]]; }
+  dispose(kept) { this.mesh.geometry.dispose(); if (this.mesh.material !== kept) this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+const spread = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v); };
+
+// ── 어느 가게를 지을지 ──────────────────────────────────────
+
+export class Shops {
+  constructor(tour) {
+    Object.assign(this, { tour, all: new Map(), clock: 0, looked: 0, since: 0, making: null, group: new Group(), late: new Map() });
+    this.month = tour.date?.[1] || new Date().getMonth() + 1;
+    this.shared = { uShopSky: { value: new Color() }, uShopLamp: { value: new Color() }, uPrint: { value: null } };
+    this.people = new People(CROWD[tier.level], tour.clothes, { people: tour.people, uniforms: this.shared, order: -3, ...PERSON(tier.smooth ? ".02" : ".5") });
+    this.people.material.alphaToCoverage = tier.smooth;
+    this.group.add(this.people.bodies); tour.scene.add(this.group);
+  }
+
+  // 눈 가까이의, 유리 앞쪽에서 보이는 가게들. 가깝고 화면에 드는 것부터
+  near() {
+    const { eye, stream, footing } = this.tour, reach = REACH[tier.level], list = [], ax = Math.sin(eye.heading), ay = Math.cos(eye.heading);
+    for (const p of stream.near.values()) for (const one of p.out.shops || []) {
+      const [ux, uy] = one.way, mx = one.at[0] + (ux * one.wide) / 2, my = one.at[1] + (uy * one.wide) / 2, dx = mx - eye.x, dy = my - eye.y, far = Math.hypot(dx, dy);
+      if (far > reach * 1.2) continue;
+      const out = -dx * uy + dy * ux, ahead = dx * ax + dy * ay, kept = this.all.has(one); // out: 유리 앞으로 나온 거리
+      if (out < 0.3 || (!kept && (far > reach || out < far * 0.12)) || !isOpen(one.kind, one.seed)) continue;
+      list.push({ one, mx, my, far, kept, rank: far * (ahead < -one.wide / 2 - 1 ? 2.2 : 1) - (kept ? 2.5 : 0) });
+    }
+    list.sort((a, b) => a.rank - b.rank);
+    const most = MOST[tier.level], found = [];
+    for (const s of list.slice(0, most * 2 + 4)) {
+      if (found.length === most) break;
+      const { one: { base, way: [ux, uy], wide } } = s, sees = (k) => { const x = s.mx + ux * wide * k + uy * 0.4, y = s.my + uy * wide * k - ux * 0.4; return footing.clear(eye.x, eye.y, eye.h, x, y, base + 1.6) === 1; };
+      if (s.far < 5 || sees(0) || sees(0.4) || sees(-0.4)) found.push(s);
+    }
+    return found;
+  }
+
+  tick(dt) {
+    const { tour } = this, { eye, stream, me } = tour;
+    this.clock += dt;
+    if (this.clock > this.looked) {
+      this.looked = this.clock + 0.3;
+      const above = eye.h - tour.ground.at(eye.x, eye.y), idle = tour.mode === "fly" || tour.inside?.now, want = above < HIGH && !idle ? this.near() : [], wanted = new Set(want.map((s) => s.one)), pace = tour.mode === "walk" ? me.speed || 0 : 0;
+      for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(this.kept); this.all.delete(one); } }
+      const next = pace < FAST && this.all.size < MOST[tier.level] + 1 && want.find((s) => !this.all.has(s.one) && (this.late.get(s.one) || 0) < this.clock);
+      if (!next) this.since = this.clock;
+      if (next && !this.making && ((!stream.making && !stream.tray.length) || (next.far < 14 && this.clock - this.since > 1.5))) { // 동네를 짓는 일이 먼저다. 코앞의 가게만 그 사이에 끼어든다
+        this.making = this.build(next.one).catch((e) => { this.late.set(next.one, this.clock + 20); console.warn("가게 안을 짓지 못했다", e); }).finally(() => { this.making = null; });
+      }
+      const list = [...this.all.values()], s = list[(this.turn = ((this.turn || 0) + 1) % Math.max(1, list.length))], sun = air.uSun.value; // 해가 드는지는 한 번에 한 곳씩 살핀다
+      if (s) { const x = s.mid[0] + s.n[0] * 0.5, y = s.mid[1] + s.n[1] * 0.5, h = s.h + 1.3; s.sunny = sun.y > 0.03 && sun.x * s.n[0] - sun.z * s.n[1] > 0.02 && tour.footing.clear(x, y, h, x + sun.x * 150, y - sun.z * 150, h + sun.y * 150) === 1 ? 1 - air.uWet.value : 0; }
+    }
+    if (!this.all.size) return;
+    // 빛: 낮에는 길에서 드는 하늘빛이 세고, 밤에는 가게의 등이 밝다
+    const night = air.uNight.value, hor = air.uHorizon.value, grey = hor.r * 0.3 + hor.g * 0.5 + hor.b * 0.2, sky = this.shared.uShopSky.value.setRGB(mix(hor.r, grey, 0.6), mix(hor.g, grey, 0.6), mix(hor.b, grey, 0.6)).multiplyScalar(2.5 * (1 - 0.93 * night)); // 유리와 바닥과 벽을 거치며 푸른 기가 옅어진다
+    sky.r += 0.02 * night; sky.g += 0.02 * night; sky.b += 0.03 * night;
+    this.shared.uShopLamp.value.setRGB(1, 0.9, 0.74).multiplyScalar(mix(0.8, 1.0, night));
+    for (const s of this.all.values()) {
+      s.show = hold(s.show + (s.wanted !== false && s.ready ? dt / 0.45 : -dt / 0.3), 0, 1); s.power = s.one.kind === 10 ? 1.2 : 1;
+      for (const p of s.folk) { p.still += dt; if (s.seen || p.path) ACTS[p.act](p, p.still, dt); }
+    }
+  }
+
+  async build(one) {
+    const { stream } = this.tour;
+    if (!this.shared.uPrint.value) {
+      const { data, wide, high } = await stream.call("prints", { part: tier.level > 1 ? 1 : 2 }), t = new DataTexture(data, wide, high);
+      Object.assign(t, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true }); this.tour.renderer.initTexture(t); t.image.data = null; // 그래픽 카드로 넘긴 원본은 버린다
+      this.shared.uPrint.value = t; if (!this.tour.scene) return;
+    }
+    const { label, wide, high, seed, hues } = one, out = await stream.call("shop", { one: { label, wide, high, seed, hues } });
+    if (!this.tour.scene) return;
+    const s = new Shop(this, one, out); s.mesh.visible = false; this.all.set(one, s); this.group.add(s.mesh);
+    if (!this.warm) { // 첫 가게는 셰이더가 다 지어진 뒤에 보인다. 그동안은 앞면의 어림이 그대로 보인다
+      const trial = s.folk.slice(0, 1).map((p) => { ACTS[p.act](p, 0, 0); return [p, 1, false]; }); s.mesh.visible = true; this.people.draw(trial);
+      await this.tour.renderer.compileAsync(this.group, this.tour.camera, this.tour.scene).catch(() => {});
+      this.warm = true; this.kept = s.mesh.material; // 첫 가게의 재료는 버리지 않는다. 가게가 모두 치워진 뒤에 셰이더를 다시 짓느라 화면이 멈추지 않게
+    }
+    s.ready = true;
+  }
+
+  // 화면에 그리기 바로 앞. 눈의 자리가 정해진 뒤에 부른다
+  paint() {
+    if (!this.all.size || !this.warm) { this.group.visible = false; return; }
+    this.group.visible = true;
+    const { eye } = this.tour, ax = Math.sin(eye.heading), ay = Math.cos(eye.heading), sun = air.uSun.value, rows = [];
+    for (const s of this.all.values()) {
+      const u = s.uniforms, [x, y, z] = s.eye(eye), ahead = (s.mid[0] - eye.x) * ax + (s.mid[1] - eye.y) * ay;
+      s.seen = s.mesh.visible = s.show > 0.01 && z > 0.29 && ahead > -s.one.wide / 2 - 0.5;
+      if (!s.seen) continue;
+      u.uEye.value.set(x, y, z); u.uShow.value = s.room[3] = s.show; u.uPower.value = s.room[11] = s.power; u.uSunny.value = drift(u.uSunny.value, s.sunny, 0.2, 1);
+      const [ux, uy] = s.one.way; u.uRay.value.set(sun.x * ux - sun.z * uy, sun.y, sun.x * s.n[0] - sun.z * s.n[1]);
+      u.uFeet.value.forEach((v, i) => { const p = s.folk[i]; if (!p) { v.z = 0; return; } const dx = p.x - s.one.at[0], dy = p.y - s.one.at[1]; v.set(dx * ux + dy * uy, dx * s.n[0] + dy * s.n[1], 1, p.h - s.h + (p.seat ? p.seat + 0.86 : 1.7) * p.look.size); }); // 자리와 머리끝의 높이
+      for (const p of s.folk) rows.push([Math.hypot(p.x - eye.x, p.y - eye.y), p]);
+    }
+    const zoom = Math.tan((this.tour.camera.fov * Math.PI) / 360) / 0.55;
+    this.people.draw(rows.sort((a, b) => a[0] - b[0]).slice(0, CROWD[tier.level]).map(([far, p], i) => [p, far * zoom < 7 && i < (tier.level > 1 ? 4 : 2) ? 0 : far * zoom < 20 ? 1 : 2, false]));
+  }
+
+  dispose() { for (const s of this.all.values()) s.dispose(); this.kept?.dispose(); this.all.clear(); this.shared.uPrint.value?.dispose(); this.people.bones.dispose(); this.people.material.dispose(); this.people.dark.dispose(); for (const l of this.people.lumps.values()) l.mesh.geometry.dispose(); }
+}

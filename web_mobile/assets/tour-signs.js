@@ -1,13 +1,13 @@
 // 3D 임장의 간판. 상호와 층, 업종은 소상공인시장진흥공단의 상가 자료 그대로이고, 벽의 어디에 어떤 모양으로 걸렸는지는 어림한 것이다.
 // 글자는 가장자리까지의 거리를 적은 그림 한 장에 모은다. 바로 앞에서 봐도 획이 또렷하고, 입체 글자와 밤에 번지는 빛까지 여기서 나온다.
 import { CanvasTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, OrthographicCamera, RedFormat, RGBAFormat, RGFormat, ShaderMaterial, WebGLRenderTarget } from "./vendor/three.js?v=188c";
-import { easel, tier } from "./tour-tier.js?v=20261226wood2";
-import { dress } from "./tour-air.js?v=20261226wood2";
-import { fit, paintColor } from "./tour-facade.js?v=20261226wood2";
-import { cover, hex } from "./tour-matter.js?v=20261226wood2";
-import { gateOf, Stores } from "./tour-stores.js?v=20261226wood2";
-import { dice } from "./tour-town.js?v=20261226wood2";
-import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226wood2";
+import { easel, tier } from "./tour-tier.js?v=20261226afar1";
+import { dress } from "./tour-air.js?v=20261226afar1";
+import { fit, paintColor } from "./tour-facade.js?v=20261226afar1";
+import { cover, hex } from "./tour-matter.js?v=20261226afar1";
+import { gateOf, Stores } from "./tour-stores.js?v=20261226afar1";
+import { dice } from "./tour-town.js?v=20261226afar1";
+import { inside, paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226afar1";
 
 // ── 글자 그림 ───────────────────────────────────────────────
 
@@ -101,45 +101,85 @@ class Letters {
   list() { return { rows: this.row + 1, cells: [...this.cells.values()] }; }
 }
 
-// 글자를 그려 가장자리까지의 거리를 적은 그림으로 굽는다
-export function bakeLetters({ rows, cells }, renderer, cap = 27e6) {
-    const STRIP = 8, canvas = easel(), ctx = canvas.getContext("2d", { alpha: false }), lines = Array.from({ length: rows }, () => []);
-    for (const cell of cells) lines[cell.row].push(cell);
-    canvas.width = WIDE;
-    canvas.height = STRIP * CELL;
-    const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false };
-    const from = new CanvasTexture(canvas), half = new WebGLRenderTarget(WIDE, STRIP * CELL, { ...plain, format: RGFormat });
+// 글자는 여덟 줄씩 그려, 가장자리까지의 거리를 적은 그림으로 굽는다
+export const STRIP = 8;
+
+const sheet = () => { const canvas = easel(); canvas.width = WIDE; canvas.height = STRIP * CELL; return canvas; };
+
+// first번째 줄부터 여덟 줄의 글자
+function write(ctx, cells, first) {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, WIDE, STRIP * CELL);
+  ctx.fillStyle = "#FFF";
+  ctx.textBaseline = "middle";
+  for (const { text, face, x, row, wide } of cells) {
+    const k = row - first;
+    if (k < 0 || k >= STRIP) continue;
+    if (face === "icon") { ctx.save(); ctx.translate(x + SPREAD, k * CELL + SPREAD); ctx.scale((CELL - SPREAD * 2) / 24, (CELL - SPREAD * 2) / 24); ctx.fill(new Path2D(ICONS[text]), "evenodd"); ctx.restore(); }
+    else { ctx.font = FACES[face]; ctx.fillText(text, x + SPREAD, (k + 0.5) * CELL + 2, wide - SPREAD * 2); }
+  }
+}
+
+// 화면 뒤의 일꾼이 그리는 여덟 줄. 화소마다 한 바이트로 넘긴다
+let slate = null;
+export function inkOf(cells, first, last) {
+  slate ||= sheet().getContext("2d", { alpha: false, willReadFrequently: true });
+  write(slate, cells, first);
+  const from = new Uint32Array(slate.getImageData(0, 0, WIDE, STRIP * CELL).data.buffer), out = new Uint8Array(from.length);
+  for (let i = 0; i < out.length; i++) out[i] = from[i] & 255;
+  if (last) { slate.canvas.width = slate.canvas.height = 1; slate = null; }
+  return out;
+}
+
+const ovens = new WeakMap(); // 굽는 셰이더는 하나만 지어 두고 쓴다. 조각마다 새로 지으면 그때마다 화면이 멈칫한다
+function ovenOf(renderer) {
+  if (!ovens.has(renderer)) {
+    const geometry = cover(), pass = (fragmentShader) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: null }, uBelow: { value: 0 }, uScale: { value: 1 } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
+    ovens.set(renderer, { eye: new OrthographicCamera(), down: pass(DOWN), across: pass(ACROSS) });
+  }
+  return ovens.get(renderer);
+}
+
+export class Baker {
+  // from: 여덟 줄을 그린 그림. 없으면 일꾼이 그려 보낸 것을 feed로 받는다
+  constructor(rows, renderer, cap, from = new DataTexture(null, WIDE, STRIP * CELL, RedFormat)) {
+    const plain = { depthBuffer: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false }, scale = fits(rows, cap);
+    Object.assign(this, { rows, renderer, from, cell: CELL * scale, broad: WIDE * scale, scale, half: new WebGLRenderTarget(WIDE, STRIP * CELL, { ...plain, format: RGFormat }) });
     Object.assign(from, { flipY: false, magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-    const scale = fits(rows, cap), cell = CELL * scale, broad = WIDE * scale, out = new WebGLRenderTarget(broad, rows * cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
-    const eye = new OrthographicCamera(), geometry = cover(), pass = (fragmentShader, map) => { const mesh = new Mesh(geometry, new ShaderMaterial({ uniforms: { uFrom: { value: map }, uBelow: { value: 0 }, uScale: { value: scale } }, vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader, depthTest: false, depthWrite: false })); mesh.frustumCulled = false; return mesh; };
-    const down = pass(DOWN, from), across = pass(ACROSS, half.texture);
-    out.scissorTest = true;
-    for (let first = 0; first < rows; first += STRIP) {
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, WIDE, canvas.height);
-      ctx.fillStyle = "#FFF";
-      ctx.textBaseline = "middle";
-      lines.slice(first, first + STRIP).forEach((line, k) => {
-        for (const { text, face, x, wide } of line) {
-          if (face === "icon") { ctx.save(); ctx.translate(x + SPREAD, k * CELL + SPREAD); ctx.scale((CELL - SPREAD * 2) / 24, (CELL - SPREAD * 2) / 24); ctx.fill(new Path2D(ICONS[text]), "evenodd"); ctx.restore(); }
-          else { ctx.font = FACES[face]; ctx.fillText(text, x + SPREAD, (k + 0.5) * CELL + 2, wide - SPREAD * 2); }
-        }
-      });
-      from.needsUpdate = true;
-      const low = first * cell, high = Math.min(STRIP, rows - first) * cell;
-      renderer.setRenderTarget(half);
-      renderer.render(down, eye);
-      across.material.uniforms.uBelow.value = low;
-      out.viewport.set(0, low, broad, high);
-      out.scissor.set(0, low, broad, high);
-      out.texture.generateMipmaps = first + STRIP >= rows; // 다 그린 뒤에 한 번만 줄인 그림을 만든다
-      renderer.setRenderTarget(out);
-      renderer.render(across, eye);
-    }
+    this.out = new WebGLRenderTarget(this.broad, rows * this.cell, { ...plain, format: RedFormat, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
+    this.out.scissorTest = true;
+  }
+
+  feed(first, ink) { this.from.image.data = ink; this.strip(first); this.from.image.data = null; }
+
+  strip(first) {
+    const { renderer, rows, cell, broad, from, half, out } = this, { eye, down, across } = ovenOf(renderer), low = first * cell, high = Math.min(STRIP, rows - first) * cell;
+    from.needsUpdate = true;
+    down.material.uniforms.uFrom.value = from;
+    Object.assign(across.material.uniforms.uFrom, { value: half.texture });
+    across.material.uniforms.uBelow.value = low;
+    across.material.uniforms.uScale.value = this.scale;
+    renderer.setRenderTarget(half);
+    renderer.render(down, eye);
+    out.viewport.set(0, low, broad, high);
+    out.scissor.set(0, low, broad, high);
+    out.texture.generateMipmaps = first + STRIP >= rows; // 다 그린 뒤에 한 번만 줄인 그림을 만든다
+    renderer.setRenderTarget(out);
+    renderer.render(across, eye);
     renderer.setRenderTarget(null);
-    for (const o of [from, half, geometry, down.material, across.material]) o.dispose();
-    canvas.width = canvas.height = 1;
-    return out;
+    if (first + STRIP < rows) return;
+    from.dispose();
+    half.dispose();
+    down.material.uniforms.uFrom.value = across.material.uniforms.uFrom.value = null;
+  }
+}
+
+// 한꺼번에 굽는다
+export function bakeLetters({ rows, cells }, renderer, cap = 27e6) {
+  const canvas = sheet(), ctx = canvas.getContext("2d", { alpha: false }), baker = new Baker(rows, renderer, cap, new CanvasTexture(canvas));
+  for (let first = 0; first < rows; first += STRIP) { write(ctx, cells, first); baker.strip(first); }
+  canvas.width = canvas.height = 1;
+  return baker.out;
 }
 
 // ── 생김새 ──────────────────────────────────────────────────
@@ -278,7 +318,7 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
     const m = best.long / 2, [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
     return { name: (named || (label?.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
   }).filter((s) => s.name !== "상가").sort((p, q) => p.far - q.far);
-  if (!renderer) return { stores: stores.pile, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
+  if (!renderer) return { stores: stores.pile, rooms: stores.rooms, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
   const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } }, skins = signMaterials(uniforms);
   const make = (pile, name) => {
     const mesh = new Mesh(pile.geometry(), skins[name]);
@@ -322,8 +362,8 @@ function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan
     const [side, s, t] = slots[k], look = book.look(shop), tall = high - low, wide = t - s - (mall ? 0.9 : 0.14), a = at(side, s + (t - s - wide) / 2, 0.2), b = at(side, s + (t - s + wide) / 2, 0.2);
     if (mall) { look.type = LETTERS; look.paper = paintColor(plan.paint, 1); look.ink = ["#FFFFFF", "#F6EFE0", "#FFFFFF"][k % 3]; look.pattern = 0; look.icon = null; }
     panel(boards, book.wide(look, wide, tall), a, b, plan.base + low, plan.base + high, mall ? 0.06 : 0.2);
-    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = luck(), [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문
-    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall);
+    const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = Math.floor(luck() * 1022) / 1024, [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문. 씨앗은 16비트로 줄여도 그대로 남는 수라, 앞면과 그 안(tour-shops.js)이 같은 주사위를 굴린다
+    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall, { label: shop[2] === undefined ? "" : book.trades[shop[2]][0], paper: look.paper, ink: look.ink });
     porches.push([at(side, d0, 0.95), at(side, d1, 0.95)]);
     glows.push([...m, side.ux, side.uy, t - s, look.type === LETTERS ? look.ink : look.paper]);
     if (!mall && [4, 5, 9, 12].includes(look.kind) && luck() < 0.5) awning(stuff, side, s + 0.1, t - 0.1, plan.base + low - 0.04, paint(luck() < 0.5 ? look.paper : ["#2F6B4F", "#8C2F2A", "#D9D2C2", "#2F4C78"][Math.floor(luck() * 4)]));

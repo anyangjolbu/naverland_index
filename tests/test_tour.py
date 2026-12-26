@@ -619,7 +619,7 @@ def wardrobe():
 def test_everyone_wears_clothes_that_are_made():
     """An unknown part would stop the picture the moment that person walks in."""
     people, _, made = wardrobe()
-    assert len(people) == 30 and {name: worn - made for name, worn in people.items() if worn - made} == {}
+    assert len(people) == 36 and {name: worn - made for name, worn in people.items() if worn - made} == {}
     look, body = CODE["tour-look.js"], CODE["tour-body.js"]
     held = set(re.findall(r'"(\w+)"', re.search(r"held = \[(.*?)\]", look)[1]))
     assert held <= made
@@ -640,7 +640,23 @@ def test_the_driver_matches_the_vehicle():
     assert (by["택시"], by["탑차"], by["버스"], by["오토바이"]) == (["taxi"], ["trucker"], ["bus"], ["rider"])
     assert "helmet" in people["rider"] and "backpack" not in set().union(*(people[n] for row in (by["택시"], by["탑차"], by["버스"]) for n in row))
     street = set(re.findall(r"(\w+): \d+", re.search(r"const STREET = \{(.*?)\}", CODE["tour-look.js"])[1]))
-    assert street | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+    shops = CODE["tour-shops.js"]
+    staff = set(re.findall(r'"(\w+)"', re.search(r"const STAFF = \{(.*?)\};", shops)[1]))
+    guests = set(re.findall(r'"(\w+)"', re.search(r"const (COLD = .*?);\n", shops)[1]))
+    assert staff | guests <= set(people) and not staff & street
+    assert street | staff | {n for row in drivers for n in row} == set(people)  # everyone is seen somewhere
+
+
+def test_every_fitted_shop_has_a_room_and_every_act_a_way_to_move():
+    """A trade named in one file only would leave an empty front, and an unknown act would stop the picture."""
+    room, show, front = CODE["tour-shop.js"], CODE["tour-shops.js"], CODE["tour-stores.js"]
+    fitted = set(re.findall(r'"([^"]+)"', re.search(r"FITTED = new Set\(\[(.*?)\]\)", front)[1]))
+    assert fitted == set(re.findall(r"(\w+): \[\w+, [\d.]+\]", re.search(r"const PLANS = \{(.*?)\};", room)[1])) and len(fitted) >= 3
+    acts = set(re.findall(r"^  (\w+)\(p, t(?:, dt)?\) \{", re.search(r"const ACTS = \{\n(.*?)\n\};", show, re.S)[1], re.M))
+    asked = set(re.findall(r'who\(n, "(\w+)"', room)) | {a for pair in re.findall(r'who\(n, [^"()]*\? "(\w+)" : "(\w+)"', room) for a in pair}
+    assert asked <= acts and set(re.findall(r"(\w+): \[", re.search(r"const STAFF = \{(.*?)\};", show)[1])) <= acts and len(acts) >= 10
+    prints = set(re.findall(r"(\w+): \[\d+, \d+, \d+, \d+\]", CODE["tour-shop-prints.js"]))
+    assert set(re.findall(r'print\(n, "(\w+)"', room)) <= prints and set(re.findall(r'on\("(\w+)"', CODE["tour-shop-prints.js"])) == prints
 
 
 def test_citizens_stay_light_enough_for_a_phone():
@@ -667,11 +683,53 @@ def test_no_shader_is_written_before_the_quality_is_known():
 
 def test_every_picture_goes_to_the_graphics_card_at_once():
     """What waits for the first frame goes up together with everything else, and a phone gives up."""
-    small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 2, "tour-land.js": 1}  # poses, marks on windows, places of letters; one line for two sheets
+    small = {"tour-body.js": 1, "tour-hero.js": 1, "tour-tower.js": 1, "tour-signs.js": 3, "tour-land.js": 1}  # poses, marks on windows, places of letters and the strip they are baked from; one line for two sheets
     for name, text in CODE.items():
         made = len(re.findall(r"new (?:Canvas|Data|DataArray)Texture\(", text))
         handed = len(re.findall(r"\b(?:soon|still|finish|initTexture)\(", text)) - len(re.findall(r"function (?:soon|still|finish)\(", text))
         assert made <= handed + small.get(name, 0), name
+
+
+def test_nothing_stops_the_picture_while_driving():
+    """New tiles stand while the car goes on: big pictures go up in slices, the worker draws the letters of the signs, and shaders are not built again for each tile or door."""
+    stream, signs, inside, tour = CODE["tour-stream.js"], CODE["tour-signs.js"], CODE["tour-inside.js"], CODE["tour.js"]
+    assert not re.search(r"tray\.push\([^\n]*this\.load\(", stream) and "bakeLetters" not in stream
+    assert "this.tray.shift()()" not in stream.replace(stream[stream.index("  tick() {"):stream.index("  // 그 자리를 먼저 짓는다")], "")  # everything at once only through empty(), which waits for the worker
+    baker = signs[signs.index("export class Baker {"):signs.index("export function bakeLetters(")]
+    assert "new ShaderMaterial(" not in baker and "ovenOf(renderer)" in baker
+    build = inside[inside.index("export class Inside {"):]
+    assert "compileAsync(" in build and "this.passing()" in build and not re.search(r"\bcompile\(", build)
+    assert "s.dispose(this.kept)" in CODE["tour-shops.js"] and "this.kept = s.mesh.material" in CODE["tour-shops.js"]  # one shop's shader stays when all shops are left behind
+    idle = re.search(r"const idle = (.+);", tour)[1]
+    assert "!this.wheel?.driving" in idle and "!this.multi?.riding" in idle  # a held pedal is not an idle screen
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_a_sliced_picture_arrives_whole():
+    """Every row of every level goes up once, in small parts, and the source is let go afterwards."""
+    code = """
+      import { slices } from "./tour-feed.js"; import { RedFormat, RGFormat, UnsignedShort5551Type } from "./vendor/three.js";
+      const gl = { RED: 1, RG: 2, RGBA: 4 };
+      for (const [wide, format, type, levels, mips] of [[2048, null, null, 1, true], [2048, RGFormat, null, 1, false], [1024, null, null, 6, false], [2048, null, UnsignedShort5551Type, 1, false], [2048, RedFormat, null, 1, true], [256, null, null, 1, true]]) {
+        const each = type ? 1 : format === RedFormat ? 1 : format === RGFormat ? 2 : 4, kind = type ? Uint16Array : Uint8Array;
+        const steps = Array.from({ length: levels }, (_, i) => ({ data: new kind((wide >> i) ** 2 * each), width: wide >> i, height: wide >> i }));
+        const t = { image: steps[0], mipmaps: levels > 1 ? [...steps] : [], format: format ?? 1023, type, generateMipmaps: mips, source: { dataReady: true } }, rows = steps.map(({ height }) => new Uint8Array(height));
+        let whole = 0, made = 0, most = 0;
+        const state = { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {}, texSubImage2D(target, level, x, y, w, h, f, ty, data, from) {
+          if (w !== steps[level].width || data !== steps[level].data || from !== y * w * each || from + w * h * each > data.length) throw new Error("wrong place");
+          for (let i = y; i < y + h; i++) rows[level][i]++; sent += w * h * each * data.BYTES_PER_ELEMENT;
+        } };
+        let sent = 0;
+        const jobs = slices({ getContext: () => ({ ...gl, generateMipmap() { made++; } }), state, properties: { get: () => ({ __webglTexture: 1 }) }, initTexture() { if (t.source.dataReady) whole++; } }, t);
+        for (const job of jobs) { sent = 0; job(); most = Math.max(most, sent); }
+        const cut = wide > 256;
+        if (cut ? whole || rows.some((r) => r.some((n) => n !== 1)) || made !== +mips || jobs.length < 4 : whole !== 1 || jobs.length !== 1) throw new Error(`${wide} ${format} ${whole} ${made} ${jobs.length}`);
+        if (most > 1 << 19 || t.image.data || t.mipmaps.length || !t.source.dataReady) throw new Error("not let go");
+      }
+      console.log("whole");
+    """
+    done = subprocess.run([NODE, "--input-type=module", "-e", code], cwd=ASSETS, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert done.returncode == 0 and "whole" in done.stdout, done.stderr[-1500:]
 
 
 def test_a_lost_picture_is_noticed_from_the_first_moment():
@@ -908,16 +966,37 @@ def test_low_houses_are_not_all_alike():
         shares = [float(numbers.split(",")[column]) for _, _, numbers in picks[table]]
         assert max(shares) < sum(shares) * 0.25  # no wall takes over a street
     maker = CODE["tour-maker.js"]
-    assert maker.count("raiseFar(") == maker.count("base.looks, [px, py])") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
+    assert maker.count("raiseFar(") == maker.count("base.looks, [px, py]") == 3 and re.search(r"raiseTown\(.*\[px, py\]\)", maker)
+
+
+SLIDES = re.findall(r'\{ img: "(load-[\w-]+\.webp)", wide: "(load-[\w-]+\.webp)", v: "(\w+)", cls: "(poster|cut)[ \w]*", tag: "([^"]+)" \}', CODE["tour-hud.js"])
 
 
 def test_loading_screen_has_gta_slides_and_seamless_entry():
-    """The 3D loading curtain uses GTA comic-poster & supercar splash art, live percentage, and seamless visit-wait parity."""
+    """The 3D loading curtain opens on the GTA poster, goes on to cuts taken in the game, and matches the visit-wait before it."""
     hud, app = CODE["tour-hud.js"], (ASSETS / "app.js").read_text(encoding="utf-8")
-    for name in ("load-1-m.webp", "load-1-w.webp", "load-2.webp", "load-3.webp"):
-        assert name in hud, name
+    assert SLIDES[0][:2] == ("load-1-m.webp", "load-1-w.webp") and len([s for s in SLIDES if s[3] == "cut"]) >= 5
     assert "GRAND TREND APARTMENT" in hud and "tour-load-pct" in hud
-    assert "load-1-m.webp" in app and "load-1-w.webp" in app
+    for name in SLIDES[0][:2]:  # one address in all three places, so the poster is fetched once
+        assert f"{name}?v={SLIDES[0][2]}" in app and f"{name}?v={SLIDES[0][2]}" in (ASSETS.parent / "index.html").read_text(encoding="utf-8")
+    assert {p.name for p in (ASSETS / "tour").glob("load-*.webp")} == {name for s in SLIDES for name in s[:2]}
+    assert max((ASSETS / "tour" / name).stat().st_size for s in SLIDES for name in s[:2]) < 260_000
+
+
+@pytest.mark.skipif(not NODE, reason="needs node 22 or later")
+def test_feet_stand_on_the_paving_of_landmarks():
+    """Courtyards are drawn a few cm above the ground: feet stand on what is drawn, and no step that was open gets blocked."""
+    done = subprocess.run([NODE, str(ROOT / "scripts" / "check_floors.mjs"), "--only", "palace,deoksu,jongno,gates,seodaemun", "--jobs", "4"], capture_output=True, text=True, encoding="utf-8", timeout=200)
+    found = re.search(r"묻히는 넓이 (\d+)㎡.*새로 막히는 걸음 (\d+)", done.stdout)
+    assert done.returncode == 0 and "못 지음" not in done.stdout and found, (done.stdout + done.stderr)[-2000:]
+    assert int(found[1]) < 3500 and int(found[2]) == 0, done.stdout[-2000:]
+
+
+def test_loading_screen_holds_few_pictures_at_a_time():
+    """A phone builds the complex while the pictures turn: only the first is in the page, and the rest come and go one by one."""
+    body = CODE["tour-hud.js"].split("export function curtain(")[1]
+    assert '${i ? "" : art(s, true)}' in body and 'fetchpriority="low"' in body
+    assert "el.replaceChildren()" in body and ".decode().then(" in body
 
 
 def test_seamless_streaming_integrates_exotics_and_crossing():
@@ -994,7 +1073,7 @@ def test_every_room_of_every_home_can_be_walked_to():
 
 def test_the_walk_is_served(tmp_path):
     client = TestClient(create_app(db_path=tmp_path / "empty.db", start_scheduler=False))
-    slides = ("tour/load-1-m.webp", "tour/load-1-w.webp", "tour/load-2.webp", "tour/load-3.webp")
+    slides = [f"tour/{name}" for s in SLIDES for name in s[:2]]
     for path in (*CODE, "tour.css", "tour/107613.json", "tour/hero.bin", "tour/hero.webp", "tour/hero-fine.webp", "tour/folk.bin.br", "tour/folk.webp", "tour/exotics.bin", "tour/aventador.webp", *slides, "vendor/three.js"):
         assert client.get(f"/mobile/assets/{path}").status_code == 200, path
     tiles_meta = client.get("/mobile/assets/tour/t/tiles.json")
