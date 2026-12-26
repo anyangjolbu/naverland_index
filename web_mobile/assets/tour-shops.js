@@ -2,14 +2,14 @@
 // 방은 건물 벽 뒤에 있으므로 그대로 그리면 벽에 가린다. 그래서 깊이만 유리 바로 앞으로 옮기고, 유리가 트인 자리에서만 그린다.
 // 앞을 지나는 사람과 차는 그보다 앞이라 제대로 가리고, 벽을 뚫거나 화면을 한 번 더 그릴 일이 없다.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, SRGBColorSpace, ShaderMaterial, Vector2, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226inside17";
-import { People } from "./tour-body.js?v=20261226inside17";
-import { stride } from "./tour-gait.js?v=20261226inside17";
-import { dressed } from "./tour-look.js?v=20261226inside17";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226inside17";
-import { SKINS } from "./tour-skins.js?v=20261226inside17";
-import { STORE_FRONT } from "./tour-stores.js?v=20261226inside17";
-import { tier } from "./tour-tier.js?v=20261226inside17";
+import { air, AIR } from "./tour-air.js?v=20261227shops3";
+import { People } from "./tour-body.js?v=20261227shops3";
+import { stride } from "./tour-gait.js?v=20261227shops3";
+import { dressed } from "./tour-look.js?v=20261227shops3";
+import { LAMP, SKY } from "./tour-nook.js?v=20261227shops3";
+import { SKINS } from "./tour-skins.js?v=20261227shops3";
+import { STORE_FRONT } from "./tour-stores.js?v=20261227shops3";
+import { tier } from "./tour-tier.js?v=20261227shops3";
 
 const MOST = [1, 3, 4, 7], REACH = [14, 20, 26, 38], CROWD = [3, 7, 9, 16]; // 기기의 단계마다 한 번에 짓는 가게, 닿는 거리(m), 그리는 사람
 const FAST = 8, HIGH = 14, LAMPS = 8, FEET = 6; // 이보다 빠르거나(m/s) 높으면(m) 새로 짓지 않는다
@@ -238,7 +238,7 @@ class Shop {
   }
 
   eye(eye) { const { one: { at: [x, y], way: [ux, uy] }, n } = this, dx = eye.x - x, dy = eye.y - y; return [dx * ux + dy * uy, eye.h - this.h, dx * n[0] + dy * n[1]]; }
-  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+  dispose(kept) { this.mesh.geometry.dispose(); if (this.mesh.material !== kept) this.mesh.material.dispose(); this.mesh.removeFromParent(); }
 }
 const spread = (hex) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v); };
 
@@ -280,7 +280,7 @@ export class Shops {
     if (this.clock > this.looked) {
       this.looked = this.clock + 0.3;
       const above = eye.h - tour.ground.at(eye.x, eye.y), idle = tour.mode === "fly" || tour.inside?.now, want = above < HIGH && !idle ? this.near() : [], wanted = new Set(want.map((s) => s.one)), pace = tour.mode === "walk" ? me.speed || 0 : 0;
-      for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(); this.all.delete(one); } }
+      for (const [one, s] of this.all) { s.wanted = wanted.has(one); if (!s.wanted && s.show < 0.02) { s.dispose(this.kept); this.all.delete(one); } }
       const next = pace < FAST && this.all.size < MOST[tier.level] + 1 && want.find((s) => !this.all.has(s.one) && (this.late.get(s.one) || 0) < this.clock);
       if (!next) this.since = this.clock;
       if (next && !this.making && ((!stream.making && !stream.tray.length) || (next.far < 14 && this.clock - this.since > 1.5))) { // 동네를 짓는 일이 먼저다. 코앞의 가게만 그 사이에 끼어든다
@@ -313,7 +313,7 @@ export class Shops {
     if (!this.warm) { // 첫 가게는 셰이더가 다 지어진 뒤에 보인다. 그동안은 앞면의 어림이 그대로 보인다
       const trial = s.folk.slice(0, 1).map((p) => { ACTS[p.act](p, 0, 0); return [p, 1, false]; }); s.mesh.visible = true; this.people.draw(trial);
       await this.tour.renderer.compileAsync(this.group, this.tour.camera, this.tour.scene).catch(() => {});
-      this.warm = true;
+      this.warm = true; this.kept = s.mesh.material; // 첫 가게의 재료는 버리지 않는다. 가게가 모두 치워진 뒤에 셰이더를 다시 짓느라 화면이 멈추지 않게
     }
     s.ready = true;
   }
@@ -336,5 +336,5 @@ export class Shops {
     this.people.draw(rows.sort((a, b) => a[0] - b[0]).slice(0, CROWD[tier.level]).map(([far, p], i) => [p, far * zoom < 7 && i < (tier.level > 1 ? 4 : 2) ? 0 : far * zoom < 20 ? 1 : 2, false]));
   }
 
-  dispose() { for (const s of this.all.values()) s.dispose(); this.all.clear(); this.shared.uPrint.value?.dispose(); this.people.bones.dispose(); this.people.material.dispose(); this.people.dark.dispose(); for (const l of this.people.lumps.values()) l.mesh.geometry.dispose(); }
+  dispose() { for (const s of this.all.values()) s.dispose(); this.kept?.dispose(); this.all.clear(); this.shared.uPrint.value?.dispose(); this.people.bones.dispose(); this.people.material.dispose(); this.people.dark.dispose(); for (const l of this.people.lumps.values()) l.mesh.geometry.dispose(); }
 }

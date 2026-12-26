@@ -1,7 +1,7 @@
 // 3D 임장의 1층 가게를 짓는 연장: 사람의 자리, 인쇄물, 선반과 물건, 등, 바닥과 벽. tour-shop.js와 tour-shop-food.js가 같이 쓴다.
-import * as D from "./tour-decor.js?v=20261226inside17";
-import { box4, skin, tint } from "./tour-nook.js?v=20261226inside17";
-import { PRINTS, SHEET } from "./tour-shop-prints.js?v=20261226inside17";
+import * as D from "./tour-decor.js?v=20261227shops3";
+import { box4, skin, tint } from "./tour-nook.js?v=20261227shops3";
+import { PRINTS, SHEET } from "./tour-shop-prints.js?v=20261227shops3";
 
 export const { steel, dark, black, white, ceramic, chrome } = D.METAL;
 export const plain = (hex, gloss = 0.25) => skin(hex, "plain", { gloss }), glow = (hex, emit = 1) => skin(hex, "plain", { emit }), wood = (hex, gloss = 0.3) => skin(hex, "grain", { gloss });

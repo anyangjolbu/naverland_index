@@ -272,6 +272,19 @@ def test_the_move_menu_sets_you_down_outside_every_building():
             assert not [ring for ring in boxes if not any(math.hypot(centroid(ring)[0] - a, centroid(ring)[1] - b) < r for a, b, r in gone)], site["name"]
 
 
+def test_the_lights_of_big_buildings_have_known_colours():
+    known = set(re.findall(r'(\w+): "#[0-9A-Fa-f]{6}"', (APP.parent / "tour-glow.js").read_text(encoding="utf-8")))
+    for book in sorted(APP.parent.glob("tour-site-*.js")):
+        text = book.read_text(encoding="utf-8")
+        for light in re.finditer(r"m\.(?:wash|spot|pool)\(", text):
+            end, deep = light.end(), 1
+            while deep:
+                deep += (text[end] in "([{") - (text[end] in ")]}")
+                end += 1
+            for name in re.findall(r'"([a-z]+)"', text[light.end():end]):
+                assert name in known, f"{book.name}: {name}"
+
+
 def test_every_big_building_has_its_shape_and_takes_the_place_of_the_one_on_the_map():
     """A shape without a file leaves a hole in the city, and a wrong place leaves the plain box standing inside the new building."""
     listed = sites()

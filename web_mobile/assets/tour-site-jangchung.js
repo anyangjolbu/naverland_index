@@ -1,10 +1,10 @@
 // 장충동과 남산 동쪽, 이태원 언덕의 큰 건물: 장충체육관, 신라호텔과 영빈관, 국립극장, 그랜드하얏트, 이슬람 서울중앙성원
 // 자리와 크기는 지도의 도형과 항공사진에서 재었고, 겉모습은 사진으로 알려진 특징을 살려 만들었다.
-import { circle, rect } from "./tour-mason.js?v=20261226inside17";
-import { helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside17";
-import { house, put } from "./tour-site-hanok.js?v=20261226inside17";
-import { stairs } from "./tour-site-stone.js?v=20261226inside17";
-import { MADE, paint } from "./tour-world.js?v=20261226inside17";
+import { circle, rect } from "./tour-mason.js?v=20261227shops3";
+import { helipad, inset, long, mass, mix, out, plant, shift, slab, STEEL, WHITE } from "./tour-site-kit.js?v=20261227shops3";
+import { house, put } from "./tour-site-hanok.js?v=20261227shops3";
+import { stairs } from "./tour-site-stone.js?v=20261227shops3";
+import { MADE, paint } from "./tour-world.js?v=20261227shops3";
 
 const LIMEWASH = paint("#DEDCD5", MADE.stone), SLATE = paint("#33383B"), GILT = paint("#B0894A", MADE.metal), TEAL = paint("#2E8488", 0.16), COBALT = paint("#486193", 0.03), CONC = paint("#AFA38E", MADE.concrete), BRONZE = paint("#4B4238", MADE.metal);
 const near = (m) => m.lod < 2, face = (p, q) => { const d = out(p, q, 1); return (Math.atan2(d[1], d[0]) * 180) / Math.PI; };
@@ -79,7 +79,7 @@ export function jangchung(m) {
   // 들머리: 유리 현관과 넓은 차양
   const hall = rect(36, -13, 46.5, 13); mass(m, hall, -2, 0, "jcBase", { roof: null }); mass(m, hall, 0, 7.4, "jcHall", { roof: "roof" }); m.prism(rect(35, -15, 50.5, 15), 7.4, 8.5, "jcWhite", "jcWhite", { under: WHITE }); m.solid(hall, 8); for (const b of [-13.6, -4.6, 4.6, 13.6]) m.column(49.6, b, 0.24, -1, 7.5, STEEL);
   m.sign("장충체육관", 50.6, 0, 8.9, 0, 2.6, { ink: "#3C6478", glow: 2.6, most: 24 }); m.sign("JANGCHUNG ARENA", 50.62, 0, 7.6, 0, 0.75, { ink: "#33515F", glow: 1.4, most: 24 }); for (const s of [-8, 0, 8]) if (!m.lod) m.pool(49, s, 9, 0.8);
-  m.wash([39, -13], [39, 13], 5.5, 11.6, "cool", { power: 0.4 });
+  m.wash([39, -13], [39, 13], 5.5, 11.6, "white", { power: 0.4 });
 }
 
 // ── 신라호텔: 언덕 위의 붉은 갈색 판, 앞에 검은 기와를 얹은 로비 ──
