@@ -1,12 +1,13 @@
 // 3D 임장에서 내가 조종하는 사람: 어깨가 벌어진 근육질의 남자. 몸에 붙는 티에 짧은 재킷, 카고바지, 목이 높은 운동화.
 // 몸과 옷과 동작은 scripts/build_hero.py 로 묶은 tour/hero.bin 에서 읽는다(CC0, Quaternius). 걷고 뛰고 뛰어오르는 것은 그 동작을 섞고,
-// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다. 만화처럼 끊어지는 명암과 외곽선으로 그린다.
-import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, ShaderMaterial, SRGBColorSpace, Vector3 } from "./vendor/three.js?v=188c";
-import { air, dress } from "./tour-air.js?v=20261226rain2";
-import { blob, cel, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226rain2";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226rain2";
-import { soon } from "./tour-tier.js?v=20261226rain2";
-import { rgb } from "./tour-world.js?v=20261226rain2";
+// 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다.
+// 살갗의 땀구멍과 옷의 주름은 MakeHuman의 CC0 자료에서 옮겨 그림 두 장에 담았다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
+import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, Vector3 } from "./vendor/three.js?v=188c";
+import { dress } from "./tour-air.js?v=20261226rain3";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226rain3";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261226rain3";
+import { easel, soon, tier } from "./tour-tier.js?v=20261226rain3";
+import { rgb } from "./tour-world.js?v=20261226rain3";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -21,10 +22,11 @@ export function handlebar({ bank = 0 }, s, want) {
 // ── 자료 ────────────────────────────────────────────────────
 
 let kept = null;
+const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261226real1`, import.meta.url).href; });
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261225y", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
-  new Promise((done, fail) => { const picture = new Image(); picture.onload = () => done(picture); picture.onerror = () => fail(new Error("hero.webp")); picture.src = new URL("./tour/hero.webp?v=20261225y", import.meta.url).href; }),
-]).then(([raw, picture]) => ({ ...unpack(raw), picture })).catch((e) => { kept = null; throw e; }));
+  fetch(new URL("./tour/hero.bin?v=20261226real1", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  picture("hero.webp"), picture("hero-fine.webp"),
+]).then(([raw, picture, fine]) => ({ ...unpack(raw), picture, fine })).catch((e) => { kept = null; throw e; }));
 
 function unpack(raw) {
   const long = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))), base = 4 + long, KIND = { i2: Int16Array, i1: Int8Array, u2: Uint16Array, u1: Uint8Array, u4: Uint32Array };
@@ -62,6 +64,7 @@ const hold = (v, a, b) => Math.min(b, Math.max(a, v)), drift = (a, b, rate, dt) 
 
 // ── 걸음 ────────────────────────────────────────────────────
 
+const STEEP = 1.2; // hero-fine.webp에 담은 가장 가파른 기울기(build_hero.py와 같다)
 const GAITS = ["walk", "jog", "sprint"], TURN = Math.PI * 2, LEAP = [6, 27, 0.717]; // 뛰어오르는 동작에서 발이 떨어지고 닿는 장면, 제자리에서 뛸 때 떠 있는 시간(초)
 const share = (speed) => { const run = ease(1.5, 3.4, speed), dash = ease(4.6, 7.2, speed); return [1 - run, run * (1 - dash), dash]; };
 
@@ -70,88 +73,157 @@ const share = (speed) => { const run = ease(1.5, 3.4, speed), dash = ease(4.6, 7
 const BONES_HEAD = (n) => /* glsl */ `
 attribute vec4 aJoint, aWeight, aTag; attribute vec2 aUv;
 uniform sampler2D uBones; uniform vec4 uHide, uMood; uniform vec3 uSway; // uMood: 감은 눈, 찌푸림, 미소, 곁눈질
-varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
+varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm; varying vec3 vWay;
 mat4x3 boneAt(float b) { int o = int(b + .5) * 3; vec4 r0 = texelFetch(uBones, ivec2(o, 0), 0), r1 = texelFetch(uBones, ivec2(o + 1, 0), 0), r2 = texelFetch(uBones, ivec2(o + 2, 0), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
 mat4x3 skinAt() { return boneAt(aJoint.x) * aWeight.x + boneAt(aJoint.y) * aWeight.y + boneAt(aJoint.z) * aWeight.z + boneAt(aJoint.w) * aWeight.w; }
 uniform float uTime;`;
 const MOVE = /* glsl */ `
 vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
 if (rest_.z > .03 && rest_.y > 1.6 && rest_.y < 1.78) { // 눈썹과 입가의 표정
-  float s = sign(rest_.x), b = abs(rest_.x), brow = aTag.x * 255. > 1.5 && aTag.x * 255. < 2.5 ? 1. : 0.;
+  float s = sign(rest_.x), b = abs(rest_.x), brow = aTag.x < .002 ? smoothstep(.013, .004, abs(rest_.y - 1.7365)) * smoothstep(.072, .058, b) : 0.; // 눈썹은 살갗에 그려져 있다
   rest_.y += brow * uMood.y * mix(-.0055, .0015, smoothstep(.008, .055, b)); rest_.x -= brow * s * uMood.y * .002;
   if (aTag.x < .002) { vec2 m = vec2(b - .026, rest_.y - 1.638) / vec2(.014, .01); float k = exp(-dot(m, m)) * uMood.z; rest_ += vec3(s * .0015, .0034, -.0008) * k; }
 }
-mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.); vRest = rest_; vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vArm = smoothstep(.2, .3, abs(rest_.x));
-{ float k = aTag.y; k *= k; transformed += uSway * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(uSway) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`; // 옷자락과 머리카락은 늦게 따라온다
+mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.); vRest = rest_; vWay = mat3(skin) * vec3(0., .5, .85);
+#ifdef USE_INSTANCING
+vWay = mat3(instanceMatrix) * vWay;
+#endif
+ vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vArm = smoothstep(.2, .3, abs(rest_.x));
+{ float k = aTag.y; k *= k * (vPart > 5.5 && vPart < 6.5 ? mix(1., .3, smoothstep(.0, .07, rest_.z)) : 1.); transformed += uSway * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(uSway) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`; // 옷자락과 머리카락은 늦게 따라온다
 
 const HEAD = /* glsl */ `
-varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm;
-uniform sampler2D uSkin; uniform vec4 uHide, uMood; float hairy = 0., gloss = 0., flesh = 0., still = 0.;
-float seam(float d, float w, float px) { return 1. - smoothstep(w, w + px, abs(d)); }`;
-const hide = (gone) => /* glsl */ `
-int part = int(vPart + .5);
-if (${gone}) discard;
-if ((part == 0 || part == 9) && abs(vRest.x) > .712 && (vRest.x > 0. ? uHide.x : uHide.y) > .5) discard; // 총을 쥔 손은 따로 그린다`;
-const COLOR = /* glsl */ `${hide("uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)")} // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
+varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm; varying vec3 vWay;
+uniform sampler2D uSkin, uFine; uniform vec4 uHide, uMood; int part; vec3 grain; float metal = 0., along_ = 0.;
+float seam(float d, float w, float px) { return 1. - smoothstep(w, w + px, abs(d)); }
+float knit(vec2 q) { return sin(q.x) * sin(q.y); }`;
+const COLOR = /* glsl */ `
+part = int(vPart + .5);
+if (uHide.z > .5 && (vArm < .5 || uHide.z > 1.5)) discard; // 1인칭에서는 두 팔만 보이거나(1), 그림자만 남는다(2)
+if ((part == 0 || part == 9) && abs(vRest.x) > .712 && (vRest.x > 0. ? uHide.x : uHide.y) > .5) discard; // 총을 쥔 손은 따로 그린다
+if ((part == 4 || part == 8 || (part == 5 && vRest.y > .985)) && (vRest.z < -.01 || abs(vRest.x) > .142)) discard; // 재킷이 늘 덮는 곳은 비집고 나오지 않게 그리지 않는다
+vec4 ink = texture2D(uSkin, vUv2); grain = part == 1 || part == 2 || part == 3 || part > 6 ? vec3(.5, .5, 1.) : texture2D(uFine, vUv2).rgb;
+if (part == 3) { float sharp = (ink.a - .4) / max(fwidth(ink.a), .02) + .5; if (sharp < .5) discard; }
 vec3 p = vRest, c; p.y -= .02;
-float a = abs(p.x), px = length(fwidth(p)) * .6;
+vec2 dent = vec2(0.); // 천의 올과 박음질이 만드는 기울기(가로, 위)
+float a = abs(p.x), px = length(fwidth(p)) * .6, near_ = smoothstep(.0011, .0003, px);
+float dust = texture2D(uNoise, p.xy * 3.1 + p.z * 2.3).r - .5, fuzz = texture2D(uNoise, p.xy * 23. + p.zx * 17.).a - .5;
 if (part == 0) {
-  c = texture2D(uSkin, vUv2).rgb;
-  c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .82) * vec3(1.5, 1.42, 1.4);
-  c = min(c, vec3(.86, .66, .55));
-  if (p.y > 1.7 && a < .1) c = mix(c, ${rgb("#2A1E1A")}, smoothstep(1.735, 1.755, p.y + .35 * max(0., -p.z)) * .85); // 머리카락 밑의 두피
-  flesh = 1.; gloss = 1.;
+  c = ink.rgb; c *= c * (c * .305306011 + .682171111) + .012522878; // 그림은 눈에 보이는 밝기로 적혀 있다
 } else if (part == 1) {
-  vec2 e = vUv2 - .5, o = e; e.x -= uMood.w; float r = length(e);
-  c = mix(vec3(.80, .78, .76), vec3(.52, .47, .47), smoothstep(.1, .24, r));
-  vec3 iris = mix(${rgb("#8A5327")}, ${rgb("#2E160B")}, smoothstep(-.09, .08, e.y * -1.)); // 위는 그늘지고 아래는 맑다
-  c = mix(c, iris, smoothstep(.112, .104, r));
-  c = mix(c, vec3(.02, .012, .01), max(smoothstep(.048, .042, r), smoothstep(.09, .1, r) * smoothstep(.116, .108, r)));
-  c = mix(c, vec3(1.3), smoothstep(.026, .02, length(e - vec2(.035, -.042))));
-  c *= mix(.55, 1., smoothstep(-.11, -.05, o.y));
+  vec2 e = vUv2 - .5, o = e; e.x -= uMood.w; float r = length(e), turn_ = atan(e.y, e.x);
+  c = mix(vec3(.62, .57, .54), vec3(.42, .30, .27), smoothstep(.11, .25, r));
+  float ray = .5 + .5 * sin(turn_ * 23. + sin(turn_ * 7.) * 2.);
+  vec3 iris = mix(${rgb("#6E4325")}, ${rgb("#301A0E")}, .35 + .4 * ray - .3 * smoothstep(.085, .05, r)) * mix(.65, 1.25, smoothstep(.05, -.07, -e.y));
+  c = mix(c, iris, smoothstep(.1, .09, r));
+  c = mix(c, vec3(.012, .008, .007), max(smoothstep(.042, .036, r), .75 * smoothstep(.074, .094, r) * smoothstep(.106, .094, r)));
+  c *= mix(.32, 1., smoothstep(-.12, -.035, o.y));
+  c = mix(c, vec3(1.1), smoothstep(.02, .012, length(e - vec2(.034, -.04)))); // 눈에 맺힌 빛
   float lid = o.y - mix(-.2, .1, uMood.x) - .9 * o.x * o.x; // 눈꺼풀이 위에서 내려온다
-  float shut = smoothstep(.006, -.006, lid); c = mix(c, vec3(.40, .22, .15), shut); flesh = shut; c = mix(c, vec3(.03, .015, .012), smoothstep(.022, .014, abs(lid)) * step(.02, uMood.x));
-  still = 1. - shut;
-} else if (part == 2) { c = ${rgb("#1C1310")}; still = .6; }
-else if (part == 3) { c = mix(${rgb("#100C0B")}, ${rgb("#34261F")}, smoothstep(.35, .8, vUv2.x)); hairy = 1.; }
-else if (part == 4) {
-  c = ${rgb("#2A2D34")};
-  float neck = length((p.xz - vec2(0., .0)) * vec2(1., .8));
-}
+  float shut = smoothstep(.006, -.006, lid); c = mix(c, vec3(.42, .225, .145), shut); c = mix(c, vec3(.03, .015, .012), smoothstep(.022, .014, abs(lid)) * step(.02, uMood.x));
+  metal = 1. - shut;
+} else if (part == 2) c = ${rgb("#1B1310")};
+else if (part == 3) { c = mix(${rgb("#120D0B")}, ${rgb("#2E211B")}, smoothstep(.12, .8, ink.g)); along_ = ink.g; }
+else if (part == 4) { c = ${rgb("#2C2F36")} * (1. + .3 * dust + .35 * fuzz); dent = vec2(sin(p.x * 5200.) * .16, 0.) * near_; }
 else if (part == 5) {
-  c = ${rgb("#454B59")};
-  float out_ = a - .115; // 바깥 옆선과 주머니
-  c = mix(c, ${rgb("#1D2028")}, .75 * seam(p.z + .036, .0012, px) * step(.13, a) * step(.1, p.y));
-  if (a > .128 && p.y > .585 && p.y < .79) { vec2 q = abs(vec2(p.z + .035, p.y - .688)) - vec2(.05, .087); float box = max(q.x, q.y); c = mix(c, ${rgb("#1D2028")}, .8 * seam(box, .0014, px)); c = mix(c, ${rgb("#1D2028")}, .8 * seam(p.y - .742, .0014, px) * step(box, 0.)); c = mix(c, ${rgb("#C8923C")}, step(length(vec2(p.z + .035, p.y - .752)), .006)); }
-  c *= mix(.72, 1., smoothstep(.105, .15, p.y));
+  c = ${rgb("#464C59")};
+  float twill = sin((p.y * 1.7 + (abs(p.z + .04) > abs(a - .115) ? p.x : p.z)) * 3600.);
+  c *= 1. + .32 * dust + .3 * fuzz + .1 * twill * near_; dent.y = twill * .14 * near_;
+  c *= 1. + .16 * smoothstep(.3, .75, abs(p.y - .52) < .13 ? 1. - abs(p.y - .52) / .13 : 0.) * smoothstep(-.03, .05, p.z); // 무릎은 조금 바랬다
+  float side_ = p.z + .036, on_ = step(.13, a) * step(.1, p.y); // 바깥 옆선과 주머니
+  c *= 1. - .55 * on_ * seam(side_, .0009, px); c = mix(c, c * 1.5, .5 * on_ * near_ * seam(side_ - .005, .0005, px) * step(.35, fract(p.y * 260.)));
+  if (a > .12) c *= 1. - .35 * smoothstep(.012, 0., abs(p.y - .594)) * step(p.y, .601) * step(abs(p.z + .035), .05); // 주머니 밑의 그늘
+  if (a > .128 && p.y > .585 && p.y < .79) {
+    vec2 q = abs(vec2(p.z + .035, p.y - .688)) - vec2(.05, .087); float box = max(q.x, q.y), in_ = step(box, 0.), flap = p.y - .742;
+    c *= 1. - .6 * seam(box, .0012, px); c *= 1. - .6 * seam(flap, .0012, px) * in_; c *= 1. - .22 * smoothstep(.0, -.012, flap) * smoothstep(-.03, -.002, flap) * in_;
+    float stitch = max(seam(box + .005, .0005, px), seam(flap - .005, .0005, px) * in_) * step(.35, fract((q.x > q.y ? p.y : p.z) * 260.)); c = mix(c, c * 1.6, .55 * stitch * near_);
+    float stud = length(vec2(p.z + .035, p.y - .752)); if (stud < .006) { c = ${rgb("#9A7A45")} * mix(.5, 1., smoothstep(.006, .004, stud)); metal = 1.; }
+  }
+  c *= mix(.62, 1., smoothstep(.105, .17, p.y));
 }
 else if (part == 6) {
-  float raglan = a - .238 + .6 * (p.y - 1.29); // 목에서 겨드랑이로 비스듬히 달린 소매
-  c = mix(${rgb("#ECE8DF")}, ${rgb("#222D48")}, smoothstep(-px, px, raglan) * step(1.29, p.y));
-  c = mix(c, ${rgb("#D09A3E")}, step(1.29, p.y) * smoothstep(.004 + px, .004, abs(raglan)));
-  if (p.z < -.02 && p.y > 1.12 && p.y < 1.34) { float v_ = p.y - 1.17 - a * .75; c = mix(c, ${rgb("#222D48")}, smoothstep(px, -px, abs(v_ - .05) - .011) * step(a, .115)); c = mix(c, ${rgb("#D09A3E")}, smoothstep(px, -px, abs(v_ - .02) - .0045) * step(a, .115)); } // 등판의 꺾인 두 줄
-  float rib = .82 + .18 * smoothstep(.2, .5, abs(fract((a > .3 ? atan(p.y - 1.455, p.z + .07) * 14. : (atan(p.x, p.z) * 26.))) - .5) * 2.);
-  if (a > .386 || p.y < .945 || (p.y > 1.512 && a < .13)) c = ${rgb("#1B2338")} * mix(1., rib, smoothstep(.004, .001, px)); // 시보리
-  c = mix(c, ${rgb("#D09A3E")}, max(seam(a - .386, .0022, px) * step(.3, a), seam(p.y - .945, .0022, px) * step(a, .3)));
-  if (!gl_FrontFacing) c = ${rgb("#A94A26")}; // 안감
+  float raglan = a - .238 + .6 * (p.y - 1.29), up = step(1.29, p.y), arm_ = smoothstep(-px, px, raglan) * up; // 목에서 겨드랑이로 비스듬히 달린 소매
+  c = mix(${rgb("#D9D3C6")}, ${rgb("#1E2A47")}, arm_);
+  c *= 1. + mix(.2, .34, arm_) * dust + .34 * fuzz; // 모직의 보풀
+  c *= 1. - .45 * up * seam(abs(raglan) - .0052, .0008, px);
+  float cord = up * smoothstep(.0036 + px, .0036, abs(raglan)); c = mix(c, ${rgb("#B8873A")} * (1. + .25 * fuzz), cord); dent.x += cord * clamp(raglan / .0036, -1., 1.) * .5 * near_ * sign(p.x);
+  if (p.z < -.02 && p.y > 1.12 && p.y < 1.34) { float v_ = p.y - 1.17 - a * .75; c = mix(c, ${rgb("#1E2A47")} * (1. + .4 * fuzz), smoothstep(px, -px, abs(v_ - .05) - .011) * step(a, .115)); c = mix(c, ${rgb("#B8873A")} * (1. + .4 * fuzz), smoothstep(px, -px, abs(v_ - .02) - .0045) * step(a, .115)); c *= 1. - .35 * step(a, .117) * max(seam(abs(v_ - .05) - .0118, .0006, px), seam(abs(v_ - .02) - .0052, .0006, px)); } // 등판의 꺾인 두 줄은 덧댄 천이다
+  float q = (a > .3 ? atan(p.y - 1.455, p.z + .07) * 14. : atan(p.x, p.z) * 26.), rib = .5 + .5 * cos(q * 6.2832), fine_ = smoothstep(.004, .001, px);
+  float cuff = max(max(step(.386, a), step(p.y, .945)), step(1.512, p.y) * step(a, .13));
+  if (cuff > .5) { c = ${rgb("#18203A")} * mix(.9, .55 + .6 * rib, fine_) * (1. + .3 * fuzz); dent.x += sin(q * 6.2832) * .5 * fine_; } // 시보리
+  c = mix(c, ${rgb("#B8873A")}, max(seam(a - .389, .0018, px) * step(.3, a), seam(p.y - .941, .0018, px) * step(a, .3)));
+  if (p.z > .0 && a < .2) { // 앞섶: 안으로 접어 박은 단과 똑딱단추
+    float edge = a - (.062 + .05 * smoothstep(1.45, .95, p.y) - .02 * smoothstep(1.47, 1.55, p.y));
+    c *= 1. - .3 * seam(edge - .021, .0006, px) * step(cuff, .5);
+    float row_ = (p.y - .975) / .098, k = floor(row_ + .5); vec2 s_ = vec2(edge - .0105, (row_ - k) * .098); float stud = length(s_);
+    if (k > -.5 && k < 5.5 && stud < .0062) { c = ${rgb("#A88B55")} * mix(.45, 1., smoothstep(.0062, .0045, stud)); metal = 1.; dent = vec2(s_.x * sign(p.x), s_.y) / .0062 * .8; }
+  }
+  if (!gl_FrontFacing) { c = ${rgb("#7E3A22")} * (1. + .3 * dust); dent = vec2(0.); } // 안감
 }
 else if (part == 7) {
-  float top = .033 + .008 * smoothstep(.09, .14, p.z);
-  float y = vRest.y;
-  c = ${rgb("#ECE8DF")};
-  if (y > top) c = y > .15 ? ${rgb("#22304F")} : ${rgb("#2A2D34")};
-  if (y > top && p.z > .085) c = ${rgb("#ECE8DF")};
-  c = mix(c, ${rgb("#D09A3E")}, seam(y - .15, .0035, px));
-  if (y > .07 && p.z > -.06 && p.z < .07 && abs(a - .122) < .024) c = mix(c, ${rgb("#ECE8DF")}, smoothstep(.34, .22, abs(fract((p.z - y * .8) * 48.) - .5))); // 끈
-  if (y < .011) c = ${rgb("#22304F")};
+  float y = vRest.y, top = .033 + .008 * smoothstep(.09, .14, p.z), f = a - .122;
+  vec3 rubber = ${rgb("#D3CEC2")} * (1. + .25 * dust), canvas = (y > .15 ? ${rgb("#1E2A47")} : ${rgb("#26292F")}) * (1. + .3 * dust + .4 * fuzz);
+  float weave = knit(vec2(p.z, y + a) * 2600.); canvas *= 1. + .16 * weave * near_;
+  c = y > top ? canvas : rubber;
+  if (y > top && p.z > .085) { c = rubber; metal = .12; c *= 1. - .3 * seam(p.z - .0865, .0012, px); }
+  c *= 1. - .5 * seam(y - top, .0011, px); // 밑창과 천의 이음
+  c = mix(c, ${rgb("#1E2A47")}, seam(y - top + .009, .0016, px) * step(y, top));
+  c = mix(c, ${rgb("#B8873A")}, seam(y - .15, .0028, px));
+  if (y > .07 && p.z > -.06 && p.z < .07 && abs(f) < .026) { // 혀와 끈
+    float l = fract((p.z - y * .8) * 44.) - .5, lace = smoothstep(.3, .2, abs(l)); c = mix(c * .8, ${rgb("#D3CEC2")} * (1. - .35 * abs(l) * 3.) * (.92 + .12 * sin(f * 3500.) * near_), lace * step(abs(f), .022));
+    c = mix(c, ${rgb("#8F8468")}, smoothstep(.0032, .0022, length(vec2(abs(f) - .0235, l / 44.))));
+  }
+  c *= mix(.72, 1., smoothstep(.0, .03, y));
+  if (y < .011) c = ${rgb("#1B2338")};
 }
-else if (part == 8) { c = ${rgb("#4A2E1E")}; if (p.z > .06 && a < .026) { c = ${rgb("#D8B25A")}; gloss = 2.; if (a < .017 && abs(p.y - .985) < .009) c = ${rgb("#4A2E1E")}; } }
-else { c = ${rgb("#1E2026")}; c = mix(c, ${rgb("#D09A3E")}, seam(a - .722, .003, px)); }
-diffuseColor.rgb = c;`;
+else if (part == 8) { c = ${rgb("#3B2417")} * (1. + .35 * dust + .2 * fuzz); c *= 1. - .3 * seam(abs(p.y - .985) - .0145, .0006, px); metal = .22; if (p.z > .06 && a < .026) { c = ${rgb("#A58A55")}; metal = 1.; if (a < .017 && abs(p.y - .985) < .009) { c = ${rgb("#2E1C12")}; metal = .22; } } }
+else { c = ${rgb("#191A1E")} * (1. + .5 * dust + .5 * fuzz); c = mix(c, ${rgb("#B8873A")}, seam(a - .722, .0022, px)); c *= 1. - .4 * seam(a - .748, .0007, px); metal = .06; } // 가죽
+diffuseColor.rgb = max(c, 0.);
+open = grain.b * mix(.4, 1., smoothstep(.1, .85, vShine));
+sunny = mix(.75, 1., smoothstep(.0, .5, vShine));
+if (part != 1 && part != 2) { // 땀구멍, 주름, 천의 올, 머리카락의 결
+  vec3 face_ = normalize((vec4(normalize(vNormal), 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.);
+  vec3 dx_ = dFdx(vAt), dy_ = dFdy(vAt), r1 = cross(dy_, face_), r2 = cross(face_, dx_); vec2 w = vUv2;
+  if (part > 6) w = vec2(part == 7 ? vRest.z : vRest.x, -vRest.y);
+  vec2 ux = dFdx(w), uy = dFdy(w); vec3 T = r1 * ux.x + r2 * uy.x, B = r1 * ux.y + r2 * uy.y;
+  float l = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+  vec2 g = (grain.xy * 2. - 1.) * ${STEEP} * (part == 0 ? .8 : part == 3 || part > 6 ? 0. : 1.) + dent + (part > 3 ? vec2(fuzz, -fuzz) * .3 * near_ : vec2(0.));
+  if (dot(T, T) + dot(B, B) > 1e-16) bent = normalize(face_ + (T * g.x - B * g.y) * l);
+}`;
 
-const LIGHT = cel("(vUv2.x - .6) * .12"); // 시민과 같은 명암
+// 사람다운 빛: 살은 그늘의 가장자리로 붉은빛이 번지고 기름기가 돌며, 머리카락은 결을 따라, 쇠와 가죽과 눈은 또렷하게 빛난다
+const LIGHT = /* glsl */ `{ vec3 v = normalize(cameraPosition - vAt), n = normalize((vec4(normal, 0.) * viewMatrix).xyz), h = normalize(v + uSun);
+  float facing = dot(n, uSun), nv = max(dot(n, v), 0.), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.), whole = max(dot(uSunColor, vec3(.333)), 1e-3);
+  float shade = facing > .02 ? clamp(dot(sunHit, vec3(.333)) / (whole * max(facing, .02)), 0., 1.) : 0., skim = pow(1. - nv, 5.);
+  outgoingLight *= mix(1.32, 1., max(smoothstep(0., .3, facing) * shade, uNight)); // 그늘에서도 사람은 배경보다 조금 밝게 선다
+  outgoingLight *= mix(1., .82 + .28 * n.y, uNight); outgoingLight /= 1. + .9 * uNight * dot(outgoingLight, vec3(.333)); // 가로등은 위에서 비추고, 바로 밑에서도 살이 하얗게 날아가지 않는다
+  vec3 sky = mix(uHorizon * .5, uHorizon, clamp(n.y * .5 + .5, 0., 1.));
+  if (part == 0) {
+    outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * uSunColor * shade * smoothstep(.02, .1, facing) * vec3(.1, .03, .014) * exp(-3.5 * max(facing, 0.));
+    float f = .028 + .97 * pow(1. - vh, 5.);
+    outgoingLight += uSunColor * shade * max(facing, 0.) * f * (pow(nh, 22.) * .7 + pow(nh, 90.) * 1.) * smoothstep(.04, .2, diffuseColor.r);
+    outgoingLight += sky * (.01 + .16 * skim) * open;
+  } else if (part == 1) {
+    outgoingLight += (uSunColor * shade * pow(nh, 420.) * 1.4 + sky * (.03 + .25 * skim)) * metal;
+  } else if (part == 3) {
+    vec3 w = vWay - n * dot(n, vWay); w /= max(length(w), 1e-4); float s = dot(w, h), t = dot(w, normalize(h + n * .3)), k = smoothstep(.15, .8, along_);
+    outgoingLight += (uSunColor * shade * max(facing + .25, 0.) * (pow(max(1. - s * s, 0.), 60.) * vec3(.0052, .0043, .0037) + vec3(1., .72, .5) * pow(max(1. - t * t, 0.), 14.) * .005) + sky * .013) * (.45 + .75 * k) * open;
+  } else if (metal > .5) outgoingLight = outgoingLight * .55 + diffuseColor.rgb * (sky * 1.1 + uSunColor * shade * pow(nh, 50.) * 2.2);
+  else {
+    outgoingLight += (diffuseColor.rgb * .5 + .015) * sky * skim * open * smoothstep(.3, .9, vShine); // 천의 보풀에 걸리는 빛
+    outgoingLight += (uSunColor * shade * max(facing, 0.) * pow(nh, 34.) * .3 + sky * (.05 + .3 * skim)) * metal * open; // 가죽과 고무
+  }
+}`;
 
-const INK = /* glsl */ `part == 0 ? vec3(.10, .032, .02) : part == 3 || part == 2 ? vec3(.008, .005, .004) : part == 6 ? vec3(.035, .036, .05) : part == 7 ? vec3(.02, .02, .026) : vec3(.008, .009, .014)`;
+// 기기가 버틸 만큼 줄인 그림
+function fitted(picture, wide) {
+  if (picture.width <= wide) return picture;
+  const c = easel();
+  c.width = c.height = wide;
+  const x = c.getContext("2d");
+  x.imageSmoothingQuality = "high";
+  x.drawImage(picture, 0, 0, wide, wide);
+  return c;
+}
 
 // ── 사람 ────────────────────────────────────────────────────
 
@@ -159,7 +231,7 @@ const PROC = { pelvis: 0, spine_03: 1, Head: 2, clavicle_l: 1, clavicle_r: 1, up
 
 export class Hero {
   constructor(data) {
-    const { bones, parent, bind, rest, lower, mesh, clips, picture } = data, n = bones.length;
+    const { bones, parent, bind, rest, lower, mesh, clips, picture, fine } = data, n = bones.length;
     Object.assign(this, { names: bones, parent, bind, rest, lower, clips, n, frames: [] });
     this.at = Object.fromEntries(bones.map((name, i) => [name, i]));
     this.offset = rest.map((v, i) => (parent[i] < 0 ? v : less(v, rest[parent[i]])));
@@ -177,8 +249,9 @@ export class Hero {
     this.values = new Float32Array(this.wide * 4);
     this.bones = new DataTexture(this.values, this.wide, 1, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    this.skin = soon(new CanvasTexture(picture));
-    Object.assign(this.skin, { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+    const paint = (p, wide) => Object.assign(soon(new CanvasTexture(fitted(p, wide))), { flipY: false, anisotropy: 4, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+    this.skin = paint(picture, tier.body);
+    this.fine = paint(fine, tier.body);
     this.sway = new Vector3();
     this.reset();
 
@@ -190,7 +263,7 @@ export class Hero {
     };
     this.hide = { value: [0, 0, 0, 0] };
     this.mood = { value: [0, 0, 0, 0] };
-    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin } }, head = BONES_HEAD(n);
+    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin }, uFine: { value: this.fine } }, head = BONES_HEAD(n);
     const material = dress(new MeshLambertMaterial(), "hero", { uniforms, vertexHead: head, vertex: MOVE, head: HEAD, color: COLOR, light: LIGHT }), move = material.onBeforeCompile;
     material.side = 2;
     material.onBeforeCompile = (s) => {
@@ -202,27 +275,7 @@ export class Hero {
     this.shadow = own(new InstancedMesh(this.herd.mesh.geometry, flatShadow("hero-shadow", uniforms, head, MOVE), 1), 8);
     this.shadow.receiveShadow = true;
     this.blob = own(blob(1), 7);
-    // 외곽선: 같은 몸을 조금 부풀려 뒷면만 그린다. 멀어져도 화면에서 비슷한 굵기로 보인다. side 1은 뒷면(BackSide)이다
-    this.line = own(new InstancedMesh(this.herd.mesh.geometry, new ShaderMaterial({
-      side: 1, uniforms: { ...uniforms, uTime: air.uTime, uNight: air.uNight },
-      vertexShader: `${head}
-        void main() {
-          vec3 transformed; ${MOVE}
-          vec3 out_ = normalize(mat3(instanceMatrix) * (mat3(skin) * normal)), at = (instanceMatrix * vec4(transformed, 1.)).xyz;
-          float far = -(viewMatrix * vec4(at, 1.)).z, thin = vPart < .5 && rest_.z > .03 && rest_.y > 1.58 ? .35 : vPart > .5 && vPart < 1.5 ? 0. : vPart > 1.5 && vPart < 2.5 ? .2 : 1.; // 얼굴 안쪽에는 선이 서지 않게
-          at += out_ * .0019 * clamp(far / 3., .35, 4.) * thin;
-          gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
-          gl_Position.z += .0011 * gl_Position.w * clamp(3. / far, .2, 2.); // 살짝 뒤로 물려 안쪽의 잔선을 숨긴다
-        }`,
-      fragmentShader: `uniform float uNight; uniform vec4 uHide; varying vec3 vRest; flat varying float vPart; varying float vArm;
-        void main() { ${hide("uHide.z > .5")}
-          if (part == 1) discard;
-          gl_FragColor = vec4((${INK}) * (1. - .7 * uNight), 1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }`,
-    }), 1));
-    this.group = [this.herd.mesh, this.line, this.shadow, this.blob];
+    this.group = [this.herd.mesh, this.shadow, this.blob];
   }
 
   reset() { Object.assign(this, { act: null, acting: 0, plant: 0, acted: null, from: null, done: "", since: 1, tick: 0, look: { wait: 2, shut: 0, turn: 1, to: 0 }, own: 0, clock: 0, up: 0, flown: 0, gone: 9, grip: 0, pace: 0, stand: 1, pins: [0, 1].map(() => ({ on: false, x: 0, y: 0, off: [0, 0] })), drag: [0, 0, 0], pull: [0, 0, 0], was: null }); this.sway?.set(0, 0, 0); }
@@ -331,7 +384,7 @@ export class Hero {
       this.herd.add(p.x, p.h, p.y, p.size || 1, p.turn);
     }
     this.herd.done();
-    this.blob.count = this.shadow.count = this.line.count = this.herd.mesh.count;
+    this.blob.count = this.shadow.count = this.herd.mesh.count;
     this.bones.needsUpdate = true;
   }
 

@@ -21,9 +21,13 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 - **알림**: 신규 매물, 최저가 하락, 실거래 소식 모음
 - **설정**: 알림 받을 단지(세대수 상위 N개 + 관심 단지), 종류, 조용한 시간, 받는 곳(윈도우, 텔레그램, 디스코드)
 
-폰에서는 `web_mobile/` 화면이 열린다. 탭은 홈(급매 TOP 10 표, 지도, 카드), 꿀매물(구별 표), 히트맵, 리포트, 관심, 지수다. 메뉴 가운데의 임장을 누르면
+폰에서는 `web_mobile/` 화면이 열린다. 탭은 홈(TOP 10 표, 지도, 카드), 꿀매물(구별 표), 히트맵, 리포트, 관심, 지수다. 메뉴 가운데의 임장을 누르면
 3D 화면이 따로 열린다.
 
+- **TOP 10**: 호가를 받지 않는 동안에는 최근 45일 실거래가 그 단지의 앞선 6개월 중간값보다 많이 싼 순서다. 직거래와 4층 이하는
+  빼고, 견줄 거래가 둘은 있어야 한다. `내가 적은 호가`를 누르면 직접 적은 호가 가운데 마지막 실거래보다 싼 곳이 나온다.
+- **관심**: 단지마다 네이버를 열어 눈으로 본 최저 호가와 매물 수를 적는다. 하루에 하나씩 남고, 지도, 카드, 급매 계산, 트랜드에 바로 들어간다.
+  단지 창에서도 적을 수 있다.
 - **지도**: 지하철 노선과 역이 함께 보이고, 단지를 고르면 가장 가까운 역까지의 도보 시간이 나온다. 도보 시간은 단지 중심에서
   가장 가까운 출구까지의 직선거리에 1.3을 곱해 시속 4km로 걷는다고 어림한 값이다.
 - **꿀매물**: 저층이 아니면서 실거래보다 싼 매물. 무엇과 비교할지는 표에서 고른다.
@@ -74,7 +78,16 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 ## 데이터
 
 > **2026-12-26부터 호가 수집은 멈춰 있다.** 리치고가 자동 수집을 허용하지 않는다고 답한다(HTTP 403). 화면의 호가는 12월 24일 것이다.
-> 허락을 받은 뒤 환경 변수 `NAVERLAND_COLLECT=1` 을 주면 다시 돈다.
+> 허락을 받은 뒤 환경 변수 `NAVERLAND_COLLECT=1` 을 주면 다시 돈다. 그동안 호가는 직접 적고(관심 탭), 서울 실거래는 서울시에서 받는다.
+
+리치고가 AI용으로 여는 [무료 창구](https://m.richgo.ai/developers/mcp.html)에서 받는 부분은 만들어 두고 꺼 놓았다(`server/richgo_offers.py`).
+안내문이 화면을 만들려면 유료 API를 쓰라고 하기 때문이다. 리치고가 허락하면 Railway의 환경 변수 `NAVERLAND_RICHGO_PERMIT`에 허락받은 날(예:
+`2026-12-30`)을 넣는다. 서울은 하루 3번(8:10, 14:10, 20:10), 경기는 1번(15:30), 10분에 40회 이하로 단지마다 한 번씩 묻는다. 거절을 받으면 완전히
+멈추고, 그 뒤에는 날짜를 새로 넣어야 다시 켜진다. 까닭은 `/api/status`의 `richgo.refused`에 나온다. 이렇게 받은 호가는 지수 계산에는 아직 들어가지 않는다.
+
+서울 실거래는 [서울시 부동산 실거래가 정보](https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do)(이용허락범위 제한 없음, 인증키 없음)를
+하루 두 번까지 읽는다. 최근 석 달을 다시 읽어 늦게 신고된 거래를 더하고 해제된 거래를 뺀다. 어느 지번이 어느 단지인지는
+`complexes_lots.json`에 있고 `python scripts\build_lots.py`로 만든다. 경기도 거래는 국토교통부 인증키가 있어야 해서 12월 22일에 멈춰 있다.
 
 [리치고](https://m.richgo.ai)의 공개 API를 쓴다. 평형별로 **가격대마다 매물이 몇 건인지**를 저장해 두고
 직전 기록과 비교해서 변화를 찾는다.
@@ -121,7 +134,7 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
 | `tour-rain.js` | 비 오는 날의 빗줄기, 바닥에 튀는 물방울, 시민의 우산. 젖은 길에 비치는 빛과 흐린 하늘은 `tour-air.js`에 있다 |
 | `tour-strew.js`, `tour-clutter.js` | 골목의 살림살이: 화분, 라바콘, 주차금지 표지, 의류수거함, 음식물 수거통, 상자, 자전거, 쓰레기봉투. `tour-strew.js`가 조각을 지을 때 빈 자리를 골라 하나에 여섯 수씩 넘기고, `tour-clutter.js`가 꼴을 종류마다 하나씩만 만들어 둘레의 것만 그린다. 차로 치면 날아가고 걸어가 닿으면 밀린다. 쓰레기봉투는 저녁 7시부터 새벽 5시 반까지만 내놓는다 |
 | `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
-| `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 |
+| `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 겉모습은 `scripts/hero_look.py`가 만든다: 생김새와 옷은 그대로 두고 MakeHuman의 CC0 자료(`scripts/makehuman.py`)에서 살갗의 사진 결과 천의 주름을 옮겨 색 그림 `tour/hero.webp`와 기울기 그림 `tour/hero-fine.webp`에 모으고, 머리카락은 가는 다발 1,373개로 눕힌다. |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
 
@@ -260,6 +273,7 @@ web_mobile/       폰 화면. 첫 주소(/)로 열리고, PC 화면은 /desktop
 tests/            pytest, 화면 개발용 모의 서버(mock_api.py)
 scripts/          켜기, 끄기, 자동 실행, 지도와 3D 자료 만들기
 market_history.json  지수 탭의 통계 기록
+complexes_lots.json  서울 단지의 지번 (실거래를 단지에 잇는다)
 data/app.db       기록 (git 제외)
 logs/server.log   실행 기록 (git 제외)
 ```

@@ -6,7 +6,8 @@ import { drawHistory } from "./history.js?v=20261225home";
 import { renderMarket } from "./market.js?v=20261225home";
 import { badgesHTML, createSubwayLayer, HUBS_ZOOM, loadSubway, nearestStations, overlaps, textWidth, walkText } from "./subway.js?v=20261222c";
 import { renderBargainTable, syncJumpChips } from "./table.js?v=20261222c";
-import { renderTop10 } from "./top10.js?v=20261225home";
+import { pickDrops, renderTop10 } from "./top10.js?v=20261226deals3";
+import { offerRow, renderOffers, wasNoting } from "./offers.js?v=20261226deals";
 import { longTrendHTML } from "./trend.js?v=20261225home";
 
 // Seoul & Gyeonggi 59㎡/84㎡ Mobile Lowest-Listing Radar — live API + SSE + dual real basemaps
@@ -112,6 +113,7 @@ const state = {
   scrollByTab: {},
   sheetNo: null,
   sheetRange: "2020~",
+  top10View: null, // 'deal' | 'ask'. 고르기 전에는 호가를 받는 동안만 호가가 먼저다
   feedRange: "2020~", // 카드의 트랜드 기간 ('2020~' | '6M')
   sheetLayers: { offer: true, deal: true, supply: true, vol: true },
   scale: 1,
@@ -216,6 +218,8 @@ function fmtRelativeTime(iso) {
   const dd = String(dt.getDate()).padStart(2, "0");
   return `${mm}/${dd}`;
 }
+
+const fmtDay = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 
 function fmtClock(iso) {
   if (!iso) return "대기";
@@ -448,9 +452,12 @@ function getAllListings() {
   return all;
 }
 
-function inBudget(l) {
-  return !(state.minBudget > 0 && l.price < state.minBudget) && !(state.maxBudget > 0 && l.price > state.maxBudget);
+function inBudget(l, price = l.price) {
+  return !(state.minBudget > 0 && price < state.minBudget) && !(state.maxBudget > 0 && price > state.maxBudget);
 }
+
+/** 호가를 받지 않는 동안에는 눈으로 본 호가를 직접 적을 수 있다 */
+const isPaused = () => Boolean(state.data?.summary?.sweep?.paused);
 
 function getBudgetListings() {
   return getAllListings().filter((l) => inBudget(l) && !(state.noLowFloor && l.floor_type === "저층"));
@@ -731,8 +738,19 @@ function pickDistrict(name) {
 }
 
 function renderTop10Table() {
+  const all = state.data && getAllListings();
   renderTop10(document.getElementById("top10"), {
-    listings: state.data ? getBudgetListings() : null,
+    deals: all && all.filter((l) => l.drop && inBudget(l, l.drop.price)),
+    asks: all && getBudgetListings(),
+    paused: isPaused() || !all,
+    richgoDay: state.data?.summary?.sweep?.manual === false && !isPaused() ? all.map((l) => l.seen_on || "").sort().at(-1) : null,
+    latest: all?.map((l) => l.last_deal?.date || "").sort().at(-1),
+    view: state.top10View || (all && !isPaused() ? "ask" : "deal"),
+    onView: (view) => {
+      state.top10View = view;
+      renderTop10Table();
+    },
+    onNote: () => switchTab("watch"),
     shortDistrict: fmtShortDistrict,
     eok: fmtEok,
     esc,
@@ -879,6 +897,7 @@ function buildListingCardHTML(l) {
         ${kindBadge}
         ${poolBadgeHTML(l)}
         ${floorBadgeHTML(l)}
+        ${l.by_hand ? `<span class="badge badge-normal num">직접 적음 ${fmtDay(l.by_hand)}</span>` : ""}
         ${!l.exact ? `<span class="badge badge-amber">가격조정</span>` : ""}
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -977,6 +996,7 @@ function renderWatchTab() {
   const watched = getAllListings().filter((l) => l.watched);
   document.getElementById("nav-watch-dot").textContent = watched.length;
   document.getElementById("watch-badge-big").textContent = `${watched.length}단지`;
+  renderOffersCard(watched);
   const el = document.getElementById("watch-list");
   if (!watched.length) {
     el.innerHTML = `<div class="card-soft empty-box">관심 단지가 비어 있습니다. 카드의 ☆ 버튼을 눌러 추가해 보세요.</div>`;
@@ -984,6 +1004,28 @@ function renderWatchTab() {
   }
   el.innerHTML = watched.map(buildListingCardHTML).join("");
   wireCardEvents(el);
+}
+
+/** 네이버에서 본 호가를 적는 칸. 호가를 자동으로 받는 동안에는 없다 */
+function renderOffersCard(watched) {
+  const root = document.getElementById("watch-offers");
+  root.classList.toggle("hidden", !isPaused());
+  if (!isPaused() || state.data.area !== state.area) return; // 면적을 막 바꿨으면 새 값이 온 다음에
+  const extra = memory.get("offers.top10") === "on";
+  const more = extra ? pickDrops(getAllListings().filter((l) => l.drop && inBudget(l, l.drop.price))) : [];
+  renderOffers(root, {
+    items: [...new Set([...watched, ...more])],
+    area: state.area,
+    extra,
+    onExtra: (on) => {
+      memory.set("offers.top10", on ? "on" : "off");
+      renderWatchTab();
+    },
+    eok: fmtEok,
+    esc,
+    onChange: () => loadDashboard(false),
+    here: () => ({ region: state.region, area: state.area }),
+  });
 }
 
 function renderIndexTab() {
@@ -1002,6 +1044,14 @@ function renderIndexTab() {
 }
 
 // ---- Interactive Bottom Sheet Detail Drawer ----
+let offerOpen = false; // 호가를 적는 칸을 폈는지. 창은 자주 다시 그려진다
+
+const seenText = (l) => {
+  if (!l.seen_on) return "";
+  const [, month, day] = l.seen_on.split("-").map(Number);
+  return `<span>${month}월 ${day}일에 ${l.by_hand ? "적은" : "본"} 호가</span>`;
+};
+
 /** 지난 고점 하나와 비교한 상자 */
 function peakBoxHTML(label, gap, deal) {
   const where = deal && [fmtEok(deal.price), deal.date.slice(2, 7).replace("-", "."), deal.floor != null ? `${deal.floor}층` : ""].filter(Boolean).join(" · ");
@@ -1236,9 +1286,11 @@ function openSheet(complexNo) {
       </div>
       <div class="price-col num">
         <div class="price-now" style="font-size:22px;">${esc(fmtEok(l.price))}</div>
-        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
+        <div class="price-diff">${diff < 0 ? `직전 대비 ▼${Math.abs(diff).toLocaleString()}만` : l.bookless ? `매물 ${l.total_count}건 · ${l.by_hand ? "직접 적음" : `${fmtDay(l.seen_on)} 리치고`}` : `바닥 ${l.floor_count}건 / 총 ${l.total_count}건`}</div>
       </div>
     </div>
+
+    ${isPaused() ? `<details id="sheet-offer" class="sheet-offer"${offerOpen ? " open" : ""}><summary class="num">${seenText(l)}<b>네이버에서 보고 적기</b></summary></details>` : ""}
 
     <div class="metric-grid two num">
       ${peakBoxHTML("실거래 최고가 대비 (2020년~)", topGap(l), l.top_deal)}
@@ -1288,7 +1340,7 @@ function openSheet(complexNo) {
       <div class="metric-box">
         <div class="metric-lbl">전체 매물량</div>
         <div class="metric-val">${l.total_count}건</div>
-        <div class="metric-sub">바닥 ${l.floor_count}건</div>
+        <div class="metric-sub">${l.by_hand ? "직접 적음" : l.bookless ? `${fmtDay(l.seen_on)} 기준` : `바닥 ${l.floor_count}건`}</div>
       </div>
       <div class="metric-box">
         <div class="metric-lbl">최빈 매물벽</div>
@@ -1300,7 +1352,7 @@ function openSheet(complexNo) {
     <div>
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
         <span style="font-weight:800;color:#0F172A;">호가창 분포 (직전 스냅샷 대비)</span>
-        <span style="color:#64748B;">가격 오름차순</span>
+        <span style="color:#64748B;">${l.bookless ? "최저가만 아는 값" : "가격 오름차순"}</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;">
         ${(l.book || []).map((b, i) => {
@@ -1310,7 +1362,7 @@ function openSheet(complexNo) {
           return `<div class="ob-row num ${isLow ? "low" : ""}">
             <span style="font-weight:800;color:${isLow ? "#2563EB" : "#0F172A"};">${esc(fmtEok(b.price))}${isLow ? " 최저" : ""}</span>
             <div class="ob-track"><div class="ob-fill" style="width:${w}%;background:${isLow ? "#2563EB" : "#94A3B8"};"></div></div>
-            <span style="text-align:right;font-weight:600;color:#334155;">${b.count}건 ${dStr}</span>
+            <span style="text-align:right;font-weight:600;color:#334155;">${l.bookless ? "" : `${b.count}건 ${dStr}`}</span>
           </div>`;
         }).join("")}
       </div>
@@ -1335,6 +1387,9 @@ function openSheet(complexNo) {
 
   if (longChart) drawHistory(document.getElementById("sheet-stock-chart"), l, { area: state.area, eok: fmtEok });
   else renderSheetStockChart(l);
+  const offer = document.getElementById("sheet-offer");
+  offer?.append(offerRow(l, { eok: fmtEok, esc, onChange: () => loadDashboard(false) }));
+  offer?.addEventListener("toggle", () => { offerOpen = offer.open; });
   document.getElementById("sheet-show-map")?.addEventListener("click", () => showOnMap(l.complex_no));
   const visit = document.getElementById("sheet-visit");
   if (visit.hidden) townOf(l).then((spot) => { // 3D로 만든 동네에 있는 단지만
@@ -1625,7 +1680,7 @@ function renderStatus() {
     : fmtClock(sum.checked_at || sum.updated_at);
 
   const sweepBtn = document.getElementById("btn-sweep");
-  sweepBtn.classList.toggle("hidden", Boolean(sw.paused));
+  sweepBtn.classList.toggle("hidden", Boolean(sw.paused) || sw.manual === false);
   sweepBtn.disabled = busy;
   sweepBtn.textContent = busy ? "수집 중..." : "수집 ↻";
 
@@ -1658,7 +1713,7 @@ function showToast(title, sub) {
 function renderTableTab() {
   if (state.tab !== "table") return;
   renderBargainTable(document.getElementById("view-table"), {
-    listings: getAllListings().filter(inBudget),
+    listings: getAllListings().filter((l) => inBudget(l)),
     districts: DISTRICT_ORDER,
     shortDistrict: fmtShortDistrict,
     eok: fmtEok,
@@ -1674,7 +1729,7 @@ function renderTableTab() {
 function renderHeatTab() {
   if (state.tab !== "heat") return;
   renderHeat(document.getElementById("view-heat"), {
-    listings: getAllListings().filter(inBudget),
+    listings: getAllListings().filter((l) => inBudget(l)),
     scope: scopeLabel(),
     shortDistrict: fmtShortDistrict,
     shortName: fmtShortName,
@@ -1818,7 +1873,7 @@ function connectSSE() {
 let towns = null;
 async function townOf({ lat, lng }) {
   if (lat == null) return null;
-  towns ||= import("./tour-tiles.js?v=20261226rain2").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
+  towns ||= import("./tour-tiles.js?v=20261226rain3").then(async ({ Tiles }) => { const t = new Tiles(); await t.open(); return t; });
   try { return (await towns).spot(lat, lng); } catch { towns = null; return null; }
 }
 
@@ -1837,7 +1892,7 @@ async function openVisit(no, town = null) { // town: 단지를 따로 짓지 않
     <div class="vw-panel"><div class="vw-kicker"><span class="vw-pill">3D 임장</span><span>${esc(place || "")}</span></div><b>${esc(name)}</b><div class="vw-bar"><i></i></div><p>3D 엔진 시동 거는 중…</p></div>`;
   document.body.append(wait);
   try {
-    const { openTour } = await import("./tour.js?v=20261226rain2");
+    const { openTour } = await import("./tour.js?v=20261226rain3");
     basemap.rest(); // 임장이 쓸 메모리를 비운다
     await openTour(no, { name, place, area: state.area, tile: spot.tile, at: spot.at, deals, closed: basemap.wake });
   } catch {
@@ -2056,6 +2111,13 @@ const barSizes = new ResizeObserver(() => {
 Object.values(bars).forEach((el) => barSizes.observe(el));
 
 // Boot
+const noting = wasNoting();
+if (noting) {
+  state.region = noting.region;
+  state.area = noting.area;
+  renderScopeControls();
+  switchTab("watch");
+}
 renderTop10Table(); // 자료가 올 때까지 빈 줄로 자리를 잡아, 아래의 지도가 밀리지 않게 한다
 resetMapView(false);
 loadDashboard(true);

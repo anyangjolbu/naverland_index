@@ -24,7 +24,7 @@ from pathlib import Path
 from statistics import fmean, median
 from typing import Any
 
-from . import config, db, market_data
+from . import config, db, market_data, repo, seoul_deals
 from .models import KST
 
 Series = list[float | None]  # one value per month of the timeline
@@ -598,12 +598,12 @@ _turn = threading.Lock()
 
 
 def report(conn: sqlite3.Connection, region: str, area: str) -> dict[str, Any]:
-    """The answer of :func:`build`, worked out again on a new day, after a full sweep and when a new statistic is in."""
+    """The answer of :func:`build`, worked out again on a new day, after a full sweep and when new deals or a new statistic are in."""
     today = datetime.now(KST).date()
     file = conn.execute("PRAGMA database_list").fetchone()["file"]
     with _turn:
         swept = conn.execute("SELECT MAX(id) FROM sweeps WHERE finished_at IS NOT NULL AND mode != 'canary'").fetchone()[0]
-        stamp = (today, swept, market_data.stamp(conn))
+        stamp = (today, swept, repo.get_setting(conn, seoul_deals.ASKED), market_data.stamp(conn))
         if _kept.get((file, region, area), (None,))[0] != stamp:
             _kept[file, region, area] = (stamp, build(conn, region, area, today))
         return _kept[file, region, area][1]

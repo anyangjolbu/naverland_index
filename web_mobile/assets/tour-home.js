@@ -1,7 +1,7 @@
 // 3D 임장의 집 안: 평면도(tour-plans.js) 하나로 방과 벽, 문과 창, 마감과 가구를 세운다. 화면 뒤의 일꾼에서 돈다.
 // 자리는 평면도 그대로다: 거실 창이 있는 앞면이 y=0이고 y가 커질수록 집 안쪽, 거실 바닥이 높이 0이다.
-import * as D from "./tour-decor.js?v=20261226rain2";
-import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226rain2";
+import * as D from "./tour-decor.js?v=20261226rain3";
+import { box4, dice, inRing, skin, tint } from "./tour-nook.js?v=20261226rain3";
 
 const TURN = { N: 0, S: 180, E: -90, W: 90 }, WET = new Set(["bath", "entry", "balcony", "utility", "ac", "shelter"]);
 const ringOf = (r) => (Array.isArray(r[2]) ? r[2] : box4(r[2], r[3], r[4], r[5]));
@@ -257,7 +257,7 @@ export function buildHome(n, unit, { ceil = 2.35, look = {}, seed = 1, year = 20
             if (s.wide > 3.3) { r.taken.push([mx - 0.32, center - 0.55, mx + 0.32, center + 0.55]); if (passable(r)) n.put(mx, center, 0.012, 90, () => D.lowTable(n, { stone: roll() > 0.5 ? "#D9D4CB" : null, hex: timber })); else r.taken.pop(); }
             n.put(seat.x, center, 0, TURN[seat.face], () => D.picture(n, 0.9, 0.62, 1.35, roll()));
           }
-          for (const [o, make] of [[tv, () => D.plant(n, 1.55, roll())], [seat, () => D.floorLamp(n)]]) if (o) { const y = s.y + s.d * 0.42, b = o.face === "E" ? [o.x + 0.02, y - 0.2, o.x + 0.42, y + 0.2] : [o.x - 0.42, y - 0.2, o.x - 0.02, y + 0.2]; if (Math.abs(center - y) > (o === tv ? wide : 2.6) / 2 + 0.2 && !r.taken.some((t) => over(t, b))) { r.taken.push(b); if (passable(r)) { r.taken.pop(); set(r, b, o.face, make); } else r.taken.pop(); } }
+          for (const [o, make] of [[tv, () => D.plant(n, 1.55, roll())], [seat, () => D.floorLamp(n)]]) if (o) { const y = s.y + s.d * 0.42, b = o.face === "E" ? [o.x + 0.02, y - 0.2, o.x + 0.42, y + 0.2] : [o.x - 0.42, y - 0.2, o.x - 0.02, y + 0.2]; if (Math.abs(center - y) > (o === tv ? wide : 2.6) / 2 + 0.2 && inRing(b[0], b[1], r.ring) && inRing(b[2], b[3], r.ring) && !r.taken.some((t) => over(t, b))) { r.taken.push(b); if (passable(r)) { r.taken.pop(); set(r, b, o.face, make); } else r.taken.pop(); } }
         }
         drape(r, cloth);
         const t = r.tray; if (t) { const w = t[2] - t[0], d = t[3] - t[1], h = C + 0.11; for (const y of d > 2.6 ? [t[1] + d * 0.28, t[1] + d * 0.72] : [t[1] + d / 2]) panel(r, t[0] + w / 2, y, Math.min(1.25, w * 0.5), 0.42, 1.9, h); n.put((t[0] + t[2]) / 2, (t[1] + t[3]) / 2, 0, 0, () => D.cassette(n, h)); }
@@ -316,7 +316,7 @@ export function lift(n, hallRoom, { hex = "#B7B2A8", key = "", live = true } = {
   if (!live) { n.bar([D0, 0.08], [-D0, 0.08], 0, tall); return null; } // 열리지 않는 옆 승강기
   const ring = [[-W, gap], [W, gap], [W, gap + deep], [-W, gap + deep]], room = n.room("엘리베이터", ring, { high, use: "lift", dark: true }), panelSkin = skin(hex, "grain", { gloss: 0.35 }), inox = skin("#BDBBB6", "metal", { gloss: 0.75 });
   n.flat(ring, 0, skin("#8B857B", "marble", { gloss: 0.7, size: 0.8 })); n.flat(ring, high, skin("#E9E6DF", "metal", { gloss: 0.4 }), { down: true });
-  n.round(ring, 0, high, (i) => (i === 0 ? inox : panelSkin), (i) => (i === 0 ? [[W - D0, W + D0, 0, tall]] : [])); n.sheet([W - 0.02, gap + deep - 0.012, 0.95], [-W + 0.02, gap + deep - 0.012, 0.95], [-W + 0.02, gap + deep - 0.012, 2.1], [W - 0.02, gap + deep - 0.012, 2.1], skin("#C6CFD1", "mirror", { gloss: 1 }));
+  n.round(ring, 0, high, (i) => (i === 0 ? inox : panelSkin), (i) => (i === 0 ? [[W - D0, W + D0, 0, tall]] : [])); n.sheet([-W + 0.02, gap + deep - 0.012, 0.95], [W - 0.02, gap + deep - 0.012, 0.95], [W - 0.02, gap + deep - 0.012, 2.1], [-W + 0.02, gap + deep - 0.012, 2.1], skin("#C6CFD1", "mirror", { gloss: 1 }));
   for (const [a, b] of [[[-W + 0.05, gap + deep - 0.06], [W - 0.05, gap + deep - 0.06]], [[-W + 0.06, gap + 0.25], [-W + 0.06, gap + deep - 0.06]]]) n.rod([...a, 0.88], [...b, 0.88], 0.017, D.METAL.chrome, { n: 8 });
   n.lamp(0, gap + deep / 2, high - 0.012, { wide: 0.95, deep: 0.8, power: 1.5, warm: 0.45 });
   n.put(W, gap + 0.42, 0, 90, () => { n.box(-0.13, 0, 0.8, 0.13, 0.012, 1.85, D.METAL.steel, { faces: "NSEWTB" }); n.sign(0, 0.0135, 1.7, 0.2, 0.17, "1", { key: `floor${key}`, paper: "#0C0E10", ink: "#FF9B3D", glow: 1 }); for (let i = 0; i < 18; i++) n.lathe(-0.075 + (i % 3) * 0.075, 0.02, [[0.022, 0.92 + Math.floor(i / 3) * 0.095], [0.022, 0.921 + Math.floor(i / 3) * 0.095]], skin("#F2F1ED", "plain", { emit: 0.25 }), { n: 10 }); });
