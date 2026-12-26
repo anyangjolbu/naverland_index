@@ -1,7 +1,7 @@
 // 대법원의 안: 돌기둥이 늘어선 중앙홀과 넓은 계단, 2층 대법정 문 위의 정의의 여신상, 법관석 열세 자리의 대법정.
 // 여신상의 자세(앉아서 한 손에 저울, 한 손에 법전)와 회색 대리석 벽, 등받이가 높은 붉은 가죽 의자는 신문에 실린 사진을, 동서 벽의 그림과 방청석 수는 대법원의 공개 자료를 따랐다.
-import { box4, skin } from "./tour-nook.js?v=20261226pave";
-import * as D from "./tour-decor.js?v=20261226pave";
+import { box4, skin } from "./tour-nook.js?v=20261226shops1";
+import * as D from "./tour-decor.js?v=20261226shops1";
 
 // 문은 겉모습(tour-site-seocho.js의 supreme)의 안으로 휜 현관 벽 가운데 [a 0, b -32.55]. 바닥은 문 앞 땅과 같다
 export const SITE = {
