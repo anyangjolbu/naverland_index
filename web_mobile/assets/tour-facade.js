@@ -1,9 +1,9 @@
 // 3D 임장의 둘레 건물 외벽. 창 배치를 무늬 한 장씩으로 그려 두고 벽마다 이어 붙인다.
 // 멀리서는 줄인 무늬를 그대로 쓰고, 가까이에서는 창이 벽보다 안쪽에 있는 깊이, 창틀 옆면, 처마 그늘까지 셈한다.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat } from "./vendor/three.js?v=188c";
-import { ALL } from "./tour-cards.js?v=20261226mp3";
-import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226mp3";
-import { soon, tier } from "./tour-tier.js?v=20261226mp3";
+import { ALL } from "./tour-cards.js?v=20261226roof4";
+import { hex, MATTER, MATTER_GLSL } from "./tour-matter.js?v=20261226roof4";
+import { soon, tier } from "./tour-tier.js?v=20261226roof4";
 
 const HOLES = 16;
 // 창 안쪽이 무엇인지: 집, 환기창, 가게, 사무실, 계단, 색유리, 뚫린 골조, 교실
@@ -140,6 +140,11 @@ const PAINTS = {
   mall2: ["#D2C5AE", concrete, "#8B7760", concrete, "#5A554D", "#A8977E", concrete, 0.25, 0.2, "#8BA0A8"],
   works: ["#B0ACA4", concrete, "#8E8B85", concrete, "#7B7873", "#A5A199", concrete, 0.35, 0.1, "#7F8A8C"],
 };
+// 옥상의 칠(tour-roof.js). 항공 사진에서 본 빛깔: 방수칠의 여러 초록, 흰 칠, 맨 콘크리트, 때 묻은 바닥, 기와와 철판
+for (const [name, color, wear] of [
+  ["deckJade", "#4C6E5E", 0.4], ["deckTeal", "#44706A", 0.36], ["deckMoss", "#5E7060", 0.7], ["deckMint", "#66897A", 0.46], ["deckSnow", "#B3B3AE", 0.4], ["deckPearl", "#92918C", 0.46], ["deckAsh", "#74716B", 0.6], ["deckDirt", "#645B51", 0.8],
+  ["deckBrick", "#5F4038", 0.5], ["deckRust", "#66453A", 0.3], ["deckBrown", "#554037", 0.3], ["deckNight", "#3C3E41", 0.24], ["deckBlue", "#50636F", 0.5], ["deckLawn", "#3F4D33", 0.4],
+]) PAINTS[name] = [color, concrete, color, concrete, color, color, concrete, wear, 0.1, "#8AA0A4"];
 for (const c of ALL) PAINTS[`card${c.id}`] = [c.wall, plaster, c.set === "old" || c.set === "mid" ? c.para || c.accent : c.accent, plaster, c.frame, c.stone, concrete, { old: 0.6, mid: 0.4, new: 0.2, lux: 0.12 }[c.set], c.set === "lux" ? 0.24 : 0.16, c.glass]; // 멀리서 본 단지의 색
 export const PAINT = Object.fromEntries(Object.keys(PAINTS).map((name, i) => [name, i]));
 export const paintColor = (name, k = 0) => PAINTS[name][k * 2];
@@ -147,9 +152,9 @@ export const LOWER = Object.keys(PAINTS).length; // 색 번호에 더하면 벽�
 
 function paletteSheet() {
   const wide = 6, out = new Float32Array(wide * LOWER * 2 * 4);
-  Object.values(PAINTS).forEach(([wall, wallSkin, trim, trimSkin, frame, stone, stoneSkin, wear, shine, tint], j) => {
+  Object.entries(PAINTS).forEach(([name, [wall, wallSkin, trim, trimSkin, frame, stone, stoneSkin, wear, shine, tint]], j) => {
     for (const lower of [0, 1]) [
-      lower ? [...hex(stone), stoneSkin] : [...hex(wall), wallSkin], [...hex(trim), trimSkin], [...hex(frame), 0], [...hex(stone), stoneSkin], [wear, shine, wear > 0.32 ? 1 : 0, 0], [...hex(tint), 0],
+      lower ? [...hex(stone), stoneSkin] : [...hex(wall), wallSkin], [...hex(trim), trimSkin], [...hex(frame), 0], [...hex(stone), stoneSkin], [wear, shine, wear > 0.32 ? 1 : 0, name.startsWith("deck") ? 1 : 0], [...hex(tint), 0],
     ].forEach((v, i) => out.set(v, ((j + lower * LOWER) * wide + i) * 4));
   });
   return still(new DataTexture(out, wide, LOWER * 2, RGBAFormat, FloatType));
@@ -380,7 +385,8 @@ vec2 m = row == ${ROOF} ? vec2(vAt.x, -vAt.z) : vec2(dot(vAt, along), vAt.y), mx
 float foot = max(length(mx), length(my)), fine = 1. - smoothstep(.06, .4, foot);
 vec4 base = wallP, t = vec4(0., 0., 0., 1.);
 if (row == ${ROOF}) {
-  base.rgb = seed < .62 && wearP.z > .5 ? mix(vec3(.15, .29, .20), vec3(.21, .33, .27), hash(vec2(seed, 2.))) : mix(vec3(.36, .35, .33), vec3(.25, .245, .235), hash(vec2(seed, 5.))); // 오래된 건물은 초록 방수칠
+  if (wearP.w < .5) base.rgb = seed < .62 && wearP.z > .5 ? mix(vec3(.15, .29, .20), vec3(.21, .33, .27), hash(vec2(seed, 2.))) : mix(vec3(.36, .35, .33), vec3(.25, .245, .235), hash(vec2(seed, 5.))); // 오래된 건물은 초록 방수칠
+  else base.rgb *= .84 + .3 * hash(vec2(seed, 7.));
   base.a = ${concrete.toFixed(1)};
 } else if (row == ${STONE}) base = stoneP;
 else if (row == ${TRIM}) t.g = 1.;
@@ -457,8 +463,9 @@ if (fine > 0.) {
 }
 skin = (skin * max(bare - t.g - t.b, 0.) + trimP.rgb * t.g + frameP.rgb * t.b) / max(bare, .02) * mix(1., t.a, .9);
 // 비바람 자국: 위에서 아래로 흐른 줄무늬와 넓은 얼룩
-float streak = texture2D(uNoise, vec2(m.x * .31, m.y * .011 + seed)).r * .6 + texture2D(uNoise, vec2(m.x * 1.3, m.y * .03)).g * .4, blot = texture2D(uNoise, m * .023 + seed).b;
-skin *= 1. - wearP.x * (.42 * smoothstep(.45, .85, streak) + .22 * smoothstep(.4, .8, blot)) * (row == ${ROOF} ? 1.5 : 1.) * (1. - t.b * .7);
+vec2 run = row == ${ROOF} ? vec2(.09, .083) : vec2(.31, .011); // 옥상에서는 흐르지 않고 고였다 마른다
+float streak = texture2D(uNoise, m * run + vec2(0., seed)).r * .6 + texture2D(uNoise, m * (row == ${ROOF} ? vec2(.37) : vec2(1.3, .03))).g * .4, blot = texture2D(uNoise, m * .023 + seed).b;
+skin *= 1. - wearP.x * (.42 * smoothstep(.45, .85, streak) + .22 * smoothstep(.4, .8, blot)) * (row == ${ROOF} ? mix(1.5, .45 + 1.1 * hash(vec2(seed, 9.)), wearP.w) : 1.) * (1. - t.b * .7);
 skin *= .96 + .08 * hash(vec2(seed, 4.4));
 if (row != ${ROOF}) {
   open *= mix(.5, 1., smoothstep(-.3, 7., rise));

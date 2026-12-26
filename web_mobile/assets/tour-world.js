@@ -1,8 +1,8 @@
 // 3D 임장의 움직이지 않는 세상을 이루는 것: 면을 모으는 상자, 두루 쓰는 재질, 다리, 지하보도, 난간.
 // 자료(tour/<단지>.json)의 좌표는 동쪽 x, 북쪽 y이고, 세계에서는 (x, 높이, -y)에 놓인다.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, ShapeUtils, Vector2 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226mp3";
-import { half } from "./tour-tier.js?v=20261226mp3";
+import { dress } from "./tour-air.js?v=20261226roof4";
+import { half } from "./tour-tier.js?v=20261226roof4";
 
 export const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 export const rgb = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
@@ -74,7 +74,7 @@ export class Pile {
   }
 
   // a에서 b까지 둥근 막대. 두 끝은 [x, y, 높이]이고 굵기(반지름)는 ra에서 rb로 바뀐다
-  rod(a, b, ra, rb, look, sides = 8) {
+  rod(a, b, ra, rb, look, sides = 8, lids = 3) { // lids: 막을 끝. 1이면 b, 2이면 a, 3이면 둘 다
     const to = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], long = Math.hypot(...to) || 1e-6, d = to.map((v) => v / long);
     const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
     const side = cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1]), l = Math.hypot(...side), u = side.map((v) => v / l), w = cross(d, u);
@@ -85,8 +85,8 @@ export class Pile {
     }
     const low = rim.map(([p, , n, v]) => put(p, n, v, 0)), high = rim.map(([, q, n, v]) => put(q, n, v, long)); // 나란한 두 면은 점을 나눠 쓴다
     for (let k = 0; k < sides; k++) this.quad(low[k], low[k + 1], high[k + 1], high[k]);
-    if (rb > 0.004) { const lid = rim.slice(1).map(([, q]) => put(q, d, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k], lid[k + 1]); }
-    if (ra > 0.004) { const lid = rim.slice(1).map(([p]) => put(p, back, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k + 1], lid[k]); }
+    if (rb > 0.004 && lids & 1) { const lid = rim.slice(1).map(([, q]) => put(q, d, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k], lid[k + 1]); }
+    if (ra > 0.004 && lids & 2) { const lid = rim.slice(1).map(([p]) => put(p, back, 0, 0)); for (let k = 1; k < sides - 1; k++) this.face(lid[0], lid[k + 1], lid[k]); }
   }
 
   // 점 하나가 32바이트. 방향은 한 바이트씩, 벽 위의 자리와 생김새는 어긋나지 않는 만큼 16비트로 줄인다
@@ -142,7 +142,7 @@ vec3 glossy(vec3 c, float gloss, out float edge) {
 
 // 생김새 네 값은 빨강, 초록, 파랑, 밤에 켜지는 세기(1.5보다 크면 늘 켜져 있다). 넷째 값이 0보다 작으면 재질이다.
 // aWall의 뒤 두 값은 어둡게 할 몫과 늘 켜져 있는 세기로 쓴다
-export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5, tile: -6 };
+export const MADE = { glass: -1, metal: -2, stone: -3, wood: -4, brick: -5, tile: -6, sheet: -7 };
 
 export function stuffMaterial() {
   return dress(new MeshLambertMaterial(), "stuff", {
@@ -162,6 +162,9 @@ export function stuffMaterial() {
       } else if (made == 6) { // 기와: 둥근 골이 지붕을 따라 내려오고, 한 켜씩 겹친 자리마다 그늘이 진다
         vec2 q = vWall.xy / vec2(.26, .24), w = fwidth(q) + 1e-4; float near = smoothstep(.8, .25, max(w.x, w.y)), wave = .5 + .5 * cos(q.x * 6.2832);
         diffuseColor.rgb *= mix(.86, mix(.55, 1.15, wave) * mix(1., .66, smoothstep(.72, 1., fract(q.y))) * (.9 + .2 * hash(floor(q + vec2(.5, 0.)))), near);
+      } else if (made == 7) { // 골이 진 철판: 한 뼘마다 솟은 줄, 길게 흘러내린 녹과 때
+        float q = vWall.x / .3, w = fwidth(q) + 1e-4;
+        diffuseColor.rgb *= mix(1., .62 + .5 * smoothstep(0., .22, abs(fract(q) - .5)), smoothstep(.7, .2, w)) * mix(.74, 1.14, texture2D(uNoise, vWall.xy * vec2(.21, .035)).g);
       }`,
     light: `if (abs(vWall.w + 1.) < .4) outgoingLight = diffuseColor.rgb * vec3(1., .91, .78) * .6; // 지하보도 안은 밤낮없이 등불로 밝다
       if (made > 0 && made < 4) { float edge; outgoingLight = glossy(outgoingLight, made == 1 ? 1. : made == 2 ? .55 : .3, edge); }

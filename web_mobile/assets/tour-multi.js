@@ -1,9 +1,9 @@
 // 3D 임장 멀티플레이 1단계: 초대 링크 방 입장, 근접(AOI) 동기화, 부드러운 보간, 자동 재연결, 카카오톡 경량 렌더링.
 // 멀티플레이를 켜지 않으면 소켓·타이머·3D 메시를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dressed } from "./tour-look.js?v=20261226mp3";
-import { tier } from "./tour-tier.js?v=20261226mp3";
-import { HOME } from "./tour-tiles.js?v=20261226mp3";
+import { dressed } from "./tour-look.js?v=20261226roof4";
+import { tier } from "./tour-tier.js?v=20261226roof4";
+import { HOME } from "./tour-tiles.js?v=20261226roof4";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";
