@@ -3,11 +3,11 @@
 // 주먹과 겨눔도 그 동작이다. 발차기와 퀵보드의 다리만 행인과 같은 뼈대(tour-body.js)의 자세를 옮겨 온다.
 // 살갗의 땀구멍과 옷의 주름은 MakeHuman의 CC0 자료에서 옮겨 그림 두 장에 담았다. 살은 빛이 번지고, 머리카락은 결을 따라 빛난다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, NearestFilter, RGBAFormat, Vector3 } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226inside17";
-import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261226inside17";
-import { ease, Herd, mix } from "./tour-mold.js?v=20261226inside17";
-import { easel, soon, tier } from "./tour-tier.js?v=20261226inside17";
-import { rgb } from "./tour-world.js?v=20261226inside17";
+import { dress } from "./tour-air.js?v=20261227bangbae1";
+import { blob, flatShadow, posed, rigOf, spot } from "./tour-body.js?v=20261227bangbae1";
+import { ease, Herd, mix } from "./tour-mold.js?v=20261227bangbae1";
+import { easel, soon, tier } from "./tour-tier.js?v=20261227bangbae1";
+import { rgb } from "./tour-world.js?v=20261227bangbae1";
 
 // 팔을 내린 기본 자세에서의 어깨, 팔꿈치, 손목. hero.bin의 rest와 같다
 export const HERO = { rig: rigOf([0.212, 1.4755, -0.0654], [0.3242, 1.2511, -0.0771], [0.429, 1.0347, -0.0384]) };
@@ -22,9 +22,9 @@ export function handlebar({ bank = 0 }, s, want) {
 // ── 자료 ────────────────────────────────────────────────────
 
 let kept = null;
-const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261226inside17`, import.meta.url).href; });
+const picture = (name) => new Promise((done, fail) => { const p = new Image(); p.onload = () => done(p); p.onerror = () => fail(new Error(name)); p.src = new URL(`./tour/${name}?v=20261227bangbae1`, import.meta.url).href; });
 export const fetchHero = () => (kept ||= Promise.all([
-  fetch(new URL("./tour/hero.bin?v=20261226inside17", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
+  fetch(new URL("./tour/hero.bin?v=20261227bangbae1", import.meta.url)).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
   picture("hero.webp"), picture("hero-fine.webp"),
 ]).then(([raw, picture, fine]) => ({ ...unpack(raw), picture, fine })).catch((e) => { kept = null; throw e; }));
 
@@ -70,12 +70,14 @@ const share = (speed) => { const run = ease(1.5, 3.4, speed), dash = ease(4.6, 7
 
 // ── 색 ──────────────────────────────────────────────────────
 
-const BONES_HEAD = (n) => /* glsl */ `
+const BONES_HEAD = (at) => /* glsl */ `
 attribute vec4 aJoint, aWeight, aTag; attribute vec2 aUv;
 uniform sampler2D uBones; uniform vec4 uHide, uMood; uniform vec3 uSway; // uMood: 감은 눈, 찌푸림, 미소, 곁눈질
 varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm; varying vec3 vWay;
 mat4x3 boneAt(float b) { int o = int(b + .5) * 3; vec4 r0 = texelFetch(uBones, ivec2(o, 0), 0), r1 = texelFetch(uBones, ivec2(o + 1, 0), 0), r2 = texelFetch(uBones, ivec2(o + 2, 0), 0); return mat4x3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z, r0.w, r1.w, r2.w); }
 mat4x3 skinAt() { return boneAt(aJoint.x) * aWeight.x + boneAt(aJoint.y) * aWeight.y + boneAt(aJoint.z) * aWeight.z + boneAt(aJoint.w) * aWeight.w; }
+const vec2 THIGHS = vec2(${at.thigh_l}., ${at.thigh_r}.);
+float thigh(float b, vec3 p, vec3 out_) { p.y -= .13; return max(0., dot(boneAt(b) * vec4(p, 1.) - skinAt() * vec4(p, 1.), out_)); }
 uniform float uTime;`;
 const MOVE = /* glsl */ `
 vec3 rest_ = position * ${(32767 / 16000).toFixed(6)};
@@ -89,7 +91,12 @@ mat4x3 skin = skinAt(); transformed = skin * vec4(rest_, 1.); vRest = rest_; vWa
 vWay = mat3(instanceMatrix) * vWay;
 #endif
  vUv2 = aUv; vShine = aTag.z; vPart = floor(aTag.x * 255. + .5); vArm = smoothstep(.2, .3, abs(rest_.x));
-{ float k = aTag.y; k *= k * (vPart > 5.5 && vPart < 6.5 ? mix(1., .3, smoothstep(.0, .07, rest_.z)) : 1.); transformed += uSway * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(uSway) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`; // 옷자락과 머리카락은 늦게 따라온다
+{ // 옷자락과 머리카락은 늦게 따라온다. 옷자락은 바깥으로만 크게 날리고, 몸 안쪽으로는 바지를 파고들지 않을 만큼만 밀린다
+  float k = aTag.y; k *= k; vec3 lag = uSway;
+  if (vPart > 5.5 && vPart < 6.5) { vec3 out_ = normalize(mat3(skin) * vec3(rest_.x, 0., rest_.z + .012)); lag -= out_ * min(dot(lag, out_), 0.) * .88;
+    float low = smoothstep(1.02, .92, rest_.y) * smoothstep(.05, -.03, rest_.z), l = smoothstep(-.04, .04, rest_.x); // 뒤로 뻗은 허벅지는 뒷단을 밀어낸다
+    if (low > 0.) transformed += out_ * low * mix(.6, 1.1, smoothstep(0., -.07, rest_.z)) * (l * thigh(THIGHS.x, rest_, out_) + (1. - l) * thigh(THIGHS.y, rest_, out_)); k *= mix(1., .3, smoothstep(.0, .07, rest_.z)); }
+  transformed += lag * k; transformed += (skin * vec4(normal, 0.)) * k * .012 * length(lag) * 8. * sin(uTime * 17. + rest_.x * 13. + rest_.y * 9.); }`;
 
 const HEAD = /* glsl */ `
 varying vec3 vRest; varying vec2 vUv2; varying float vShine; flat varying float vPart; varying float vArm; varying vec3 vWay;
@@ -263,7 +270,7 @@ export class Hero {
     };
     this.hide = { value: [0, 0, 0, 0] };
     this.mood = { value: [0, 0, 0, 0] };
-    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin }, uFine: { value: this.fine } }, head = BONES_HEAD(n);
+    const uniforms = { uBones: { value: this.bones }, uSway: { value: this.sway }, uHide: this.hide, uMood: this.mood, uSkin: { value: this.skin }, uFine: { value: this.fine } }, head = BONES_HEAD(this.at);
     const material = dress(new MeshLambertMaterial(), "hero", { uniforms, vertexHead: head, vertex: MOVE, head: HEAD, color: COLOR, light: LIGHT }), move = material.onBeforeCompile;
     material.side = 2;
     material.onBeforeCompile = (s) => {

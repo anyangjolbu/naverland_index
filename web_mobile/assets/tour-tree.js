@@ -4,12 +4,12 @@ import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, OrthographicCamera, Scene,
   ShaderMaterial, Vector4, WebGLRenderTarget,
 } from "./vendor/three.js?v=188c";
-import { air, dress, SHADE } from "./tour-air.js?v=20261226inside17";
-import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226inside17";
-import { tier } from "./tour-tier.js?v=20261226inside17";
-import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261226inside17";
-import { Streets } from "./tour-road.js?v=20261226inside17";
-import { inside, rgb } from "./tour-world.js?v=20261226inside17";
+import { air, dress, SHADE } from "./tour-air.js?v=20261227bangbae1";
+import { foliage, LEAF, MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261227bangbae1";
+import { tier } from "./tour-tier.js?v=20261227bangbae1";
+import { dice, ease, Herd, mix } from "./tour-mold.js?v=20261227bangbae1";
+import { Streets } from "./tour-road.js?v=20261227bangbae1";
+import { inside, rgb } from "./tour-world.js?v=20261227bangbae1";
 
 // 계절(새잎의 싱그러움, 단풍, 앙상함), 그리고 눈과 사람 사이를 가로막는 잎을 비켜 주는 거리(m)
 export const season = { uSeason: { value: [1, 0, 0] }, uNear: { value: 1.5 } };
