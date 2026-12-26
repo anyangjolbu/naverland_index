@@ -2,11 +2,11 @@
 // kit = { solid, glass, water, rock, leaf, boards }, at = { x, y, h, u: [ux, uy], n: [nx, ny] } (u는 오른쪽, n은 앞 = u의 왼쪽).
 // 만든 것마다 walls(막히는 선), posts(기둥: x, y, 반지름, 높이), decks(딛는 곳: 고리, 높이), lights(x, y, 높이, 세기), trees(소나무: x, y, 키), keep(나무와 풀을 비울 고리)를 돌려준다.
 import { DoubleSide, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226wood1";
+import { dress } from "./tour-air.js?v=20261226wood2";
 import {
   add, block, board, card, cross, dice, dot, empty, keepBox, led, lerp, metal, mix3, mul, pane, place, put, RAD, rect, size, slab, stone, sub, TAU, tint, tube, unit, UP, wallBox, wood, xy,
-} from "./tour-solid.js?v=20261226wood1";
-import { paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226wood1";
+} from "./tour-solid.js?v=20261226wood2";
+import { paint, Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226wood2";
 
 function boulder(pile, center, rx, ry, rz, yaw, look, rng, { lon = 10, lat = 6, sharp = 0.24, flat = 0.24, crag = 0.14, moss = null } = {}) {
   const c = Math.cos(yaw), s = Math.sin(yaw);

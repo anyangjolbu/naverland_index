@@ -1,9 +1,9 @@
 // 3D 임장의 가게 앞면: 유리문과 창틀, 유리에 붙은 전단과 포스터, 업종마다 다른 안쪽, 문 닫은 가게의 셔터.
 // 어떤 업종의 가게인지는 상가 자료를 따르고, 안쪽의 모습은 그 업종에 있을 법하게 그린 것이다.
 import { Mesh, MeshLambertMaterial } from "./vendor/three.js?v=188c";
-import { dress } from "./tour-air.js?v=20261226wood1";
-import { PANE } from "./tour-facade.js?v=20261226wood1";
-import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226wood1";
+import { dress } from "./tour-air.js?v=20261226wood2";
+import { PANE } from "./tour-facade.js?v=20261226wood2";
+import { Pile, PILE_FRAGMENT, PILE_HEAD, PILE_VERTEX } from "./tour-world.js?v=20261226wood2";
 
 export class Stores {
   constructor() { this.pile = new Pile(4000); }

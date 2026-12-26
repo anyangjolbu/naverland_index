@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226wood1";
-import { Indoor, within } from "./tour-indoor.js?v=20261226wood1";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226wood1";
-import { bookOf } from "./tour-plans.js?v=20261226wood1";
-import { SITES_IN } from "./tour-in.js?v=20261226wood1";
-import { tier } from "./tour-tier.js?v=20261226wood1";
+import { air, AIR } from "./tour-air.js?v=20261226wood2";
+import { Indoor, within } from "./tour-indoor.js?v=20261226wood2";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226wood2";
+import { bookOf } from "./tour-plans.js?v=20261226wood2";
+import { SITES_IN } from "./tour-in.js?v=20261226wood2";
+import { tier } from "./tour-tier.js?v=20261226wood2";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -166,8 +166,11 @@ class Space {
 
   // 글자판. 바뀌지 않는 글자는 그림 한 장에 모으고, 층수처럼 바뀌는 것은 따로 둔다
   write() {
-    const still = this.signs.filter((s) => !s.key), lively = this.signs.filter((s) => s.key), font = (s, h) => `${s.weight} ${h}px Pretendard, "Apple SD Gothic Neo", sans-serif`, draw = (c, s, x, y, w, h, text) => { if (s.paper) { c.fillStyle = s.paper; c.fillRect(x, y, w, h); } else c.clearRect(x, y, w, h); c.fillStyle = s.ink; c.textAlign = "center"; c.textBaseline = "middle"; let size = h * 0.74; c.font = font(s, size); const wide = c.measureText(text).width; if (wide > w * 0.92) c.font = font(s, (size *= (w * 0.92) / wide)); c.fillText(text, x + w / 2, y + h * 0.53); };
-    const mesh = (s, map, box) => { const w = s.wide / 2, h = s.tall / 2, tx = -s.ny, ty = s.nx, g = new BufferGeometry(), at = (e, f) => [s.x + tx * e * w, s.h + f * h, -(s.y + ty * e * w)]; g.setAttribute("position", new BufferAttribute(new Float32Array([...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, 1)]), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array([box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new Mesh(g, map); m.frustumCulled = false; this.group.add(m); return m; };
+    // 창에 붙은 글자는 바깥 경치를 그린 뒤에 그려야 경치에 덮이지 않는다. 밝은 하늘에서도 읽히게 어두운 테를 두른다
+    const onGlass = (s) => this.panes.some((w) => { const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1], l = Math.hypot(dx, dy) || 1, u = ((s.x - w.a[0]) * dx + (s.y - w.a[1]) * dy) / l, v = ((s.x - w.a[0]) * dy - (s.y - w.a[1]) * dx) / l; return s.h > w.low && s.h < w.high && u > 0 && u < l && Math.abs(v) < 0.12; });
+    for (const s of this.signs) s.glazed = !s.paper && onGlass(s);
+    const still = this.signs.filter((s) => !s.key), lively = this.signs.filter((s) => s.key), font = (s, h) => `${s.weight} ${h}px Pretendard, "Apple SD Gothic Neo", sans-serif`, draw = (c, s, x, y, w, h, text) => { if (s.paper) { c.fillStyle = s.paper; c.fillRect(x, y, w, h); } else c.clearRect(x, y, w, h); c.fillStyle = s.ink; c.textAlign = "center"; c.textBaseline = "middle"; let size = h * 0.74; c.font = font(s, size); const wide = c.measureText(text).width; if (wide > w * 0.92) c.font = font(s, (size *= (w * 0.92) / wide)); if (s.glazed) { c.strokeStyle = "rgba(18,24,32,.6)"; c.lineWidth = Math.max(2, size * 0.14); c.lineJoin = "round"; c.strokeText(text, x + w / 2, y + h * 0.53); } c.fillText(text, x + w / 2, y + h * 0.53); };
+    const mesh = (s, map, box) => { const w = s.wide / 2, h = s.tall / 2, tx = -s.ny, ty = s.nx, g = new BufferGeometry(), at = (e, f) => [s.x + tx * e * w, s.h + f * h, -(s.y + ty * e * w)]; g.setAttribute("position", new BufferAttribute(new Float32Array([...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, 1)]), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array([box[0], box[1], box[2], box[1], box[2], box[3], box[0], box[3]]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new Mesh(g, map); m.frustumCulled = false; (s.glazed ? this.panesGroup : this.group).add(m); return m; };
     const ink = (canvas) => { const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 4; const m = inkOf(map); (this.inks ||= []).push(m); return m; };
     if (still.length) {
       const W = 512, K = 190, rows = []; let x = 0, y = 0, tall = 0; for (const s of still) { const w = Math.min(W, Math.ceil(s.wide * K)), h = Math.min(96, Math.max(16, Math.ceil((s.tall * w) / s.wide))); if (x + w > W) { x = 0; y += tall + 2; tall = 0; } rows.push([s, x, y, w, h]); x += w + 2; tall = Math.max(tall, h); }
@@ -209,7 +212,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226wood1", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226wood2", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -305,7 +308,7 @@ export class Inside {
     this.trip.ready = (floor && !door.site ? this.upstairs(block, door, floor, pick) : this.make(door, floor)).then((made) => { if (this.trip) this.trip.made = made; }).catch((e) => { console.warn("집을 짓지 못했다", e); if (this.trip) { this.trip = null; for (const l of from.leaves) if (l.lift) l.to = 1; this.tour.hud.say("그 층에 멈추지 못했어요. 다시 눌러 주세요."); } });
   }
 
-  label(floor, block) { if (!block) return +(this.now?.site || this.trip?.from.site).floors[floor].short; return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
+  label(floor, block) { if (!block) return +String((this.now?.site || this.trip?.from.site).floors[floor].short).replace(/\D/g, ""); return floor + (block.plinth - block.base > 3 ? 1 : 0); } // 필로티가 1층이면 첫 집은 2층이다
 
   async upstairs(block, door, floor, pick) {
     const { size: [w], sure } = pick.unit_, spot = this.slot(block, door, w, pick), h = block.plinth + (floor - 1) * block.story + 0.05, level = this.label(floor, block), no = `${level}${String(pick.line).padStart(2, "0")}`;

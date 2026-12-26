@@ -5,7 +5,7 @@
 //   clear 지도에는 공사장으로 적힌 땅 [x, y, r]. 그 안에는 짓다 만 아파트를 세우지 않는다
 //   calm 가로등과 전봇대와 세워 둔 차를 놓지 않을 뜰 [[서, 남, 동, 북], ...], open 지도에 있는 나무까지 심지 않을 뜰(calm이기도 하다), bare 모양이 스스로 짓는 보행데크 자리라 지도의 육교와 데크를 놓지 않을 곳
 //   parts 따로 지을 덩어리 [모양, x, y, far 2km 밖에서도 보일지, reach]. (x, y)가 든 조각이 짓는다. (x, y)에서 reach m까지 뻗어 옆 조각을 넘으면 그쪽의 땅 높이도 읽는다
-import { SITES_IN } from "./tour-in.js?v=20261226wood1";
+import { SITES_IN } from "./tour-in.js?v=20261226wood2";
 export const SITES = [
   { name: "신세계백화점 강남점", short: "신세계 강남점", gu: "서초구", book: "banpo", at: [895, -150, 66], stand: [872, -72], drops: [[924.5, -201.4, 8]], parts: [["shinsegae", 905, -160, true]] },
   { name: "JW 메리어트 호텔 서울", gu: "서초구", book: "banpo", at: [947, -250, 152], drops: [], parts: [] },
@@ -100,7 +100,7 @@ export const SITES = [
   { name: "롯데호텔 서울", short: "롯데호텔", gu: "중구", book: "sogong", at: [-1120, 6541, 156], stand: [-1150, 6595], drops: [], parts: [] },
   { name: "롯데백화점 에비뉴엘", short: "에비뉴엘", gu: "중구", book: "sogong", at: [-1083, 6482, 120], stand: [-1009, 6472], drops: [[-1083.1, 6482.5, 5]], parts: [["avenuel", -1083, 6482, true]] },
   { name: "명동성당", gu: "중구", book: "namsan", at: [-594, 6320, 58], stand: [-618, 6372], drops: [[-589.9, 6316.6, 5]], parts: [["myeongdong", -590, 6317, true]] },
-  { name: "N서울타워", gu: "용산구", book: "namsan", at: [-500, 4987, 250], stand: [-520, 5026], drops: [], parts: [["ntower", -500, 4987, true], ["octagon", -532, 5024]] },
+  { name: "N서울타워", gu: "용산구", book: "namsan", at: [-500, 4987, 250], stand: [-520, 5026], drops: [[-513.2, 4986.2, 5], [-543, 4968, 5]], parts: [["ntower", -500, 4987, true], ["octagon", -532, 5024]] },
   { name: "동대문디자인플라자", short: "DDP", gu: "중구", book: "ddp", at: [1376, 6690, 44], stand: [1262, 6642], drops: [[1379.9, 6714.1, 6]], parts: [["ddp", 1370, 6690, true], ["mast", 1462, 6838]] },
   { name: "광화문광장 세종대왕상", short: "세종대왕상", gu: "종로구", book: "hwamun", at: [-1512, 7377, 20], stand: [-1512, 7352], drops: [[-1512, 7388, 6]], parts: [["sejong", -1512, 7377]] },
   { name: "이순신 장군상", gu: "종로구", book: "hwamun", at: [-1513, 7185, 26], stand: [-1513, 7164], drops: [], parts: [["yisunsin", -1513, 7185]] },
@@ -309,55 +309,55 @@ export const VISITS = SITES.filter((s) => s.stand).map(({ name, short = name, gu
 for (const { file, name, short = name, at: [x, y], n: [a, b], porch = 0 } of SITES_IN) { const far = porch + 7, gu = SITES.reduce((m, s) => (Math.hypot(s.at[0] - x, s.at[1] - y) < Math.hypot(m.at[0] - x, m.at[1] - y) ? s : m)).gu; VISITS.push({ id: `site:in:${file.slice(8)}`, name: `${name} 문 앞`, short, inner: true, gu, x: x + a * far, y: y + b * far, turn: (Math.atan2(-a, -b) * 180) / Math.PI }); }
 
 const BOOKS = {
-  arts: () => import("./tour-site-arts.js?v=20261226wood1"),
-  banpo: () => import("./tour-site-banpo.js?v=20261226wood1"),
-  coex: () => import("./tour-site-coex.js?v=20261226wood1"),
-  gangnam: () => import("./tour-site-gangnam.js?v=20261226wood1"),
-  hannam: () => import("./tour-site-hannam.js?v=20261226wood1"),
-  ichon: () => import("./tour-site-ichon.js?v=20261226wood1"),
-  jamsil: () => import("./tour-site-jamsil.js?v=20261226wood1"),
-  magic: () => import("./tour-site-magic.js?v=20261226wood1"),
-  palace: () => import("./tour-site-palace.js?v=20261226wood1"),
-  gates: () => import("./tour-site-gates.js?v=20261226wood1"),
-  cityhall: () => import("./tour-site-cityhall.js?v=20261226wood1"),
-  station: () => import("./tour-site-station.js?v=20261226wood1"),
-  sogong: () => import("./tour-site-sogong.js?v=20261226wood1"),
-  namsan: () => import("./tour-site-namsan.js?v=20261226wood1"),
-  ddp: () => import("./tour-site-ddp.js?v=20261226wood1"),
-  hwamun: () => import("./tour-site-hwamun.js?v=20261226wood1"),
-  yeouido: () => import("./tour-site-yeouido.js?v=20261226wood1"),
-  assembly: () => import("./tour-site-assembly.js?v=20261226wood1"),
-  yongsan: () => import("./tour-site-yongsan.js?v=20261226wood1"),
-  west: () => import("./tour-site-west.js?v=20261226wood1"),
-  worldcup: () => import("./tour-site-worldcup.js?v=20261226wood1"),
-  seodaemun: () => import("./tour-site-seodaemun.js?v=20261226wood1"),
-  gimpo: () => import("./tour-site-gimpo.js?v=20261226wood1"),
-  olympic: () => import("./tour-site-olympic.js?v=20261226wood1"),
-  bongeun: () => import("./tour-site-bongeun.js?v=20261226wood1"),
-  eastside: () => import("./tour-site-eastside.js?v=20261226wood1"),
-  hospitals: () => import("./tour-site-hospitals.js?v=20261226wood1"),
-  changdeok: () => import("./tour-site-changdeok.js?v=20261226wood1"),
-  changgyeong: () => import("./tour-site-changgyeong.js?v=20261226wood1"),
-  jangchung: () => import("./tour-site-jangchung.js?v=20261226wood1"),
-  apgujeong: () => import("./tour-site-apgujeong.js?v=20261226wood1"),
-  hangangno: () => import("./tour-site-hangangno.js?v=20261226wood1"),
-  towers: () => import("./tour-site-towers.js?v=20261226wood1"),
-  campus: () => import("./tour-site-campus.js?v=20261226wood1"),
-  jongno: () => import("./tour-site-jongno.js?v=20261226wood1"),
-  outer: () => import("./tour-site-outer.js?v=20261226wood1"),
-  outerb: () => import("./tour-site-outerb.js?v=20261226wood1"),
-  outerc: () => import("./tour-site-outerc.js?v=20261226wood1"),
-  jung: () => import("./tour-site-jung.js?v=20261226wood1"),
-  saemun: () => import("./tour-site-saemun.js?v=20261226wood1"),
-  heritage: () => import("./tour-site-heritage.js?v=20261226wood1"),
-  dongnam: () => import("./tour-site-dongnam.js?v=20261226wood1"),
-  sangam: () => import("./tour-site-sangam.js?v=20261226wood1"),
-  yeomok: () => import("./tour-site-yeomok.js?v=20261226wood1"),
-  deoksu: () => import("./tour-site-deoksu.js?v=20261226wood1"),
-  seocho: () => import("./tour-site-seocho.js?v=20261226wood1"),
-  sports: () => import("./tour-site-sports.js?v=20261226wood1"),
-  teheran: () => import("./tour-site-teheran.js?v=20261226wood1"),
-  yangjae: () => import("./tour-site-yangjae.js?v=20261226wood1"),
+  arts: () => import("./tour-site-arts.js?v=20261226wood2"),
+  banpo: () => import("./tour-site-banpo.js?v=20261226wood2"),
+  coex: () => import("./tour-site-coex.js?v=20261226wood2"),
+  gangnam: () => import("./tour-site-gangnam.js?v=20261226wood2"),
+  hannam: () => import("./tour-site-hannam.js?v=20261226wood2"),
+  ichon: () => import("./tour-site-ichon.js?v=20261226wood2"),
+  jamsil: () => import("./tour-site-jamsil.js?v=20261226wood2"),
+  magic: () => import("./tour-site-magic.js?v=20261226wood2"),
+  palace: () => import("./tour-site-palace.js?v=20261226wood2"),
+  gates: () => import("./tour-site-gates.js?v=20261226wood2"),
+  cityhall: () => import("./tour-site-cityhall.js?v=20261226wood2"),
+  station: () => import("./tour-site-station.js?v=20261226wood2"),
+  sogong: () => import("./tour-site-sogong.js?v=20261226wood2"),
+  namsan: () => import("./tour-site-namsan.js?v=20261226wood2"),
+  ddp: () => import("./tour-site-ddp.js?v=20261226wood2"),
+  hwamun: () => import("./tour-site-hwamun.js?v=20261226wood2"),
+  yeouido: () => import("./tour-site-yeouido.js?v=20261226wood2"),
+  assembly: () => import("./tour-site-assembly.js?v=20261226wood2"),
+  yongsan: () => import("./tour-site-yongsan.js?v=20261226wood2"),
+  west: () => import("./tour-site-west.js?v=20261226wood2"),
+  worldcup: () => import("./tour-site-worldcup.js?v=20261226wood2"),
+  seodaemun: () => import("./tour-site-seodaemun.js?v=20261226wood2"),
+  gimpo: () => import("./tour-site-gimpo.js?v=20261226wood2"),
+  olympic: () => import("./tour-site-olympic.js?v=20261226wood2"),
+  bongeun: () => import("./tour-site-bongeun.js?v=20261226wood2"),
+  eastside: () => import("./tour-site-eastside.js?v=20261226wood2"),
+  hospitals: () => import("./tour-site-hospitals.js?v=20261226wood2"),
+  changdeok: () => import("./tour-site-changdeok.js?v=20261226wood2"),
+  changgyeong: () => import("./tour-site-changgyeong.js?v=20261226wood2"),
+  jangchung: () => import("./tour-site-jangchung.js?v=20261226wood2"),
+  apgujeong: () => import("./tour-site-apgujeong.js?v=20261226wood2"),
+  hangangno: () => import("./tour-site-hangangno.js?v=20261226wood2"),
+  towers: () => import("./tour-site-towers.js?v=20261226wood2"),
+  campus: () => import("./tour-site-campus.js?v=20261226wood2"),
+  jongno: () => import("./tour-site-jongno.js?v=20261226wood2"),
+  outer: () => import("./tour-site-outer.js?v=20261226wood2"),
+  outerb: () => import("./tour-site-outerb.js?v=20261226wood2"),
+  outerc: () => import("./tour-site-outerc.js?v=20261226wood2"),
+  jung: () => import("./tour-site-jung.js?v=20261226wood2"),
+  saemun: () => import("./tour-site-saemun.js?v=20261226wood2"),
+  heritage: () => import("./tour-site-heritage.js?v=20261226wood2"),
+  dongnam: () => import("./tour-site-dongnam.js?v=20261226wood2"),
+  sangam: () => import("./tour-site-sangam.js?v=20261226wood2"),
+  yeomok: () => import("./tour-site-yeomok.js?v=20261226wood2"),
+  deoksu: () => import("./tour-site-deoksu.js?v=20261226wood2"),
+  seocho: () => import("./tour-site-seocho.js?v=20261226wood2"),
+  sports: () => import("./tour-site-sports.js?v=20261226wood2"),
+  teheran: () => import("./tour-site-teheran.js?v=20261226wood2"),
+  yangjae: () => import("./tour-site-yangjae.js?v=20261226wood2"),
 };
 
 export function middleOf(ring) { // 고리의 무게중심
@@ -375,7 +375,9 @@ export function sitesIn(x, y, half) {
   const gone = drops.length ? (ring, ox, oy) => { const [a, b] = middleOf(ring); return drops.some(([p, q, r]) => Math.hypot(a + ox - p, b + oy - q) < r); } : () => false;
   const clear = (a, b) => SITES.some((s) => s.clear && Math.hypot(a - s.clear[0], b - s.clear[1]) < s.clear[2]);
   const yards = (list) => { const boxes = list.filter(([x0, y0, x1, y1]) => x1 > x - half - 60 && x0 < x + half + 60 && y1 > y - half - 60 && y0 < y + half + 60); return (a, b) => boxes.some(([x0, y0, x1, y1]) => a > x0 && a < x1 && b > y0 && b < y1); };
-  const open = yards(SITES.flatMap((s) => s.open || [])), calm = yards(SITES.flatMap((s) => [...(s.calm || []), ...(s.open || [])]));
+  // 들어가는 문 앞의 길: 세워 둔 차와 전봇대(far), 나무(near)가 가로막지 않게 비운다
+  const gates = SITES_IN.filter((g) => close(g.at, 60)), way = (a, b, side, far) => gates.some(({ at: [p, q], n: [c, d], wide, porch = 0 }) => { const v = (a - p) * c + (b - q) * d; return v > -2 && v < porch + far && Math.abs((b - q) * c - (a - p) * d) < wide / 2 + side; });
+  const lawn = yards(SITES.flatMap((s) => s.open || [])), court = yards(SITES.flatMap((s) => [...(s.calm || []), ...(s.open || [])])), open = (a, b) => lawn(a, b) || way(a, b, 1, 9), calm = (a, b) => court(a, b) || way(a, b, 3, 16);
   const bare = yards(SITES.flatMap((s) => s.bare || [])), decked = (pts, ox, oy) => pts.every(([a, b]) => bare(a + ox, b + oy));
   return { parts, gone, clear, calm, open, decked, any: drops.length + parts.length > 0 };
 }

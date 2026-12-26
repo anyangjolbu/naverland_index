@@ -4,12 +4,12 @@
 // - 서버 권위 옆자리 "같이 타기", 안전 하차, 초대 입장 시 2~3m 비켜 서기
 // 멀티플레이를 켜지 않으면 소켓·타이머를 전혀 만들지 않아 싱글플레이와 완전히 똑같이 동작한다.
 import { Color } from "./vendor/three.js?v=188c";
-import { SHAPE } from "./tour-drive.js?v=20261226wood1";
-import { dressed } from "./tour-look.js?v=20261226wood1";
-import { tier } from "./tour-tier.js?v=20261226wood1";
-import { HOME } from "./tour-tiles.js?v=20261226wood1";
-import { brush } from "./tour-walk.js?v=20261226wood1";
-import { RIDES } from "./tour-wheel.js?v=20261226wood1";
+import { SHAPE } from "./tour-drive.js?v=20261226wood2";
+import { dressed } from "./tour-look.js?v=20261226wood2";
+import { tier } from "./tour-tier.js?v=20261226wood2";
+import { HOME } from "./tour-tiles.js?v=20261226wood2";
+import { brush } from "./tour-walk.js?v=20261226wood2";
+import { RIDES } from "./tour-wheel.js?v=20261226wood2";
 
 const ROOM_RE = /^[A-Za-z0-9_-]{8,32}$/;
 const NAME_KEY = "tour-mp-name";

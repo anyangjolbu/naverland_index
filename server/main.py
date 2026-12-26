@@ -159,6 +159,30 @@ def create_app(
             "today": s["today"],
         }
 
+    @app.get("/api/debug/naver")
+    def api_debug_naver(complex_no: str = Query("111515")) -> dict[str, Any]:
+        """Check whether this host (e.g. Railway) can reach Naver Land's front-api."""
+        import time
+
+        from .naver_offers import NaverClient
+
+        t0 = time.monotonic()
+        cli = NaverClient()
+        try:
+            offers = cli.offers(complex_no, bands=("59",))
+            return {
+                "ok": True,
+                "ms": int((time.monotonic() - t0) * 1000),
+                "requests": cli.requests,
+                "offers": {
+                    k: {"min_price": v.min_price, "listing_count": v.listing_count} for k, v in offers.items()
+                },
+            }
+        except Exception as e:
+            return {"ok": False, "ms": int((time.monotonic() - t0) * 1000), "error": f"{type(e).__name__}: {e}"}
+        finally:
+            cli.close()
+
     @app.get("/api/summary")
     def api_summary() -> dict[str, Any]:
         with db.session(db_path) as conn:
