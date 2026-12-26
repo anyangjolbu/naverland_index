@@ -147,6 +147,8 @@ def main() -> None:
     gates, spots, mine = [], [], complexes(homes, plots)
     own, laid = set(), set()
     for new in FRESH:  # these are written down with the complex
+        if not (new.gates or new.spots or new.own_gates):  # only its ways
+            continue
         name, to = homes["names"].index([new.name, new.year]), metres(new.marks)
         for at, ahead, wide in new.gates:
             (x, y), (a, b) = to([at, ahead])

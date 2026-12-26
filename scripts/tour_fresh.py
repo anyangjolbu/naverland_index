@@ -11,6 +11,7 @@ are, in metres from tile 0,0, and the rest follows: turned, scaled and moved, ne
 
 from __future__ import annotations
 
+import json
 import pickle
 import sys
 from dataclasses import dataclass, field
@@ -40,6 +41,18 @@ class Fresh:
     land: Line = field(default_factory=list)  # the outline of the site, where the map has it wrong
     spots: list[tuple[str, tuple[float, float], int]] = field(default_factory=list)  # playground, pavilion or gym, where, and the way it looks
     own_gates: bool = False  # they stand in a tour-site-*.js
+    extra: list[tuple[dict[str, str], Line]] = field(default_factory=list)  # parks and courts: tags, outline
+    anew: bool = False  # the ways and houses that the map still has inside the outline go too
+
+
+def planned(name: str) -> Fresh:
+    """A complex whose plan was read from a map picture by data/tour_work/bangbae/kplan.py: scripts/tour_plans/<name>.json, in metres."""
+    told = json.loads((Path(__file__).parent / "tour_plans" / f"{name}.json").read_text(encoding="utf-8"))
+    line = lambda points: [(x, -y) for x, y in points]
+    blocks, shops = ({n: (floors, line(p)) for n, (floors, p) in told.get(key, {}).items()} for key in ("blocks", "shops"))
+    told |= {"blocks": blocks, "shops": shops, "roads": [(kind, line(p)) for kind, p in told["roads"]], "land": line(told["land"])}
+    told |= {"spots": [(what, (x, -y), turn) for what, x, y, turn in told.get("spots", [])], "extra": [(tags, line(p)) for tags, p in told.get("extra", [])]}
+    return Fresh(**told, marks={(0, 0): (0, 0), (1000, 0): (1000, 0), (0, 1000): (0, -1000)})
 
 
 def moved(line: Line, x: float, y: float) -> Line:
@@ -342,6 +355,7 @@ FRESH = [
         spots=[("playground", (-903, 2548), 180), ("playground", (-731, 2507), 230), ("playground", (-774, 2602), 180), ("gym", (-722.5, 2541), 90), ("pavilion", (-828.5, 2443.5), 180), ("pavilion", (-808.5, 2448.3), 180), ("pavilion", (-789.5, 2560.3), 0), ("pavilion", (-833.5, 2561), 0)],
         own_gates=True,
     ),
+    *(planned(p.stem) for p in sorted((Path(__file__).parent / "tour_plans").glob("*.json"))),
 ]  # fmt: skip
 
 
@@ -368,20 +382,23 @@ def put(found: dict[str, list], new: Fresh) -> bool:
     close = lambda line: [*to(line), to(line)[0]]
     story = lambda n, each, top: {"building:levels": str(n), "height": f"{n * each + top:.1f}", "start_date": str(new.year)}
     site = {"landuse": "residential", "residential": "apartments", "name": new.name}
-    ground = unary_union([Polygon(outer) for key, _, polygons in found["areas"] if key == new.ground for outer, _ in polygons])
+    ground = unary_union([Polygon(outer) for key, _, polygons in found["areas"] if key == new.ground for outer, _ in polygons] + ([Polygon(to(new.land))] if new.anew else []))
     old = lambda tags, polygons: new.cleared and "building" in tags and ground.contains(Polygon(polygons[0][0]).representative_point())
     lot = lambda p: [(close(new.land), [])] if new.land else p
     areas = [(k, site if k == new.ground else t, lot(p) if k == new.ground else p) for k, t, p in found["areas"] if not k.startswith(mark) and k not in new.gone and not old(t, p)]
     areas += [(f"{mark}-{n}", {"building": "apartments", "name": f"{n.split('-')[0]}동", **story(floors, 3.05, 4)}, [(close(line), [])]) for n, (floors, line) in new.blocks.items()]
     areas += [(f"{mark}-{n}", {"building": "retail", "name": n, **story(floors, 4.8, 1)}, [(close(line), [])]) for n, (floors, line) in new.shops.items()]
+    areas += [(f"{mark}-e{n}", tags, [(close(line), [])]) for n, (tags, line) in enumerate(new.extra)]
     areas += [(f"{mark}-w{n}", {"natural": "water", "water": "pond"}, [(close(line), [])]) for n, line in enumerate(new.water)]
     first = -int(new.ground[1:]) * 1000  # node numbers that the map does not have
     solid = unary_union([Polygon(to(line)) for _, line in [*new.blocks.values(), *new.shops.values()]])
     blocked = lambda way, line: way.get("highway") in PATHS and len(line) > 1 and LineString(line).intersects(solid)  # the paths of the old town
-    lines, node = [o for o in found["lines"] if o[0].get("fresh") != new.ground and not blocked(*o[:2])], {}
+    plot = Polygon(to(new.land)).buffer(4) if new.anew else None
+    within = lambda way, line: plot and way.get("highway") and len(line) > 1 and LineString(line).intersection(plot).length > 0.8 * LineString(line).length
+    lines, node = [o for o in found["lines"] if o[0].get("fresh") != new.ground and not blocked(*o[:2]) and not within(*o[:2])], {}
     for kind, line in new.roads:
-        kind, *wide = kind.split()  # "service 8": and how wide
-        lines.append(({"highway": kind, "fresh": new.ground, **({"width": wide[0]} if wide else {})}, to(line), [node.setdefault(p, first - len(node)) for p in line]))
+        kind, *wide = kind.split(maxsplit=2)  # "service 8 방배중앙로9길": and how wide, and its name
+        lines.append(({"highway": kind, "fresh": new.ground, **dict(zip(("width", "name"), wide))}, to(line), [node.setdefault(p, first - len(node)) for p in line]))
     found["areas"], found["lines"] = areas, lines
     return True
 

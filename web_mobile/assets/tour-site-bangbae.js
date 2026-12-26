@@ -63,10 +63,10 @@ function hedge(m, pts, { tall = 1.1, wide = 0.8, skin = "bbHedge", solid = true,
 }
 
 // 자연석 쌓기: 크고 작은 돌을 비탈 밑에 잇대어 놓고 그 위로 덩굴을 얹는다
-function rocks(m, pts, { tall = 0.8, rows = 1, green = 0.5 } = {}) {
+function rocks(m, pts, { tall = 0.8, rows = 1, green = 0.5, big = 1 } = {}) {
   if (m.lod) return;
-  for (let row = 0; row < rows; row++) for (const [p, q] of runs(pts, 0.98 + row * 0.1)) {
-    const c = mix(p, q, 0.5), d = out(p, q, -(0.35 + row * 0.6)), a = c[0] + d[0], b = c[1] + d[1], k = rnd(a, b), r = 0.42 + k * k * 0.62, h = m.foot(a, b) + row * tall * 0.62, top = tall * (0.5 + 0.35 * k + 0.45 * rnd(b, a));
+  for (let row = 0; row < rows; row++) for (const [p, q] of runs(pts, (0.98 + row * 0.1) * big)) {
+    const c = mix(p, q, 0.5), d = out(p, q, -(0.35 + row * 0.6) * big), a = c[0] + d[0], b = c[1] + d[1], k = rnd(a, b), r = (0.42 + k * k * 0.62) * big, h = m.foot(a, b) + row * tall * 0.62, top = tall * (0.5 + 0.35 * k + 0.45 * rnd(b, a));
     const n = 7, ring = (s, up, seed) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2 + k * 6, w = r * s * (0.72 + 0.5 * rnd(a + i, b, seed)); return [a + Math.cos(t) * w, b + Math.sin(t) * w * 0.86, h + up + (rnd(a, b + i, seed) - 0.5) * 0.24 * r]; }), A = ring(1, -0.35, 1), B = ring(1.02, top * 0.55, 2), C = ring(0.62, top, 3);
     for (const [lo, hi] of [[A, B], [B, C]]) for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.plate([lo[i], lo[j], hi[j], hi[i]], "bbRock"); }
     m.plate(C, "bbRock");
@@ -231,4 +231,125 @@ export function arteEast(m) {
   for (const [x, y] of [[-790, -2598], [-792, -2602.4], [-787.4, -2602.2]]) { const [a, b] = P([[x, y]])[0], h = m.foot(a, b); m.column(a, b, 0.07, h - 0.3, h + 2.7, STEEL); if (m.lod < 2) { m.lathe(a, b, [[2, h + 2.45], [1.1, h + 2.85], [0, h + 3.15]], WHITE, { n: 16, smooth: true }); m.lathe(a, b, [[0, h + 3.1], [1.1, h + 2.8], [2, h + 2.4]], WHITE, { n: 16, dim: 0.3 }); } }
   T([[-794.4, -2612, 9, 0], [-794.6, -2606, 8, 0], [-794.4, -2590, 9, 4], [-793, -2581, 9, 0], [-756.4, -2582, 9, 3], [-756.6, -2589, 9, 3], [-756.4, -2596, 9, 3], [-756.8, -2603, 9, 3], [-757, -2610, 8, 3], [-783, -2612.6, 7, 0], [-772, -2612.8, 7, 0], [-768, -2580, 8, 0]]);
   hedge(m, P([[-759.4, -2615], [-754.8, -2610], [-754.4, -2579]]), { tall: 0.7, wide: 1.4 });
+}
+
+// ── 디에이치방배 ── 상가 두 줄(서쪽은 도구로 모퉁이가 4층, 동쪽은 옥상 정원을 인 낮은 상가), 그 사이를 잇는 굽은 지붕, 문주와 주차장 들머리, 큰길 어귀의 자연석 뜰
+const FROST = paint("#DDE7E6", MADE.glass), SNOW = paint("#E4E4E0", MADE.stone), COAL = paint("#26282B", MADE.stone);
+
+// 상가의 한 토막. face는 길에서 볼 때 왼쪽에서 오른쪽으로 가는 앞면, back은 거기서 이어 돌아오는 뒷면. lawn이면 옥상이 유리 난간을 두른 정원이다
+function arcade(m, face, back, { floors, story = 4.2, bay = 5.6, lawn = false, skin = "dhStone" }) {
+  const ring = [...face, ...back], feet = ring.map((p) => m.foot(...p)), base = Math.max(...face.map((p) => m.foot(...p))), low = Math.min(...feet) - 1.5, top = base + 4.8 + (floors - 1) * story + 1.2;
+  m.solid(ring, top);
+  for (let i = face.length - 1; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; m.wall(p, q, low, top, skin); if (long(p, q) > 7 && m.lod < 2) for (let f = 0; f < floors; f++) { const d = out(p, q, 0.04), y = base + 0.9 + f * story; m.wall(shift(mix(p, q, 0.14), d), shift(mix(p, q, 0.86), d), y, y + 2.5, "dhGlass"); } }
+  for (const [p, q] of runs(face, bay)) {
+    const d = out(p, q, -0.4), r = shift(p, d), s = shift(q, d), h = Math.min(m.foot(...p), m.foot(...q)), one = base + 4;
+    m.wall(r, s, h - 0.6, one, "dhShop", { n: 2, m: Math.max(1, Math.round((one - h) / 4.2)), v: 0.6 });
+    if (floors > 1) m.wall(r, s, one + 0.9, top - 1.2, "dhGlass");
+    m.wall(p, q, one, one + 0.9, skin); m.wall(p, q, top - 1.2, top, skin);
+    if (m.lod > 1) continue;
+    m.plate([[...r, one], [...s, one], [...q, one], [...p, one]], DARK, { dim: 0.3 }); m.plate([[...r, top - 1.2], [...s, top - 1.2], [...q, top - 1.2], [...p, top - 1.2]], DARK, { dim: 0.3 });
+    const t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, put = (k, w, z, a, b, skin) => { const c = shift(mix(p, q, k), out(p, q, -z / 2 + 0.04)); m.box(c[0], c[1], w, z, a, b, skin, { turn: t, roof: null }); };
+    put(0, 0.95, 0.5, low, top - 1.1, skin);
+    if (!m.lod) { if (floors > 1) for (const k of [0.3, 0.42, 0.54, 0.66]) put(k, 0.12, 0.42, one + 0.9, top - 1.2, COAL); m.wash(p, q, one, one + 0.9, "warm", { power: 0.3 }); const c = shift(mix(p, q, 0.5), out(p, q, 1.4)); m.pool(c[0], c[1], 5, 0.5); }
+  }
+  m.cap(ring, top - 0.7, lawn ? "roofGreen" : "roof"); if (m.lod < 2) ring.forEach((p, i) => m.wall(ring[(i + 1) % ring.length], p, top - 0.7, top, skin, { blank: true }));
+  if (lawn && m.lod < 2) for (const [p, q] of runs(face, 2.4)) { const d = out(p, q, -0.25), a = shift(p, d), b = shift(q, d); both(m, a, b, top, top + 1.5, top, top + 1.5, FROST); if (!m.lod) m.box(a[0], a[1], 0.05, 0.05, top, top + 1.55, STEEL); }
+  return top;
+}
+// 앞면 위의 글자. k는 p에서 q로 간 만큼
+const board = (m, p, q, k, h, tall, text, more = {}) => { const [a, b] = mix(p, q, k), n = out(p, q, 1); m.sign(text, a, b, h, (Math.atan2(n[1], n[0]) * 180) / Math.PI, tall, { ink: "#F4F1E8", glow: 1.8, most: 7, ...more }); };
+
+export function dhShopsWest(m) {
+  const P = world(m, -640, -2310), A = P([[-640, -2293.2], [-678.5, -2298.4], [-687, -2302.5], [-690.7, -2307], [-692.3, -2371.5]]), B = P([[-564.4, -2293.1], [-576.3, -2284.6], [-640, -2293.2]]);
+  arcade(m, A, P([[-681, -2356.7], [-680, -2319], [-668.8, -2314], [-640, -2301.5]]), { floors: 4 }); arcade(m, B, P([[-640, -2300.5], [-612.5, -2298.8], [-604, -2293.5], [-595, -2298], [-579.5, -2308.5]]), { floors: 3 });
+  if (m.lod) return;
+  const floor = (F) => Math.max(...F.map((p) => m.foot(...p))) + 4.1;
+  for (const [i, k, t, paper] of [[3, 0.1, "방배온누리약국", "#2E7D4F"], [3, 0.34, "메가MGC커피", "#F2C230"], [3, 0.58, "이마트에브리데이", "#E9B92C"], [3, 0.84, "아이디헤어", "#3A3634"], [0, 0.3, "몬안베띠", "#5A3A2C"], [0, 0.7, "던킨", "#E9742B"]]) board(m, A[i], A[i + 1], k, floor(A), 0.72, t, { paper });
+  board(m, B[1], B[2], 0.12, floor(B), 0.72, "CU", { paper: "#6B3FA0" }); board(m, B[1], B[2], 0.5, floor(B), 0.72, "디에이치 부동산", { paper: "#2C4C7A" });
+}
+export function dhShopsEast(m) {
+  const P = world(m, -455, -2265), C = P([[-450, -2259.4], [-456, -2261.9], [-520.6, -2274.7], [-530.4, -2308]]), D = P([[-375, -2263.1], [-384, -2243.5], [-393.5, -2240.2], [-412.5, -2245.6], [-438, -2254.4], [-450, -2259.4]]);
+  arcade(m, C, P([[-529, -2309.4], [-518, -2290], [-503, -2282.3], [-483, -2279.5], [-470, -2270.6], [-462.7, -2274.6], [-450, -2271.5]]), { floors: 2 });
+  const top = arcade(m, D, P([[-450, -2271.5], [-445.2, -2270], [-437, -2262], [-415, -2260], [-398, -2252.7], [-392.1, -2250.2], [-384, -2267.1]]), { floors: 1, lawn: true });
+  if (m.lod < 2) for (const [x, y, t] of [[-389, -2246, 5], [-404, -2247.6, 6], [-419, -2253, 5], [-430, -2256.5, 6]]) m.tree(...P([[x, y]])[0], t, 3, top - 0.7);
+  if (!m.lod) { board(m, D[2], D[3], 0.5, top - 0.9, 0.62, "H PLACE", {}); board(m, C[1], C[2], 0.4, top - 1, 0.62, "에이치플레이스", {}); }
+  // 두 상가 사이의 광장을 도는 굽은 지붕
+  const arc = P(Array.from({ length: 15 }, (_, i) => { const t = Math.PI * (1.02 + (0.94 * i) / 14); return [-543 + Math.cos(t) * 24.5, -2282 + Math.sin(t) * 15]; })), h = Math.max(...arc.map((p) => m.foot(...p))) + 5.2, inner = arc.map((p, i) => shift(p, out(arc[Math.max(0, i - 1)], arc[Math.min(14, i + 1)], 3.6)));
+  const edge = (line, y) => line.map(([a, b]) => [a, b, y]);
+  sheet(m, [edge(arc, h), edge(arc, h + 1.7), edge(inner, h + 1.7), edge(inner, h), edge(arc, h)], SNOW); m.plate([[...arc[0], h], [...inner[0], h], [...inner[0], h + 1.7], [...arc[0], h + 1.7]], SNOW, { both: true }); m.plate([[...arc[14], h], [...inner[14], h], [...inner[14], h + 1.7], [...arc[14], h + 1.7]], SNOW, { both: true });
+  if (m.lod > 1) return;
+  for (let i = 1; i < 14; i += 3) { const c = mix(arc[i], inner[i], 0.5), g = m.foot(...c); m.column(c[0], c[1], 0.24, g - 0.4, h, STEEL); m.solid(rect(c[0] - 0.25, c[1] - 0.25, c[0] + 0.25, c[1] + 0.25), h); if (!m.lod) m.pool(c[0], c[1], 6, 0.6); }
+}
+
+// 흰 화강석 문틀: p에서 q까지 길을 가로지른다(바깥에서 볼 때 왼쪽에서 오른쪽). 안쪽으로 deep만큼 깊고 윗보의 앞에 글자를 붙인다
+function portal(m, p, q, { deep = 5, tall = 5.4, beam = 1.3, leg = 1, text = null, size = 0.8 }) {
+  const n = out(p, q, 1), t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, h = Math.max(m.foot(...p), m.foot(...q)), l = long(p, q), at = (s, b) => { const c = mix(p, q, s / l); return [c[0] - n[0] * b, c[1] - n[1] * b]; };
+  for (const s of [leg / 2, l - leg / 2]) { const c = at(s, deep / 2), R = m.box(c[0], c[1], leg, deep, h - 3, h + tall - beam, "dhStone", { turn: t, roof: null }); m.solid(R, h + tall); }
+  const c = at(l / 2, deep / 2); m.box(c[0], c[1], l + 0.5, deep + 0.4, h + tall - beam, h + tall, "dhStone", { turn: t, roof: SNOW, under: PALE });
+  if (m.lod > 1) return h;
+  if (text) board(m, p, q, 0.5, h + tall - beam * 0.78, size, text, { ink: "#2B2A28", glow: 1.2, out: 0.24 });
+  if (!m.lod) { const g = at(l / 2, deep / 2); m.pool(g[0], g[1], 8, 0.9); m.wash(at(leg, 0), at(l - leg, 0), h + tall - beam, h + tall, "warm", { power: 0.6 }); }
+  return h;
+}
+// 나란히 선 화강석 기둥
+const posts = (m, pts, tall, gap = 3.4) => { for (const [p, q] of runs(pts, gap)) { const h = m.foot(...p), t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, R = m.box(p[0], p[1], 0.7, 1.1, h - 0.6, h + tall, "dhStone", { turn: t }); m.solid(R, h + tall); } };
+// 길가의 옹벽: 콘크리트 판에 줄눈과 구멍. 위에 유리 난간을 두기도 한다
+function bank(m, pts, tall, { rail = false, thick = 0.5 } = {}) {
+  for (const [p, q] of runs(pts, 4)) { const d = out(p, q, -thick), r = shift(p, d), s = shift(q, d), h = m.foot(...p), k = m.foot(...q); m.wall(p, q, h - 1, h + tall, "dhBank", { lowB: k - 1, highB: k + tall }); m.wall(s, r, k - 1, k + tall, "dhBank", { lowB: h - 1, highB: h + tall }); m.plate([[...p, h + tall], [...q, k + tall], [...s, k + tall], [...r, h + tall]], SNOW); if (rail && !m.lod) both(m, r, s, h + tall, h + tall + 1.1, k + tall, k + tall + 1.1, FROST); m.fence(p, q, Math.min(h, k) - 1, Math.max(h, k) + tall + 1); }
+}
+
+export function dhGates(m) {
+  const P = world(m, -640, -2500);
+  { const [p, q] = P([[-688.6, -2369.8], [-685.4, -2380.6]]); portal(m, p, q, { deep: 9, tall: 4.6, text: "THE H", size: 0.7 }); posts(m, P([[-693.6, -2374.4], [-690.6, -2370.6], [-684, -2362.4]]), 4.2); }
+  { const [p, q] = P([[-576.4, -2631.6], [-570.2, -2645.4]]); portal(m, p, q, { deep: 11, tall: 6.2, beam: 1.5, leg: 1.2, text: "THE H BANGBAE", size: 0.9 }); }
+  { const [p, q] = P([[-374.6, -2286.4], [-378.6, -2276.8]]); portal(m, p, q, { deep: 12, tall: 4.4, text: "THE H", size: 0.7 }); posts(m, P([[-371.4, -2275], [-374.6, -2267.6]]), 3.4, 2.6); }
+  { const [p, q] = P([[-250.4, -2495.6], [-254.2, -2485.8]]); portal(m, p, q, { deep: 10, tall: 4.8, text: "THE H", size: 0.7 }); }
+}
+
+export function dhWest(m) {
+  if (m.lod > 1) return;
+  const P = world(m, -640, -2500), T = (list) => { for (const [x, y, t, k] of list) m.tree(...P([[x, y]])[0], t, k); };
+  // 도구로: 모퉁이 문 남쪽으로 이어지는 옹벽과 그 위의 비탈 뜰
+  const W = P([[-689, -2386], [-672, -2425], [-655, -2466], [-645, -2490]]); bank(m, W, 1.7); hedge(m, W.map(([a, b]) => [a + 1.4, b]), { tall: 2.5, wide: 1.4, solid: false, step: 1.8 });
+  // 큰길 어귀 양쪽의 자연석 뜰
+  rocks(m, P([[-641, -2500], [-637.5, -2512], [-633, -2517.5], [-618, -2510.5], [-604, -2503.4]]), { tall: 2.1, rows: 3, green: 0.6, big: 1.7 }); rocks(m, P([[-600, -2516], [-614, -2522.6], [-627.6, -2529.6], [-627, -2536], [-620, -2552]]), { tall: 2.1, rows: 3, green: 0.6, big: 1.7 });
+  // 남쪽 옹벽과 문주 사이, 그 아래의 큰 돌
+  const V = P([[-613, -2566], [-601, -2592], [-586, -2622], [-580, -2630]]); bank(m, V, 3.6, { rail: true });
+  const R = P([[-566, -2650], [-553, -2674], [-540, -2700], [-526, -2728], [-515, -2751]]); rocks(m, R, { tall: 1.7, rows: 1, green: 0.4, big: 1.9 }); iron(m, R.map(([a, b]) => [a + 2.8, b + 1.4]), { tall: 1.3 });
+  T([[-643, -2482, 9, 3], [-635, -2503, 8, 3], [-626, -2508, 9, 3], [-615, -2503.6, 8, 3], [-606, -2521.6, 8, 3], [-617, -2529.6, 9, 3], [-618, -2541, 8, 3], [-610, -2556, 9, 0], [-684, -2392, 9, 3], [-676, -2408, 8, 0], [-668, -2424, 9, 3], [-661, -2441, 8, 4], [-654, -2457, 9, 0], [-598, -2589, 8, 0], [-590, -2605, 9, 3], [-560, -2656, 9, 3], [-550, -2673, 8, 4], [-541, -2690, 9, 0], [-532, -2708, 9, 3], [-523, -2726, 8, 4], [-515, -2743, 9, 0]]);
+}
+export function dhEast(m) {
+  if (m.lod > 1) return;
+  const P = world(m, -290, -2430), T = (list) => { for (const [x, y, t, k] of list) m.tree(...P([[x, y]])[0], t, k); };
+  // 방배중앙로로 나가는 어귀의 돌 뜰
+  rocks(m, P([[-322, -2377.4], [-308, -2370.4], [-301, -2375], [-296, -2385]]), { tall: 2.3, rows: 3, green: 0.4, big: 1.7 }); rocks(m, P([[-317.4, -2343], [-314.6, -2350], [-317, -2356.4], [-330, -2362.8]]), { tall: 2.3, rows: 3, green: 0.4, big: 1.7 });
+  // 방배중앙로를 따라 낮은 산울타리와 나무
+  const N = P([[-318.6, -2342], [-336, -2310], [-352, -2281]]); hedge(m, N, { tall: 0.8, wide: 1.2, step: 1.8 });
+  const E = P([[-257, -2473], [-276, -2430], [-294, -2389]]); hedge(m, E, { tall: 0.8, wide: 1.2, step: 1.8 }); hedge(m, P([[-196, -2590], [-220, -2543], [-243, -2500]]), { tall: 0.8, wide: 1.2, step: 1.8 });
+  T([[-341, -2307, 9, 3], [-334, -2320, 8, 0], [-327, -2333, 9, 3], [-324, -2371.6, 9, 3], [-312, -2378, 8, 3], [-303, -2383, 9, 3], [-326, -2354, 9, 3], [-299, -2394, 8, 0], [-293, -2407, 9, 4], [-287, -2420, 9, 0], [-281, -2433, 8, 0], [-275, -2447, 9, 4], [-267, -2462, 9, 3], [-248, -2503, 9, 3], [-241, -2517, 8, 0], [-234, -2531, 9, 4], [-227, -2545, 9, 3], [-220, -2559, 9, 0], [-213, -2573, 8, 3], [-206, -2587, 9, 3]]);
+}
+
+// ── 래미안원페를라 ── 동광로를 따라 한 층짜리 상가 두 채(벽돌을 엇쌓은 띠), 지하 주차장 들머리마다 놓인 길고 낮은 지붕의 문주
+export function opShops(m) {
+  const P = world(m, -560, -1650), A = P([[-553, -1649.1], [-556.5, -1639.6], [-564, -1639.6], [-593.5, -1652.1], [-605.2, -1660.1], [-602.5, -1667.1]]), B = P([[-497.5, -1615.6], [-500.5, -1605.9], [-534.7, -1620.4], [-528, -1639.9]]);
+  const a = arcade(m, A, P([[-597, -1663.1], [-589, -1660.1], [-573.5, -1656.6], [-559.5, -1653.1]]), { floors: 1, bay: 6, skin: "opBrick" }), b = arcade(m, B, P([[-521, -1635.1], [-513.2, -1631.1], [-514.5, -1623.1]]), { floors: 1, bay: 6, skin: "opBrick" });
+  if (m.lod) return;
+  for (const [i, k, t, paper] of [[2, 0.1, "원페를라부동산", "#2C4C7A"], [2, 0.32, "동광 세탁", "#D8CBB4"], [2, 0.54, "꽃집", "#E9A5B0"], [2, 0.78, "휴대폰", "#2B6FC4"], [3, 0.5, "메가MGC커피", "#F2C230"], [4, 0.5, "크루아상", "#B4672E"]]) board(m, A[i], A[i + 1], k, a - 1.55, 0.66, t, { paper });
+  for (const [k, t, paper] of [[0.16, "공인중개사", "#E0A92B"], [0.42, "분식", "#C93B2C"], [0.7, "미용실", "#3A3634"]]) board(m, B[1], B[2], k, b - 1.55, 0.66, t, { paper });
+}
+// 길게 누운 지붕: p에서 q까지(바깥에서 볼 때 왼쪽에서 오른쪽). 왼쪽 끝은 이름을 새긴 벽, 가운데 두 기둥 사이로 차가 내려간다
+function eaves(m, p, q, { deep = 5, tall = 4.7, flip = false }) {
+  const n = out(p, q, 1), t = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, l = long(p, q), h = Math.max(m.foot(...p), m.foot(...q)), at = (s, b) => { const c = mix(p, q, (flip ? l - s : s) / l); return [c[0] - n[0] * b, c[1] - n[1] * b]; }, c = at(l / 2, deep / 2);
+  m.box(c[0], c[1], l, deep, h + tall - 0.7, h + tall, "dhStone", { turn: t, roof: PALE, under: PALE });
+  const w = at(3.2, deep / 2), R = m.box(w[0], w[1], 6, 0.6, h - 1.5, h + tall - 0.7, "opWall", { turn: t, roof: null }); m.solid(R, h + tall);
+  if (m.lod > 1) return;
+  for (const [s, o] of [[l * 0.36, 0.7], [l * 0.36, deep - 0.7], [l * 0.62, 0.7], [l * 0.62, deep - 0.7], [l - 0.8, deep / 2]]) { const d = at(s, o), Q = m.box(d[0], d[1], 0.8, 0.8, h - 1.5, h + tall - 0.7, "opWall", { turn: t, roof: null }); m.solid(Q, h + tall); }
+  const e = at(3.2, deep / 2 - 0.3); for (const [k, text] of [[2.4, "ONE"], [1.7, "PERLA"]]) m.sign(text, e[0], e[1], h + k, (Math.atan2(n[1], n[0]) * 180) / Math.PI, 0.6, { ink: "#4A3C30", glow: 1, most: 4 });
+  if (!m.lod) { m.wash(at(0, 0), at(l, 0), h + tall - 0.7, h + tall, "warm", { power: 0.5 }); for (const s of [l * 0.25, l * 0.5, l * 0.8]) { const g = at(s, deep / 2); m.pool(g[0], g[1], 7, 0.8); } }
+}
+export function opGates(m) {
+  const P = world(m, -430, -1760);
+  for (const [p, q, more] of [[[-453.6, -1663], [-467.4, -1635.4], {}], [[-466.5, -1807], [-437, -1792.4], {}], [[-377.6, -1848.6], [-389.4, -1822], { flip: true }], [[-366.4, -1812.6], [-353.6, -1839.8], { flip: true }]]) { const [a, b] = P([p, q]); eaves(m, a, b, more); }
+  // 모퉁이의 화강석 이름 벽
+  const [a, b] = P([[-384.6, -1802.4], [-392.6, -1788.6]]).reverse(), h = Math.min(m.foot(...a), m.foot(...b)), d = out(a, b, -0.6), R = [a, b, shift(b, d), shift(a, d)]; m.ring(R, h - 1, h + 1.5, "dhStone"); m.cap(R, h + 1.5, PALE); m.solid(R, h + 1.5); if (m.lod < 2) board(m, a, b, 0.5, h + 0.7, 0.62, "ONE PERLA", { ink: "#E9E6DE" });
 }
