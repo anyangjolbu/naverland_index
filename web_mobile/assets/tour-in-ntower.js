@@ -1,8 +1,8 @@
 // N서울타워의 안: 둥근 아래채의 매표소에서 엘리베이터를 타고 전망대로 올라간다.
 // 전망대는 공개된 사진처럼 천장과 창틀이 어둡고 윤나는 바닥이 한 바퀴를 돌며, 가운데는 한 단 높다. 창마다 그쪽에 있는 도시의 이름과 거리가 붙어 있고 거리는 위도와 경도로 셈한다.
-import { dice, skin } from "./tour-nook.js?v=20261227cars2";
-import * as D from "./tour-decor.js?v=20261227cars2";
-import { CAR, lift } from "./tour-home.js?v=20261227cars2";
+import { dice, skin } from "./tour-nook.js?v=20261227mark12";
+import * as D from "./tour-decor.js?v=20261227mark12";
+import { CAR, lift } from "./tour-home.js?v=20261227mark12";
 
 // 문은 겉모습(tour-site-namsan.js의 ntower)의 둥근 아래채(반지름 13)에서 서남쪽(202.5도). 플라자의 지붕 마당에 선다. 탑의 한가운데는 [0, 13.03]
 export const SITE = {
