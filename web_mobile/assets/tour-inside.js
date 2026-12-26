@@ -4,12 +4,12 @@
 //   안에서: 안을 먼저 앞쪽 깊이에 그리고, 창과 문으로 보이는 바깥만 그 뒤에 채운 다음 유리를 덧그린다
 // 멀어지면 모두 비운다. 안에 있지 않을 때 드는 메모리는 없다.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from "./vendor/three.js?v=188c";
-import { air, AIR } from "./tour-air.js?v=20261226inside7";
-import { Indoor, within } from "./tour-indoor.js?v=20261226inside7";
-import { LAMP, SKY } from "./tour-nook.js?v=20261226inside7";
-import { bookOf } from "./tour-plans.js?v=20261226inside7";
-import { SITES_IN } from "./tour-in.js?v=20261226inside7";
-import { tier } from "./tour-tier.js?v=20261226inside7";
+import { air, AIR } from "./tour-air.js?v=20261226hero4";
+import { Indoor, within } from "./tour-indoor.js?v=20261226hero4";
+import { LAMP, SKY } from "./tour-nook.js?v=20261226hero4";
+import { bookOf } from "./tour-plans.js?v=20261226hero4";
+import { SITES_IN } from "./tour-in.js?v=20261226hero4";
+import { tier } from "./tour-tier.js?v=20261226hero4";
 
 const PANES = 8, PANELS = 6, HERO = 7, REACH = 34, LEAVE = 60; // HERO: 주인공만 따로 그릴 때 쓰는 층
 const hold = (v, a, b) => Math.max(a, Math.min(b, v)), drift = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = (t) => t * t * (3 - 2 * t);
@@ -209,7 +209,7 @@ export class Inside {
   get close() { return this.now ? (this.now.kind === "site" ? 3.4 : 2.1) : 99; } // 안에서는 눈이 바짝 따라온다
 
   call(job, ask) {
-    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226inside7", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
+    if (!this.worker) { this.worker = new Worker(new URL("./tour-nook-maker.js?v=20261226hero4", import.meta.url), { type: "module" }); this.worker.onmessage = ({ data: { id, out, error } }) => { const w = this.waits.get(id); this.waits.delete(id); if (w) error ? w[1](new Error(error)) : w[0](out); if (error && !this.waits.size) this.rest(); }; this.worker.onerror = (e) => { for (const [, fail] of this.waits.values()) fail(new Error(e.message || "nook worker")); this.waits.clear(); }; }
     const id = ++this.count; return new Promise((done, fail) => { this.waits.set(id, [done, fail]); this.worker.postMessage({ id, job, ask }); });
   }
   rest() { this.worker?.terminate(); this.worker = null; this.waits.clear(); }
@@ -218,6 +218,7 @@ export class Inside {
   doors() {
     const { tour } = this, { me } = tour, list = [], far = ([x, y]) => Math.hypot(x - me.x, y - me.y);
     for (const p of tour.stream?.near.values() || []) for (const b of p.out.gates || []) { if (/^\d+$/.test(b.number)) b.number += "동"; b.doors.forEach((d, i) => { const f = far(d.at); if (f < REACH) list.push({ ...d, far: f, block: b, line: i, id: `${d.at.map((v) => v.toFixed(1))}` }); }); }
+    for (const c of tour.stream?.owns?.() || []) for (const b of c.gates || []) { b.fronts ||= frontsOf(b.ring); b.doors.forEach((d, i) => { const f = far(d.at); if (f < REACH) list.push({ ...d, own: true, far: f, block: b, line: i, id: `core${b.name}${b.number}${i}` }); }); }
     const { blocks } = tour.shape, floor = tour.core?.model?.floor || tour.data?.floor;
     if (blocks?.length && floor) blocks.forEach((b, i) => { const [x, y, nx, ny] = b.door, at = [x + nx * 3, y + ny * 3], f = far(at); if (f < REACH) list.push({ at, n: [nx, ny], h: 0.12, wide: 6.1, tall: 4, far: f, line: 0, id: `core${b.name}`, own: true, block: { name: tour.core?.model.name || tour.data.name, number: `${b.name}동`, set: "lux", year: 2016, base: 0, plinth: floor[0], story: floor[1], levels: b.levels || Math.max(...b.wings.map((w) => w.levels || 1)), fronts: b.wings.flatMap((w) => frontsOf(w.ring)) } }); });
     for (const s of SITES_IN) { const at = tour.stream?.home ? this.fromHome(s.at) : null; if (at && far(at) < (s.reach || REACH)) list.push({ ...s, at, far: far(at), id: s.file, site: s }); }
@@ -502,7 +503,7 @@ class Panel {
   fill(space) {
     const { block, level = 0 } = space, list = this.inside.choices(block), up = this.inside.label(1, block) - 1, most = Math.max(1, block.levels), safe = (t) => String(t).replace(/[<&]/g, ""); this.type = Math.min(this.type ?? 0, list.length - 1);
     if (this.for !== block) { this.for = block; this.type = 0; }
-    this.box.innerHTML = `<header><b>${safe(block.name)}${block.number ? ` ${safe(block.number)}` : ""}</b><small>${list[0].sure ? "실제 평면도" : "어림한 평면"} · 층을 고르세요</small></header>${list.length > 1 ? `<div class="types">${list.map((p, i) => `<button data-type="${i}" class="${i === this.type ? "on" : ""}"><b>${safe(p.unit_.id)}</b><small>전용 ${Math.round(p.unit_.area)}㎡</small></button>`).join("")}</div>` : ""}<div class="rows">${Array.from({ length: most }, (_, i) => most - i).map((f) => `<button data-floor="${f}" class="${f === level ? "on" : ""}">${f + up}</button>`).join("")}</div>${level ? `<button class="down" data-floor="0">1층 공동현관으로</button>` : ""}`;
+    this.box.innerHTML = `<header><b>${safe(block.name)}${block.number ? ` ${safe(block.number)}` : ""}</b><small>${list[0].sure ? "실제 평면도" : "어림한 평면"} · 층을 고르세요</small></header>${list.length > 1 ? `<div class="types">${list.map((p, i) => `<button data-type="${i}" class="${i === this.type ? "on" : ""}"><b>${safe(p.unit_.id)}</b><small>전용 ${Math.floor(p.unit_.area)}㎡</small></button>`).join("")}</div>` : ""}<div class="rows">${Array.from({ length: most }, (_, i) => most - i).map((f) => `<button data-floor="${f}" class="${f === level ? "on" : ""}">${f + up}</button>`).join("")}</div>${level ? `<button class="down" data-floor="0">1층 공동현관으로</button>` : ""}`;
   }
   dispose() { this.box?.remove(); this.style?.remove(); this.inside.tour.root?.classList.remove("lifted"); }
 }

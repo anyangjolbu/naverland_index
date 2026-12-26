@@ -13,8 +13,8 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo
-from .models import KST, now_iso
+from . import alerts, collector, config, db, importer, index_calc, market, market_data, queries, repo, seoul_deals
+from .models import KST, Event, now_iso
 from .sources.richgo import RichgoSource, SourceError
 
 log = logging.getLogger("naverland.scheduler")
@@ -306,6 +306,10 @@ class MonitorScheduler:
             market_data.refresh(self.db_path)
         except Exception:
             log.exception("통계 갱신 중 오류")
+        try:
+            self._announce(seoul_deals.refresh(self.db_path))
+        except Exception:
+            log.exception("실거래 갱신 중 오류")
         self._prepare_market()
 
     def _prepare_market(self) -> None:
@@ -319,9 +323,12 @@ class MonitorScheduler:
         if result.changed or result.events:
             with db.session(self.db_path) as conn:
                 index_calc.rebuild(conn)
-                ev_ids = [e.id for e in result.events if e.id is not None]
-                event_payloads = queries.events_by_id(conn, ev_ids) if ev_ids else []
-            if event_payloads:
-                self.bus.publish("events", event_payloads)
-            if result.events:
-                alerts.dispatch(result.events, self.db_path)
+            self._announce(result.events)
+
+    def _announce(self, events: list[Event]) -> None:
+        if not events:
+            return
+        with db.session(self.db_path) as conn:
+            payloads = queries.events_by_id(conn, [e.id for e in events if e.id is not None])
+        self.bus.publish("events", payloads)
+        alerts.dispatch(events, self.db_path)

@@ -18,6 +18,7 @@ MAPPING_SEED = BASE_DIR / "richgo_mapping.json"
 SEOUL_2008_SEED = BASE_DIR / "complexes_seoul_2008.json"
 GYEONGGI_SEED = BASE_DIR / "complexes_gyeonggi.json"
 MARKET_HISTORY = BASE_DIR / "market_history.json"
+LOTS = BASE_DIR / "complexes_lots.json"
 
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "5959"))

@@ -1,9 +1,9 @@
 // 명동성당과 N서울타워
-import { arc, circle, rect } from "./tour-mason.js?v=20261226inside7";
-import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226inside7";
-import { put } from "./tour-site-hanok.js?v=20261226inside7";
-import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226inside7";
-import { MADE, paint } from "./tour-world.js?v=20261226inside7";
+import { arc, circle, rect } from "./tour-mason.js?v=20261226hero4";
+import { DARK, STEEL, WHITE } from "./tour-site-kit.js?v=20261226hero4";
+import { put } from "./tour-site-hanok.js?v=20261226hero4";
+import { gable, IRON, spire, stairs, STONE } from "./tour-site-stone.js?v=20261226hero4";
+import { MADE, paint } from "./tour-world.js?v=20261226hero4";
 
 const PANE = paint("#3A4650", MADE.glass), CON = paint("#D9D8D2", MADE.concrete), RED = paint("#B5473A", 0.05);
 

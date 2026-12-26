@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import alerts, config, db, market, market_data, multiplayer, queries, report_store, settings, weekly_report
+from . import alerts, config, db, market, market_data, multiplayer, offers, queries, report_store, seoul_deals, settings, weekly_report
 from .alerts import AlertError
 from .scheduler import EventBus, MonitorScheduler
 from .settings import SettingsError
@@ -142,6 +142,7 @@ def create_app(
             h = queries.health(conn)
             s = queries.summary(conn, sched.sweep_state(), sched.next_check_at())
             statistics_at = market_data.asked_at(conn)
+            deals_at, deals_error = seoul_deals.asked_at(conn), seoul_deals.trouble(conn)
         return {
             "ok": h["ok"],
             "scheduler_running": start_scheduler,
@@ -149,6 +150,8 @@ def create_app(
             "last_sweep_at": h["last_sweep_at"],
             "last_error": h["last_error"],
             "statistics_at": statistics_at,
+            "deals_at": deals_at,
+            "deals_error": deals_error,
             "next_check_at": s["next_check_at"],
             "index": s["index"],
             "today": s["today"],
@@ -298,6 +301,20 @@ def create_app(
                 watched = True
             settings.save(conn, {"alerts": {"watch": watch}})
         return {"complex_no": complex_no, "watched": watched, "count": len(watch)}
+
+    @app.put("/api/offers/{complex_no}")
+    def api_note_offer(complex_no: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Today's lowest asking price of a complex as somebody saw it. A second one on the same day replaces the first."""
+        try:
+            with db.session(db_path) as conn:
+                return offers.note(conn, complex_no, payload)
+        except offers.OfferError as e:
+            raise HTTPException(status_code=e.status, detail=str(e)) from e
+
+    @app.delete("/api/offers/{complex_no}")
+    def api_forget_offer(complex_no: str, area: str = Query("59", pattern="^(59|84)$")) -> dict[str, Any]:
+        with db.session(db_path) as conn:
+            return {"removed": offers.forget_today(conn, complex_no, area)}
 
     # ── Settings, Alerts & Manual Sweep ─────────────────────────────────────
 

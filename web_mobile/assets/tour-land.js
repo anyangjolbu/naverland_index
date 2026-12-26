@@ -4,13 +4,13 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, UnsignedShort5551Type,
   RGBAFormat, RGFormat, SRGBColorSpace, Vector3, Vector4,
 } from "./vendor/three.js?v=188c";
-import { easel, soon, tier, upload } from "./tour-tier.js?v=20261226inside7";
-import { dress } from "./tour-air.js?v=20261226inside7";
-import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226inside7";
-import { CURB, paintGround } from "./tour-paint.js?v=20261226inside7";
-import { crossings, layRoads, Streets } from "./tour-road.js?v=20261226inside7";
-import { season } from "./tour-tree.js?v=20261226inside7";
-import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261226inside7";
+import { easel, soon, tier, upload } from "./tour-tier.js?v=20261226hero4";
+import { dress } from "./tour-air.js?v=20261226hero4";
+import { MATTER, matter, MATTER_GLSL } from "./tour-matter.js?v=20261226hero4";
+import { CURB, paintGround } from "./tour-paint.js?v=20261226hero4";
+import { crossings, layRoads, Streets } from "./tour-road.js?v=20261226hero4";
+import { season } from "./tour-tree.js?v=20261226hero4";
+import { bytes, cutAt, cutsOf, inside, rgb } from "./tour-world.js?v=20261226hero4";
 
 // ── 땅 높이 ────────────────────────────────────────────────
 
@@ -215,6 +215,7 @@ if (lawn > .003) { // 해를 보고 서면 풀잎이 비쳐 밝고, 등지면 �
   vec3 v = normalize(vAt - cameraPosition);
   outgoingLight *= 1. + lawn * (.3 * pow(max(dot(normalize(v.xz + 1e-4), normalize(uSun.xz + 1e-4)), 0.), 2.) - .06) * (1. - uNight) * smoothstep(1., .5, uSun.y);
 }
+outgoingLight = rained(outgoingLight, 1. - min(lawn * 1.4, 1.) * .97, mix(.56, .84, lawn));
 if (water > .003) {
   vec3 v = normalize(vAt - cameraPosition);
   // 물결은 서로 비껴 놓인 네 겹이고, 멀어서 뭉개진 잔물결은 거칠기로 남는다
@@ -394,6 +395,7 @@ export function curbMaterial() {
         bent = normalize(vFace + vec3(0., step(q.y, 0.), 0.) * exp(q.y * 70.) + vec3(0., 0., 0.));
       }
       diffuseColor.rgb = c;`,
+    light: "outgoingLight = rained(outgoingLight, vFace.y > .5 ? .7 : 0., .72);",
   });
 }
 
