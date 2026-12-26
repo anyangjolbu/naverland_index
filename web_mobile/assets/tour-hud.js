@@ -476,15 +476,25 @@ export class Hud {
     c.restore();
   }
 
-  // 세상 속 자리에 붙는 이름표. list: [{key, left, top, text, note, look}]
+  // 세상 속 자리에 붙는 이름표. list: [{key, left, top, text, note, look, chat}]
   tags(list) {
     const host = this.$(".tour-tags"), seen = new Set();
-    for (const { key, left, top, text, note = "", look = "" } of list) {
+    for (const { key, left, top, text, note = "", look = "", chat = "" } of list) {
       seen.add(key);
       let tag = this.tagPool.get(key);
       if (!tag) { tag = document.createElement("div"); host.append(tag); this.tagPool.set(key, tag); }
       const now = `${text}|${note}|${look}`;
-      if (tag.now !== now) { tag.now = now; tag.className = `tour-tag ${look}`; tag.innerHTML = `<b>${safe(text)}</b>${note ? `<span class="num">${safe(note)}</span>` : ""}`; }
+      if (tag.said !== chat) { // 거리 숫자가 바뀔 때마다 말풍선이 다시 튀어나오지 않게 따로 둔다
+        tag.said = chat; tag.bubble?.remove(); tag.bubble = null;
+        if (chat) { const q = tag.bubble = document.createElement("p"); q.className = "tour-bubble"; q.textContent = chat; tag.append(q); }
+      }
+      if (tag.now !== now) {
+        tag.now = now;
+        tag.className = `tour-tag ${look}`;
+        for (const el of [...tag.children]) if (el !== tag.bubble) el.remove();
+        const b = document.createElement("b"); b.textContent = text; tag.append(b);
+        if (note) { const s = document.createElement("span"); s.className = "num"; s.textContent = note; tag.append(s); }
+      }
       tag.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
     }
     for (const [key, tag] of this.tagPool) if (!seen.has(key)) { tag.remove(); this.tagPool.delete(key); }

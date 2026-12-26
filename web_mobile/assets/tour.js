@@ -685,7 +685,7 @@ class Tour {
 
   live(dt) {
     if (this.playing) this.play(dt);
-    this.gaze.watch(this.mode === "walk" && !this.hud.sheetName);
+    this.gaze.watch(this.mode === "walk" && !this.hud.sheetName && !this.multi?.chatOpen);
     if (this.fight.stop > 0) { this.fight.stop -= dt; dt *= 0.08; } // 주먹이 맞는 순간 멈칫한다
     this.multi?.tick(dt);
     const pose = this.mode === "walk" ? this.walk(dt) : this.mode === "home" ? this.stay(dt) : this.mode === "drone" ? this.hover(dt) : this.soar(this.lag);
@@ -827,6 +827,7 @@ class Tour {
   }
 
   resize() {
+    if (this.multi?.chatResizeLocked()) return;
     const { clientWidth: w, clientHeight: h } = this.root;
     if (!w || !h) return;
     this.wide = w > h;
@@ -1390,6 +1391,7 @@ class Tour {
   }
 
   tap(px, py, touch) {
+    if (this.multi?.chatOpen) return;
     if (this.mode === "fly") { this.arrive(); return; }
     if (this.mode === "home") return;
     if (this.mode === "walk" && this.fight.armed) { if (touch) this.fight.shoot(); else this.fight.shootAt(px, py); return; }
@@ -1427,7 +1429,8 @@ class Tour {
 
   key(code) {
     if (this.mode === "fly") { const skip = /^(Escape|Space|Enter)$/.test(code); if (skip) this.arrive(); return skip; }
-    if (code === "Escape") { if (this.gaze.caught) { this.gaze.free(); return true; } if (performance.now() - this.gaze.at < 400) return true; if (this.hud.sheetName) this.act("shut"); else if (this.mode === "home") this.act("leave"); else if (this.mode === "drone") this.act("drone"); else if (this.mode === "walk") this.leave(); return true; }
+    if (code === "Escape") { if (this.multi?.chatOpen) { this.multi.closeChat(); return true; } if (this.gaze.caught) { this.gaze.free(); return true; } if (performance.now() - this.gaze.at < 400) return true; if (this.hud.sheetName) this.act("shut"); else if (this.mode === "home") this.act("leave"); else if (this.mode === "drone") this.act("drone"); else if (this.mode === "walk") this.leave(); return true; }
+    if (code === "Enter" && this.multi?.room && !this.hud.sheetName) { this.multi.openChat(); return true; }
     const name = { Space: "jump", KeyE: "act", KeyV: "eye", KeyF: "drone", KeyT: "time", KeyM: "places", KeyR: "board", KeyG: "gun", KeyC: "info", KeyH: "keys", Digit1: "fists", Digit2: "draw" }[code];
     if (!name) return false;
     if (name === "places" && this.hud.sheetName) this.act("shut"); else this.act(name);
@@ -1645,10 +1648,10 @@ class Tour {
     const { mode, eye, camera } = this, { clientWidth: w, clientHeight: h } = this.root, spot = new Vector3(), out = [];
     if (mode === "fly" || this.blend) { this.hud.tags([]); return; }
     this.look();
-    const put = (key, x, y, high, text, note, look, rank = 0) => {
+    const put = (key, x, y, high, text, note, look, rank = 0, chat = "") => {
       spot.set(x, high, -y).project(camera);
       if (spot.z > 1 || Math.abs(spot.x) > 1.05 || Math.abs(spot.y) > 1.02) return;
-      out.push({ key, left: ((spot.x + 1) / 2) * w, top: ((1 - spot.y) / 2) * h, text, note, look, rank });
+      out.push({ key, left: ((spot.x + 1) / 2) * w, top: ((1 - spot.y) / 2) * h, text, note, look, rank, chat });
     };
     if (mode === "walk") {
       const { me, route } = this;

@@ -675,3 +675,195 @@ def test_csp_names_only_its_own_sockets(client):
     assert "connect-src 'self' ws://testserver wss://testserver;" in policy
     odd = client.get("/api/health", headers={"host": "localhost:1; script-src *"}).headers.get("content-security-policy", "")
     assert "script-src *" not in odd
+
+
+# ── Phase 2C: Room text chat ───────────────────────────────────────────────
+
+
+def test_chat_sanitize_truncation_and_character_rules():
+    # Preserves quotes, &, <, >, and normal punctuation (not sanitize_name!)
+    assert mp.sanitize_chat("안녕 '친구' & <img src=x onerror=alert(1)> \"ok\"") == "안녕 '친구' & <img src=x onerror=alert(1)> \"ok\""
+    # Preserves emoji ZWJ (U+200D)
+    family = "👨‍👩‍👧‍👦 같이 가요!"
+    assert "\u200d" in mp.sanitize_chat(family)
+    assert mp.sanitize_chat(family) == family
+    # Strips newlines, tabs, control chars, and bidi override chars
+    dirty = "첫줄\n둘째\r\n셋째\t\x00\x07\x1b\u202e거꾸로\u202c\u2066감춤\u2069\u200e\u200f\u061c끝"
+    assert mp.sanitize_chat(dirty) == "첫줄 둘째 셋째 거꾸로감춤끝"
+    assert mp.sanitize_chat("\U0001fae9") == "\U0001fae9"  # emoji newer than this Python knows
+    assert mp.sanitize_chat("a\ud83d") == "a"  # half an emoji cut by the page
+    # Truncates to 60 chars
+    long_text = "가" * 75
+    assert len(mp.sanitize_chat(long_text)) == 60
+    assert mp.sanitize_chat(long_text) == "가" * 60
+    # Empty / whitespace / ZWJ-only -> dropped
+    assert mp.sanitize_chat("") == ""
+    assert mp.sanitize_chat("   \r\n\t  ") == ""
+    assert mp.sanitize_chat("\u200d\u200d") == ""
+    assert mp.sanitize_chat(12345) == ""
+
+
+def test_chat_room_wide_delivery_isolation_and_no_persistence(tmp_path, caplog):
+    app = create_app(db_path=tmp_path / "chat.db", start_scheduler=False)
+    secret_line = "반포에서 만나요! <script>x</script> & 'hi'"
+    with caplog.at_level("DEBUG"):
+        with TestClient(app) as client:
+            room1 = _create_room(client)
+            room2 = _create_room(client)
+            with (
+                client.websocket_connect(f"/ws/tour/{room1}") as ws_a,
+                client.websocket_connect(f"/ws/tour/{room1}") as ws_b,
+                client.websocket_connect(f"/ws/tour/{room2}") as ws_c,
+            ):
+                ra, rb, rc = Reader(ws_a), Reader(ws_b), Reader(ws_c)
+                w_a, w_b, w_c = ra.next_msg(), rb.next_msg(), rc.next_msg()
+                ws_a.send_text(json.dumps({"t": "hello", "name": "철수", "look": 1, "cap": 6, "k": 0}))
+                ws_b.send_text(json.dumps({"t": "hello", "name": "영희", "look": 2, "cap": 6, "k": 0}))
+                ws_c.send_text(json.dumps({"t": "hello", "name": "다른방", "look": 3, "cap": 6, "k": 0}))
+
+                # Put A and B 10 km apart (far outside 320m AOI)
+                ws_a.send_text(json.dumps({"t": "u", "x": 0, "y": 0, "h": 0, "f": 0, "v": 0, "a": "idle", "c": -1}))
+                ws_b.send_text(json.dumps({"t": "u", "x": 10000, "y": 10000, "h": 0, "f": 0, "v": 0, "a": "idle", "c": -1}))
+
+                # A sends chat -> both A (echo) and distant B receive identical seq n=1 with sender name
+                ws_a.send_text(json.dumps({"t": "chat", "m": secret_line}))
+                ca = ra.until(lambda m: m["t"] == "chat")
+                cb = rb.until(lambda m: m["t"] == "chat")
+                assert ca == {"t": "chat", "id": w_a["id"], "who": w_a["id"], "name": "철수", "m": secret_line, "n": 1}
+                assert cb == ca
+
+                # Room 2 must NEVER receive Room 1 chat (probe via a Room 2 chat and verify only its own n=1 arrives)
+                ws_c.send_text(json.dumps({"t": "chat", "m": "방2글"}))
+                cc = rc.until(lambda m: m["t"] == "chat")
+                assert cc["id"] == w_c["id"] and cc["m"] == "방2글" and cc["n"] == 1
+
+                # New joiner D after chat receives NO history
+                with client.websocket_connect(f"/ws/tour/{room1}") as ws_d:
+                    rd = Reader(ws_d)
+                    w_d = rd.next_msg()
+                    assert w_d["t"] == "welcome"
+                    ws_d.send_text(json.dumps({"t": "hello", "name": "늦게옴", "look": 4, "cap": 6, "k": 0}))
+                    ws_a.send_text(json.dumps({"t": "chat", "m": "두번째"}))
+                    cd = rd.until(lambda m: m["t"] == "chat")
+                    assert cd["m"] == "두번째" and cd["n"] == 2
+
+            # Verify no message persisted in room state or server logs
+            room_obj = app.state.multi_hub.rooms.get(room1)
+            if room_obj is not None:
+                assert secret_line not in repr(room_obj.__dict__)
+            assert secret_line not in caplog.text
+
+
+def test_chat_rate_limit_drops_without_disconnect_and_independent_of_position(client):
+    room = _create_room(client)
+    with client.websocket_connect(f"/ws/tour/{room}") as ws:
+        r = Reader(ws)
+        w = r.next_msg()
+        ws.send_text(json.dumps({"t": "hello", "name": "빠름", "look": 1, "cap": 6, "k": 0}))
+
+        # Send 5 chats rapidly -> all 5 accepted
+        for i in range(1, 6):
+            ws.send_text(json.dumps({"t": "chat", "m": f"글{i}"}))
+        got = [r.until(lambda m, i=i: m["t"] == "chat" and m.get("n") == i) for i in range(1, 6)]
+        assert [g["m"] for g in got] == ["글1", "글2", "글3", "글4", "글5"]
+
+        # 6th chat within 5s -> rejected with ok:false, socket stays open!
+        ws.send_text(json.dumps({"t": "chat", "m": "여섯번째"}))
+        rej = r.until(lambda m: m["t"] == "chat" and m.get("ok") is False)
+        assert rej == {"t": "chat", "ok": False}
+
+        # Position updates remain unaffected by chat rate limit
+        ws.send_text(json.dumps({"t": "u", "x": 12.5, "y": -8.0, "h": 1.0, "f": 0.5, "v": 2.0, "a": "walk", "c": -1}))
+        ws.send_text(json.dumps({"t": "name", "name": "그대로연결"}))
+        assert w["t"] == "welcome"
+
+    # Unit check: rate window recovers after 5s and is independent of position token bucket
+    room_obj = mp.Room("r1", now=100.0)
+    p = mp.Peer(id="p1", ws=None, name="테스터", look=0)  # type: ignore[arg-type]
+    room_obj.add_peer(p)
+    p.tokens = 0.0  # position bucket exhausted
+    for k in range(5):
+        assert room_obj.relay_chat(p, f"m{k}", now=100.0 + k * 0.2) is True
+    assert room_obj.relay_chat(p, "overflow", now=101.0) is False
+    assert p.alive is True
+    assert room_obj.relay_chat(p, "after5s", now=105.1) is True
+
+
+def test_chat_flood_ends_the_connection_like_any_other_flood():
+    room = mp.Room("r1", now=100.0)
+    p = mp.Peer(id="p1", ws=None, name="도배", look=0)  # type: ignore[arg-type]
+    room.add_peer(p)
+    for _ in range(mp.CHAT_LIMIT_COUNT + 3):
+        room.relay_chat(p, "ㅋ", now=100.0)
+    assert 0 < p.rate_strikes < mp.MAX_RATE_STRIKES  # an eager friend only gets the notice
+    for _ in range(mp.MAX_RATE_STRIKES):
+        room.relay_chat(p, "ㅋ", now=100.1)
+    assert p.rate_strikes >= mp.MAX_RATE_STRIKES
+
+
+def test_a_friend_stays_muted_over_reconnects(client):
+    room = _create_room(client)
+    seen = []
+    for _ in range(2):
+        with client.websocket_connect(f"/ws/tour/{room}?cid=friend-page-0001") as ws:
+            r = Reader(ws)
+            r.next_msg()
+            ws.send_text(json.dumps({"t": "chat", "m": "안녕"}))
+            seen.append(r.until(lambda m: m["t"] == "chat"))
+    assert seen[0]["id"] != seen[1]["id"] and seen[0]["who"] == seen[1]["who"]
+    assert "friend-page-0001" not in json.dumps(seen)  # the page's own secret never leaves the server
+
+
+def test_chat_never_displaces_control_events_at_max_pending():
+    p = mp.Peer(id="p1", ws=None, name="수신자", look=0)  # type: ignore[arg-type]
+
+    # 1. Burst of 100 chat messages never kills socket and respects MAX_PENDING_CHAT
+    for i in range(100):
+        p.enqueue_event({"t": "chat", "id": "p2", "name": "수다", "m": f"hi {i}", "n": i + 1})
+    assert p.alive is True
+    assert len(p.pending_e) == mp.MAX_PENDING_CHAT
+
+    # 2. Fill remaining slots up to MAX_PENDING_EVENTS with control events, then add join/gone/ride
+    while len(p.pending_e) < mp.MAX_PENDING_EVENTS:
+        p.enqueue_event({"t": "meta", "id": "p3", "name": "n", "look": 0})
+    assert len(p.pending_e) == mp.MAX_PENDING_EVENTS
+    p.enqueue_event({"t": "join", "id": "p4"})
+    p.enqueue_event({"t": "gone", "id": "p5"})
+    p.enqueue_event({"t": "ride", "ok": True, "driver": "p6"})
+    assert p.alive is True
+    types = [e["t"] for e in p.pending_e]
+    assert "join" in types and "gone" in types and "ride" in types
+
+    # 3. Queue full of non-chat events -> incoming chat is dropped without killing socket or displacing events
+    p2 = mp.Peer(id="p2", ws=None, name="제어만", look=0)  # type: ignore[arg-type]
+    for i in range(mp.MAX_PENDING_EVENTS):
+        p2.enqueue_event({"t": "join", "id": f"u{i}"})
+    p2.enqueue_event({"t": "chat", "id": "p9", "name": "x", "m": "drop me", "n": 1})
+    assert p2.alive is True
+    assert len(p2.pending_e) == mp.MAX_PENDING_EVENTS
+    assert all(e["t"] == "join" for e in p2.pending_e)
+
+
+def test_chat_client_invariants():
+    from pathlib import Path
+
+    assets = Path(__file__).resolve().parents[1] / "web_mobile" / "assets"
+    gaze_js = (assets / "tour-gaze.js").read_text(encoding="utf-8")
+    hud_js = (assets / "tour-hud.js").read_text(encoding="utf-8")
+    multi_js = (assets / "tour-multi.js").read_text(encoding="utf-8")
+    tour_js = (assets / "tour.js").read_text(encoding="utf-8")
+    tour_css = (assets / "tour.css").read_text(encoding="utf-8")
+
+    # 14. tour-gaze.js ignores INPUT/TEXTAREA so typing w/a/s/d never grabs pointer
+    assert "INPUT|TEXTAREA" in gaze_js
+    # 7. Hud.tags uses textContent (no innerHTML XSS sink for peer names or chat bubbles)
+    tags_slice = hud_js[hud_js.index("tags(list)"):hud_js.index("show(now, legend)")]
+    assert "textContent" in tags_slice and "innerHTML" not in tags_slice
+    # 9-13. IME composition guard, pad.letGo, resize lock, visualViewport, scrollTo(0, 0)
+    assert "isComposing" in multi_js and "keyCode === 229" in multi_js
+    assert "pad?.letGo()" in multi_js
+    assert "chatResizeLocked()" in multi_js and "chatResizeLocked()" in tour_js
+    assert "visualViewport" in multi_js and "scrollTo(0, 0)" in multi_js
+    # 12. Input font-size >= 16px to avoid iOS Safari auto-zoom
+    assert ".tour-chat-input" in tour_css and "font-size: 16px" in tour_css
+
