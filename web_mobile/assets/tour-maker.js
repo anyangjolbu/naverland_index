@@ -316,6 +316,7 @@ async function near(name, model, ox, oy) {
     trees: trees.map((t) => out.spot(t)), lamps: props.lamps.map((l) => out.spot(l)), lenses: props.lenses.map((l) => out.spot(l)),
     paths: model.paths.map((flat) => out.ring(unring(flat))), panels: signs.panels.map((p) => ({ ...p, a: out.ring([p.a])[0] })),
     streets: signs.streets.map((s) => ({ ...s, at: out.ring([s.at])[0] })), fronts: Object.fromEntries(Object.entries(props.fronts).map(([ref, f]) => [ref, { ...f, at: out.ring([f.at])[0] }])),
+    shops: signs.rooms.map((r) => ({ ...r, at: out.ring([r.at])[0] })), // 안을 들여다볼 수 있는 가게
     gates: town.homes ? entries(town.homes.blocks, ox, oy) : [], // 걸어 들어갈 수 있는 문
     around: shape.around.map(({ ring, base: foot, height, look, style }) => ({ ring: out.ring(ring), base: foot, height, look, style })),
     model: { zones: model.zones, exits: model.exits, station: model.station, line: model.line, dong: model.dong, names: model.names, schools: model.schools, labels: model.labels, floats: shape.floats },
@@ -543,6 +544,9 @@ const JOBS = {
   async far({ name }) { const [i, j] = name.split("_").map(Number); return far(name, await text(JOBS.url("f", name)), i, j); },
   async core({ name }) { return core(name); },
   async drop({ kind, name }) { ({ near: nets, core: nets, mid: mids }[kind])?.delete(name); if (kind === "far") { const [a, b] = name.split("_").map(Number); for (const key of [...fars.keys()]) { const [i, j] = key.split("_").map(Number); if (Math.floor(i / 4) === a && Math.floor(j / 4) === b) fars.delete(key); } } return [{}, []]; },
+  // 가까운 가게의 안(tour-shop.js)과 거기 붙는 인쇄물. 거리에 선 뒤에야 쓰므로 그때 받는다
+  async shop({ one }) { return (await import("./tour-shop.js?v=20261226inside10")).buildShop(one); },
+  async prints({ part }) { const { drawPrints } = await import("./tour-shop-prints.js?v=20261226inside10"), full = drawPrints(new OffscreenCanvas(1, 1)), small = new OffscreenCanvas(full.width / part, full.height / part), c = small.getContext("2d"); c.imageSmoothingQuality = "high"; c.drawImage(full, 0, 0, small.width, small.height); const { data } = c.getImageData(0, 0, small.width, small.height); return [{ data, wide: small.width, high: small.height }, [data.buffer]]; },
   async sheet(ask) { return sheet(ask); },
   async light(ask) { return light(ask); },
   async net({ names }) { return net(names); },

@@ -720,6 +720,7 @@ class Tour {
       this.stream?.mind(me || (this.mode === "drone" ? this.orbit : this.me));
     }
     this.stream?.tick();
+    this.stores(dt);
     this.lamps.show(this.signals);
     this.tell();
   }
@@ -804,6 +805,7 @@ class Tour {
     this.shower.lend(rows);
     this.people.draw(rows);
     this.shower.open(rows);
+    this.shops?.paint();
     this.board.draw(this.me, seen);
     this.fight.place(seen || (walk && this.first));
     this.hero.shadow.visible = this.people.shaded = !(this.me.roof < 99); // 지하보도 안에는 해가 들지 않는다
@@ -927,6 +929,12 @@ class Tour {
       view.pitch = drift(view.pitch, 0.02, 0.6, dt);
     } else if (this.first && this.auto && at - pad.looking > 1400) view.heading += gap(view.heading, me.face) * (1 - Math.exp(-2.2 * dt));
     return this.lens(dt, fast);
+  }
+
+  // 1층 가게의 안(tour-shops.js). 거리에 서고 조금 뒤에 받는다
+  stores(dt) {
+    if (this.shops) this.shops.tick(dt);
+    else if (!this.shopping && this.stream && this.mode === "walk" && (this.stood = (this.stood || 0) + dt) > 1.5) this.shopping = import("./tour-shops.js?v=20261226inside10").then(({ Shops }) => { if (this.scene) this.shops = new Shops(this); }, (e) => console.warn("가게 안을 받지 못했다", e));
   }
 
   // 건물 안(tour-inside.js). 걷기 시작하고 조금 뒤에 받는다
@@ -1712,6 +1720,7 @@ class Tour {
     cancelAnimationFrame(this.loop);
     this.stop.abort();
     this.inside?.dispose();
+    this.shops?.dispose();
     this.pad?.dispose();
     this.gaze?.dispose();
     this.multi?.dispose();

@@ -217,6 +217,7 @@ export function posed(p, rig) {
     a[1][0] += aim * (0.1 - tilt * 0.3); a[2][0] -= aim * (0.05 + tilt * 0.4); a[2][1] *= 1 - aim;
   }
   if (twist) { a[0][1] += twist[0]; a[1][1] += twist[1]; a[1][0] += twist[2]; a[2][1] -= twist[0] + twist[1]; }
+  if (p.nod) { a[2][0] += p.nod[0]; a[2][1] += p.nod[1]; } // 고개를 [숙인 각, 왼쪽으로 돌린 각]
   if (hurt) over(a, HURT, hurt);
   if (kick) { over(a, COCK, Math.min(1, kick / 0.4)); if (kick > 0.4) over(a, KICK, (kick - 0.4) / 0.6); }
   if (cower) over(a, COWER, cower);
@@ -479,20 +480,21 @@ const NEAR = ["position", "normal", "aJoint", "aWeight", "aTag"], FLAT = 3, KEEP
 
 // 시민 여럿을 그린다. 점은 한 벌만 올려 두고, 옷차림(look.key)과 단계(가까울수록 촘촘하다)마다 쓸 삼각형만 모아 둔다
 export class People {
-  constructor(most, data) { // data: fetchFolk()가 읽은 것
-    const { mesh } = this.data = data;
-    this.most = most;
-    this.values = new Float32Array(WIDE * most * 4);
+  // data: fetchFolk()가 읽은 것. kin: 이미 올려 둔 몸을 같이 쓰면서 다르게 그릴 때(tour-shops.js). { people, uniforms, head, place, light }이고, 사람마다 세 칸(p.room)을 더 넘긴다
+  constructor(most, data, kin = null) {
+    const { mesh } = this.data = data, wide = this.wide = WIDE + (kin ? 3 : 0);
+    this.most = most; this.kin = kin;
+    this.values = new Float32Array(wide * most * 4);
     this.frames = []; // 방금 그린 사람들의 뼈
-    this.bones = new DataTexture(this.values, WIDE, most, RGBAFormat, FloatType);
+    this.bones = new DataTexture(this.values, wide, most, RGBAFormat, FloatType);
     this.bones.magFilter = this.bones.minFilter = NearestFilter;
-    this.skin = soon(new CanvasTexture(data.picture));
-    Object.assign(this.skin, { flipY: false, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
-    this.points = Object.fromEntries([["position", "at", true], ["normal", "normal", true], ["aJoint", "joint", false], ["aWeight", "weight", true], ["aTag", "tag", true]].map(([name, key, norm]) => [name, new BufferAttribute(mesh[key], 4, norm)]));
-    const uniforms = { uBones: { value: this.bones }, uFace: { value: this.skin } };
-    this.material = dress(new MeshLambertMaterial({ side: 2 }), "people", { uniforms, vertexHead: VERTEX_HEAD, vertex: MOVE, head: HEAD(data), color: COLOR, light: cel("(texture2D(uNoise, vec2(atan(vRest.x, vRest.z + .012) * 2.2, vRest.y * .7)).r - .5) * .12") });
+    this.skin = kin ? kin.people.skin : soon(new CanvasTexture(data.picture));
+    if (!kin) Object.assign(this.skin, { flipY: false, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+    this.points = kin ? kin.people.points : Object.fromEntries([["position", "at", true], ["normal", "normal", true], ["aJoint", "joint", false], ["aWeight", "weight", true], ["aTag", "tag", true]].map(([name, key, norm]) => [name, new BufferAttribute(mesh[key], 4, norm)]));
+    const uniforms = { uBones: { value: this.bones }, uFace: { value: this.skin }, ...kin?.uniforms };
+    this.material = dress(new MeshLambertMaterial({ side: 2 }), kin ? "people-kin" : "people", { uniforms, vertexHead: VERTEX_HEAD, vertex: MOVE, head: HEAD(data) + (kin?.head || ""), color: (kin?.color || "") + COLOR, light: kin ? kin.light : cel("(texture2D(uNoise, vec2(atan(vRest.x, vRest.z + .012) * 2.2, vRest.y * .7)).r - .5) * .12") });
     const move = this.material.onBeforeCompile;
-    this.material.onBeforeCompile = (s) => { move(s); s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "skin = skinAt(); vec3 objectNormal = mat3(skin) * normal;"); }; // 방향도 뼈를 따라 돈다
+    this.material.onBeforeCompile = (s) => { move(s); s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", "skin = skinAt(); vec3 objectNormal = mat3(skin) * normal;"); if (kin) s.vertexShader = s.vertexShader.replace("vAt = (modelMatrix * placed).xyz;", (at) => `${at}\n${kin.place}`); }; // 방향도 뼈를 따라 돈다
     this.dark = flatShadow("people-shadow", uniforms, VERTEX_HEAD, `skin = skinAt(); ${MOVE}`);
     this.lumps = new Map();
     this.tick = 0;
@@ -515,6 +517,7 @@ export class People {
       geometry.setIndex(new BufferAttribute(index, 1));
       l = new Herd(geometry, level === FLAT ? this.dark : this.material, 6);
       if (level === FLAT) l.mesh.renderOrder = 8;
+      if (this.kin) { l.mesh.renderOrder = this.kin.order; l.mesh.receiveShadow = false; }
       this.bodies.add(l.mesh);
       this.lumps.set(key, l);
     }
@@ -541,12 +544,14 @@ export class People {
     for (const l of this.lumps.values()) l.clear();
     this.under.clear();
     this.frames = list.slice(0, this.most).map(([p, level, shade], i) => {
-      const { look } = p, rig = RIG[look.sex], world = posed(p, rig), row = i * WIDE * 4, at = [p.x, p.h, p.y, look.size, p.turn, 0, 0, 0, i];
+      const { look } = p, rig = RIG[look.sex], world = posed(p, rig), row = i * this.wide * 4, at = [p.x, p.h, p.y, look.size, p.turn, 0, 0, 0, i];
       world.forEach((m, b) => this.values.set(m, row + b * 12));
       this.values.set(held(world, p, rig), row + BONES * 12);
       this.values.set([...look.shape, p.cry || 0, look.size, look.hues[39], look.hold === "cup" ? 1 : 0], row + ROW * 4);
       this.values.set(look.hues, row + (ROW + 2) * 4);
+      if (this.kin) this.values.set(p.room, row + WIDE * 4);
       this.lump(look, level).add(...at);
+      if (this.kin) return world;
       if (shade) this.lump(look, FLAT).add(...at);
       this.under.add(...at);
       return world;

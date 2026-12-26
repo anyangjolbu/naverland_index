@@ -278,7 +278,7 @@ export function hangSigns({ data, shape, ground, plans, stuff, renderer }) {
     const m = best.long / 2, [x, y] = [best.a[0] + best.ux * m, best.a[1] + best.uy * m], label = data.names.map(([name, u, v]) => ({ name, far: Math.hypot(u - x, v - y) })).sort((p, q) => p.far - q.far)[0];
     return { name: (named || (label?.far < 45 ? label.name : "상가")).replace(/^래미안퍼스티지/, "퍼스티지 "), at: [x + best.nx * 9, y + best.ny * 9], face: Math.atan2(-best.nx, -best.ny), note: `가게 ${shops.length}곳`, many: shops.length, far: Math.hypot(x, y) };
   }).filter((s) => s.name !== "상가").sort((p, q) => p.far - q.far);
-  if (!renderer) return { stores: stores.pile, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
+  if (!renderer) return { stores: stores.pile, rooms: stores.rooms, boards, prints, glows, streets, panels: boards.panels, letters: book.letters.list(), sheet: book.sheet().image }; // 화면 뒤의 일꾼은 그림을 굽지 못한다
   const text = book.letters.bake(renderer), uniforms = { uText: { value: text.texture }, uSigns: { value: book.sheet() } }, skins = signMaterials(uniforms);
   const make = (pile, name) => {
     const mesh = new Mesh(pile.geometry(), skins[name]);
@@ -323,7 +323,7 @@ function dressBuilding({ book, boards, prints, stores, glows, stuff, steel, plan
     if (mall) { look.type = LETTERS; look.paper = paintColor(plan.paint, 1); look.ink = ["#FFFFFF", "#F6EFE0", "#FFFFFF"][k % 3]; look.pattern = 0; look.icon = null; }
     panel(boards, book.wide(look, wide, tall), a, b, plan.base + low, plan.base + high, mall ? 0.06 : 0.2);
     const gap = mall ? 0.36 : 0.1, m = at(side, (s + t) / 2, 1.6), seed = luck(), [d0, d1] = gateOf(t - s - gap * 2, seed).map((v) => v + s + gap); // d0~d1: 유리문
-    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall);
+    stores.add(side, s + gap, t - gap, plan.base + 0.04, (mall ? 3.24 : 2.74) - 0.06, look.kind, seed, mall, { label: shop[2] === undefined ? "" : book.trades[shop[2]][0], paper: look.paper, ink: look.ink });
     porches.push([at(side, d0, 0.95), at(side, d1, 0.95)]);
     glows.push([...m, side.ux, side.uy, t - s, look.type === LETTERS ? look.ink : look.paper]);
     if (!mall && [4, 5, 9, 12].includes(look.kind) && luck() < 0.5) awning(stuff, side, s + 0.1, t - 0.1, plan.base + low - 0.04, paint(luck() < 0.5 ? look.paper : ["#2F6B4F", "#8C2F2A", "#D9D2C2", "#2F4C78"][Math.floor(luck() * 4)]));
