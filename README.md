@@ -52,9 +52,10 @@ PC가 켜져 있고 프로그램이 실행 중일 때만 확인하고 알린다.
   - 3인칭과 1인칭, 위에서 내려다보는 드론을 오간다. 드론도 폰에서는 조이스틱으로, PC에서는 WASD로 난다.
     드론은 서울 어디까지나 이어서 날고, 서 있던 자리에서 400m 넘게 날아가면 걷기 단추가 **내리기**로 바뀌어 드론 아래에 내려 준다.
   - 차는 단단하다. 옆구리에 닿으면 미끄러지고, 뛰어서 지붕에 올라타면 실려 간다. 차는 신호와 앞차와 사람 앞에서 선다.
-  - 달리거나 서 있는 승용차, SUV, 승합차, 경차, 택시, 트럭, 버스, 오토바이, 스포츠카, GT 쿠페, 람보르기니 아벤타도르, 포르쉐 911에 다가가 **타기**를 누르면 문을 열고 운전자를 내리게 한 뒤 올라타 몬다. 문이 열리면 좌석·대시보드·운전대·계기판 같은 3D 실내가 보인다. 왼쪽 스틱이 핸들이고
+  - 달리거나 서 있는 승용차, SUV, 승합차, 경차, 택시, 트럭, 버스, 오토바이, 스포츠카, GT 쿠페, 람보르기니 아벤타도르, 포르쉐 911과 아래의 브랜드 차 29종에 다가가 **타기**를 누르면 문을 열고 운전자를 내리게 한 뒤 올라타 몬다. 문이 열리면 좌석·대시보드·운전대·계기판 같은 3D 실내가 보인다. 왼쪽 스틱이 핸들이고
     오른쪽에 가속, 브레이크(멈춘 뒤에는 후진), 경적, 내리기 단추가 있다. PC에서는 W A S D, 스페이스(브레이크), Q(경적), E(타고 내리기)를 쓴다.
     강에 빠지면 가까운 길로 나오고, 끼여서 움직이지 못하면 **차 빼내기**가 나온다. 차종마다의 최고 시속과 가속·배기 성격은 `tour-wheel.js`의 `RIDES` 표에 있다(버스 65 · 트럭 80 · 경차 105 · 승용차 140 · 택시 150 · 오토바이 155 · 스포츠카 185 · GT 쿠페 195 · 포르쉐 911 205 · 아벤타도르 230 km/h, 슈퍼카·스포츠카는 높은 회전수에서 페달을 떼거나 단을 올리면 배기관에서 몇 번 터진다). 엔진 소리와 변속기는 `tour-motor.js`에 있고, `node scripts/hear_motor.mjs <폴더>`로 차종마다의 소리를 파일로 들어 볼 수 있다.
+    브랜드 차는 벤츠(E클래스, S클래스, GLC, G클래스), BMW(M3, 5시리즈, X5), 아우디(R8, A6), 페라리 458, 벤틀리 플라잉스퍼, 롤스로이스 고스트, 테슬라(모델 3, 모델 Y, 사이버트럭), 토요타(캠리, RAV4, 알파드), 렉서스(ES, RX), 현대(아반떼, 그랜저, 싼타페, 아이오닉 5), 제네시스(G80, GV80), 기아(K5, 쏘렌토, 레이)다. 전기차는 엔진 소리 대신 모터 소리가 난다.
   - 주인공은 무적이다. 빠른 차에 받히거나 퀵보드로 들이받아도 넘어지지 않고 차가 부서진다. 우그러진 차는 비상등을 켜고 멎었다가 천천히 떠나고,
     심하게 부서지면 검은 연기를 내며 주저앉는다. 주먹과 발, 총으로도 차가 망가진다.
   - 오른쪽 아래 단추로 때리거나 총을 꺼내 쏜다. 쏘기를 누른 채 밀면 조준이 움직이고, 화면 어디를 톡 눌러도 조준점 쪽으로 쏜다. PC에서는 Q가 때리기와
@@ -160,6 +161,9 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
 | `tour-inside.js`, `tour-indoor.js`, `tour-nook*.js`, `tour-home.js`, `tour-decor.js`, `tour-plan*.js`, `tour-in*.js` | 건물 안으로 걸어 들어가기. 아래의 "건물 안 짓기"를 본다 |
 | `tour-gait.js`, `tour-hero.js` | 사람의 걸음과 내가 조종하는 사람. 그 사람의 몸, 옷, 동작은 `scripts/build_hero.py`가 CC0 자료(Quaternius의 Universal Base Characters, Universal Animation Library)로 만든 `tour/hero.bin`, `tour/hero.webp`에서 읽고, 만화 같은 명암과 외곽선으로 그린다 겉모습은 `scripts/hero_look.py`가 만든다: 생김새와 옷은 그대로 두고 MakeHuman의 CC0 자료(`scripts/makehuman.py`)에서 살갗의 사진 결과 천의 주름을 옮겨 색 그림 `tour/hero.webp`와 기울기 그림 `tour/hero-fine.webp`에 모으고, 머리카락은 가는 다발 1,373개로 눕힌다. |
 | `tour/exotics.bin`, `tour/aventador.webp` | 람보르기니 아벤타도르(Ignition Labs, CC BY 4.0)와 포르쉐 911 카레라 4S(Karol Miklas, CC BY-SA 4.0)를 `scripts/build_exotics.py`(numpy, scipy, Pillow, Node 필요. 면은 `scripts/simplify.mjs`가 줄인다)로 모바일용 경량화한 3D 차량 자료. 화면 아래 `3D 출처`에서 제작자와 라이선스를 보여준다 |
+| `tour-brands.js`, `tour-brand.js`, `tour-brand-sizes.js`, `tour/cars/*.bin` | 브랜드 차. `tour-brands.js`에 한 줄씩 이름, 길에서 차지하는 몫, 칠, 문과 눈의 자리, 성능, 모는 사람을 적는다. 차종 번호는 줄의 차례이고 함께 하기에서 서로 주고받으므로 **새 차는 맨 끝에만 더한다**. 모양은 차마다 0.4~0.5MB의 `.bin` 하나에 세 단계(가까이, 중간, 멀리)로 들어 있고, 앱이 하나씩 받아 편다. 기기마다 쓰는 차종의 수는 `tour-tier.js`의 `brands`다. 모든 브랜드 차가 셰이더 하나를 나눠 쓰므로 새 차가 나와도 화면이 멎지 않는다 |
+| `scripts/sculpt.py`, `scripts/sculpt_cars.py`, `scripts/sculpt_more.py` | 치수와 곡선으로 직접 빚은 차 26종을 굽는다: `python scripts/sculpt_cars.py [이름 …]`(numpy, scipy). 끝나면 `python scripts/brand_sizes.py`로 크기와 바퀴 자리를 다시 적는다 |
+| `scripts/build_brands.py`, `scripts/brand_mesh.py` | 공개된 모델 세 개를 게임에 맞게 줄여 굽는다: 페라리 458(vicent091036, three.js 예제, MIT), BMW M3 E30(Martin Trafas), 벤츠 E클래스 W212(Peter_D). 뒤의 둘은 CC BY 4.0이고, 화면 아래 `3D 출처`에 적는다 |
 | `vendor/three.js` | [three.js](https://threejs.org) (MIT)에서 쓰는 것만 묶은 파일. 묶는 법은 `scripts/three_entry.js`에 있다 |
 
 단지를 더하는 순서:
@@ -221,10 +225,13 @@ KST **00:10·06:10·12:10·18:10(6시간마다) 전체 단지**를 수집하고,
    그다음 `python scripts\tour_yards.py <작업 폴더>`: 단지마다 정문, 놀이터, 정자, 운동시설 자리를 찾아 `yards.json`에 적는다. 서울 전체에 7분쯤 걸린다.
    지도와 대장이 아직 모르는 새 단지는 배치도에서 읽어 `scripts/tour_fresh.py`에 적고, 5번 뒤에 `python scripts\tour_fresh.py <작업 폴더>`로 넣는다. 그 단지의 구역은 `--only`로 다시 만든다.
    땅 높이만 바꿀 때는 구를 다시 만들지 않는다. 지금 구역들을 다른 폴더에 두고 `python scripts\build_region.py ground <작업 폴더> <지금 구역 폴더>`로 높이만 다시 입힌 뒤 7번을 한다(서울 전체에 두세 시간).
-   다리와 물가의 길만 다시 셈할 때는 같은 방법으로 `python scripts\build_region.py decks <작업 폴더> <지금 구역 폴더>`를 쓴다. 땅과 집은 그대로 두고 `decks`만 바꾼다.
+   다리, 빠른 길, 지하차도의 높이와 선형은 서울 전체를 한 번에 풀어 `<작업 폴더>/levels.pickle`에 둔다: `python scripts\build_region.py levels <작업 폴더> <지금 구역 폴더>`(`clarabel` 꾸러미가 있어야 하고 15분쯤 걸린다). 구역을 만들 때마다 여기서 읽으므로 지도가 바뀌었을 때만 다시 푼다.
+   푼 것을 이미 있는 구역에 입힐 때는 `python scripts\build_region.py decks <작업 폴더> <지금 구역 폴더>`를 쓴다. 땅과 집은 그대로 두고 다리와 길만 바꾼다.
 7. `python scripts\tour_pieces.py --jobs 4`: 완성된 구역들을 400m/800m/3.2km 스트리밍 조각(`n/`, `m/`, `f/`, `pieces.json.br`)으로 자르고 `tiles.json`에 `"pieces": 1`을 적는다.
+   이때 차로에 걸친 집은 그 모서리를 깎고, 큰길 위의 건물(지상 전철역)은 기둥 위에 띄우고, 그래도 막힌 차로는 그 집 앞에서 끊는다(`opened()`).
 8. `python -m pytest tests\test_tour_tiles.py`: 구역마다 걷기 시작할 자리와 길, 옆 구역과 땅 높이가 이어지는지, 조각 색인이 일치하는지를 본다.
 9. `node scripts\check_decks.mjs --jobs 4`: 서울의 모든 다리와 고가를 차로마다 1m씩 달려 보고 무엇에 부딪히는지 센다. 앱의 코드를 그대로 쓴다. `--only 3_6,4_6`이면 그 조각만, `--paths`를 붙이면 물가 자전거길의 꺾임과 기울기를 잰다.
+10. `node scripts\check_drive.mjs --jobs 4`: 게임의 운전 물리(`tour-wheel.js`)로 올림픽대로와 강변북로 같은 빠른 길 모두와 다리를 달려 보고, 박힘, 떨어짐, 튐, 빠짐을 자리와 함께 센다. 화면은 없다. `--box -1500,-500,2500,3000`이면 구역 0,0에서 잰 네모 안만 본다. 길, 다리, 난간, 운전 코드를 건드렸으면 배포하기 전에 돌린다.
    다리 밑에 무엇을 새로 세울 때는 그 자리에 설 수 있는 키를 `shape.room(x, y)`에 물어본다(`tour-span.js`의 `clearUnder`).
 
 자료는 `scripts/tour_fold.py`가 접고 brotli로 줄여 한 구역에 0.2~0.5MB다. 서버는 이것을 다시 줄이지 않고 그대로 보낸다.

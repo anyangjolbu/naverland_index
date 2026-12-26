@@ -1,8 +1,8 @@
 // 국립국악원 예악당 안: 나무 기둥과 서까래의 로비를 지나 뒷문을 열면, 기와를 얹은 낮은 토담이 객석을 가르고 머리 위에 방패연 꼴의 음향 반사판이 떠 있다.
 // 무대에는 궁중음악의 악기가 놓여 있다: 편종, 편경, 건고, 좌고, 축과 어, 가야금과 거문고.
 // 객석의 줄은 무대 안쪽의 한 점 O(10, 62)를 가운데로 돈다. pol(r, t)는 O에서 r, 가운데에서 오른쪽으로 t도인 자리다. 무대탑은 겉모습의 탑 아래에 있다.
-import { box4, dice, skin } from "./tour-nook.js?v=20261227afar3";
-import * as D from "./tour-decor.js?v=20261227afar3";
+import { box4, dice, skin } from "./tour-nook.js?v=20261227bridge1";
+import * as D from "./tour-decor.js?v=20261227bridge1";
 
 export const SITE = {
   name: "국립국악원 예악당", short: "예악당", at: [1286.84, -3140.8], n: [-0.35301, 0.93562], wide: 5, tall: 3,

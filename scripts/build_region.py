@@ -3,7 +3,7 @@
     pip install osmium shapely pillow brotli pyshp pyproj
     python scripts/build_region.py register work AL_D010_11_*.zip AL_D010_41_*.zip        once: the buildings of the state, see tour_register.py
     python scripts/build_region.py cut south-korea.osm.pbf 서초구 work       once per district: cuts it out of the extract, about two minutes
-    python scripts/build_region.py levels work tiles        once, and after a change of the map: the line and height of all bridges and fast roads, about five minutes
+    python scripts/build_region.py levels work tiles        once, and after a change of the map: the line and height of all bridges and fast roads, a quarter of an hour
     python scripts/build_region.py 서초구 work [shops.zip] [--only 1,-1 2,0] [--jobs 6]
     python scripts/build_region.py ground work old-tiles [--only 1,-1] [--jobs 4]      after a change of the ground only: all tiles, 8 s each
     python scripts/build_region.py decks work old-tiles [--only 1,-1] [--jobs 4]       after a change of the bridges or the paths by the water only
